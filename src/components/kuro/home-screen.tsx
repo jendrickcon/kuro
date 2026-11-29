@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { SessionEpisodeRecord } from "@/lib/experience/session-episode-store";
 import { KuroMascot } from "@/components/kuro/mascot/kuro-mascot";
 import { SpeechBubble } from "@/components/kuro/mascot/speech-bubble";
 import {
-  createGazeThrottle,
-  createIdleGazeController,
+  attachHeroInteraction,
   shouldDisableMascotMotion,
-  toGazeCssVars,
-  MASCOT_GAZE_IDLE,
-  type MascotGaze,
+  type HeroInteractionHandle,
 } from "@/lib/experience/mascot-interaction";
 import {
   applyVisibilityChange,
@@ -27,20 +24,12 @@ import {
 } from "@/lib/experience/mascot-messages";
 
 export interface HomeScreenProps {
-  demoGreetingEnabled: boolean;
   sessionCount: number;
   continueEntry: SessionEpisodeRecord | null;
-  onToggleDemoGreeting: () => void;
   onCreateNew: () => void;
   onOpenEpisodes: () => void;
   onContinueListening: (entryId: string) => void;
 }
-
-const HOME_PROMPT_SUGGESTIONS = [
-  "Paste a chunk of your reading",
-  "Try a topic you keep forgetting",
-  "Turn a problem set into a conversation",
-] as const;
 
 interface BubbleState {
   message: MascotMessageState;
@@ -53,50 +42,84 @@ const INITIAL_BUBBLE_STATE: BubbleState = {
 };
 
 /**
- * WP-012.6 — mascot-led Home.
+ * WP-012.6 — mascot-led dark studio Home.
  *
- * A dark studio stage with the Kuromate as the dominant visual, one speech bubble, and a
- * single primary action. Desktop is a two-column studio; mobile is a mascot-first stack.
+ * The dark broadcast environment is the PAGE, not a card: the hero fills the viewport-width
+ * studio surface, and the mascot floats directly on it. Desktop is a two-column studio
+ * (copy left, mascot right); mobile is a mascot-first stack with the bubble above the mascot.
  *
- * Home never offers Sample Preview (owner decision 2): the sample lives on the Create screen.
+ * Interaction: `attachHeroInteraction` owns one normalized field across the WHOLE hero and
+ * writes CSS custom properties from a single rAF loop. React state is never touched on pointer
+ * movement — only when the visible message changes.
+ *
+ * Home never offers Sample Preview (owner decision 2); it lives on the Create screen.
  */
 export function HomeScreen({
-  demoGreetingEnabled,
   sessionCount,
   continueEntry,
-  onToggleDemoGreeting,
   onCreateNew,
   onOpenEpisodes,
   onContinueListening,
 }: HomeScreenProps) {
-  const headline = demoGreetingEnabled ? "Hello, Jendrick!" : "Welcome to Kuro";
-
   const [bubble, setBubble] = useState<BubbleState>(INITIAL_BUBBLE_STATE);
-  const [gaze, setGaze] = useState<MascotGaze>(MASCOT_GAZE_IDLE);
   const [motionEnabled, setMotionEnabled] = useState(false);
+  const [eyesOnly, setEyesOnly] = useState(false);
 
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const throttleRef = useRef(createGazeThrottle());
+  const heroRef = useRef<HTMLDivElement | null>(null);
+  const fieldSurfaceRef = useRef<HTMLDivElement | null>(null);
+  const mascotSlotRef = useRef<HTMLDivElement | null>(null);
 
-  // Reduced motion / low power detection happens after mount so SSR markup stays stable.
+  // Tap/click on the mascot advances the bubble (throttled by the controller).
+  const handleActivateMascot = useCallback(() => {
+    const now = Date.now();
+    setBubble((prev) => {
+      if (!canTapAdvance(prev.message, now)) return prev;
+      return {
+        message: nextMascotMessage(prev.message, now),
+        timer: resetMascotTimer(prev.timer, now, MASCOT_ROTATION_INTERVAL_MS),
+      };
+    });
+  }, []);
   useEffect(() => {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
       ?.saveData;
-    const evaluate = () =>
-      setMotionEnabled(
-        !shouldDisableMascotMotion({
-          prefersReducedMotion: motionQuery.matches,
-          hardwareConcurrency: navigator.hardwareConcurrency,
-          saveData: Boolean(saveData),
-        }),
-      );
+    const evaluate = () => {
+      const reduce = motionQuery.matches;
+      const disabled = shouldDisableMascotMotion({
+        prefersReducedMotion: reduce,
+        hardwareConcurrency: navigator.hardwareConcurrency,
+        saveData: Boolean(saveData),
+      });
+      setMotionEnabled(!disabled);
+      // Low power (but not reduced motion): keep responsive eyes, drop the body turn.
+      setEyesOnly(!reduce && disabled);
+    };
     evaluate();
     motionQuery.addEventListener("change", evaluate);
     return () => motionQuery.removeEventListener("change", evaluate);
   }, []);
 
-  // Bubble rotation — an external 500 ms ticker that pauses while the tab is hidden.
+  // Full-hero interaction field. Mounted once; every value lands in CSS variables.
+  useEffect(() => {
+    const hero = heroRef.current;
+    const surface = fieldSurfaceRef.current;
+    if (!hero || !surface) return;
+
+  // Reduced motion / low power detection runs after mount so SSR markup stays stable.
+
+    const handle: HeroInteractionHandle = attachHeroInteraction({
+      field: hero,
+      surface,
+      hasFinePointer: window.matchMedia("(pointer: fine)").matches,
+      eyesOnly: !motionEnabled && eyesOnly,
+      activationTarget: mascotSlotRef.current,
+      onActivate: handleActivateMascot,
+    });
+
+    return () => handle.dispose();
+  }, [motionEnabled, eyesOnly, handleActivateMascot]);
+
   useEffect(() => {
     const id = window.setInterval(() => {
       const now = Date.now();
@@ -132,161 +155,106 @@ export function HomeScreen({
     };
   }, []);
 
-  // Pointer gaze — fine pointers only, throttled, applied to CSS variables via state.
-  useEffect(() => {
-    const finePointer = window.matchMedia("(pointer: fine)").matches;
-    const stage = stageRef.current;
-    if (!motionEnabled || !finePointer || !stage) return;
+  // Bubble rotation — pauses while hidden and never replays a burst of missed rotations.
 
-    const idle = createIdleGazeController();
-    const onMove = (event: PointerEvent) => {
-      if (!throttleRef.current.shouldEmit()) return;
-      setGaze(idle.updateTo(event.clientX, event.clientY, stage.getBoundingClientRect()));
-    };
-    const onLeave = () => setGaze(idle.reset());
-
-    stage.addEventListener("pointermove", onMove, { passive: true });
-    stage.addEventListener("pointerleave", onLeave, { passive: true });
-    return () => {
-      stage.removeEventListener("pointermove", onMove);
-      stage.removeEventListener("pointerleave", onLeave);
-    };
-  }, [motionEnabled]);
-
-  function handleActivateMascot() {
-    const now = Date.now();
-    setBubble((prev) => {
-      if (!canTapAdvance(prev.message, now)) return prev;
-      return {
-        message: nextMascotMessage(prev.message, now),
-        timer: resetMascotTimer(prev.timer, now, MASCOT_ROTATION_INTERVAL_MS),
-      };
-    });
-  }
-
-  const bubbleMessage = useMemo(() => getCurrentMascotMessage(bubble.message), [bubble.message]);
-  const gazeVars = useMemo(() => toGazeCssVars(gaze), [gaze]);
-  const effectiveGaze = motionEnabled ? gaze : MASCOT_GAZE_IDLE;
+  const bubbleMessage = getCurrentMascotMessage(bubble.message);
 
   return (
-    <section aria-label="Home" className="mx-auto w-full max-w-[1100px]">
-      <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
-        {/* Mascot-first column */}
-        <div
-          ref={stageRef}
-          data-kuro-slot="home-mascot-stage"
-          className="order-1 flex w-full flex-col items-center justify-center rounded-3xl bg-[var(--kuro-studio-bg)] px-4 pt-6 pb-5 shadow-inner sm:px-8 sm:pt-8 lg:min-h-[460px]"
-          style={gazeVars}
-        >
-          <SpeechBubble message={bubbleMessage} className="mb-4" />
-          <KuroMascot
-            state={bubble.message.state}
-            gaze={effectiveGaze}
-            motionEnabled={motionEnabled}
-            onActivate={handleActivateMascot}
-            activationLabel="Talk to the Kuromate studio guide"
-            className="w-full max-w-[300px] sm:max-w-[340px] lg:max-w-[380px]"
-          />
-          <p className="mt-3 text-center text-[11px] font-semibold tracking-wide text-[var(--kuro-studio-ink)]/55">
-            Kuromate studio guide
+    <section
+      ref={heroRef}
+      aria-label="Home"
+      data-kuro-hero="home"
+      data-hero-motion={motionEnabled ? "on" : "off"}
+      className="kuro-hero relative flex min-h-[calc(100dvh-3.5rem)] flex-col justify-center overflow-hidden bg-[var(--kuro-studio-bg)] px-4 pt-8 pb-12 text-[var(--kuro-studio-ink)] sm:px-8 sm:pt-10 lg:px-10 lg:pt-14 lg:pb-16"
+    >
+      {/* Directional studio lighting — decorative, never intercepts input. */}
+      <div aria-hidden="true" className="kuro-hero-light pointer-events-none absolute inset-0" />
+      <div aria-hidden="true" className="kuro-hero-floor pointer-events-none absolute inset-x-0 bottom-0" />
+
+      <div
+        ref={fieldSurfaceRef}
+        className="kuro-hero-field relative z-10 mx-auto grid w-full max-w-[1060px] items-center gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.15fr)] lg:gap-2"
+      >
+        {/* Copy + actions (desktop: left; mobile: below mascot) */}
+        <div className="order-2 min-w-0 lg:order-1 lg:pr-6">
+          <p className="text-[11px] font-bold tracking-[0.18em] text-[var(--kuro-studio-accent)] uppercase">
+            More voices. Clearer ideas.
           </p>
-        </div>
 
-        {/* Copy + actions column */}
-        <div className="order-2 w-full space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <p className="text-xs font-semibold text-[var(--kuro-accent-ink)]">
-              More voices. Clearer ideas.
-            </p>
+          <h1
+            tabIndex={-1}
+            className="mt-3 font-display text-[2rem] leading-[1.08] font-extrabold tracking-tight text-[var(--kuro-studio-ink)] outline-none sm:text-5xl lg:text-[3.4rem]"
+          >
+            Welcome to Kuro
+          </h1>
 
-            <button
-              type="button"
-              aria-pressed={demoGreetingEnabled}
-              onClick={onToggleDemoGreeting}
-              className={`kuro-interactive min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold ${
-                demoGreetingEnabled
-                  ? "border-[var(--kuro-accent)] bg-[var(--kuro-accent-soft)] text-[var(--kuro-accent-ink)]"
-                  : "border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink)] hover:border-[var(--kuro-border-strong)]"
-              }`}
-            >
-              {demoGreetingEnabled ? "Demo greeting on" : "Preview demo greeting"}
-            </button>
-          </div>
+          <p className="text-pretty-kuro mt-3 max-w-[46ch] text-sm leading-relaxed text-[var(--kuro-studio-muted)] sm:mt-4 sm:text-base">
+            Turn a difficult topic or a chunk of your reading into a short conversation with
+            distinct Kuromate voices, synchronized captions, and downloadable audio.
+          </p>
 
-          <div className="space-y-2.5">
-            <h1
-              tabIndex={-1}
-              className="font-display text-3xl font-extrabold tracking-tight text-[var(--kuro-ink)] outline-none sm:text-4xl"
-            >
-              {headline}
-            </h1>
-            <p className="text-pretty-kuro text-sm leading-relaxed text-[var(--kuro-ink-muted)] sm:text-base">
-              Turn a difficult topic or pasted reading into a short multi-Kuromate conversation with
-              distinct voices, synchronized captions, and downloadable audio.
-            </p>
-          </div>
-
-          <ul className="space-y-1.5">
-            {HOME_PROMPT_SUGGESTIONS.map((suggestion) => (
-              <li
-                key={suggestion}
-                className="flex items-center gap-2 text-sm text-[var(--kuro-ink-muted)]"
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--kuro-accent)]"
-                />
-                {suggestion}
-              </li>
-            ))}
-          </ul>
-
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="mt-6 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:items-center sm:gap-3">
             <button
               type="button"
               onClick={onCreateNew}
-              className="kuro-interactive min-h-12 rounded-xl bg-[var(--kuro-accent)] px-5 py-3 text-sm font-bold text-white hover:bg-[var(--kuro-accent-hover)]"
+              className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--kuro-studio-accent)] px-6 py-3.5 text-[15px] font-bold text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)]"
             >
-              Create episode
+              Create a new episode
+              <span aria-hidden="true">→</span>
             </button>
 
             {sessionCount > 0 ? (
               <button
                 type="button"
                 onClick={onOpenEpisodes}
-                className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)] px-4 py-3 text-sm font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+                className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-studio-border)] bg-transparent px-5 py-3 text-sm font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
               >
-                <span>Episodes from this session</span>
-                <span className="font-mono-kuro rounded-full bg-[var(--kuro-surface-muted)] px-2 py-0.5 text-xs font-bold text-[var(--kuro-ink)]">
+                Episodes from this session
+                <span className="font-mono-kuro rounded-full bg-[var(--kuro-studio-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-studio-muted)]">
                   {sessionCount}
                 </span>
               </button>
-            ) : (
-              <p className="text-xs text-[var(--kuro-ink-muted)]">
-                Your episodes will appear here after you create one.
-              </p>
-            )}
+            ) : null}
           </div>
 
           {continueEntry ? (
             <button
               type="button"
               onClick={() => onContinueListening(continueEntry.entryId)}
-              className="kuro-interactive flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--kuro-ready-border)] bg-[var(--kuro-ready-bg)]/50 px-4 py-3 text-left hover:bg-[var(--kuro-ready-bg)]"
+              className="kuro-interactive mt-4 flex w-full max-w-sm items-center justify-between gap-3 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 px-4 py-3 text-left hover:border-[var(--kuro-studio-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
             >
               <span className="min-w-0">
-                <span className="block text-[11px] font-bold text-[var(--kuro-ready-ink)]">
+                <span className="block text-[10px] font-bold tracking-[0.12em] text-[var(--kuro-studio-accent)] uppercase">
                   Continue listening
                 </span>
-                <span className="mt-0.5 block truncate font-display text-sm font-extrabold text-[var(--kuro-ink)]">
+                <span className="mt-0.5 block truncate font-display text-sm font-extrabold text-[var(--kuro-studio-ink)]">
                   {continueEntry.episode.title}
                 </span>
               </span>
-              <span aria-hidden="true" className="shrink-0 font-bold text-[var(--kuro-ready-ink)]">
+              <span aria-hidden="true" className="shrink-0 text-[var(--kuro-studio-muted)]">
                 →
               </span>
             </button>
           ) : null}
+        </div>
+
+        {/* Mascot (desktop: right; mobile: above copy) */}
+        <div className="order-1 flex min-w-0 flex-col items-center lg:order-2">
+          <div className="relative flex w-full flex-col items-center">
+            <SpeechBubble
+              message={bubbleMessage}
+              tone="studio"
+              className="kuro-speech-bubble mb-1 w-full max-w-[300px] sm:max-w-[340px] lg:-translate-x-6"
+            />
+            <div ref={mascotSlotRef} className="w-full max-w-[330px] sm:max-w-[400px] lg:max-w-[520px]">
+              <KuroMascot
+                state={bubble.message.state}
+                motionEnabled={motionEnabled}
+                activationLabel="Talk to the Kuromate studio guide"
+                className="w-full"
+              />
+            </div>
+          </div>
         </div>
       </div>
     </section>

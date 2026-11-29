@@ -25,6 +25,13 @@
   --kuro-studio-ink: oklch(0.962 0.008 75);
   --kuro-studio-ink-muted: oklch(0.785 0.015 70);
   --kuro-studio-border: oklch(0.38 0.018 56);
+  /* WP-012.6 final: full-page studio theme (Home + Episodes) */
+  --kuro-studio-muted: oklch(0.755 0.016 68);
+  --kuro-studio-border-strong: oklch(0.46 0.022 58);
+  --kuro-studio-accent: oklch(0.735 0.155 44);
+  --kuro-studio-accent-hover: oklch(0.79 0.15 46);
+  --kuro-studio-cyan: oklch(0.86 0.12 205);
+  --kuro-studio-gold: oklch(0.82 0.115 82);
 
   /* Warm terracotta-vermilion broadcast signal (contrast >= 5:1 on white) */
   --kuro-accent: oklch(0.505 0.168 33);
@@ -1505,6 +1512,120 @@
 .kuro-mascot-gaze-stage[data-mascot-motion="off"] .kuro-mascot-headset {
   transform: none;
   transition: none;
+}
+
+/* -------------------------------------------------------------------------------------------
+   WP-012.6 final — full-hero 2.5D parallax.
+
+   A single rAF loop on the Home hero writes these variables; every layer reads them in CSS, so
+   the mascot visibly *turns* (body + headset + earcups + ring move at different rates) instead
+   of only sliding its pupils. Ranges are capped in mascot-interaction.ts so the microphone
+   silhouette never distorts or becomes unreadable. Transforms/opacity only — no layout work.
+   ------------------------------------------------------------------------------------------- */
+.kuro-hero-field {
+  --kuro-hero-x: 0;
+  --kuro-hero-y: 0;
+  --kuro-hero-body-rot: 0deg;
+  --kuro-hero-body-tilt: 0deg;
+  --kuro-hero-body-shift-x: 0px;
+  --kuro-hero-body-shift-y: 0px;
+  --kuro-hero-eye-x: 0px;
+  --kuro-hero-eye-y: 0px;
+  --kuro-hero-headset-x: 0px;
+  --kuro-hero-headset-y: 0px;
+  --kuro-hero-headset-rot: 0deg;
+  --kuro-hero-ring-x: 0px;
+  --kuro-hero-ring-y: 0px;
+  --kuro-hero-bubble-x: 0px;
+  --kuro-hero-bubble-y: 0px;
+  perspective: 900px;
+}
+
+/* Body: the turning moment. Rotates in 3D about the mascot centre. */
+.kuro-hero-field .kuro-mascot-mic {
+  transform-origin: 50% 58%;
+  transform: rotateY(var(--kuro-hero-body-rot)) rotateX(var(--kuro-hero-body-tilt))
+    translate3d(var(--kuro-hero-body-shift-x), var(--kuro-hero-body-shift-y), 0);
+  transition: transform 90ms linear;
+  will-change: transform;
+}
+
+/* Eyes travel further than the body on purpose — that is what reads as "looking at you". */
+.kuro-hero-field .kuro-mascot-eyes {
+  transform: translate3d(var(--kuro-hero-eye-x), var(--kuro-hero-eye-y), 0);
+  transition: transform 70ms linear;
+}
+
+/* Headset/cat-ears sit slightly in front of the body, so they lead the turn. */
+.kuro-hero-field .kuro-mascot-headset,
+.kuro-hero-field [data-mascot-part="cat-points"] {
+  transform-origin: 50% 50%;
+  transform: translate3d(var(--kuro-hero-headset-x), var(--kuro-hero-headset-y), 0)
+    rotateY(var(--kuro-hero-headset-rot));
+  transition: transform 110ms linear;
+}
+
+/* The halo ring floats behind: counter-parallax deepens the parallax stack. */
+.kuro-hero-field .kuro-mascot-halo {
+  transform: translate3d(var(--kuro-hero-ring-x), var(--kuro-hero-ring-y), 0);
+  transition: transform 140ms linear;
+}
+
+/* Speech bubble drifts a hair — enough to feel attached, not enough to distract. */
+.kuro-hero-field .kuro-speech-bubble {
+  transform: translate3d(var(--kuro-hero-bubble-x), var(--kuro-hero-bubble-y), 0);
+  transition: transform 140ms linear;
+}
+
+/* Reduced motion / low power: freeze every parallax layer. */
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-mic,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-eyes,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-headset,
+.kuro-hero-field[data-hero-motion="off"] [data-mascot-part="cat-points"],
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-halo,
+.kuro-hero-field[data-hero-motion="off"] .kuro-speech-bubble {
+  transform: none;
+  transition: none;
+  will-change: auto;
+}
+
+/* Warm radial studio key light + cyan rim. Pure gradients: no filter animation, no layout. */
+.kuro-hero-light {
+  background:
+    radial-gradient(
+      62% 58% at 68% 34%,
+      oklch(0.46 0.075 62 / 0.42) 0%,
+      oklch(0.32 0.05 58 / 0.2) 42%,
+      transparent 72%
+    ),
+    radial-gradient(
+      40% 38% at 30% 72%,
+      oklch(0.42 0.06 225 / 0.16) 0%,
+      transparent 70%
+    );
+}
+
+/* Floor fade grounds the mascot so it reads as standing in the room, not pasted on it. */
+.kuro-hero-floor {
+  height: 42%;
+  background: linear-gradient(
+    to top,
+    oklch(0.12 0.014 48 / 0.85) 0%,
+    oklch(0.15 0.016 50 / 0.45) 38%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kuro-hero-field .kuro-mascot-mic,
+  .kuro-hero-field .kuro-mascot-eyes,
+  .kuro-hero-field .kuro-mascot-headset,
+  .kuro-hero-field [data-mascot-part="cat-points"],
+  .kuro-hero-field .kuro-mascot-halo,
+  .kuro-hero-field .kuro-speech-bubble {
+    transform: none;
+    transition: none;
+  }
 }
 
 .kuro-mascot-sweep {

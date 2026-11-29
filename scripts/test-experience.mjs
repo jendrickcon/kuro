@@ -251,7 +251,8 @@ function makeCompilerHarness({ allowNoKeyError = false } = {}) {
   });
 
   check(
-    SESSION_NON_PERSISTENCE_DISCLOSURE === "Episodes generated in this session are not saved permanently." &&
+    SESSION_NON_PERSISTENCE_DISCLOSURE ===
+      "Episodes in this session are stored temporarily and disappear when this tab closes." &&
       MAX_SESSION_EPISODES === 5,
     "3-4a. Honest non-persistence disclosure and MAX_SESSION_EPISODES=5 constants match spec",
   );

@@ -7,7 +7,7 @@ import type {
 
 export const MAX_SESSION_EPISODES = 5;
 export const SESSION_NON_PERSISTENCE_DISCLOSURE =
-  "Episodes generated in this session are not saved permanently.";
+  "Episodes in this session are stored temporarily and disappear when this tab closes.";
 
 export interface SessionRequestedOptions {
   tone: Tone;

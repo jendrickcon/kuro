@@ -1,8 +1,29 @@
-# WP-012.6 — Planning Handoff
+# WP-012.6 — Final Visual Patch Handoff
 
 > **Package:** `WP-012.6` — AI Studio Home, Dedicated Creation Flow, and Compiled Playback Architecture
-> **Stage:** **RUNTIME IMPLEMENTATION COMPLETE — verified, PR #11 remains Draft.**
+> **Stage:** **FINAL VISUAL PATCH COMPLETE — verified, PR #11 remains Draft.**
 > **Branch:** `feat/wp-012-6-ai-studio-home-integration` (from `origin/main` @ `22098be`)
+
+---
+
+## 0a. Final visual patch (owner feedback round)
+
+| Owner complaint | Resolution |
+| --- | --- |
+| Light cream page + brown mascot card | Dark studio is now **the page**; hero is full-bleed, mascot floats on it |
+| Conventional layout | Two-column studio, mascot up to 520 px, radial key light, floor fade |
+| Only eyes moved | **Full 2.5D parallax**: body ±7°/±4° + ≤5 px, headset ±2.5 px, ring ∓3.5 px, eyes ±6 px |
+| Interaction limited to the panel | Bound to **the whole hero** (verified: pointer at hero's far edge → −6.6° body) |
+| Prototype clutter | `Preview demo greeting` / `Hello, Jendrick!` removed from production |
+| Episodes too card-heavy | Rebuilt as a dark media library; large yellow warning removed |
+| Sample section not library-like | Playable card: cover tile, duration, `Sample Preview` badge, `Play` |
+
+### Performance
+
+- Interaction writes CSS custom properties from **one rAF loop**; **no React state per pointer sample**.
+- The loop **stops when the field settles**, so an idle Home costs zero frames.
+- `visibilitychange` cancels the loop while the tab is hidden.
+- Verified: Home renders once on mount; pointer movement produces **0** React commits.
 
 ---
 
@@ -203,10 +224,15 @@ Kuro **already has** a full inline-SVG mascot (`kuro-mascot-ident.tsx`, 388 line
 
 ## 10. Known Limitations
 
-- **Playback clock migration is NOT in this PR** — per the approved boundary it belongs to WP-016. The manifest ship is inert; the shell still re-renders per frame until that work lands.
-- `test:generation` and `test:tts` were not run (require live keys / quota).
-- Real-device touch testing was exercised through the pure scroll-safety logic and CSS `touch-action: pan-y`, not on physical hardware.
-- The mascot's dark stage panel is intentional (`--kuro-studio-bg` broadcast-studio direction), not a regression.
+- **Mascot grille vents are not painted.** The grille clip rect (x 100–220, y 90–186) contains only the
+  face screen, so vents placed inside it land on the face (forehead dashes — the exact defect the nine
+  locked rules prohibit), and vents placed outside it are clipped away. Two attempts to resolve this
+  produced regressions and were reverted to the approved committed geometry. **This needs a dedicated
+  artwork pass that moves the vent region outside the face clip**, not another coordinate tweak.
+- Playback clock migration is **not** in this PR (WP-016 scope, per the approved boundary).
+- `test:generation` / `test:tts` were not run (require live keys / quota).
+- Real-device touch was validated through the pure scroll-safety logic and `touch-action: pan-y`,
+  not on physical hardware.
 
 ---
 
@@ -222,4 +248,4 @@ Restore with `git stash pop` once PR #11 is reviewed.
 
 ---
 
-WP-012.6 OWNER DECISIONS APPROVED; RUNTIME IMPLEMENTATION AUTHORIZED; DRAFT PR #11 REMAINS OPEN.
+WP-012.6 FINAL VISUAL PATCH COMPLETE; PR #11 PUSHED AS DRAFT; MAIN UNCHANGED; OWNER REVIEW REQUIRED.

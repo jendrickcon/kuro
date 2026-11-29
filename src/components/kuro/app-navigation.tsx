@@ -12,6 +12,8 @@ export interface AppNavigationProps {
   sessionCount: number;
   hasActivePreparation: boolean;
   onNavigate: (target: KuroNavDestination) => void;
+  /** `studio` renders the nav on the dark broadcast surface (Home/Episodes). */
+  tone?: "default" | "studio";
 }
 
 const NAV_ITEMS: ReadonlyArray<{ id: KuroNavDestination; label: string }> = [
@@ -25,16 +27,21 @@ export function AppNavigation({
   sessionCount,
   hasActivePreparation,
   onNavigate,
+  tone = "default",
 }: AppNavigationProps) {
   const showMobileNav = shouldShowMobileBottomNav(currentScreen);
   const hideMobileHeader = shouldHideMobileAppHeader(currentScreen);
+  const isStudio = tone === "studio";
+  const headerClass = isStudio
+    ? "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)]/92 text-[var(--kuro-studio-ink)]"
+    : "border-[var(--kuro-border)] bg-[var(--kuro-surface)]/95 text-[var(--kuro-ink)]";
 
   return (
     <>
       <header
         className={`${
           hideMobileHeader ? "hidden md:block" : "block"
-        } sticky top-0 z-30 border-b border-[var(--kuro-border)] bg-[var(--kuro-surface)]/95 backdrop-blur-xs`}
+        } sticky top-0 z-30 border-b backdrop-blur-xs ${headerClass}`}
       >
         <div className="mx-auto flex h-14 w-full max-w-[1160px] items-center justify-between gap-3 px-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -56,7 +63,7 @@ export function AppNavigation({
                 <circle cx="11" cy="14" r="4.2" fill="var(--kuro-accent)" />
                 <circle cx="18.5" cy="14" r="3.2" fill="var(--kuro-studio-ink)" />
               </svg>
-              <span className="font-display text-lg font-extrabold tracking-tight text-[var(--kuro-ink)]">
+              <span className={`font-display text-lg font-extrabold tracking-tight ${isStudio ? "text-[var(--kuro-studio-ink)]" : "text-[var(--kuro-ink)]"}`}>
                 Kuro
               </span>
             </button>
@@ -76,10 +83,14 @@ export function AppNavigation({
                   type="button"
                   aria-current={isCurrent ? "page" : undefined}
                   onClick={() => onNavigate(item.id)}
-                  className={`kuro-interactive inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold ${
+                  className={`kuro-interactive inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
                     isCurrent
-                      ? "bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
-                      : "text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+                      ? isStudio
+                        ? "bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
+                        : "bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
+                      : isStudio
+                        ? "text-[var(--kuro-studio-muted)] hover:bg-[var(--kuro-studio-surface)] hover:text-[var(--kuro-studio-ink)]"
+                        : "text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
                   }`}
                 >
                   <span>{item.label}</span>
@@ -127,10 +138,12 @@ export function AppNavigation({
                   type="button"
                   aria-current={isCurrent ? "page" : undefined}
                   onClick={() => onNavigate(item.id)}
-                  className={`kuro-interactive flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold ${
+                  className={`kuro-interactive flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors ${
                     isCurrent
                       ? "bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
-                      : "text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+                      : isStudio
+                        ? "text-[var(--kuro-studio-muted)] hover:text-[var(--kuro-studio-ink)]"
+                        : "text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
                   }`}
                 >
                   <span>{item.label}</span>

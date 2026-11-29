@@ -1,17 +1,43 @@
 # WP-012.6 — Home Experience Plan
 
 > **Screen:** `home` (`#home`) — mascot-led broadcast studio landing
-> **Current file:** `src/components/kuro/home-screen.tsx` (WP-012.5)
-> **Design reference:** AI Studio prototype (`KuroHomeLanding.tsx`) + owner screenshots `r3-desktop-final.png` / `r3-mobile-final.png`
-> **Not to be implemented until:** owner approval (Gate, §16 of the brief)
+> **Current file:** `src/components/kuro/home-screen.tsx`
+> **Design reference:** AI Studio prototype + owner screenshots
+> **Status:** **IMPLEMENTED (final visual patch).** Owner feedback from the first runtime pass addressed below.
+
+---
+
+## 0. Final implementation (owner feedback round)
+
+The first runtime pass was rejected as "structurally correct but visually underwhelming". The final
+patch rebuilds the surface itself:
+
+| Owner complaint | Resolution |
+| --- | --- |
+| Light cream page + brown mascot **card** | The dark studio is now **the page**. The hero is full-bleed (`bg-[var(--kuro-studio-bg)]`) and the mascot floats directly on it — no enclosing card. |
+| "Conventional layout, panel beside text" | Two-column studio grid with the mascot dominant (up to **520 px**), warm radial key light and a floor fade that grounds it. |
+| Only eyes followed the pointer | **Full 2.5D parallax**: body `rotateY ±7°` / `rotateX ±4°` + ≤5 px shift, headset/cat-ears ±2.5 px, ring counter-parallax ±3.5 px, eyes ±6 px. |
+| Interaction only inside the brown panel | `attachHeroInteraction` binds to **the whole hero**, not the mascot: a pointer at the far-left hero edge still produces −6.6° body rotation. |
+| Prototype clutter | `Preview demo greeting` / `Hello, Jendrick!` **removed** from production UI. Greeting is always `Welcome to Kuro`. |
+| Bullet-list hero copy | **Removed.** Replaced by one tagline eyebrow + one value sentence. |
+
+### Locked content
+
+- Eyebrow: `More voices. Clearer ideas.` (coral)
+- `H1`: **Welcome to Kuro**
+- One sentence value proposition
+- Primary CTA: **Create a new episode →** (coral, 51 px tall)
+- Secondary: **Episodes from this session** (only when `sessionCount > 0`)
+- Tertiary: **Continue listening** (only when a playable entry exists)
+- **No sample CTA on Home**
 
 ---
 
 ## 1. Intent
 
-Home should feel like **walking into a small broadcast studio where a Kuromate is waiting for you** — not like a form, and not like a marketing landing page. The mascot is the host; the only thing Home asks is *"what should we explore?"*.
+Home should feel like **walking into a small broadcast studio where a Kuromate is waiting for you** — not like a form, and not like a marketing landing page. The mascot is the host; the only thing Home asks is _"what should we explore?"_.
 
-The AI Studio reference lands this well: a dark studio, one mascot, one speech bubble, two clear actions. Kuro's WP-012.5 Home already has the right *flow* (Continue listening / Create / Episodes / Sample) but reads as a card stack rather than a character-led moment.
+The AI Studio reference lands this well: a dark studio, one mascot, one speech bubble, two clear actions. Kuro's WP-012.5 Home already has the right _flow_ (Continue listening / Create / Episodes / Sample) but reads as a card stack rather than a character-led moment.
 
 **WP-012.6 keeps the flow and changes the composition.**
 
@@ -19,15 +45,15 @@ The AI Studio reference lands this well: a dark studio, one mascot, one speech b
 
 ## 2. What Is Preserved From WP-012.5
 
-| Element | Status |
-| --- | --- |
-| `SplashScreen` on first `/` entry | **Preserved unchanged** |
-| `AppNavigation` header + mobile bottom nav | **Preserved** |
-| "Welcome to Kuro" greeting + demo greeting toggle | **Preserved** |
-| `Continue listening` when a session episode is playable | **Preserved** |
-| Session count passed to navigation | **Preserved** |
-| Hash routing + `resolveScreenNavigation` | **Preserved** |
-| In-memory session store, zero persistence | **Preserved** |
+| Element                                                 | Status                  |
+| ------------------------------------------------------- | ----------------------- |
+| `SplashScreen` on first `/` entry                       | **Preserved unchanged** |
+| `AppNavigation` header + mobile bottom nav              | **Preserved**           |
+| "Welcome to Kuro" greeting + demo greeting toggle       | **Preserved**           |
+| `Continue listening` when a session episode is playable | **Preserved**           |
+| Session count passed to navigation                      | **Preserved**           |
+| Hash routing + `resolveScreenNavigation`                | **Preserved**           |
+| In-memory session store, zero persistence               | **Preserved**           |
 
 ---
 
@@ -35,23 +61,23 @@ The AI Studio reference lands this well: a dark studio, one mascot, one speech b
 
 ### Removed from Home (per brief §9)
 
-| Removed | Reason |
-| --- | --- |
+| Removed                                        | Reason                                                          |
+| ---------------------------------------------- | --------------------------------------------------------------- |
 | **Try a sample episode** primary/secondary CTA | Owner decision: sample moves to **Create** as a tertiary action |
-| "No live key" / sample-mode explanatory copy | Belongs to Create, not Home |
-| Any prototype/dev controls | ZIP `PrototypeControlsDrawer` was dev-only; **rejected** |
-| Duplicate navigation (the ZIP's own nav bar) | Kuro already has `AppNavigation` |
-| Excess framing cards / stat chips | Compose around the mascot instead of a grid of cards |
+| "No live key" / sample-mode explanatory copy   | Belongs to Create, not Home                                     |
+| Any prototype/dev controls                     | ZIP `PrototypeControlsDrawer` was dev-only; **rejected**        |
+| Duplicate navigation (the ZIP's own nav bar)   | Kuro already has `AppNavigation`                                |
+| Excess framing cards / stat chips              | Compose around the mascot instead of a grid of cards            |
 
 ### Added / adapted
 
-| Added | Source idea |
-| --- | --- |
-| Mascot as dominant hero visual | AI Studio `KuroMascot3D` → rebuilt as a **replaceable boundary** |
-| Speech bubble with rotating, non-repetitive prompts | ZIP `kuro-mascot-messages.ts` → rewritten controller |
-| Constrained pointer/touch eye contact | ZIP `pointer-tracker.ts` → rewritten, scroll-safe |
-| Desktop two-column composition | Owner screenshots |
-| Mobile mascot-first stack | Owner screenshots |
+| Added                                               | Source idea                                                      |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
+| Mascot as dominant hero visual                      | AI Studio `KuroMascot3D` → rebuilt as a **replaceable boundary** |
+| Speech bubble with rotating, non-repetitive prompts | ZIP `kuro-mascot-messages.ts` → rewritten controller             |
+| Constrained pointer/touch eye contact               | ZIP `pointer-tracker.ts` → rewritten, scroll-safe                |
+| Desktop two-column composition                      | Owner screenshots                                                |
+| Mobile mascot-first stack                           | Owner screenshots                                                |
 
 ### Home CTA hierarchy (locked)
 
@@ -131,15 +157,15 @@ Two columns inside the existing `max-w-[1160px]` shell:
 
 ## 6. Mascot Interaction Contract
 
-| Behavior | Rule |
-| --- | --- |
-| Pointer eye/head tracking | Active on `pointer: fine` devices. Target clamped to **±10° yaw / ±6° pitch**. |
-| Touch | On `pointer: coarse`, tracking responds **only to a deliberate drag** on the mascot, never to page scroll. |
-| **Scroll safety** | Tracking **must not** call `preventDefault` on any touch event; the stage sets `touch-action: pan-y`. |
-| Idle | After 6 s without input, the mascot eases back to center. |
-| Updates | Interaction state is applied via **CSS custom properties** on the mascot element, updated at most **30 Hz**, never via React state per frame. |
-| Reduced motion | No tracking, no bobbing, no bubble transitions. Static pose. |
-| Low power | If `navigator.hardwareConcurrency ≤ 2` or `prefers-reduced-data: reduce`, degrade to the static fallback. |
+| Behavior                  | Rule                                                                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pointer eye/head tracking | Active on `pointer: fine` devices. Target clamped to **±10° yaw / ±6° pitch**.                                                                |
+| Touch                     | On `pointer: coarse`, tracking responds **only to a deliberate drag** on the mascot, never to page scroll.                                    |
+| **Scroll safety**         | Tracking **must not** call `preventDefault` on any touch event; the stage sets `touch-action: pan-y`.                                         |
+| Idle                      | After 6 s without input, the mascot eases back to center.                                                                                     |
+| Updates                   | Interaction state is applied via **CSS custom properties** on the mascot element, updated at most **30 Hz**, never via React state per frame. |
+| Reduced motion            | No tracking, no bobbing, no bubble transitions. Static pose.                                                                                  |
+| Low power                 | If `navigator.hardwareConcurrency ≤ 2` or `prefers-reduced-data: reduce`, degrade to the static fallback.                                     |
 
 **Hard boundary:** the mascot component exposes a single prop surface (`state`, `className`). It owns no data, makes no requests, and can be swapped for `KuroMascotFallback` without touching Home.
 
@@ -153,13 +179,13 @@ Two columns inside the existing `max-w-[1160px]` shell:
 states:  idle | greeting | listening | ready | preparing | error
 ```
 
-| State | Message pool (Kuro voice — rewritten, not pasted) |
-| --- | --- |
-| `greeting` | "Welcome to Kuro." / "More voices, clearer ideas." / "What should we explore today?" |
-| `idle` | "Paste a topic or a chunk of your reading." / "I'll turn it into a conversation you can actually follow." |
-| `ready` | "Ready when you are." |
-| `preparing` | "Give me a moment — I'm lining up the voices." |
-| `error` | "That didn't come through. Want to try again?" |
+| State       | Message pool (Kuro voice — rewritten, not pasted)                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------- |
+| `greeting`  | "Welcome to Kuro." / "More voices, clearer ideas." / "What should we explore today?"                      |
+| `idle`      | "Paste a topic or a chunk of your reading." / "I'll turn it into a conversation you can actually follow." |
+| `ready`     | "Ready when you are."                                                                                     |
+| `preparing` | "Give me a moment — I'm lining up the voices."                                                            |
+| `error`     | "That didn't come through. Want to try again?"                                                            |
 
 ### Timing
 
@@ -183,15 +209,15 @@ The existing `SplashScreen` (≈2.2 s ident) is **retained as-is**. WP-012.6 add
 
 ## 9. Accessibility
 
-| Requirement | Implementation |
-| --- | --- |
-| Mascot is decorative | `aria-hidden="true"`; it is never the only path to an action |
+| Requirement                | Implementation                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------ |
+| Mascot is decorative       | `aria-hidden="true"`; it is never the only path to an action                                     |
 | Speech bubble announcement | `role="status"` `aria-live="polite"`, but **only** for state changes — rotation is not announced |
-| Reduced motion | No tracking, no rotation animation, no bubble motion |
-| Keyboard | All CTAs are native `<button>`/`<a>`; mascot is **not** a tab stop |
-| Focus on screen change | Home's `<h1>` receives focus on arrival (`tabIndex={-1}`) |
-| Contrast | Bubble text ≥ 4.5:1 on the studio background |
-| Touch targets | ≥ 48×48 px |
+| Reduced motion             | No tracking, no rotation animation, no bubble motion                                             |
+| Keyboard                   | All CTAs are native `<button>`/`<a>`; mascot is **not** a tab stop                               |
+| Focus on screen change     | Home's `<h1>` receives focus on arrival (`tabIndex={-1}`)                                        |
+| Contrast                   | Bubble text ≥ 4.5:1 on the studio background                                                     |
+| Touch targets              | ≥ 48×48 px                                                                                       |
 
 ---
 

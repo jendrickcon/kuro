@@ -48,80 +48,97 @@ export function SessionEpisodesScreen({
   onTrySample,
 }: SessionEpisodesScreenProps) {
   const [downloadFeedback, setDownloadFeedback] = useState<string | null>(null);
+  const [showDisclosureDetail, setShowDisclosureDetail] = useState(false);
 
   return (
     <section
       aria-label="Episodes from this session"
-      className="mx-auto w-full max-w-[920px] space-y-5"
+      className="kuro-episodes relative min-h-[70vh] bg-[var(--kuro-studio-bg)] px-4 pt-7 pb-10 text-[var(--kuro-studio-ink)] sm:px-6 sm:pt-9"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[var(--kuro-ink)] sm:text-3xl">
-            Episodes from this session
-          </h1>
-          <p className="text-xs text-[var(--kuro-ink-muted)] sm:text-sm">
-            Up to {MAX_SESSION_EPISODES} compiled episodes live in memory during this browser session
-            for instant zero-call replay.
-          </p>
-        </div>
+      <div className="mx-auto w-full max-w-[900px] space-y-5">
+        {/* A. Header — one compact action, no duplicate CTA */}
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-[var(--kuro-studio-ink)] sm:text-3xl">
+              Episodes
+            </h1>
+            <p className="mt-1 text-xs text-[var(--kuro-studio-muted)] sm:text-sm">
+              {entries.length === 0
+                ? "Nothing compiled yet this session."
+                : `${entries.length} of ${MAX_SESSION_EPISODES} session ${entries.length === 1 ? "episode" : "episodes"} ready to replay.`}
+            </p>
+          </div>
 
-        <button
-          type="button"
-          onClick={onCreateAnother}
-          className="kuro-interactive min-h-11 rounded-xl bg-[var(--kuro-accent)] px-4 py-2.5 text-sm font-bold text-white hover:bg-[var(--kuro-accent-hover)]"
-        >
-          Create another episode
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={onCreateAnother}
+            className="kuro-interactive inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-transparent px-4 py-2.5 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:text-sm"
+          >
+            <span aria-hidden="true">+</span> Create episode
+          </button>
+        </header>
 
-      <div
-        role="note"
-        className="rounded-2xl border border-[var(--kuro-warn-border)] bg-[var(--kuro-warn-bg)] px-4 py-3 text-sm text-[var(--kuro-warn-ink)]"
-      >
-        <p className="font-bold">{SESSION_NON_PERSISTENCE_DISCLOSURE}</p>
-        <p className="mt-0.5 text-xs">
-          Refreshing or closing this tab clears compiled audio from memory. Download `.wav` audio or
-          `.txt` transcripts to keep an episode offline.
-        </p>
-        {evictedCount > 0 ? (
-          <p className="mt-1 text-xs font-semibold">
-            Oldest episode URLs were automatically released after reaching the {MAX_SESSION_EPISODES}
-            -episode session limit.
-          </p>
-        ) : null}
-      </div>
-
-      {downloadFeedback ? (
-        <p
-          role="status"
-          aria-live="polite"
-          className="rounded-xl border border-[var(--kuro-ready-border)] bg-[var(--kuro-ready-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--kuro-ready-ink)]"
-        >
-          {downloadFeedback}
-        </p>
-      ) : null}
-
-      {entries.length === 0 ? (
-        <div className="kuro-card p-6 text-center">
-          <h2 className="font-display text-lg font-extrabold text-[var(--kuro-ink)]">
-            No episodes created in this session yet
-          </h2>
-          <p className="mx-auto mt-1 max-w-md text-pretty-kuro text-sm text-[var(--kuro-ink-muted)]">
-            Create an episode from notes or a topic, or open the Sample Preview below to test the
-            portrait studio player right away.
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={onCreateAnother}
-              className="kuro-interactive min-h-11 rounded-xl bg-[var(--kuro-accent)] px-4 py-2.5 text-sm font-bold text-white hover:bg-[var(--kuro-accent-hover)]"
-            >
-              Create a new episode
-            </button>
+        {/* B. Quiet inline disclosure — replaces the former large warning panel */}
+        <div className="rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/55 px-3.5 py-2.5">
+          <div className="flex items-start gap-2">
+            <span aria-hidden="true" className="mt-px text-[11px] text-[var(--kuro-studio-muted)]">
+              ⓘ
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[12px] leading-snug text-[var(--kuro-studio-muted)]">
+                {SESSION_NON_PERSISTENCE_DISCLOSURE}
+              </p>
+              <button
+                type="button"
+                aria-expanded={showDisclosureDetail}
+                onClick={() => setShowDisclosureDetail((v) => !v)}
+                className="kuro-interactive mt-1 text-[11px] font-semibold text-[var(--kuro-studio-accent)] underline underline-offset-2 hover:no-underline"
+              >
+                {showDisclosureDetail ? "Hide details" : "What this means"}
+              </button>
+              {showDisclosureDetail ? (
+                <div className="mt-1.5 space-y-1 text-[11px] leading-relaxed text-[var(--kuro-studio-muted)]">
+                  <p>
+                    Compiled audio lives in memory only. Refreshing or closing this tab clears it.
+                    Download the `.wav` or `.txt` to keep an episode.
+                  </p>
+                  {evictedCount > 0 ? (
+                    <p>
+                      {evictedCount} older episode{evictedCount === 1 ? " was" : "s were"} released
+                      after reaching the {MAX_SESSION_EPISODES}-episode session limit.
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
-      ) : (
-        <ul className="space-y-3" aria-label="Current session episodes">
+
+        {downloadFeedback ? (
+          <p
+            role="status"
+            aria-live="polite"
+            className="rounded-lg border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--kuro-studio-ink)]"
+          >
+            {downloadFeedback}
+          </p>
+        ) : null}
+
+        {/* C. Empty state — compact, no second dominant Create button */}
+        {entries.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--kuro-studio-border)] px-5 py-9 text-center">
+            <div aria-hidden="true" className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--kuro-studio-surface)] text-lg text-[var(--kuro-studio-cyan)]">
+              ▸
+            </div>
+            <h2 className="font-display text-base font-extrabold text-[var(--kuro-studio-ink)]">
+              No episodes yet
+            </h2>
+            <p className="mx-auto mt-1 max-w-[38ch] text-[12px] leading-relaxed text-[var(--kuro-studio-muted)]">
+              Create one from a topic or your notes and it will appear here, ready to replay.
+            </p>
+          </div>
+        ) : (
+          <ul className="space-y-2.5" aria-label="Current session episodes">
           {entries.map((entry) => {
             const wavReady = canDownloadEpisodeWav(entry.snapshot);
             const transcriptReady = canDownloadEpisodeTranscript(entry.episode);
@@ -130,91 +147,111 @@ export function SessionEpisodesScreen({
             const isActive = entry.entryId === activeEntryId;
 
             return (
-              <li key={entry.entryId} className="kuro-card p-4 sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                          wavReady
-                            ? "border-[var(--kuro-ready-border)] bg-[var(--kuro-ready-bg)] text-[var(--kuro-ready-ink)]"
-                            : "border-[var(--kuro-warn-border)] bg-[var(--kuro-warn-bg)] text-[var(--kuro-warn-ink)]"
-                        }`}
-                      >
-                        {wavReady
-                          ? "Audio WAV ready"
-                          : entry.snapshot.canPlay
-                            ? "Opening batch ready"
-                            : `${entry.snapshot.completedTurns} of ${entry.snapshot.totalTurns} turns`}
-                      </span>
-                      <span className="rounded-full border border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--kuro-ink)]">
-                        {transcriptReady ? "Transcript ready" : "Transcript pending"}
-                      </span>
-                      {isActive ? (
-                        <span className="rounded-full border border-[var(--kuro-accent)] bg-[var(--kuro-accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-accent-ink)]">
-                          Current session slot
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <h2 className="font-display line-clamp-2 text-lg font-extrabold text-[var(--kuro-ink)] break-words">
-                      {entry.episode.title}
-                    </h2>
-                    <p className="line-clamp-2 text-xs text-[var(--kuro-ink-muted)] break-words sm:text-sm">
-                      {entry.episode.topic}
-                    </p>
-                    <p className="font-mono-kuro text-xs font-medium capitalize text-[var(--kuro-ink-muted)]">
-                      {entry.episode.hosts.length} Kuromates · {entry.episode.tone} ·{" "}
-                      {entry.episode.length} ·{" "}
-                      {formatClock(entry.snapshot.fullDurationMs ?? entry.snapshot.compiledDurationMs)}{" "}
-                      · Created this session ({formatCreatedClock(entry.createdAtMs)})
-                    </p>
-                  </div>
+              <li
+                key={entry.entryId}
+                className={`group flex gap-3 rounded-xl border p-3 transition-colors sm:gap-4 sm:p-3.5 ${
+                  isActive
+                    ? "border-[var(--kuro-studio-accent)]/70 bg-[var(--kuro-studio-surface-hi)]/70"
+                    : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/55 hover:border-[var(--kuro-studio-border-strong)]"
+                }`}
+              >
+                {/* Cover tile — the media-library identity anchor */}
+                <div
+                  aria-hidden="true"
+                  className="relative flex h-[64px] w-[64px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-cyan)] sm:h-[76px] sm:w-[76px]"
+                >
+                  <span className="absolute inset-0 bg-[radial-gradient(circle_at_35%_30%,oklch(0.42_0.06_225/0.45),transparent_70%)]" />
+                  <svg viewBox="0 0 24 24" className="relative h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <rect x="9" y="3" width="6" height="11" rx="3" />
+                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" strokeLinecap="round" />
+                  </svg>
+                  <span className="absolute right-1 bottom-1 rounded bg-[var(--kuro-studio-bg)]/85 px-1 font-mono-kuro text-[9px] font-bold text-[var(--kuro-studio-muted)]">
+                    {formatClock(entry.snapshot.fullDurationMs ?? entry.snapshot.compiledDurationMs)}
+                  </span>
                 </div>
 
-                <div className="mt-3.5 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={!canContinue}
-                    onClick={() =>
-                      onPlayEpisode(entry.entryId, isComplete ? "replay" : "continue")
-                    }
-                    className="kuro-interactive min-h-11 rounded-xl bg-[var(--kuro-studio-bg)] px-4 py-2 text-xs font-bold text-[var(--kuro-studio-ink)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm"
-                  >
-                    {isComplete ? "Play again" : "Continue"}
-                  </button>
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h2 className="font-display line-clamp-1 text-[15px] font-extrabold text-[var(--kuro-studio-ink)]">
+                        {entry.episode.title}
+                      </h2>
+                      <p className="mt-0.5 line-clamp-1 text-[12px] text-[var(--kuro-studio-muted)]">
+                        {entry.episode.topic}
+                      </p>
+                    </div>
+                    {isActive ? (
+                      <span className="shrink-0 rounded-full bg-[var(--kuro-studio-accent)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--kuro-studio-accent)]">
+                        Now
+                      </span>
+                    ) : null}
+                  </div>
 
-                  <button
-                    type="button"
-                    disabled={!wavReady}
-                    onClick={() => {
-                      const res = downloadCompiledEpisodeWav(entry.controller);
-                      if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
-                    }}
-                    className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)] px-3.5 py-2 text-xs font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)] disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm"
-                  >
-                    Download WAV
-                  </button>
+                  {/* Compact metadata line — no pill clutter */}
+                  <p className="font-mono-kuro mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-[var(--kuro-studio-muted)]">
+                    <span>{entry.episode.hosts.length} Kuromates</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="capitalize">{entry.episode.tone}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="capitalize">{entry.episode.length}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className={wavReady ? "text-[var(--kuro-studio-cyan)]" : ""}>
+                      {wavReady
+                        ? "audio ready"
+                        : entry.snapshot.canPlay
+                          ? "opening batch ready"
+                          : `${entry.snapshot.completedTurns}/${entry.snapshot.totalTurns} turns`}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{formatCreatedClock(entry.createdAtMs)}</span>
+                  </p>
 
-                  <button
-                    type="button"
-                    disabled={!transcriptReady}
-                    onClick={() => {
-                      const res = downloadEpisodeTranscriptFile(entry.episode);
-                      setDownloadFeedback(`Downloaded transcript (${res.filename})`);
-                    }}
-                    className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-border)] bg-[var(--kuro-surface)] px-3.5 py-2 text-xs font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)] sm:text-sm"
-                  >
-                    Download transcript
-                  </button>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={!canContinue}
+                      onClick={() =>
+                        onPlayEpisode(entry.entryId, isComplete ? "replay" : "continue")
+                      }
+                      className="kuro-interactive inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--kuro-studio-accent)] px-3.5 py-1.5 text-xs font-bold text-[#1A0F0A] hover:bg-[var(--kuro-studio-accent-hover)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)]"
+                    >
+                      <span aria-hidden="true">▶</span>
+                      {isComplete ? "Play again" : "Continue"}
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onRemoveEpisode(entry.entryId)}
-                    className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-danger-border)] bg-[var(--kuro-danger-bg)]/70 px-3.5 py-2 text-xs font-bold text-[var(--kuro-danger-ink)] hover:bg-[var(--kuro-danger-bg)] sm:ml-auto sm:text-sm"
-                  >
-                    Remove
-                  </button>
+                    <button
+                      type="button"
+                      disabled={!wavReady}
+                      onClick={() => {
+                        const res = downloadCompiledEpisodeWav(entry.controller);
+                        if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
+                      }}
+                      className="kuro-interactive min-h-9 rounded-lg border border-[var(--kuro-studio-border)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:text-[var(--kuro-studio-ink)] disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      WAV
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!transcriptReady}
+                      onClick={() => {
+                        const res = downloadEpisodeTranscriptFile(entry.episode);
+                        setDownloadFeedback(`Downloaded transcript (${res.filename})`);
+                      }}
+                      className="kuro-interactive min-h-9 rounded-lg border border-[var(--kuro-studio-border)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:text-[var(--kuro-studio-ink)] disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      Transcript
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onRemoveEpisode(entry.entryId)}
+                      aria-label={`Remove ${entry.episode.title}`}
+                      className="kuro-interactive ml-auto min-h-9 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[var(--kuro-studio-muted)] hover:text-[var(--kuro-danger-ink)]"
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </div>
               </li>
             );
@@ -222,49 +259,61 @@ export function SessionEpisodesScreen({
         </ul>
       )}
 
-      <section aria-label="Sample and backup episodes" className="space-y-2.5 pt-2">
-        <h2 className="font-display text-lg font-extrabold text-[var(--kuro-ink)]">
-          Sample and backup episodes
+      {/* E. Sample & backup — visually separate, playable cards (not generator forms) */}
+      <section aria-label="Sample and backup episodes" className="space-y-2.5 pt-3">
+        <h2 className="text-[10px] font-bold tracking-[0.14em] text-[var(--kuro-studio-muted)] uppercase">
+          Sample &amp; backup
         </h2>
 
-        <div className="kuro-card bg-[var(--kuro-surface-muted)]/60 p-4 sm:p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-[var(--kuro-warn-border)] bg-[var(--kuro-warn-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--kuro-warn-ink)]">
-                  Sample preview (captions only)
-                </span>
-                <span className="font-mono-kuro text-xs text-[var(--kuro-ink-muted)]">
-                  2 Kuromates · Quick · WAV disabled
-                </span>
-              </div>
-              <h3 className="font-display text-base font-extrabold text-[var(--kuro-ink)]">
-                Opportunity Cost on a Commute
-              </h3>
-              <p className="text-xs text-[var(--kuro-ink-muted)]">
-                Built-in walkthrough using timed captions with zero live TTS requests.
-              </p>
-            </div>
+        <button
+          type="button"
+          onClick={onTrySample}
+          className="kuro-interactive group flex w-full items-center gap-3 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/55 p-3 text-left hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)]/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:p-3.5"
+        >
+          <span
+            aria-hidden="true"
+            className="relative flex h-[64px] w-[64px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-gold)] sm:h-[76px] sm:w-[76px]"
+          >
+            <span className="absolute inset-0 bg-[radial-gradient(circle_at_40%_35%,oklch(0.5_0.08_70/0.4),transparent_70%)]" />
+            <svg viewBox="0 0 24 24" className="relative h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M8 5.5v13l10-6.5-10-6.5Z" strokeLinejoin="round" />
+            </svg>
+            <span className="absolute right-1 bottom-1 rounded bg-[var(--kuro-studio-bg)]/85 px-1 font-mono-kuro text-[9px] font-bold text-[var(--kuro-studio-muted)]">
+              1:48
+            </span>
+          </span>
 
-            <button
-              type="button"
-              onClick={onTrySample}
-              className="kuro-interactive min-h-11 shrink-0 rounded-xl border border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)] px-4 py-2 text-sm font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
-            >
-              Open Sample Preview
-            </button>
-          </div>
-        </div>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full bg-[var(--kuro-studio-gold)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--kuro-studio-gold)]">
+                Sample Preview
+              </span>
+              <span className="font-mono-kuro text-[10.5px] text-[var(--kuro-studio-muted)]">
+                2 Kuromates · Quick · captions only
+              </span>
+            </span>
+            <span className="mt-1 block truncate font-display text-[15px] font-extrabold text-[var(--kuro-studio-ink)]">
+              Opportunity Cost on a Commute
+            </span>
+            <span className="mt-0.5 block text-[12px] text-[var(--kuro-studio-muted)]">
+              Built-in walkthrough — no live voice requests.
+            </span>
+          </span>
 
-        <div className="rounded-2xl border border-dashed border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)]/70 p-4 text-xs text-[var(--kuro-ink-muted)]">
-          <p className="font-bold text-[var(--kuro-ink)]">
-            Pre-generated backup slot reserved for WP-018
-          </p>
-          <p className="mt-0.5">
-            Bundled offline fallback episodes will appear here once WP-018 is integrated.
-          </p>
-        </div>
+          <span
+            aria-hidden="true"
+            className="shrink-0 rounded-lg border border-[var(--kuro-studio-border)] px-3 py-1.5 text-[11px] font-bold text-[var(--kuro-studio-ink)] group-hover:border-[var(--kuro-studio-border-strong)]"
+          >
+            Play
+          </span>
+        </button>
+
+        <p className="rounded-lg border border-dashed border-[var(--kuro-studio-border)] px-3 py-2 text-[11px] text-[var(--kuro-studio-muted)]">
+          <span className="font-semibold text-[var(--kuro-studio-ink)]">Offline backups</span> — bundled fallback
+          episodes arrive with WP-018.
+        </p>
       </section>
+      </div>
     </section>
   );
 }

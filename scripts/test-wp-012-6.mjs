@@ -75,7 +75,7 @@ check(
 
 check(
   "2. Home exposes exactly one primary Create episode action",
-  (homeSrc.match(/>\s*Create episode\s*</g) ?? []).length === 1,
+  (homeSrc.match(/Create (a new )?episode/g) ?? []).length === 1,
   "Expected a single \"Create episode\" primary button label",
 );
 

@@ -373,14 +373,18 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
 
   const showMobileNavPadding = shouldShowMobileBottomNav(screen);
   const isImmersivePlayer = screen === "player";
+  // Home and the session library are dark studio surfaces; Create keeps the light form shell.
+  const isStudioScreen = screen === "home" || screen === "episodes";
 
   return (
     <div
       className={`${
         isImmersivePlayer
           ? "min-h-dvh bg-[var(--kuro-studio-bg)] md:min-h-screen md:bg-[var(--kuro-bg)]"
-          : "min-h-screen bg-[var(--kuro-bg)]"
-      } text-[var(--kuro-ink)]`}
+          : isStudioScreen
+            ? "min-h-screen bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
+            : "min-h-screen bg-[var(--kuro-bg)] text-[var(--kuro-ink)]"
+      }`}
     >
       {showSplash ? <SplashScreen onFinish={() => setShowSplash(false)} /> : null}
 
@@ -389,23 +393,24 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
         sessionCount={state.entries.length}
         hasActivePreparation={screen === "prepare"}
         onNavigate={handleNavClick}
+        tone={isStudioScreen ? "studio" : "default"}
       />
 
       <main
         className={
           isImmersivePlayer
             ? "mx-auto w-full p-0 md:max-w-[1160px] md:px-6 md:pt-5 md:pb-8"
-            : `mx-auto w-full max-w-[1160px] px-3 pt-4 sm:px-6 sm:pt-6 ${
-                showMobileNavPadding ? "pb-24 md:pb-10" : "pb-8"
-              }`
+            : isStudioScreen
+              ? `w-full ${showMobileNavPadding ? "pb-24 md:pb-0" : "pb-0"}`
+              : `mx-auto w-full max-w-[1160px] px-3 pt-4 sm:px-6 sm:pt-6 ${
+                  showMobileNavPadding ? "pb-24 md:pb-10" : "pb-8"
+                }`
         }
       >
         {screen === "home" ? (
           <HomeScreen
-            demoGreetingEnabled={state.demoGreetingEnabled}
             sessionCount={state.entries.length}
             continueEntry={continueEntry}
-            onToggleDemoGreeting={() => store.toggleDemoGreeting()}
             onCreateNew={() => navigateToScreen("create")}
             onOpenEpisodes={() => navigateToScreen("episodes")}
             onContinueListening={(entryId) => handleOpenSessionEpisode(entryId, "continue")}
