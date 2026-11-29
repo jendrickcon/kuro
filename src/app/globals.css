@@ -7,7 +7,7 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
   /* Warm Broadcast Studio — WP-012.5 baseline tokens (modular for WP-013 replacement) */
   --kuro-bg: oklch(0.974 0.009 78);
@@ -30,8 +30,21 @@
   --kuro-studio-border-strong: oklch(0.46 0.022 58);
   --kuro-studio-accent: oklch(0.735 0.155 44);
   --kuro-studio-accent-hover: oklch(0.79 0.15 46);
+  --kuro-studio-accent-soft: oklch(0.34 0.075 43);
+  --kuro-studio-accent-ink: oklch(0.91 0.095 46);
   --kuro-studio-cyan: oklch(0.86 0.12 205);
   --kuro-studio-gold: oklch(0.82 0.115 82);
+
+  /* Status surfaces for dark studio routes; messages remain readable without relying on hue. */
+  --kuro-studio-ready-bg: oklch(0.31 0.06 155);
+  --kuro-studio-ready-border: oklch(0.56 0.12 154);
+  --kuro-studio-ready-ink: oklch(0.93 0.08 155);
+  --kuro-studio-warn-bg: oklch(0.31 0.06 77);
+  --kuro-studio-warn-border: oklch(0.62 0.12 78);
+  --kuro-studio-warn-ink: oklch(0.94 0.06 82);
+  --kuro-studio-danger-bg: oklch(0.31 0.07 25);
+  --kuro-studio-danger-border: oklch(0.63 0.14 25);
+  --kuro-studio-danger-ink: oklch(0.94 0.045 25);
 
   /* Warm terracotta-vermilion broadcast signal (contrast >= 5:1 on white) */
   --kuro-accent: oklch(0.505 0.168 33);
@@ -1531,6 +1544,10 @@
   --kuro-hero-body-shift-y: 0px;
   --kuro-hero-eye-x: 0px;
   --kuro-hero-eye-y: 0px;
+  --kuro-hero-iris-x: 0px;
+  --kuro-hero-iris-y: 0px;
+  --kuro-hero-pupil-x: 0px;
+  --kuro-hero-pupil-y: 0px;
   --kuro-hero-face-x: 0px;
   --kuro-hero-face-y: 0px;
   --kuro-hero-face-rot: 0deg;
@@ -1558,6 +1575,18 @@
 .kuro-hero-field .kuro-mascot-eyes {
   transform: translate3d(var(--kuro-hero-eye-x), var(--kuro-hero-eye-y), 0);
   transition: transform 70ms linear;
+}
+
+/* Iris holds nearly still; the pupil and its highlight travel furthest. This layered split is
+   what makes the eye read as *directed* instead of the whole cyan disc sliding. */
+.kuro-hero-field .kuro-mascot-iris {
+  transform: translate3d(var(--kuro-hero-iris-x), var(--kuro-hero-iris-y), 0);
+  transition: transform 70ms linear;
+}
+
+.kuro-hero-field .kuro-mascot-pupil {
+  transform: translate3d(var(--kuro-hero-pupil-x), var(--kuro-hero-pupil-y), 0);
+  transition: transform 55ms linear;
 }
 
 /* Face: rotates with the head but at the smallest range, so the whole mascot appears to look
@@ -1601,6 +1630,8 @@
 .kuro-hero-field[data-hero-motion="off"] .kuro-mascot-mic,
 .kuro-hero-field[data-hero-motion="off"] .kuro-mascot-eyes,
 .kuro-hero-field[data-hero-motion="off"] .kuro-mascot-face,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-iris,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-pupil,
 .kuro-hero-field[data-hero-motion="off"] .kuro-mascot-mouth,
 .kuro-hero-field[data-hero-motion="off"] .kuro-mascot-headset,
 .kuro-hero-field[data-hero-motion="off"] [data-mascot-part="cat-points"],
@@ -1642,6 +1673,8 @@
   .kuro-hero-field .kuro-mascot-mic,
   .kuro-hero-field .kuro-mascot-eyes,
   .kuro-hero-field .kuro-mascot-face,
+  .kuro-hero-field .kuro-mascot-iris,
+  .kuro-hero-field .kuro-mascot-pupil,
   .kuro-hero-field .kuro-mascot-mouth,
   .kuro-hero-field .kuro-mascot-headset,
   .kuro-hero-field [data-mascot-part="cat-points"],
@@ -1650,6 +1683,62 @@
     transform: none;
     transition: none;
   }
+}
+
+/* WP-012.6 final — dark studio console surface for the Create form.
+   Replaces the bright white `kuro-card` panel so Create belongs to the same dark product as
+   Home. Not a colour inversion: the console is a raised warm-charcoal panel with a subtle inner
+   rim, cream text, and coral action. Inputs are deliberately dark with bright text so the whole
+   route reads as one studio surface. */
+.kuro-console {
+  background-color: var(--kuro-studio-surface);
+  border: 1px solid var(--kuro-studio-border);
+  color: var(--kuro-studio-ink);
+  box-shadow:
+    inset 0 1px 0 oklch(0.34 0.028 58 / 0.55),
+    0 18px 48px -32px oklch(0.08 0.01 50 / 0.95);
+}
+
+.kuro-console-input {
+  caret-color: var(--kuro-studio-cyan);
+}
+
+.kuro-console-input:focus-visible {
+  outline: 2px solid var(--kuro-studio-cyan);
+  outline-offset: 2px;
+  border-color: var(--kuro-studio-cyan);
+}
+
+/* Segmented control rails inside the console keep a dark rail with a warm selected pill. */
+.kuro-console .kuro-segment-rail {
+  background-color: var(--kuro-studio-bg);
+  border-color: var(--kuro-studio-border);
+}
+
+.kuro-console .kuro-segment-option[data-selected="true"] {
+  background-color: var(--kuro-studio-surface-hi);
+  color: var(--kuro-studio-ink);
+  border-color: var(--kuro-studio-border-strong);
+}
+
+.kuro-console .kuro-segment-option[data-selected="false"] {
+  color: var(--kuro-studio-muted);
+}
+
+.kuro-console .kuro-segment-option[data-selected="false"]:hover {
+  color: var(--kuro-studio-ink);
+}
+
+/* Chips and secondary buttons inside the console. */
+.kuro-console .kuro-console-chip {
+  background-color: var(--kuro-studio-bg);
+  border-color: var(--kuro-studio-border);
+  color: var(--kuro-studio-ink);
+}
+
+.kuro-console .kuro-console-chip:hover {
+  border-color: var(--kuro-studio-border-strong);
+  background-color: var(--kuro-studio-surface-hi);
 }
 
 .kuro-mascot-sweep {

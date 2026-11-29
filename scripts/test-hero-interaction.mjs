@@ -96,10 +96,17 @@ check("H06 body translation never exceeds 5px", () => {
   if (shiftY > 5) throw new Error(`shiftY ${shiftY} > 5px`);
 });
 
-check("H07 eye travel stays within +/-6px / +/-4px", () => {
+check("H07 eye bases move slightly and pupil/highlight travel further horizontally", () => {
   const v = hero.heroFieldToCssVars({ x: 1, y: 1 });
-  eq(v["--kuro-hero-eye-x"], "6.00px", "eye x");
-  eq(v["--kuro-hero-eye-y"], "4.00px", "eye y");
+  eq(v["--kuro-hero-eye-x"], "2.50px", "eye base x");
+  eq(v["--kuro-hero-eye-y"], "1.60px", "eye base y");
+  eq(v["--kuro-hero-pupil-x"], "5.50px", "pupil x");
+  eq(v["--kuro-hero-pupil-y"], "3.40px", "pupil y");
+  if (Math.abs(parseFloat(v["--kuro-hero-eye-x"])) > 3) throw new Error("eye base exceeds 3px");
+  if (Math.abs(parseFloat(v["--kuro-hero-pupil-x"])) > 6) throw new Error("pupil exceeds 6px");
+  if (Math.abs(parseFloat(v["--kuro-hero-pupil-y"])) > Math.abs(parseFloat(v["--kuro-hero-pupil-x"])) * 0.75) {
+    throw new Error("pupil vertical travel exceeds 75% of horizontal travel");
+  }
 });
 
 check("H08 headset parallax stays subtle (<=3px) and ring counter-moves", () => {
@@ -119,7 +126,8 @@ check("H09 eyes-only mode removes every body/headset/ring transform", () => {
   eq(v["--kuro-hero-headset-x"], "0.00px", "no headset shift");
   eq(v["--kuro-hero-ring-x"], "0.00px", "no ring shift");
   // Eyes still respond.
-  eq(v["--kuro-hero-eye-x"], "6.00px", "eyes still track");
+  eq(v["--kuro-hero-eye-x"], "2.50px", "eye bases still track");
+  eq(v["--kuro-hero-pupil-x"], "5.50px", "pupils still track");
 });
 
 check("H10 neutral vars are all zero (reduced motion / first paint)", () => {
@@ -150,12 +158,68 @@ check("H13 settled detection releases the rAF loop at rest", () => {
   eq(hero.isHeroFieldSettled({ x: 0.5, y: 0 }), false, "deflected is not settled");
 });
 
+check("H13a first idle pointer sample starts with a damped step and keeps easing", () => {
+  const previousDocument = globalThis.document;
+  const previousRequestFrame = globalThis.requestAnimationFrame;
+  const previousCancelFrame = globalThis.cancelAnimationFrame;
+  const listeners = new Map();
+  const values = new Map();
+  const frames = [];
+  let nextFrameId = 1;
+  const field = {
+    addEventListener: (name, listener) => listeners.set(name, listener),
+    removeEventListener: (name) => listeners.delete(name),
+    getBoundingClientRect: () => HERO,
+  };
+  const surface = {
+    style: { setProperty: (key, value) => values.set(key, value) },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  try {
+    globalThis.document = {
+      hidden: false,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    globalThis.requestAnimationFrame = (callback) => {
+      const id = nextFrameId++;
+      frames.push({ id, callback });
+      return id;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+
+    const handle = hero.attachHeroInteraction({ field, surface, hasFinePointer: true });
+    const pointerMove = listeners.get("pointermove");
+    pointerMove({ pointerType: "mouse", clientX: 1100, clientY: 400 });
+    eq(values.get("--kuro-hero-x"), "0.1400", "first eased step");
+    eq(handle.framesWritten(), 2, "initial + immediate frame writes");
+
+    pointerMove({ pointerType: "mouse", clientX: 900, clientY: 400 });
+    eq(values.get("--kuro-hero-x"), "0.1400", "later samples do not snap");
+    frames.shift().callback();
+    eq(values.get("--kuro-hero-x"), "0.2044", "animation frame continues toward latest target");
+    handle.dispose();
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousRequestFrame === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = previousRequestFrame;
+    if (previousCancelFrame === undefined) delete globalThis.cancelAnimationFrame;
+    else globalThis.cancelAnimationFrame = previousCancelFrame;
+  }
+});
+
 check("H14 ranges are exported and within the approved caps", () => {
   const r = hero.HERO_TRANSFORM_RANGES;
   eq(r.bodyYawDeg, 7, "yaw");
   eq(r.bodyPitchDeg, 4, "pitch");
   eq(r.bodyShiftPx, 5, "shift");
-  eq(r.eyeXPx, 6, "eye x");
+  eq(r.eyeXPx <= 3, true, "eye base x stays within 3px");
+  eq(r.eyeYPx <= r.eyeXPx * 0.75, true, "eye base y stays proportionate");
+  eq(r.pupilXPx >= 4 && r.pupilXPx <= 6, true, "pupil x stays within 4-6px");
+  eq(r.pupilYPx <= r.pupilXPx * 0.75, true, "pupil y stays proportionate");
   eq(r.headsetShiftPx <= 3, true, "headset subtle");
   eq(r.ringShiftPx <= 4, true, "ring subtle");
   eq(r.bubbleShiftPx <= 2, true, "bubble subtle");

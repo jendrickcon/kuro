@@ -26,7 +26,7 @@ export function TranscriptDownload({ episode }: { episode: Episode }) {
       <button
         type="button"
         onClick={handleDownload}
-        className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+        className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
       >
         Download transcript (.txt)
       </button>
@@ -34,7 +34,7 @@ export function TranscriptDownload({ episode }: { episode: Episode }) {
         <p
           role="status"
           aria-live="polite"
-          className="mt-1 text-[11px] font-medium text-[var(--kuro-ready-ink)]"
+          className="mt-1 text-[11px] font-medium text-[var(--kuro-studio-ready-ink)]"
         >
           {downloadedMessage}
         </p>

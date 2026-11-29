@@ -37,17 +37,17 @@ export function KuroMascot({
 
   const style: Record<string, string> = motionEnabled
     ? {
-        "--kuro-mascot-yaw": `${((gaze?.x ?? 0) * 10).toFixed(2)}deg`,
-        "--kuro-mascot-pitch": `${((gaze?.y ?? 0) * 6).toFixed(2)}deg`,
-        "--kuro-mascot-gaze-x": (gaze?.x ?? 0).toFixed(3),
-        "--kuro-mascot-gaze-y": (gaze?.y ?? 0).toFixed(3),
-      }
+      "--kuro-mascot-yaw": `${((gaze?.x ?? 0) * 10).toFixed(2)}deg`,
+      "--kuro-mascot-pitch": `${((gaze?.y ?? 0) * 6).toFixed(2)}deg`,
+      "--kuro-mascot-gaze-x": (gaze?.x ?? 0).toFixed(3),
+      "--kuro-mascot-gaze-y": (gaze?.y ?? 0).toFixed(3),
+    }
     : {
-        "--kuro-mascot-yaw": "0deg",
-        "--kuro-mascot-pitch": "0deg",
-        "--kuro-mascot-gaze-x": "0",
-        "--kuro-mascot-gaze-y": "0",
-      };
+      "--kuro-mascot-yaw": "0deg",
+      "--kuro-mascot-pitch": "0deg",
+      "--kuro-mascot-gaze-x": "0",
+      "--kuro-mascot-gaze-y": "0",
+    };
 
   const body = (
     <div

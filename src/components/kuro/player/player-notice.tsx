@@ -65,8 +65,8 @@ export function PlayerNotice({
       role="status"
       className={`rounded-xl border px-3 py-2 text-xs leading-snug ${
         hasIssue
-          ? "border-[var(--kuro-warn-border)] bg-[var(--kuro-warn-bg)] text-[var(--kuro-warn-ink)]"
-          : "border-[var(--kuro-border)] bg-[var(--kuro-surface)] text-[var(--kuro-ink)]"
+          ? "border-[var(--kuro-studio-warn-border)] bg-[var(--kuro-studio-warn-bg)] text-[var(--kuro-studio-warn-ink)]"
+          : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)]"
       }`}
     >
       {isSample ? (

@@ -23,40 +23,36 @@ KURO_MASCOT_CORAL_ACCENT   = "#F06449"   // coral controls
 It renders `mode="splash" | "static"` and is used by the **splash ident**. Its geometry already matches the owner's reference art (mic bust, cat-pointed cobalt band, cyan eyes, waveform smile, gold halo).
 
 **This is the correct base for the Home mascot** — not the ZIP's Three.js model. Reuse beats redraw.
+The same SVG identity is rendered by Splash, Home, and the reduced-motion static state.
 
-### 1b. But its grille violates the locked rules
+### 1b. Final grille belongs on the outer microphone frame
 
-The existing grille is a **microphone crosshatch**, not symmetric side vents:
+The dark digital display is not a grille. Its contents are limited to two matching cyan eyes
+(with pupils/highlights), one cyan waveform smile, and restrained display glow. Physical vents
+are siblings of the display assembly, painted on the surrounding silver-blue shell:
 
-```ts
-const GRILLE_ROW_YS = [104, 118, 132, 146, 160, 174];  // 6 full-width rows (x=100, w=120)
-const GRILLE_COL_XS = [122, 160, 198];                 // 3 vertical columns crossing center
-```
+- Three centered short vents above the bezel: `x=151`, `y=75/80/85`, `18×2.5`.
+- Three left vents: `x=89.5`, `y=122/135/148`, `8.75×3`.
+- Three mirrored right vents: `x=221.75`, with the same `y`, width, and height as the left.
+- Every vent uses a fully rounded end (`rx=height/2`). There is no lower grille band.
 
-| Locked rule | Existing SVG | Verdict |
-| --- | --- | --- |
-| 1. Symmetric side vents | 6 **full-width** bars | ❌ |
-| 2. Max 3 vents per side | 6 rows + 3 columns | ❌ |
-| 3. Max 3–4 top vents | n/a | ⚠️ |
-| 4. Rounded ends | `rx=2.1` on 4.2 height = fully rounded | ✅ |
-| 5. Consistent spacing | 14 px uniform | ✅ |
-| 6. Lower contrast than face | `fillOpacity 0.28` | ✅ |
-| 7. No scratch-like marks | continuous bars | ✅ |
-| 8. No vents crossing face | **columns run y=90–186 through center** | ❌ |
-| 9. Clean center facial zone | crossed by 3 columns | ❌ |
+The painted display rectangle is `x=100, y=90, width=120, height=96`, with a `2.5`-unit
+stroke. Its conservative bezel bounds, including the stroke, are
+`x=98.75..221.25, y=88.75..187.25`. The eye-socket bounds are
+`x=118..150 / 170..202, y=113..147`; the waveform bounds including stroke are
+`x=130.1..189.9, y=155.1..172.9`. Top vents end at `y=87.5`; left vents end at
+`x=98.25`; right vents begin at `x=221.75`. Thus all vents remain outside the
+display/bezel and cannot intersect the eyes or mouth.
 
-**So the WP-012.6 mascot work is a grille redesign of an existing component, not a new component.** Four of nine rules already pass; rules 1, 2, 8, 9 need the crosshatch replaced with mirrored side vents.
+Geometry and rule metadata live in `src/lib/experience/mascot-grille.ts`; the shared SVG
+renders those exact values. Focused tests validate counts, mirrored dimensions, capsules,
+safe-zone intersections, clear display contents, and absence of a lower band.
 
-### 1c. Scope warning
+### 1c. Shared mascot identity
 
-`KuroMascotIdent` is shared with the **splash**. Changing its grille changes the splash too. Two options:
-
-| Option | Trade-off |
-| --- | --- |
-| **A.** Refine the shared component | Splash and Home stay visually identical — desirable, but the change touches an approved splash |
-| **B.** Add a `variant` prop (`"splash" \| "home"`) | Isolates risk; risks the two drifting apart |
-
-**Recommendation: A**, with owner visual approval, because a mascot with two different grilles would look like a bug. This is **owner decision M5**.
+The approved physical grille belongs on the silver-blue shell outside the digital display. Splash,
+Home, and reduced-motion rendering share `KuroMascotIdent`; do not fork a separate splash mascot
+or add a Home-only face/grille variant.
 
 ---
 
@@ -72,7 +68,10 @@ Observed from the reference render (1616×2880 concept image and `r3-desktop-fin
 - Cobalt cat-eared headset with **pointed ear tips**.
 - Coral/red circular control buttons on the headset cup.
 - A golden floating ring behind/around the head.
-- A darker **horizontal grille band** across the lower body with repeating short strokes.
+- True Three.js shell/display depth and side geometry, which a flat SVG cannot reproduce.
+
+The reference's lower band is intentionally **not** used in Kuro. Kuro's approved construction
+keeps the physical vents on the outer frame and the digital display clean.
 
 ---
 
@@ -89,35 +88,38 @@ Observed from the reference render (1616×2880 concept image and `r3-desktop-fin
 
 ---
 
-## 3. Locked Grille Rules
+## 3. Locked Grille and Display Rules
 
-These are binding if the mascot is refined in any form (SVG, CSS, or 3D):
+These are binding for the shared Splash/Home SVG and its reduced-motion static state:
 
-1. **Symmetric side vents** — left/right mirrored exactly.
-2. **Maximum three vents per side.**
-3. **Maximum three or four top vents**, evenly spaced, centered.
-4. **Rounded ends** on every vent — no sharp terminals.
-5. **Consistent spacing** — equal gap between every pair of vents.
-6. **Lower contrast than the face** — vents must be visibly lighter/softer than the eyes.
-7. **No scratch-like short marks** — each vent is a **single continuous slot**, never a broken stroke.
-8. **No vents crossing the face** — the central facial zone stays completely clean.
-9. **Clean center facial zone** — eyes, smile, and surrounding area free of any detail.
+1. Exactly three short, centered, evenly spaced top-frame vents.
+2. Exactly three left-frame vents and three right-frame vents.
+3. Left and right vents are exact mirrors with identical dimensions, spacing, and visual weight.
+4. Every vent is a single continuous rounded capsule.
+5. All vents are on the silver-blue outer frame, fully outside the dark display and its bezel.
+6. No vent intersects either eye socket or the waveform smile.
+7. The display contains only the cyan eyes, pupils/highlights, waveform smile, and restrained glow.
+8. No grille marks, slots, scratches, or lower grille band appear in the display or below it.
+9. Keep the cyan face brighter than the physical vents; vents must read as manufactured slots, not eyebrows or scratches.
 
 ### Suggested geometry targets
 
 | Property                    | Target                                            |
 | --------------------------- | ------------------------------------------------- |
 | Vent corner radius          | ≥ 40% of vent height (fully rounded capsule ends) |
-| Vent length                 | ~1.6–2.0× vent height                             |
-| Gap between vents           | ~0.6× vent height                                 |
-| Vent color contrast vs body | ≤ 25% darker than body surface                    |
-| Minimum on-screen vent size | 3 px at 360 px viewport, else hide vents entirely |
+| Top vent size                | 18 × 2.5 SVG units; 5-unit vertical pitch          |
+| Side vent size               | 8.75 × 3 SVG units; 13-unit vertical pitch         |
+| Side-to-bezel clearance      | 0.5 SVG units, including bezel stroke              |
+| Top-to-bezel clearance       | 1.25 SVG units                                     |
+| Vent corner radius           | Exactly half vent height                           |
+| Reduced-motion/icon behavior | Static SVG; inspect at 64px and omit no face parts |
 
-> **Responsive rule:** below the minimum legible size, **omit the vents** rather than letting them blur into noise. A clean body beats a muddy grille.
+At small icon sizes the vents may soften, but the silver-blue microphone silhouette and housing
+must remain recognizable even when the face is hidden.
 
 ---
 
-## 4. Static Reference Path (recommended for WP-012.6)
+## 4. Static Reference Path (WP-012.6)
 
 **WP-012.6 does not need a 3D mascot, and does not need a new SVG either.**
 
@@ -127,7 +129,9 @@ These are binding if the mascot is refined in any form (SVG, CSS, or 3D):
 | **Refine the existing `KuroMascotIdent` SVG**          | **RECOMMENDED** — zero dependencies, already on-brand, already used by the splash, crisp at every size                                                                     |
 | Owner-supplied final artwork                           | **Preferred if available** — drops into the same boundary                                                                                                                  |
 
-`kuro-mascot-ident.tsx` already supports `mode="static"` and already exports the approved palette constants, so the only new art work is the **grille redesign** described in §1b.
+`kuro-mascot-ident.tsx` supports `mode="static"` and exports the approved palette constants.
+The same SVG and outer-frame grille are shared by Splash and Home; reduced motion uses the same
+static rendering rather than a fork.
 
 ---
 
@@ -180,7 +184,7 @@ Full detail in `HOME_EXPERIENCE_PLAN.md` §6.
 | Touch            | Deliberate drag on mascot only; **never** blocks scroll |
 | Update rate      | ≤ 30 Hz, via CSS custom properties                      |
 | Reduced motion   | Static pose, no tracking                                |
-| Low power        | Static fallback renderer                                |
+| Low power        | Eyes-only parallax; body turn is disabled                |
 
 ---
 
@@ -197,19 +201,32 @@ Full detail in `HOME_EXPERIENCE_PLAN.md` §6.
 The mascot cannot be considered done until the owner reviews:
 
 1. Grille matches all nine locked rules at **360 px and 1440 px**.
-2. Vents omitted below legibility threshold (no blurry noise).
+2. All nine vents remain on the outer frame; at small sizes they must stay deliberate slots, not blurry scratches.
 3. Face reads first — eyes and smile are the highest-contrast elements.
 4. Palette unchanged from the approved direction (silver-blue body, cyan eyes, cobalt headset, coral controls, golden ring).
 5. Static and reduced-motion versions are visually consistent.
 
 ---
 
-## 9. Owner Decisions Required
+## 9. Decisions Locked for WP-012.6
 
-| #   | Decision                                                                                                 |
-| --- | -------------------------------------------------------------------------------------------------------- |
-| M1  | Confirm refining the existing `KuroMascotIdent` SVG as the WP-012.6 renderer (vs. waiting for new owner artwork) |
-| M2  | Confirm the nine locked grille rules above                                                             |
-| M3  | Confirm the AI-generated concept image is **reference only** and will not ship (see ZIP audit licensing) |
-| M4  | Confirm whether a future 3D renderer is desired at all post-hackathon                                  |
-| M5  | Confirm grille refinement may change the **splash** too (shared component) rather than forking a variant |
+- The existing inline SVG is the shared Splash/Home/reduced-motion renderer.
+- The display contains only the matching cyan eyes, their pupils/highlights, one waveform smile,
+  and restrained glow.
+- Exactly three top-frame vents and three mirrored side vents per side sit on the outer
+  silver-blue shell; there is no lower grille band.
+- Full convincing three-dimensional head/body rotation remains deferred. No Three.js or WebGL
+  dependency is added in this patch.
+
+## 10. Future Procedural Mascot Patch
+
+The current inline SVG supports restrained 2.5D parallax through bounded CSS transforms and
+CSS custom properties. It cannot expose real side geometry or convincingly rotate a three-
+dimensional head/body. The AI Studio reference uses true Three.js geometry; that renderer is
+not part of this WP and no Three.js dependency is added here.
+
+Defer a **procedural pure-code mascot spike/integration** to a future approved package. Keep the
+SVG as the immediate renderer and as the fallback for reduced motion and unavailable WebGL.
+Preserve the locked identity: silver-blue microphone body, cyan eyes, waveform smile, cobalt
+headset, coral controls, golden ring, microphone-first silhouette, three top-frame vents, and
+three mirrored outer-frame side vents per side. Do not add a lower grille band.

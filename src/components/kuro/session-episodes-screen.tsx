@@ -247,7 +247,7 @@ export function SessionEpisodesScreen({
                       type="button"
                       onClick={() => onRemoveEpisode(entry.entryId)}
                       aria-label={`Remove ${entry.episode.title}`}
-                      className="kuro-interactive ml-auto min-h-9 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[var(--kuro-studio-muted)] hover:text-[var(--kuro-danger-ink)]"
+                      className="kuro-interactive ml-auto min-h-9 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[var(--kuro-studio-muted)] hover:text-[var(--kuro-studio-danger-ink)]"
                     >
                       Remove
                     </button>

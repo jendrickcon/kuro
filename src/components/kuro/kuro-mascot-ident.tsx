@@ -1,6 +1,12 @@
 "use client";
 
 import { useId } from "react";
+import {
+  MASCOT_GRILLE_RULES,
+  MASCOT_GRILLE_VENTS,
+  MASCOT_VENT_FILL,
+  MASCOT_VENT_OPACITY,
+} from "@/lib/experience/mascot-grille";
 
 /** Approved Kuro brand mascot palette constants (non-speaking guide; not a Kuromate host). */
 export const KURO_MASCOT_EYE_COLOR = "#38E8FF";
@@ -15,50 +21,7 @@ export interface KuroMascotIdentProps {
   className?: string;
 }
 
-/**
- * WP-012.6 locked grille geometry (shared by Home + Splash).
- *
- * Symmetric side vents only: 3 per side, mirrored about the 160 axis, vertically centred on
- * the NON-FACIAL lower body (face occupies y≈113–166). Three top vents sit above the face.
- * Every vent is a single continuous capsule (rx = height/2) with uniform spacing, drawn at
- * low contrast so the face always reads first. No vertical slot may cross the central face.
- */
-const GRILLE_VENT_HEIGHT = 5;
-const GRILLE_VENT_RADIUS = GRILLE_VENT_HEIGHT / 2; // fully rounded capsule ends
-// Face-safe zone: eyes occupy y 113-147, mouth y 157-172 across x 132-188.
-// Side vents sit BELOW the mouth on the housing flanks; top vents sit ABOVE the brow.
-const GRILLE_SIDE_VENT_YS = [186, 194, 202] as const;
-const GRILLE_SIDE_VENT_WIDTH = 20;
-// Outer edge of each vent, measured from the centre axis (160). The vent width is subtracted
-// on the right so both sides mirror exactly; the inner edge then lands 20px clear of centre.
-const GRILLE_SIDE_OUTER_FROM_AXIS = 70;
-const GRILLE_TOP_VENT_YS = [58, 64, 70] as const;
-const GRILLE_TOP_VENT_WIDTH = 26;
-const GRILLE_VENT_FILL = "#BFD6EA";
-const GRILLE_VENT_OPACITY = 0.3;
-
-/** Mirrored left/right side vents, symmetric about x = 160. */
-const GRILLE_SIDE_VENTS = GRILLE_SIDE_VENT_YS.flatMap((y) => [
-  { key: `left-${y}`, x: 160 - GRILLE_SIDE_OUTER_FROM_AXIS, y },
-  { key: `right-${y}`, x: 160 + GRILLE_SIDE_OUTER_FROM_AXIS - GRILLE_SIDE_VENT_WIDTH, y },
-]);
-
-/** Centred top vents above the brow. Ys are already evenly spaced — no extra offset. */
-const GRILLE_TOP_VENTS = GRILLE_TOP_VENT_YS.map((y) => ({
-  key: `top-${y}`,
-  x: 160 - GRILLE_TOP_VENT_WIDTH / 2,
-  y,
-}));
-
-export { GRILLE_SIDE_VENTS, GRILLE_TOP_VENTS };
-
-export const KURO_MASCOT_GRILLE_RULES = Object.freeze({
-  maxVentsPerSide: 3,
-  maxTopVents: 3,
-  symmetric: true,
-  roundedEnds: true,
-  crossesFace: false,
-});
+export const KURO_MASCOT_GRILLE_RULES = MASCOT_GRILLE_RULES;
 
 /**
  * Pure procedural inline SVG + CSS 3D bust of Kuro's studio guide mascot:
@@ -216,7 +179,7 @@ export function KuroMascotIdent({
           />
           <rect x="148" y="256" width="24" height="24" rx="8" fill={`url(#${ids.floorFade})`} />
 
-          {/* Main broad silver-blue vintage broadcast microphone body */}
+          {/* Main broad silver-blue vintage broadcast microphone shell */}
           <path
             d="M 88 122 C 88 86, 116 74, 160 74 C 204 74, 232 86, 232 122 V 188 C 232 222, 206 244, 160 244 C 114 244, 88 222, 88 188 Z"
             fill={`url(#${ids.micBody})`}
@@ -224,17 +187,34 @@ export function KuroMascotIdent({
             strokeWidth="3"
           />
 
-          {/* Top polished metallic ridge highlight */}
+          {/* Metallic highlights leave a clear center channel for the top frame vents. */}
           <path
-            d="M 116 83 C 134 78, 186 78, 204 83"
+            d="M 116 83 C 124 80, 134 78, 144 77 M 176 77 C 186 78, 196 80, 204 83"
             stroke="#FFFFFF"
             strokeOpacity="0.82"
             strokeWidth="3"
             strokeLinecap="round"
           />
 
-          {/* Upper recessed vintage microphone grille with crisp horizontal & vertical slots */}
+          <g data-mascot-part="physical-grille">
+            {MASCOT_GRILLE_VENTS.map((vent) => (
+              <rect
+                key={vent.key}
+                data-mascot-vent={vent.group}
+                x={vent.x}
+                y={vent.y}
+                width={vent.width}
+                height={vent.height}
+                rx={vent.radius}
+                fill={MASCOT_VENT_FILL}
+                fillOpacity={MASCOT_VENT_OPACITY}
+              />
+            ))}
+          </g>
+
+          {/* Recessed digital display bezel; physical vents remain on the outer shell. */}
           <rect
+            data-mascot-part="digital-display-bezel"
             x="100"
             y="90"
             width="120"
@@ -246,36 +226,6 @@ export function KuroMascotIdent({
           />
 
           <g clipPath={`url(#${ids.grilleClip})`}>
-            {/* WP-012.6: symmetric side vents (3 per side, mirrored) - never cross the face */}
-            {GRILLE_SIDE_VENTS.map((vent) => (
-              <rect
-                key={vent.key}
-                data-mascot-vent="side"
-                x={vent.x}
-                y={vent.y}
-                width={GRILLE_SIDE_VENT_WIDTH}
-                height={GRILLE_VENT_HEIGHT}
-                rx={GRILLE_VENT_RADIUS}
-                fill={GRILLE_VENT_FILL}
-                fillOpacity={GRILLE_VENT_OPACITY}
-              />
-            ))}
-
-            {/* WP-012.6: centred top vents above the facial zone */}
-            {GRILLE_TOP_VENTS.map((vent) => (
-              <rect
-                key={vent.key}
-                data-mascot-vent="top"
-                x={vent.x}
-                y={vent.y}
-                width={GRILLE_TOP_VENT_WIDTH}
-                height={GRILLE_VENT_HEIGHT}
-                rx={GRILLE_VENT_RADIUS}
-                fill={GRILLE_VENT_FILL}
-                fillOpacity={GRILLE_VENT_OPACITY}
-              />
-            ))}
-
             {/* Diagonal cyan light sweep active during splash preparation beat */}
             <rect
               className="kuro-mascot-sweep"
@@ -408,32 +358,50 @@ export function KuroMascotIdent({
             Face content lives here so the turn reads as the whole mascot looking at the
             cursor, instead of the housing turning while the face stays flat. */}
         <g data-mascot-part="face" className="kuro-mascot-face">
-          {/* Stage Layer 4: Identical matching cyan-blue luminous eyes inside upper grille */}
-          <g data-mascot-part="eyes" className="kuro-mascot-eyes">
-            <g data-mascot-eye="left">
-              <ellipse cx="134" cy="130" rx="16" ry="17" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
-              <ellipse cx="134" cy="130" rx="10" ry="11.5" fill={KURO_MASCOT_EYE_COLOR} />
-              <circle cx="130.5" cy="125.5" r="3" fill="#ECFCFF" />
+          <g data-mascot-part="digital-display">
+            {/* Stage Layer 4: Eyes. Structure is socket -> stable iris -> moving pupil.
+              The previous version moved the whole cyan disc as one unit, which reads as the
+              eyeball sliding rather than the mascot looking. Now the iris holds still (tiny
+              base travel) while the pupil and its highlight travel further, inside the iris. */}
+            <g data-mascot-part="eyes" className="kuro-mascot-eyes">
+              <g data-mascot-eye="left">
+              {/* socket glow — static */}
+                <ellipse cx="134" cy="130" rx="16" ry="17" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
+              {/* iris — moves only slightly */}
+                <g className="kuro-mascot-iris">
+                  <ellipse cx="134" cy="130" rx="10" ry="11.5" fill={KURO_MASCOT_EYE_COLOR} />
+                </g>
+              {/* pupil + highlight — moves furthest, clamped inside the iris */}
+                <g className="kuro-mascot-pupil">
+                  <circle cx="134" cy="131" r="4.6" fill="#0B2B36" fillOpacity="0.55" />
+                  <circle cx="131.6" cy="126.4" r="3" fill="#ECFCFF" />
+                </g>
+              </g>
+
+              <g data-mascot-eye="right">
+                <ellipse cx="186" cy="130" rx="16" ry="17" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
+                <g className="kuro-mascot-iris">
+                  <ellipse cx="186" cy="130" rx="10" ry="11.5" fill={KURO_MASCOT_EYE_COLOR} />
+                </g>
+                <g className="kuro-mascot-pupil">
+                  <circle cx="186" cy="131" r="4.6" fill="#0B2B36" fillOpacity="0.55" />
+                  <circle cx="183.6" cy="126.4" r="3" fill="#ECFCFF" />
+                </g>
+              </g>
             </g>
 
-            <g data-mascot-eye="right">
-              <ellipse cx="186" cy="130" rx="16" ry="17" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
-              <ellipse cx="186" cy="130" rx="10" ry="11.5" fill={KURO_MASCOT_EYE_COLOR} />
-              <circle cx="182.5" cy="125.5" r="3" fill="#ECFCFF" />
-            </g>
+            {/* Stage Layer 5: Gentle smiling audio-waveform mouth below eyes */}
+            <path
+              data-mascot-part="waveform-smile"
+              className="kuro-mascot-mouth"
+              d="M 132 158 C 138 164, 143 157, 148 164 C 153 171, 157 160, 160 166 C 163 160, 167 171, 172 164 C 177 157, 182 164, 188 158"
+              stroke={KURO_MASCOT_EYE_COLOR}
+              strokeWidth="3.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              pathLength={100}
+            />
           </g>
-
-          {/* Stage Layer 5: Gentle smiling audio-waveform mouth below eyes */}
-          <path
-            data-mascot-part="waveform-smile"
-            className="kuro-mascot-mouth"
-            d="M 132 158 C 138 164, 143 157, 148 164 C 153 171, 157 160, 160 166 C 163 160, 167 171, 172 164 C 177 157, 182 164, 188 158"
-            stroke={KURO_MASCOT_EYE_COLOR}
-            strokeWidth="3.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            pathLength={100}
-          />
         </g>
       </svg>
     </div>

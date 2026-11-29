@@ -41,7 +41,7 @@ export interface SuggestedTopicsProps {
 export function SuggestedTopics({ currentInput, disabled = false, onApply }: SuggestedTopicsProps) {
   return (
     <div>
-      <p id="kuro-suggested-help" className="mb-1.5 text-xs font-semibold text-[var(--kuro-ink-muted)]">
+      <p id="kuro-suggested-help" className="mb-1.5 text-xs font-semibold text-[var(--kuro-studio-muted)]">
         Try a topic
       </p>
       <div aria-describedby="kuro-suggested-help" className="flex flex-wrap gap-2">
@@ -51,7 +51,7 @@ export function SuggestedTopics({ currentInput, disabled = false, onApply }: Sug
             type="button"
             disabled={disabled}
             onClick={() => onApply(applySuggestedTopic(currentInput, topic.prompt))}
-            className="kuro-interactive min-h-11 rounded-full border border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] px-3.5 py-2 text-xs font-semibold text-[var(--kuro-ink)] hover:border-[var(--kuro-border-strong)] disabled:opacity-60"
+            className="kuro-console-chip kuro-interactive min-h-11 rounded-full border px-3.5 py-2 text-xs font-semibold disabled:opacity-60"
           >
             {topic.label}
           </button>

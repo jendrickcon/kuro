@@ -49,8 +49,8 @@ const INITIAL_BUBBLE_STATE: BubbleState = {
  * (copy left, mascot right); mobile is a mascot-first stack with the bubble above the mascot.
  *
  * Interaction: `attachHeroInteraction` owns one normalized field across the WHOLE hero and
- * writes CSS custom properties from a single rAF loop. React state is never touched on pointer
- * movement — only when the visible message changes.
+ * writes one eased first step when idle, then continues with CSS custom properties from a single
+ * rAF loop. React state is never touched on pointer movement — only when the visible message changes.
  *
  * Home never offers Sample Preview (owner decision 2); it lives on the Create screen.
  */

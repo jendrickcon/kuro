@@ -49,7 +49,11 @@ export function AppNavigation({
               type="button"
               onClick={() => onNavigate("home")}
               aria-label="Kuro — go to Home"
-              className="kuro-interactive inline-flex min-h-11 items-center gap-2 rounded-lg px-2 py-1 text-left hover:bg-[var(--kuro-surface-muted)]"
+              className={`kuro-interactive inline-flex min-h-11 items-center gap-2 rounded-lg px-2 py-1 text-left ${
+                isStudio
+                  ? "hover:bg-[var(--kuro-studio-surface)]"
+                  : "hover:bg-[var(--kuro-surface-muted)]"
+              }`}
             >
               <svg
                 width="26"
@@ -67,7 +71,11 @@ export function AppNavigation({
                 Kuro
               </span>
             </button>
-            <span className="hidden text-xs font-medium text-[var(--kuro-ink-muted)] sm:inline">
+            <span
+              className={`hidden text-xs font-medium sm:inline ${
+                isStudio ? "text-[var(--kuro-studio-muted)]" : "text-[var(--kuro-ink-muted)]"
+              }`}
+            >
               More voices. Clearer ideas.
             </span>
           </div>
@@ -99,7 +107,9 @@ export function AppNavigation({
                       className={`font-mono-kuro inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
                         isCurrent
                           ? "bg-[var(--kuro-accent)] text-white"
-                          : "border border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink)]"
+                            : isStudio
+                              ? "border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)]"
+                              : "border border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink)]"
                       }`}
                     >
                       {sessionCount}
@@ -112,11 +122,23 @@ export function AppNavigation({
 
           <div className="flex items-center gap-2 md:hidden">
             {hasActivePreparation ? (
-              <span className="rounded-full border border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] px-2.5 py-1 text-[11px] font-semibold text-[var(--kuro-ink)]">
+              <span
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                  isStudio
+                    ? "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)]"
+                    : "border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink)]"
+                }`}
+              >
                 Preparing
               </span>
             ) : (
-              <span className="font-mono-kuro rounded-full border border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] px-2.5 py-1 text-[11px] font-semibold text-[var(--kuro-ink-muted)]">
+              <span
+                className={`font-mono-kuro rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                  isStudio
+                    ? "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-muted)]"
+                    : "border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink-muted)]"
+                }`}
+              >
                 {sessionCount} saved in tab
               </span>
             )}

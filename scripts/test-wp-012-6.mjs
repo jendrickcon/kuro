@@ -23,6 +23,24 @@ function read(relPath) {
   return fs.readFileSync(path.join(root, relPath), "utf8");
 }
 
+function extractJsxGroup(source, marker) {
+  const markerIndex = source.indexOf(marker);
+  if (markerIndex < 0) return "";
+  const openingIndex = source.lastIndexOf("<g", markerIndex);
+  if (openingIndex < 0) return "";
+
+  const tags = /<\/?g\b[^>]*>/g;
+  tags.lastIndex = openingIndex;
+  let depth = 0;
+  let match;
+  while ((match = tags.exec(source)) !== null) {
+    if (match[0].startsWith("</")) depth -= 1;
+    else depth += 1;
+    if (depth === 0) return source.slice(openingIndex, tags.lastIndex);
+  }
+  return "";
+}
+
 function resolveAliasTarget(specifier) {
   let rel = null;
   if (specifier.startsWith("@/")) rel = path.join("src", specifier.slice(2));
@@ -53,6 +71,7 @@ module.registerHooks({
 });
 
 const interaction = await import("@/lib/experience/mascot-interaction");
+const grille = await import("@/lib/experience/mascot-grille");
 const messages = await import("@/lib/experience/mascot-messages");
 const compiled = await import("@/lib/experience/compiled-playback");
 const { getSampleEpisode } = await import("@/lib/episode/fixtures");
@@ -340,45 +359,139 @@ check(
   !/^\s*(import|export)\s.*\b(useState|useEffect|useSyncExternalStore)\b/m.test(read("src/lib/experience/compiled-playback.ts")),
 );
 
-// ---------------------------------------------------------------- 29-32. Shared grille
-console.log("\n=== Shared Home/Splash grille refinement ===");
+// ---------------------------------------------------------------- 29-43. Outer-frame microphone grille
+console.log("\n=== Outer-frame microphone grille geometry ===");
 
 const mascotSrc = read("src/components/kuro/kuro-mascot-ident.tsx");
+const allVents = grille.MASCOT_GRILLE_VENTS;
+const topVents = allVents.filter((vent) => vent.group === "top");
+const leftVents = allVents.filter((vent) => vent.group === "left");
+const rightVents = allVents.filter((vent) => vent.group === "right");
+const physicalGrilleSrc = extractJsxGroup(mascotSrc, 'data-mascot-part="physical-grille"');
+const digitalDisplaySrc = extractJsxGroup(mascotSrc, 'data-mascot-part="digital-display"');
+
 check(
-  "29. Old face-crossing crosshatch constants are gone",
-  !/GRILLE_COL_XS/.test(mascotSrc) && !/GRILLE_ROW_YS/.test(mascotSrc),
+  "29. Exactly three top frame vents are centered and evenly spaced",
+  topVents.length === 3 &&
+    topVents.every((vent) => vent.x + vent.width / 2 === 160) &&
+    topVents[1].y - topVents[0].y === topVents[2].y - topVents[1].y,
 );
 check(
-  "30. Side vents mirror exactly about the centre axis",
-  /GRILLE_SIDE_OUTER_FROM_AXIS/.test(mascotSrc) &&
-    /160\s*-\s*GRILLE_SIDE_OUTER_FROM_AXIS/.test(mascotSrc) &&
-    /160\s*\+\s*GRILLE_SIDE_OUTER_FROM_AXIS\s*-\s*GRILLE_SIDE_VENT_WIDTH/.test(mascotSrc),
+  "30. Exactly three left frame vents exist with even spacing",
+  leftVents.length === 3 &&
+    leftVents[1].y - leftVents[0].y === leftVents[2].y - leftVents[1].y,
 );
 check(
-  "31. Vents use fully rounded capsule ends",
-  /GRILLE_VENT_RADIUS = GRILLE_VENT_HEIGHT \/ 2/.test(mascotSrc),
+  "31. Exactly three right frame vents exist with even spacing",
+  rightVents.length === 3 &&
+    rightVents[1].y - rightVents[0].y === rightVents[2].y - rightVents[1].y,
 );
 check(
-  "32. Splash and Home share the single grille implementation (no variant fork)",
-  /mode === "splash"|mode = "static"/.test(mascotSrc) &&
-    !/variant: "home"/.test(mascotSrc) &&
-    /KuroMascotIdent mode="static"/.test(mascotBoundarySrc),
+  "32. Left and right vents are exact mirrors with identical dimensions",
+  leftVents.length === rightVents.length &&
+    leftVents.every((vent, index) => {
+      const mirrored = rightVents[index];
+      return (
+        320 - vent.x - vent.width === mirrored.x &&
+        vent.y === mirrored.y &&
+        vent.width === mirrored.width &&
+        vent.height === mirrored.height &&
+        vent.radius === mirrored.radius
+      );
+    }),
+);
+check(
+  "33. All vents have rounded ends and lower visual weight than the cyan face",
+  allVents.every((vent) => vent.radius === vent.height / 2) &&
+    grille.MASCOT_VENT_OPACITY < 1 &&
+    grille.MASCOT_VENT_FILL !== "#38E8FF",
+);
+check(
+  "34. Every top vent is outside the digital display rectangle",
+  topVents.every(
+    (vent) => !grille.mascotRectsIntersect(vent, grille.MASCOT_DISPLAY_RECT),
+  ),
+);
+check(
+  "35. Every side vent is outside the digital display rectangle",
+  [...leftVents, ...rightVents].every(
+    (vent) => !grille.mascotRectsIntersect(vent, grille.MASCOT_DISPLAY_RECT),
+  ),
+);
+check(
+  "36. No vent intersects the painted display bezel",
+  allVents.every(
+    (vent) => !grille.mascotRectsIntersect(vent, grille.MASCOT_DISPLAY_BEZEL_BOUNDS),
+  ),
+);
+check(
+  "37. No vent intersects either cyan eye socket",
+  allVents.every((vent) =>
+    grille.MASCOT_EYE_BOUNDS.every(
+      (eye) => !grille.mascotRectsIntersect(vent, eye),
+    ),
+  ),
+);
+check(
+  "38. No vent intersects the waveform mouth including its stroke",
+  allVents.every(
+    (vent) => !grille.mascotRectsIntersect(vent, grille.MASCOT_WAVEFORM_BOUNDS),
+  ),
+);
+check(
+  "39. Vents are a shell sibling, not descendants of the digital display",
+  physicalGrilleSrc.includes("MASCOT_GRILLE_VENTS.map") &&
+    !/data-mascot-vent/.test(digitalDisplaySrc) &&
+    mascotSrc.indexOf('data-mascot-part="physical-grille"') <
+      mascotSrc.indexOf('data-mascot-part="digital-display-bezel"') &&
+    mascotSrc.indexOf('data-mascot-part="physical-grille"') <
+      mascotSrc.indexOf('data-mascot-part="face"'),
+);
+check(
+  "40. No lower grille band is rendered or described in the grille metadata",
+  !grille.MASCOT_GRILLE_RULES.lowerBand &&
+    !/GRILLE_BAND|data-mascot-vent="band"/.test(mascotSrc),
+);
+check(
+  "41. Matching cyan eye bases and highlights remain inside the display",
+  /KURO_MASCOT_EYE_COLOR = "#38E8FF"/.test(mascotSrc) &&
+    (digitalDisplaySrc.match(/rx="10" ry="11\.5" fill=\{KURO_MASCOT_EYE_COLOR\}/g) ?? [])
+      .length === 2 &&
+    (digitalDisplaySrc.match(/fill="#ECFCFF"/g) ?? []).length === 2,
+);
+check(
+  "42. The single cyan waveform smile remains unchanged",
+  (digitalDisplaySrc.match(/data-mascot-part="waveform-smile"/g) ?? []).length === 1 &&
+    /d="M 132 158 C 138 164, 143 157, 148 164 C 153 171, 157 160, 160 166 C 163 160, 167 171, 172 164 C 177 157, 182 164, 188 158"/.test(
+      digitalDisplaySrc,
+    ),
+);
+check(
+  "43. Splash, Home, and reduced-motion state share KuroMascotIdent",
+  /<KuroMascotIdent\s+mode="splash"/.test(read("src/components/kuro/splash-screen.tsx")) &&
+    /<KuroMascot\b/.test(read("src/components/kuro/home-screen.tsx")) &&
+    /KuroMascotIdent mode="static"/.test(mascotBoundarySrc) &&
+    /shouldDisableMascotMotion/.test(read("src/components/kuro/home-screen.tsx")) &&
+    /prefers-reduced-motion:\s*reduce/.test(read("src/app/globals.css")) &&
+    /mode === "splash"|mode = "static"/.test(mascotSrc) &&
+    !/variant: "home"/.test(mascotSrc),
 );
 
-// ---------------------------------------------------------------- 33-36. Invariants
+// ---------------------------------------------------------------- 44-47. Invariants
 console.log("\n=== Runtime invariants ===");
 
 check(
-  "33. No storage APIs introduced in new WP-012.6 modules",
+  "44. No storage APIs introduced in new WP-012.6 modules",
   [
     "src/lib/experience/mascot-interaction.ts",
     "src/lib/experience/mascot-messages.ts",
     "src/lib/experience/compiled-playback.ts",
+    "src/lib/experience/mascot-grille.ts",
   ].every((file) => !/localStorage|sessionStorage|indexedDB/.test(read(file))),
 );
 
 check(
-  "34. No provider/model/voice strings leak into client mascot or Home code",
+  "45. No provider/model/voice strings leak into client mascot or Home code",
   [
     "src/components/kuro/home-screen.tsx",
     "src/components/kuro/mascot/kuro-mascot.tsx",
@@ -387,13 +500,13 @@ check(
 );
 
 check(
-  "35. Schema, API routes, and TTS engine remain untouched by WP-012.6",
+  "46. Schema, API routes, and TTS engine remain untouched by WP-012.6",
   !/compiled-playback|mascot-messages/.test(read("contracts/episode.schema.ts")) &&
     !/compiled-playback|mascot-messages/.test(read("src/lib/tts/episode-batch-compiler.ts")),
 );
 
 check(
-  "36. No sample CTA handler remains wired to Home in the shell",
+  "47. No sample CTA handler remains wired to Home in the shell",
   !/onTrySample/.test(homeUsage),
 );
 

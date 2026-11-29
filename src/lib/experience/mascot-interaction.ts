@@ -190,7 +190,7 @@ export function createIdleGazeController(
  * sample through React state. This controller instead:
  *
  * - listens on the whole Home hero (one normalized field, not just the SVG);
- * - samples into refs and writes CSS custom properties from a single requestAnimationFrame loop;
+ * - samples into refs, writes one eased first step when idle, then continues in requestAnimationFrame;
  * - eases toward the target so the body visibly *turns* rather than snapping;
  * - returns gently to neutral when interaction ends;
  * - never calls preventDefault, so vertical scrolling always survives on touch;
@@ -209,9 +209,11 @@ export const HERO_TRANSFORM_RANGES = Object.freeze({
   bodyPitchDeg: 4,
   /** Body translation, pixels. */
   bodyShiftPx: 5,
-  /** Eye travel, pixels. */
-  eyeXPx: 6,
-  eyeYPx: 4,
+  /** Eye travel, pixels. Base (socket+iris) is small; the pupil travels furthest. */
+  eyeXPx: 2.5,
+  eyeYPx: 1.6,
+  pupilXPx: 5.5,
+  pupilYPx: 3.4,
   /** Face tier — deliberately smaller than the body so the hierarchy reads body > head > face. */
   faceShiftPx: 3,
   faceYawDeg: 1.5,
@@ -286,6 +288,10 @@ export function heroFieldToCssVars(
     "--kuro-hero-body-shift-y": `${(eyesOnly ? 0 : field.y * r.bodyShiftPx * 0.4).toFixed(2)}px`,
     "--kuro-hero-eye-x": `${(field.x * r.eyeXPx).toFixed(2)}px`,
     "--kuro-hero-eye-y": `${(field.y * r.eyeYPx).toFixed(2)}px`,
+    "--kuro-hero-iris-x": `${(field.x * r.eyeXPx * 0.6).toFixed(2)}px`,
+    "--kuro-hero-iris-y": `${(field.y * r.eyeYPx * 0.6).toFixed(2)}px`,
+    "--kuro-hero-pupil-x": `${(field.x * r.pupilXPx).toFixed(2)}px`,
+    "--kuro-hero-pupil-y": `${(field.y * r.pupilYPx).toFixed(2)}px`,
     "--kuro-hero-face-x": `${(eyesOnly ? 0 : field.x * r.faceShiftPx).toFixed(2)}px`,
     "--kuro-hero-face-y": `${(eyesOnly ? 0 : field.y * r.faceShiftPx * 0.6).toFixed(2)}px`,
     "--kuro-hero-face-rot": `${(eyesOnly ? 0 : field.x * r.faceYawDeg).toFixed(3)}deg`,
@@ -388,16 +394,19 @@ export function attachHeroInteraction(options: HeroInteractionOptions): HeroInte
     const normalized = normalizeHeroPoint({ clientX, clientY }, rect);
     target.x = normalized.x;
     target.y = normalized.y;
-    updateEyeVarsOnlyIfSettled();
+    applyFirstEasedStepIfSettled();
     ensureRunning();
   }
 
   /**
-   * When the body is settled we still want eyes to respond instantly on the first sample,
-   * so the very first movement is visible without waiting for the ease loop.
+   * Start visibly moving on the first sample, then let the rAF loop continue easing to target.
    */
-  function updateEyeVarsOnlyIfSettled() {
-    if (!running) write(current);
+  function applyFirstEasedStepIfSettled() {
+    if (running || !isHeroFieldSettled(current)) return;
+    const firstStep = easeHeroField(current, target);
+    current.x = firstStep.x;
+    current.y = firstStep.y;
+    write(current);
   }
 
   function onPointerMove(event: PointerEvent) {
