@@ -373,18 +373,13 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
 
   const showMobileNavPadding = shouldShowMobileBottomNav(screen);
   const isImmersivePlayer = screen === "player";
-  // Home and the session library are dark studio surfaces; Create keeps the light form shell.
+  // Every screen now sits on the brown Kuro environment; `tone` controls nav contrast only.
   const isStudioScreen = screen === "home" || screen === "episodes";
+  const navTone: "default" | "studio" = "studio";
 
   return (
     <div
-      className={`${
-        isImmersivePlayer
-          ? "min-h-dvh bg-[var(--kuro-studio-bg)] md:min-h-screen md:bg-[var(--kuro-bg)]"
-          : isStudioScreen
-            ? "min-h-screen bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
-            : "min-h-screen bg-[var(--kuro-bg)] text-[var(--kuro-ink)]"
-      }`}
+      className="min-h-screen bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
     >
       {showSplash ? <SplashScreen onFinish={() => setShowSplash(false)} /> : null}
 
@@ -393,7 +388,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
         sessionCount={state.entries.length}
         hasActivePreparation={screen === "prepare"}
         onNavigate={handleNavClick}
-        tone={isStudioScreen ? "studio" : "default"}
+        tone={navTone}
       />
 
       <main

@@ -220,6 +220,47 @@ check("H22 no three.js / canvas / webgl introduced", () => {
   }
 });
 
+check("H23 face tier is strictly smaller than the body tier", () => {
+  const r = hero.HERO_TRANSFORM_RANGES;
+  if (!(r.faceYawDeg < r.bodyYawDeg)) throw new Error("face yaw must be < body yaw");
+  if (!(r.facePitchDeg < r.bodyPitchDeg)) throw new Error("face pitch must be < body pitch");
+  if (!(r.faceShiftPx < r.bodyShiftPx)) throw new Error("face shift must be < body shift");
+});
+
+check("H24 face tier stays within the brief's 1-4px / 0.5-2deg guidance", () => {
+  const r = hero.HERO_TRANSFORM_RANGES;
+  if (r.faceShiftPx < 1 || r.faceShiftPx > 4) throw new Error(`faceShiftPx out of range: ${r.faceShiftPx}`);
+  if (r.faceYawDeg < 0.5 || r.faceYawDeg > 2) throw new Error(`faceYawDeg out of range: ${r.faceYawDeg}`);
+});
+
+check("H25 face variables are emitted and bounded at full deflection", () => {
+  const v = hero.heroFieldToCssVars({ x: 1, y: 1 });
+  const rot = parseFloat(v["--kuro-hero-face-rot"]);
+  const x = parseFloat(v["--kuro-hero-face-x"]);
+  if (Math.abs(rot) > 2) throw new Error(`face rotation ${rot} exceeds 2deg`);
+  if (Math.abs(x) > 4) throw new Error(`face shift ${x} exceeds 4px`);
+});
+
+check("H26 face freezes in eyes-only (low power) mode", () => {
+  const v = hero.heroFieldToCssVars({ x: 1, y: 1 }, { eyesOnly: true });
+  eq(v["--kuro-hero-face-rot"], "0.000deg", "no face rotation");
+  eq(v["--kuro-hero-face-x"], "0.00px", "no face shift");
+});
+
+check("H27 the face group exists in the mascot SVG and wraps the eyes", () => {
+  const src = fs.readFileSync(path.join(root, "src/components/kuro/kuro-mascot-ident.tsx"), "utf8");
+  if (!src.includes('data-mascot-part="face"')) throw new Error("no face group in the SVG");
+  const faceIdx = src.indexOf('data-mascot-part="face"');
+  const eyesIdx = src.indexOf('data-mascot-part="eyes"');
+  if (eyesIdx < faceIdx) throw new Error("eyes are not nested inside the face group");
+});
+
+check("H28 CSS transforms the face group with the face variables", () => {
+  const css = fs.readFileSync(path.join(root, "src/app/globals.css"), "utf8");
+  if (!/\.kuro-mascot-face\s*\{/.test(css)) throw new Error("no .kuro-mascot-face rule");
+  if (!css.includes("--kuro-hero-face-rot")) throw new Error("face rule does not use its rotation var");
+});
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) {
   for (const f of failures) console.error(`${f.name}: ${f.err.stack}`);

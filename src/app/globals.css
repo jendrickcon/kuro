@@ -1531,6 +1531,10 @@
   --kuro-hero-body-shift-y: 0px;
   --kuro-hero-eye-x: 0px;
   --kuro-hero-eye-y: 0px;
+  --kuro-hero-face-x: 0px;
+  --kuro-hero-face-y: 0px;
+  --kuro-hero-face-rot: 0deg;
+  --kuro-hero-face-tilt: 0deg;
   --kuro-hero-headset-x: 0px;
   --kuro-hero-headset-y: 0px;
   --kuro-hero-headset-rot: 0deg;
@@ -1554,6 +1558,22 @@
 .kuro-hero-field .kuro-mascot-eyes {
   transform: translate3d(var(--kuro-hero-eye-x), var(--kuro-hero-eye-y), 0);
   transition: transform 70ms linear;
+}
+
+/* Face: rotates with the head but at the smallest range, so the whole mascot appears to look
+   toward the cursor instead of the housing turning while the face stays flat. Sitting between
+   the body (largest) and the eyes (micro) completes the parallax hierarchy. */
+.kuro-hero-field .kuro-mascot-face {
+  transform-origin: 50% 46%;
+  transform: translate3d(var(--kuro-hero-face-x), var(--kuro-hero-face-y), 0)
+    rotateY(var(--kuro-hero-face-rot)) rotateX(var(--kuro-hero-face-tilt));
+  transition: transform 80ms linear;
+}
+
+/* Mouth and features ride with the face group; kept explicit so a future refactor cannot drop them. */
+.kuro-hero-field .kuro-mascot-mouth {
+  transform: translate3d(var(--kuro-hero-face-x), var(--kuro-hero-face-y), 0);
+  transition: transform 80ms linear;
 }
 
 /* Headset/cat-ears sit slightly in front of the body, so they lead the turn. */
@@ -1580,6 +1600,8 @@
 /* Reduced motion / low power: freeze every parallax layer. */
 .kuro-hero-field[data-hero-motion="off"] .kuro-mascot-mic,
 .kuro-hero-field[data-hero-motion="off"] .kuro-mascot-eyes,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-face,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-mouth,
 .kuro-hero-field[data-hero-motion="off"] .kuro-mascot-headset,
 .kuro-hero-field[data-hero-motion="off"] [data-mascot-part="cat-points"],
 .kuro-hero-field[data-hero-motion="off"] .kuro-mascot-halo,
@@ -1619,6 +1641,8 @@
 @media (prefers-reduced-motion: reduce) {
   .kuro-hero-field .kuro-mascot-mic,
   .kuro-hero-field .kuro-mascot-eyes,
+  .kuro-hero-field .kuro-mascot-face,
+  .kuro-hero-field .kuro-mascot-mouth,
   .kuro-hero-field .kuro-mascot-headset,
   .kuro-hero-field [data-mascot-part="cat-points"],
   .kuro-hero-field .kuro-mascot-halo,

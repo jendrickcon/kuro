@@ -404,32 +404,37 @@ export function KuroMascotIdent({
           </g>
         </g>
 
-        {/* Stage Layer 4: Identical matching cyan-blue luminous eyes inside upper grille */}
-        <g data-mascot-part="eyes" className="kuro-mascot-eyes">
-          <g data-mascot-eye="left">
-            <ellipse cx="134" cy="130" rx="16" ry="17" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
-            <ellipse cx="134" cy="130" rx="10" ry="11.5" fill={KURO_MASCOT_EYE_COLOR} />
-            <circle cx="130.5" cy="125.5" r="3" fill="#ECFCFF" />
+        {/* Stage Layer 3: Face group — rotates with the head but at a REDUCED range.
+            Face content lives here so the turn reads as the whole mascot looking at the
+            cursor, instead of the housing turning while the face stays flat. */}
+        <g data-mascot-part="face" className="kuro-mascot-face">
+          {/* Stage Layer 4: Identical matching cyan-blue luminous eyes inside upper grille */}
+          <g data-mascot-part="eyes" className="kuro-mascot-eyes">
+            <g data-mascot-eye="left">
+              <ellipse cx="134" cy="130" rx="16" ry="17" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
+              <ellipse cx="134" cy="130" rx="10" ry="11.5" fill={KURO_MASCOT_EYE_COLOR} />
+              <circle cx="130.5" cy="125.5" r="3" fill="#ECFCFF" />
+            </g>
+
+            <g data-mascot-eye="right">
+              <ellipse cx="186" cy="130" rx="16" ry="17" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
+              <ellipse cx="186" cy="130" rx="10" ry="11.5" fill={KURO_MASCOT_EYE_COLOR} />
+              <circle cx="182.5" cy="125.5" r="3" fill="#ECFCFF" />
+            </g>
           </g>
 
-          <g data-mascot-eye="right">
-            <ellipse cx="186" cy="130" rx="16" ry="17" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
-            <ellipse cx="186" cy="130" rx="10" ry="11.5" fill={KURO_MASCOT_EYE_COLOR} />
-            <circle cx="182.5" cy="125.5" r="3" fill="#ECFCFF" />
-          </g>
+          {/* Stage Layer 5: Gentle smiling audio-waveform mouth below eyes */}
+          <path
+            data-mascot-part="waveform-smile"
+            className="kuro-mascot-mouth"
+            d="M 132 158 C 138 164, 143 157, 148 164 C 153 171, 157 160, 160 166 C 163 160, 167 171, 172 164 C 177 157, 182 164, 188 158"
+            stroke={KURO_MASCOT_EYE_COLOR}
+            strokeWidth="3.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            pathLength={100}
+          />
         </g>
-
-        {/* Stage Layer 5: Gentle smiling audio-waveform mouth below eyes */}
-        <path
-          data-mascot-part="waveform-smile"
-          className="kuro-mascot-mouth"
-          d="M 132 158 C 138 164, 143 157, 148 164 C 153 171, 157 160, 160 166 C 163 160, 167 171, 172 164 C 177 157, 182 164, 188 158"
-          stroke={KURO_MASCOT_EYE_COLOR}
-          strokeWidth="3.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          pathLength={100}
-        />
       </svg>
     </div>
   );

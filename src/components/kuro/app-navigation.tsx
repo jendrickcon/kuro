@@ -34,7 +34,7 @@ export function AppNavigation({
   const isStudio = tone === "studio";
   const headerClass = isStudio
     ? "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)]/92 text-[var(--kuro-studio-ink)]"
-    : "border-[var(--kuro-border)] bg-[var(--kuro-surface)]/95 text-[var(--kuro-ink)]";
+    : "border-[#e3d6c4] bg-[#fdf8f1]/95 text-[var(--kuro-ink)]";
 
   return (
     <>
@@ -127,7 +127,7 @@ export function AppNavigation({
       {showMobileNav ? (
         <nav
           aria-label="Mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--kuro-border)] bg-[var(--kuro-surface)]/95 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)]/97 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.9)] backdrop-blur-xs md:hidden"
         >
           <div className="mx-auto grid max-w-md grid-cols-3 gap-1">
             {NAV_ITEMS.map((item) => {
@@ -140,7 +140,7 @@ export function AppNavigation({
                   onClick={() => onNavigate(item.id)}
                   className={`kuro-interactive flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors ${
                     isCurrent
-                      ? "bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
+                      ? "bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
                       : isStudio
                         ? "text-[var(--kuro-studio-muted)] hover:text-[var(--kuro-studio-ink)]"
                         : "text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
@@ -151,8 +151,8 @@ export function AppNavigation({
                     <span
                       className={`font-mono-kuro rounded-full px-1.5 py-0.5 text-[10px] ${
                         isCurrent
-                          ? "bg-[var(--kuro-accent)] text-white"
-                          : "bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink)]"
+                          ? "bg-[var(--kuro-studio-accent)] text-[#1A0F0A]"
+                          : "bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)]"
                       }`}
                     >
                       {sessionCount}

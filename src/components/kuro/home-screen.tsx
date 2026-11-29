@@ -106,7 +106,13 @@ export function HomeScreen({
     const surface = fieldSurfaceRef.current;
     if (!hero || !surface) return;
 
-  // Reduced motion / low power detection runs after mount so SSR markup stays stable.
+    // Reduced motion: no pointer field at all. The CSS also freezes every layer, but skipping
+    // the controller here means no listener is attached and no rAF loop ever runs.
+    if (!motionEnabled && !eyesOnly) {
+      surface.style.setProperty("--kuro-hero-x", "0");
+      surface.style.setProperty("--kuro-hero-y", "0");
+      return;
+    }
 
     const handle: HeroInteractionHandle = attachHeroInteraction({
       field: hero,

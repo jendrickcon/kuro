@@ -212,6 +212,10 @@ export const HERO_TRANSFORM_RANGES = Object.freeze({
   /** Eye travel, pixels. */
   eyeXPx: 6,
   eyeYPx: 4,
+  /** Face tier — deliberately smaller than the body so the hierarchy reads body > head > face. */
+  faceShiftPx: 3,
+  faceYawDeg: 1.5,
+  facePitchDeg: 1,
   /** Headset / earcup / cat-ear parallax, pixels (counter-rotated slightly for depth). */
   headsetShiftPx: 2.5,
   headsetYawDeg: 3,
@@ -282,6 +286,10 @@ export function heroFieldToCssVars(
     "--kuro-hero-body-shift-y": `${(eyesOnly ? 0 : field.y * r.bodyShiftPx * 0.4).toFixed(2)}px`,
     "--kuro-hero-eye-x": `${(field.x * r.eyeXPx).toFixed(2)}px`,
     "--kuro-hero-eye-y": `${(field.y * r.eyeYPx).toFixed(2)}px`,
+    "--kuro-hero-face-x": `${(eyesOnly ? 0 : field.x * r.faceShiftPx).toFixed(2)}px`,
+    "--kuro-hero-face-y": `${(eyesOnly ? 0 : field.y * r.faceShiftPx * 0.6).toFixed(2)}px`,
+    "--kuro-hero-face-rot": `${(eyesOnly ? 0 : field.x * r.faceYawDeg).toFixed(3)}deg`,
+    "--kuro-hero-face-tilt": `${(eyesOnly ? 0 : field.y * r.facePitchDeg * -1).toFixed(3)}deg`,
     "--kuro-hero-headset-x": `${(eyesOnly ? 0 : field.x * r.headsetShiftPx).toFixed(2)}px`,
     "--kuro-hero-headset-y": `${(eyesOnly ? 0 : field.y * r.headsetShiftPx * 0.5).toFixed(2)}px`,
     "--kuro-hero-headset-rot": `${(eyesOnly ? 0 : field.x * r.headsetYawDeg).toFixed(3)}deg`,

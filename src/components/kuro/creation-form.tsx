@@ -65,10 +65,10 @@ export function CreationForm({
     <section aria-label="Podcast generator" className="mx-auto w-full max-w-[920px] space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[var(--kuro-ink)] sm:text-3xl">
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[var(--kuro-studio-ink)] sm:text-3xl">
             Create a new episode
           </h1>
-          <p className="text-pretty-kuro text-xs text-[var(--kuro-ink-muted)] sm:text-sm">
+          <p className="text-pretty-kuro text-xs text-[var(--kuro-studio-muted)] sm:text-sm">
             Paste study notes or enter a concept — choose your tone, episode length, and Kuromates.
           </p>
         </div>
