@@ -10,7 +10,7 @@ Branch: audit/wp-016-reliability-recovery-plan, based on main at 22098be.
 
 ## Verification
 
-Node 24.22.3 and npm 11.20.0. Locked install, typecheck, lint, schema, generation, TTS, WAV, audio queue and experience suite passed. The default production build compiled and typechecked, then hit Windows EPERM creating a prerender output directory. The Webpack production build passed (node node_modules/next/dist/bin/next build --webpack). The prototype passed JavaScript syntax, all 15 state renders in a simulated DOM, draft retention, cooldown re-enable, boundary messaging, focus and download URL cleanup. Headless Chrome could not start in this session. Real-browser desktop/mobile and live Preview checks remain pending.
+Node 24.22.3 and npm 11.20.0. Locked install, typecheck, lint, schema, generation, TTS, WAV, audio queue and experience suite passed. The default Turbopack production build passed on retry (node node_modules/next/dist/bin/next build). The first run hit a Windows permission error during prerender. The Webpack production build also passed. The prototype passed JavaScript syntax, all 15 state renders in a simulated DOM, draft retention, cooldown re-enable, boundary messaging, focus and download URL cleanup. Headless Chrome did not start, and the interactive browser connection was unavailable. Real-browser desktop/mobile and live Preview checks remain pending.
 
 ## Owner review
 
