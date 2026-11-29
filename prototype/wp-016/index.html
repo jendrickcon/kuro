@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuro recovery prototype</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head>
+<body><main>
+<header><h1>Kuro</h1><p>More voices. Clearer ideas.</p></header>
+<label for="state">Recovery scenario</label><select id="state"></select>
+<section aria-labelledby="notes-label"><label id="notes-label" for="notes">Study notes</label>
+<textarea id="notes" rows="3">Explain how spaced repetition helps students remember material.</textarea></section>
+<section class="panel" aria-labelledby="title">
+<p id="surface"></p><h2 id="title" tabindex="-1"></h2><p id="description"></p><p id="assets"></p>
+<div class="actions"><button id="primary" type="button"></button><button id="secondary" type="button"></button></div>
+<p id="announcement" role="status"></p>
+</section>
+</main></body></html>
