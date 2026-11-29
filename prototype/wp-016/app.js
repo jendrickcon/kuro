@@ -23,7 +23,13 @@ const selector = byId("state");
 const primary = byId("primary");
 const secondary = byId("secondary");
 const announcement = byId("announcement");
-let cooldownTimer;
+const countdown = byId("countdown");
+const sampleCaptions = [
+  "Maya: Spaced repetition means reviewing a topic at increasing intervals.",
+  "Leo: So I could review today, tomorrow, and again later this week?",
+  "Maya: Exactly. Give yourself time to forget a little, then practice recalling it."
+];
+let stateTimer;
 
 for (const [key, state] of Object.entries(states)) {
   const option = document.createElement("option");
@@ -33,7 +39,8 @@ for (const [key, state] of Object.entries(states)) {
 }
 
 function render(key, focus = false) {
-  clearTimeout(cooldownTimer);
+  clearTimeout(stateTimer);
+  countdown.hidden = true;
   selector.value = key;
   const [surface, title, description, assets, action, alternative] = states[key];
   for (const [id, value] of Object.entries({ surface, title, description, assets })) {
@@ -44,13 +51,30 @@ function render(key, focus = false) {
   secondary.textContent = alternative;
   secondary.hidden = !alternative;
   announcement.textContent = primary.disabled ? "Retry available in 3 seconds in this demo." : "";
-  if (primary.disabled) {
-    cooldownTimer = setTimeout(() => {
-      primary.disabled = false;
-      announcement.textContent = "You can retry now.";
-    }, 3000);
-  }
+  if (primary.disabled) showCooldown(3);
   if (focus) byId("title").focus();
+}
+
+function showCooldown(seconds) {
+  countdown.hidden = seconds === 0;
+  countdown.textContent = "Retry in " + seconds + "s";
+  if (seconds === 0) {
+    primary.disabled = false;
+    announcement.textContent = "You can retry now.";
+    return;
+  }
+  stateTimer = setTimeout(() => showCooldown(seconds - 1), 1000);
+}
+
+function playSampleCaption(index) {
+  if (index === sampleCaptions.length) {
+    primary.disabled = false;
+    announcement.textContent = "Sample Preview complete.";
+    return;
+  }
+  primary.disabled = true;
+  announcement.textContent = sampleCaptions[index];
+  stateTimer = setTimeout(() => playSampleCaption(index + 1), 2800);
 }
 
 function downloadTranscript() {
@@ -66,9 +90,12 @@ function downloadTranscript() {
 
 function recover(action) {
   if (action === "Edit notes") {
+    if (selector.value === "sample") render("sample");
     byId("notes").focus();
   } else if (action === "Try Sample Preview") {
     render("sample", true);
+  } else if (action === "Play sample captions") {
+    playSampleCaption(0);
   } else if (action === "Download transcript" || action === "Retry download") {
     downloadTranscript();
   } else {
