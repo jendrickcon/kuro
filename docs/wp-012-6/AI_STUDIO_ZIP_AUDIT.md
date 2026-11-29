@@ -1,20 +1,22 @@
 # WP-012.6 — AI Studio ZIP Audit
 
 > **Source:** `C:\Users\Jendrick\Downloads\kuro-—-more-voices.-clearer-ideas..zip`
-> **Extracted to:** `C:\Users\Jendrick\Documents\Kuro-Team\Scratch\ai-studio-home` (**outside the Kuro repository**)
+> **Extracted to:** `C:\Users\Jendrick\Documents\Kuro-Team\Scratch\ai-studio-home` and `…\Scratch\ai-studio-audit-2026-11-29` (**outside the Kuro repository**)
 > **Rule respected:** the ZIP was never copied into Kuro, never run, and never `npm install`-ed.
+> **Forensic pass:** 2026-11-29 (read-only; see §10 below)
 
 ---
 
 ## 1. Archive Provenance & Integrity
 
-| Property        | Value                                                                 |
-| --------------- | --------------------------------------------------------------------- |
-| File size       | **≈ 2.19 MB** (dominated by one 1.97 MB image; source code is ~170 KB) |
-| SHA-256         | `recorded below`                                                      |
-| Entry count     | **31 files** (24 source/config + 2 image assets + 5 `.aistudio/` artifacts) |
-| Format          | Standard ZIP, built by Google AI Studio export                         |
-| Extraction risk | **None found**                                                        |
+| Property | Value |
+| --- | --- |
+| File size | **3,081,631 bytes (2.94 MB)** |
+| **SHA-256** | **`C25013949D205BBC7E94DD44C860C855C00F2D6F4263C633F29455E47015C947`** |
+| Entry count | **36 files**, 12 directories |
+| Format | Standard ZIP, Google AI Studio export |
+| Unsafe paths | **0** (no traversal, no absolute paths, no symlinks, no executables) |
+| Extraction risk | **None found** |
 
 ### Safety checks performed **before** extraction
 
@@ -218,3 +220,137 @@ OWNER DECISION
 ## 8. Conclusion
 
 The ZIP is **safe, offline, and architecturally alien**. Its value is **design intent and interaction ideas**, not code. Adopting it wholesale would import a Three.js/WebGL renderer that SPEC explicitly excludes, a duplicate data layer that contradicts `contracts/episode.schema.ts`, and a modal creation flow the owner has already rejected. WP-012.6 therefore takes the _composition and interaction concepts_ and re-implements them inside Kuro's existing Next.js shell, preserving every runtime invariant.
+
+---
+
+## 10. Forensic Pass — 2026-11-29 (read-only)
+
+This section consolidates the deep audit. The previous parallel draft tree (`docs/ai-studio-audit/`) was **not committed**; its unique verified findings live here.
+
+### 10.1 Technology, confirmed by evidence
+
+| Layer | Technology | Evidence |
+| --- | --- | --- |
+| Build | **Vite 8.3** | `package.json` scripts, `@vitejs/plugin-react` |
+| UI | React 19.0.1 | `src/main.tsx` `createRoot` |
+| Styling | Tailwind CSS 4 | `src/index.css` `@import "tailwindcss"` |
+| 3D | **Three.js 0.187** | `PerspectiveCamera(33…)`, `PMREMGenerator`, `ACESFilmicToneMapping`, `MeshPhysicalMaterial` |
+| Routing | **none** | `App.tsx` is 129 bytes; view switching is `useState` |
+| Backend | **none** | `express`/`dotenv`/`@google/genai` declared but **zero imports**; no `server.js` |
+
+### 10.2 Source size (verified)
+
+| File | Bytes | Lines |
+| --- | --- | --- |
+| `src/lib/kuro-mascot-geometry.ts` | 33,388 | **887** |
+| `src/components/KuroHomeLanding.tsx` | 28,075 | **662** |
+| `src/components/KuroMascot3D.tsx` | 23,559 | **647** |
+| `src/components/EpisodeViews.tsx` | 20,516 | 486 |
+| `src/components/KuroMascotFallback.tsx` | 11,005 | 268 |
+| `src/components/PrototypeControlsDrawer.tsx` | 9,443 | 224 |
+| `src/lib/pointer-tracker.ts` | 5,208 | 166 |
+| `src/lib/kuro-mascot-messages.ts` | 4,683 | 178 |
+| `src/lib/kuro-episodes-data.ts` | 6,427 | 171 |
+| `src/index.css` | 2,232 | 86 |
+
+Total application source ≈ **3,019 lines**. The mascot geometry (887) is the largest file — larger than the whole UI, which is the clearest quantitative signal that *visual fidelity*, not application logic, was the prototype's focus.
+
+### 10.3 Security scan — no secrets
+
+| Pattern | Hits |
+| --- | --- |
+| `fetch(`, `XMLHttpRequest`, `WebSocket` | **0** |
+| `localStorage`, `sessionStorage`, `indexedDB` | **0** (a source comment states no storage) |
+| `eval(`, `new Function`, `dangerouslySetInnerHTML` | **0** |
+| `AIza…`, `Bearer`, real keys | **0** |
+| `process.env` | 2 — both in `vite.config.ts` HMR guard |
+| `sk-` substring | 1 — **false positive** (`risk-`/`desk-` style words) |
+
+**No secrets present. No rotation required.**
+
+### 10.4 Asset reality
+
+Two images in `public/assets/aistudio/` — a **1,973,456 B** Gemini-generated JPEG and a **160,657 B** PNG. **Neither is imported by any source file.** Together they are 2,134,113 B ≈ **69% of the archive**. Rejected from the product per SPEC §8.
+
+### 10.5 Functional reality — the critical finding
+
+`buildGeneratedEpisode()` in `kuro-episodes-data.ts` **does not generate**. It returns a **fixed three-to-four-line template**, interpolating only the user's topic into the first line's title:
+
+| User input | Effect |
+| --- | --- |
+| Topic text | becomes the title, echoed once |
+| Host count 3 | appends one extra line |
+| Format Quick/Detailed | changes **only a duration label string** |
+| Tone | **ignored entirely** |
+
+Two different topics produce the *same three sentences* with a different title. **This is templating, not generation.** There is no model call, no API, no network.
+
+Also confirmed absent: `new Audio`, `.mp3`, `.wav`, `speechSynthesis` — **the prototype contains no audio of any kind.** "Playback" advances a `lineIndex` via `setTimeout(max(3200, durationSec × 650))`.
+
+### 10.6 Mascot construction — the reusable lesson
+
+The prototype's rig is a real scene-graph hierarchy:
+
+```
+KuroMicPivot            ← rotates with pointer (yaw ±4.8°, pitch ±3.8°)
+├── KuroBodyGroup       ← housing, grille, face screen, eyes, smile
+├── KuroHeadsetGroup    ← band, ear cups, cat-point ears
+└── KuroYokeGroup
+KuroHaloGroup           ← separate; counter-rotates
+```
+
+Because **eyes and smile are descendants of the rotating pivot**, facial motion was inherited *for free* — it was structurally impossible for the face to lag. The rig is driven by `pointer-tracker.ts`: one window-level listener, normalized to −1..1, damped per frame with `THREE.MathUtils.damp` equivalents, fanned out to independent targets (eyes, yaw, pitch, headset parallax, inverse halo).
+
+The geometry file even documents an explicit design rejection at line ~176: *"ribs + vertical crown vents (zero solar-panel criss-cross)."* The prototype author deliberately avoided a grid grille.
+
+### 10.7 Integration root cause (why the ported face was static)
+
+The Kuro SVG port emitted the eyes and mouth as **siblings** of the rotated `.kuro-mascot-mic` group rather than children, so `rotateY()` turned the housing while the face stayed flat. **This was an integration defect, not a prototype limitation.** Fixed in `5d72deb` by wrapping both in a `data-mascot-part="face"` group carrying its own reduced transform tier.
+
+### 10.8 Design tokens preserved
+
+| Prototype value | Role | Repo token |
+| --- | --- | --- |
+| `#120e0b` | page espresso | `--kuro-studio-bg` |
+| `#f5efe6` | cream text | `--kuro-studio-ink` |
+| `#f5be58` | gold halo | `--kuro-studio-gold` |
+| `#38e8ff` | cyan eyes/signal | `--kuro-studio-cyan` |
+| coral / `#c2552b` | primary CTA | `--kuro-studio-accent` |
+
+The whole studio environment is **gradient-only** — radial key light, cyan rim, vertical falloff, plus a masked repeating-gradient "acoustic slat" texture at 1.8% opacity. **Zero image assets.** A second desktop (`min-width: 1024px`) variant shifts the key light from 50%/42% to 70%/47% so the mascot column receives it.
+
+### 10.9 Page/feature reality matrix
+
+| Feature | Reality |
+| --- | --- |
+| Episode generation | **SIMULATED** (fixed template) |
+| AI calls / TTS / audio | **NOT IMPLEMENTED** |
+| Captions / transcript sync | **SIMULATED** (single index) |
+| Persistence | **NOT IMPLEMENTED** |
+| Audio & transcript downloads | **NOT IMPLEMENTED** |
+| Kuromate selection | **REAL** |
+| Responsive layout | **REAL** |
+| Mascot interaction | **REAL** |
+| Speech bubbles | **REAL** (pure logic) |
+
+**16 of 23 features are real; the 7 that are not are exactly the product's core value proposition.**
+
+### 10.10 Readiness scores (1–5)
+
+| Area | Score | Area | Score |
+| --- | --- | --- | --- |
+| Architecture | 3 | Error handling | 2 |
+| Maintainability | 2 | Security | 4 |
+| Type safety | 2 | Testability | 2 |
+| Accessibility | 3 | **Production integration** | **1** |
+| Responsive design | 4 | Documentation | 2 |
+| Animation performance | 3 | **Mean** | **2.67** |
+
+**Interpretation: a strong design prototype (visual/responsive ≈ 4) and a weak application (engine/testing/integration ≤ 2).** That split is the signature of a tool optimising for appearance.
+
+### 10.11 Audit limitations
+
+- The prototype was **never executed** — behaviour is inferred from code.
+- No WebGL profiling; frame cost is reasoned, not measured.
+- Real-device touch was not exercised.
+- An early scan reported `â€”`/`â€™` sequences; re-checking with explicit UTF-8 decoding confirmed the files are **valid UTF-8** — that was PowerShell 5.1 console rendering, **not** file corruption.

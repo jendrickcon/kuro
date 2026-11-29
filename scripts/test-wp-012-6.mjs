@@ -104,6 +104,26 @@ check(
   !/onInputChange/.test(homeSrc) && /setInput/.test(shellSrc),
 );
 
+const castSrc = read("src/components/kuro/kuromate-preview.tsx");
+
+check(
+  "6a. Cast preview renders from fixture hosts[] for both 2 and 3 hosts",
+  /getFixtureByHostCount\(hostCount\)/.test(castSrc) &&
+    /hosts\.map\(/.test(castSrc) &&
+    /data-cast-count=\{hosts\.length\}/.test(castSrc),
+);
+
+check(
+  "6b. Cast preview figures are legible, not blob-sized (R9)",
+  // R9: 28x36px figures read as unidentified blobs. Require a larger head box.
+  /h-9 w-11/.test(castSrc) && !/h-7 w-9/.test(castSrc),
+);
+
+check(
+  "6c. Cast preview does not overflow its card (R9)",
+  !/w-\[106%\]/.test(castSrc) && !/-mx-3/.test(castSrc) && /overflow-hidden/.test(castSrc),
+);
+
 // ---------------------------------------------------------------- 7-11. Mascot interaction
 console.log("\n=== Mascot interaction bounds ===");
 

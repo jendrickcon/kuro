@@ -1,8 +1,39 @@
 # WP-012.6 — Final Visual Patch Handoff
 
 > **Package:** `WP-012.6` — AI Studio Home, Dedicated Creation Flow, and Compiled Playback Architecture
-> **Stage:** **FINAL VISUAL PATCH COMPLETE — verified, PR #11 remains Draft.**
+> **Stage:** **INTEGRATION COMPLETE — pushed to Draft PR #11, awaiting owner Preview testing.**
 > **Branch:** `feat/wp-012-6-ai-studio-home-integration` (from `origin/main` @ `22098be`)
+
+---
+
+## 0b. Final integration pass (this run)
+
+| Item | Result |
+| --- | --- |
+| Push | `5d72deb` pushed (`ba6da6c..5d72deb`) |
+| Vercel Preview | Built **SUCCESS**, but the preview host is **SSO-protected** — not testable without an owner bypass token. Local verification performed on the identical commit instead. |
+| **R9 cast preview** | **Fixed.** Root cause was *proportion*, not clipping: 28×36 px figures inside a ~920 px stage = ~3% width, reading as unidentified blobs. Figures are now 36–44 px tall with head/torso/glow proportions, a capped-height stage, and a full-width desk. Verified at 2 and 3 hosts, desktop and 320 px. |
+| Mascot hierarchy | Preserved and re-verified: eyes + mouth nested inside `data-mascot-part="face"`; face is a sibling of the body group so it carries its own reduced tier |
+| Audit docs | Consolidated into this package's `AI_STUDIO_ZIP_AUDIT.md` §10; the parallel `docs/ai-studio-audit/` tree was **not committed** and is archived outside the repo |
+
+### Measured interaction (1440×900, pushed build)
+
+| Tier | Left | Right | Bound |
+| --- | --- | --- | --- |
+| Body rotateY | −6.86° | +6.74° | ±7° |
+| Face rotateY | −1.47° | +1.44° | ±1.5° |
+| Face translateX | −2.94 px | +2.89 px | ±3 px |
+| Eyes | −5.89 px | +5.77 px | ±6 px |
+| Headset | −2.45 px | +2.41 px | ±2.5 px |
+| Ring (counter) | +3.43 px | −3.37 px | ±3.5 px |
+| Return to neutral | exact `0` | | |
+
+### Verification
+
+- typecheck 0 · lint 0 · build 0
+- **242 assertions, 0 failures** across 8 suites (`test-wp-012-6` 39, `test-hero-interaction` 28, `test-mascot-home` 27, `test-compiled-playback` 23, `test-audio-queue` 69, `test-wav` 21, `test-schema` 11, `test-experience` 24)
+- Browser: 7 viewports · 0 horizontal overflow · 0 console errors · 0 failed requests
+- Scans: 0 forbidden tech · 0 storage APIs · 0 ZIP images · 0 fake generator · no dependency changes
 
 ---
 
