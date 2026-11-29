@@ -10,6 +10,7 @@ import {
 import { FieldError } from "@/components/kuro/form-error";
 import { KuromatePreview } from "@/components/kuro/kuromate-preview";
 import { OptionSelector } from "@/components/kuro/option-selector";
+import { SuggestedTopics } from "@/components/kuro/create/suggested-topics";
 
 const STUDY_EXAMPLE =
   "Explain opportunity cost using a college student choosing among studying, commuting, and part-time work.";
@@ -115,6 +116,14 @@ export function CreationForm({
             }`}
           />
 
+          <div className="mt-3">
+            <SuggestedTopics
+              currentInput={input}
+              disabled={isSubmitting}
+              onApply={onInputChange}
+            />
+          </div>
+
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -198,13 +207,20 @@ export function CreationForm({
           >
             {isSubmitting ? "Preparing broadcast..." : "Create episode"}
           </button>
+        </div>
+
+        {/* Owner decision 4: Sample Preview is a tertiary action, below Generate. */}
+        <div className="flex flex-col gap-1.5 border-t border-[var(--kuro-border)] pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-pretty-kuro text-xs text-[var(--kuro-ink-muted)]">
+            Not ready to generate? Try a sample episode.
+          </p>
           <button
             type="button"
             disabled={isSubmitting}
             onClick={onTrySample}
-            className="kuro-interactive min-h-12 rounded-xl border border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)] px-4 py-3 text-sm font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)] disabled:opacity-60"
+            className="kuro-interactive min-h-11 shrink-0 rounded-xl border border-[var(--kuro-border)] bg-[var(--kuro-surface)] px-3.5 py-2 text-xs font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)] disabled:opacity-60"
           >
-            Try a sample episode
+            Play sample
           </button>
         </div>
       </form>

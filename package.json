@@ -16,7 +16,10 @@
     "test:tts": "node scripts/test-tts.mjs",
     "test:wav": "node scripts/test-wav-stitcher.mjs",
     "test:audio-queue": "node scripts/test-audio-queue.mjs",
-    "test:experience": "node scripts/test-experience.mjs"
+    "test:experience": "node scripts/test-experience.mjs",
+    "test:wp-012-6": "node scripts/test-wp-012-6.mjs",
+    "test:compiled-playback": "node scripts/test-compiled-playback.mjs",
+    "test:mascot-home": "node scripts/test-mascot-home.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

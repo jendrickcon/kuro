@@ -409,7 +409,6 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             onCreateNew={() => navigateToScreen("create")}
             onOpenEpisodes={() => navigateToScreen("episodes")}
             onContinueListening={(entryId) => handleOpenSessionEpisode(entryId, "continue")}
-            onTrySample={handleTrySample}
           />
         ) : null}
 

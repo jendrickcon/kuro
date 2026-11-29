@@ -1478,6 +1478,35 @@
   transform-style: preserve-3d;
 }
 
+/* WP-012.6 — shared gaze response (Home + Splash). Values arrive as CSS custom
+   properties from the mascot boundary, so pointer movement never re-renders React. */
+.kuro-mascot-gaze-stage {
+  --kuro-mascot-yaw: 0deg;
+  --kuro-mascot-pitch: 0deg;
+  touch-action: pan-y;
+}
+
+.kuro-mascot-gaze-stage[data-mascot-motion="on"] .kuro-mascot-eyes {
+  transform: translate3d(
+      calc(var(--kuro-mascot-gaze-x) * 4px),
+      calc(var(--kuro-mascot-gaze-y) * 3px),
+      0
+    );
+  transition: transform 120ms var(--kuro-ease-out);
+}
+
+.kuro-mascot-gaze-stage[data-mascot-motion="on"] .kuro-mascot-headset {
+  transform: rotateX(calc(var(--kuro-mascot-pitch) * -0.5))
+    rotateY(calc(var(--kuro-mascot-yaw) * -0.5));
+  transition: transform 160ms var(--kuro-ease-out);
+}
+
+.kuro-mascot-gaze-stage[data-mascot-motion="off"] .kuro-mascot-eyes,
+.kuro-mascot-gaze-stage[data-mascot-motion="off"] .kuro-mascot-headset {
+  transform: none;
+  transition: none;
+}
+
 .kuro-mascot-sweep {
   opacity: 0;
 }

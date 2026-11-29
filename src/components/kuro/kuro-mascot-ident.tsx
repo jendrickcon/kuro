@@ -15,8 +15,50 @@ export interface KuroMascotIdentProps {
   className?: string;
 }
 
-const GRILLE_ROW_YS = [104, 118, 132, 146, 160, 174] as const;
-const GRILLE_COL_XS = [122, 160, 198] as const;
+/**
+ * WP-012.6 locked grille geometry (shared by Home + Splash).
+ *
+ * Symmetric side vents only: 3 per side, mirrored about the 160 axis, vertically centred on
+ * the NON-FACIAL lower body (face occupies y≈113–166). Three top vents sit above the face.
+ * Every vent is a single continuous capsule (rx = height/2) with uniform spacing, drawn at
+ * low contrast so the face always reads first. No vertical slot may cross the central face.
+ */
+const GRILLE_VENT_HEIGHT = 5;
+const GRILLE_VENT_RADIUS = GRILLE_VENT_HEIGHT / 2; // fully rounded capsule ends
+// Face-safe zone: eyes occupy y 113-147, mouth y 157-172 across x 132-188.
+// Side vents sit BELOW the mouth on the housing flanks; top vents sit ABOVE the brow.
+const GRILLE_SIDE_VENT_YS = [186, 194, 202] as const;
+const GRILLE_SIDE_VENT_WIDTH = 20;
+// Outer edge of each vent, measured from the centre axis (160). The vent width is subtracted
+// on the right so both sides mirror exactly; the inner edge then lands 20px clear of centre.
+const GRILLE_SIDE_OUTER_FROM_AXIS = 70;
+const GRILLE_TOP_VENT_YS = [58, 64, 70] as const;
+const GRILLE_TOP_VENT_WIDTH = 26;
+const GRILLE_VENT_FILL = "#BFD6EA";
+const GRILLE_VENT_OPACITY = 0.3;
+
+/** Mirrored left/right side vents, symmetric about x = 160. */
+const GRILLE_SIDE_VENTS = GRILLE_SIDE_VENT_YS.flatMap((y) => [
+  { key: `left-${y}`, x: 160 - GRILLE_SIDE_OUTER_FROM_AXIS, y },
+  { key: `right-${y}`, x: 160 + GRILLE_SIDE_OUTER_FROM_AXIS - GRILLE_SIDE_VENT_WIDTH, y },
+]);
+
+/** Centred top vents above the brow. Ys are already evenly spaced — no extra offset. */
+const GRILLE_TOP_VENTS = GRILLE_TOP_VENT_YS.map((y) => ({
+  key: `top-${y}`,
+  x: 160 - GRILLE_TOP_VENT_WIDTH / 2,
+  y,
+}));
+
+export { GRILLE_SIDE_VENTS, GRILLE_TOP_VENTS };
+
+export const KURO_MASCOT_GRILLE_RULES = Object.freeze({
+  maxVentsPerSide: 3,
+  maxTopVents: 3,
+  symmetric: true,
+  roundedEnds: true,
+  crossesFace: false,
+});
 
 /**
  * Pure procedural inline SVG + CSS 3D bust of Kuro's studio guide mascot:
@@ -204,27 +246,33 @@ export function KuroMascotIdent({
           />
 
           <g clipPath={`url(#${ids.grilleClip})`}>
-            {GRILLE_ROW_YS.map((rowY) => (
+            {/* WP-012.6: symmetric side vents (3 per side, mirrored) - never cross the face */}
+            {GRILLE_SIDE_VENTS.map((vent) => (
               <rect
-                key={`row-${rowY}`}
-                x="100"
-                y={rowY}
-                width="120"
-                height="4.2"
-                rx="2.1"
-                fill="#A9C2DC"
-                fillOpacity="0.28"
+                key={vent.key}
+                data-mascot-vent="side"
+                x={vent.x}
+                y={vent.y}
+                width={GRILLE_SIDE_VENT_WIDTH}
+                height={GRILLE_VENT_HEIGHT}
+                rx={GRILLE_VENT_RADIUS}
+                fill={GRILLE_VENT_FILL}
+                fillOpacity={GRILLE_VENT_OPACITY}
               />
             ))}
-            {GRILLE_COL_XS.map((colX) => (
+
+            {/* WP-012.6: centred top vents above the facial zone */}
+            {GRILLE_TOP_VENTS.map((vent) => (
               <rect
-                key={`col-${colX}`}
-                x={colX}
-                y="90"
-                width="3"
-                height="96"
-                fill="#8AA5C2"
-                fillOpacity="0.16"
+                key={vent.key}
+                data-mascot-vent="top"
+                x={vent.x}
+                y={vent.y}
+                width={GRILLE_TOP_VENT_WIDTH}
+                height={GRILLE_VENT_HEIGHT}
+                rx={GRILLE_VENT_RADIUS}
+                fill={GRILLE_VENT_FILL}
+                fillOpacity={GRILLE_VENT_OPACITY}
               />
             ))}
 
