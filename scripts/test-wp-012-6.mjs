@@ -164,7 +164,7 @@ const fresh = messages.createMascotMessageState("greeting");
 check(
   "14. Mascot messages contain no sample-episode prompt on Home states",
   !messages
-    .getMascotPool("greeting")
+    .getMascotPool(fresh.state)
     .concat(messages.getMascotPool("idle"))
     .some((msg) => /sample/i.test(msg)),
 );
