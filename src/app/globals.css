@@ -7,7 +7,7 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
   /* Warm Broadcast Studio — WP-012.5 baseline tokens (modular for WP-013 replacement) */
   --kuro-bg: oklch(0.974 0.009 78);
@@ -25,6 +25,26 @@
   --kuro-studio-ink: oklch(0.962 0.008 75);
   --kuro-studio-ink-muted: oklch(0.785 0.015 70);
   --kuro-studio-border: oklch(0.38 0.018 56);
+  /* WP-012.6 final: full-page studio theme (Home + Episodes) */
+  --kuro-studio-muted: oklch(0.755 0.016 68);
+  --kuro-studio-border-strong: oklch(0.46 0.022 58);
+  --kuro-studio-accent: oklch(0.735 0.155 44);
+  --kuro-studio-accent-hover: oklch(0.79 0.15 46);
+  --kuro-studio-accent-soft: oklch(0.34 0.075 43);
+  --kuro-studio-accent-ink: oklch(0.91 0.095 46);
+  --kuro-studio-cyan: oklch(0.86 0.12 205);
+  --kuro-studio-gold: oklch(0.82 0.115 82);
+
+  /* Status surfaces for dark studio routes; messages remain readable without relying on hue. */
+  --kuro-studio-ready-bg: oklch(0.31 0.06 155);
+  --kuro-studio-ready-border: oklch(0.56 0.12 154);
+  --kuro-studio-ready-ink: oklch(0.93 0.08 155);
+  --kuro-studio-warn-bg: oklch(0.31 0.06 77);
+  --kuro-studio-warn-border: oklch(0.62 0.12 78);
+  --kuro-studio-warn-ink: oklch(0.94 0.06 82);
+  --kuro-studio-danger-bg: oklch(0.31 0.07 25);
+  --kuro-studio-danger-border: oklch(0.63 0.14 25);
+  --kuro-studio-danger-ink: oklch(0.94 0.045 25);
 
   /* Warm terracotta-vermilion broadcast signal (contrast >= 5:1 on white) */
   --kuro-accent: oklch(0.505 0.168 33);
@@ -1476,6 +1496,249 @@
 .kuro-mascot-stage {
   perspective: 900px;
   transform-style: preserve-3d;
+}
+
+/* WP-012.6 — shared gaze response (Home + Splash). Values arrive as CSS custom
+   properties from the mascot boundary, so pointer movement never re-renders React. */
+.kuro-mascot-gaze-stage {
+  --kuro-mascot-yaw: 0deg;
+  --kuro-mascot-pitch: 0deg;
+  touch-action: pan-y;
+}
+
+.kuro-mascot-gaze-stage[data-mascot-motion="on"] .kuro-mascot-eyes {
+  transform: translate3d(
+      calc(var(--kuro-mascot-gaze-x) * 4px),
+      calc(var(--kuro-mascot-gaze-y) * 3px),
+      0
+    );
+  transition: transform 120ms var(--kuro-ease-out);
+}
+
+.kuro-mascot-gaze-stage[data-mascot-motion="on"] .kuro-mascot-headset {
+  transform: rotateX(calc(var(--kuro-mascot-pitch) * -0.5))
+    rotateY(calc(var(--kuro-mascot-yaw) * -0.5));
+  transition: transform 160ms var(--kuro-ease-out);
+}
+
+.kuro-mascot-gaze-stage[data-mascot-motion="off"] .kuro-mascot-eyes,
+.kuro-mascot-gaze-stage[data-mascot-motion="off"] .kuro-mascot-headset {
+  transform: none;
+  transition: none;
+}
+
+/* -------------------------------------------------------------------------------------------
+   WP-012.6 final — full-hero 2.5D parallax.
+
+   A single rAF loop on the Home hero writes these variables; every layer reads them in CSS, so
+   the mascot visibly *turns* (body + headset + earcups + ring move at different rates) instead
+   of only sliding its pupils. Ranges are capped in mascot-interaction.ts so the microphone
+   silhouette never distorts or becomes unreadable. Transforms/opacity only — no layout work.
+   ------------------------------------------------------------------------------------------- */
+.kuro-hero-field {
+  --kuro-hero-x: 0;
+  --kuro-hero-y: 0;
+  --kuro-hero-body-rot: 0deg;
+  --kuro-hero-body-tilt: 0deg;
+  --kuro-hero-body-shift-x: 0px;
+  --kuro-hero-body-shift-y: 0px;
+  --kuro-hero-eye-x: 0px;
+  --kuro-hero-eye-y: 0px;
+  --kuro-hero-iris-x: 0px;
+  --kuro-hero-iris-y: 0px;
+  --kuro-hero-pupil-x: 0px;
+  --kuro-hero-pupil-y: 0px;
+  --kuro-hero-face-x: 0px;
+  --kuro-hero-face-y: 0px;
+  --kuro-hero-face-rot: 0deg;
+  --kuro-hero-face-tilt: 0deg;
+  --kuro-hero-headset-x: 0px;
+  --kuro-hero-headset-y: 0px;
+  --kuro-hero-headset-rot: 0deg;
+  --kuro-hero-ring-x: 0px;
+  --kuro-hero-ring-y: 0px;
+  --kuro-hero-bubble-x: 0px;
+  --kuro-hero-bubble-y: 0px;
+  perspective: 900px;
+}
+
+/* Body: the turning moment. Rotates in 3D about the mascot centre. */
+.kuro-hero-field .kuro-mascot-mic {
+  transform-origin: 50% 58%;
+  transform: rotateY(var(--kuro-hero-body-rot)) rotateX(var(--kuro-hero-body-tilt))
+    translate3d(var(--kuro-hero-body-shift-x), var(--kuro-hero-body-shift-y), 0);
+  transition: transform 90ms linear;
+  will-change: transform;
+}
+
+/* Eyes travel further than the body on purpose — that is what reads as "looking at you". */
+.kuro-hero-field .kuro-mascot-eyes {
+  transform: translate3d(var(--kuro-hero-eye-x), var(--kuro-hero-eye-y), 0);
+  transition: transform 70ms linear;
+}
+
+/* Iris holds nearly still; the pupil and its highlight travel furthest. This layered split is
+   what makes the eye read as *directed* instead of the whole cyan disc sliding. */
+.kuro-hero-field .kuro-mascot-iris {
+  transform: translate3d(var(--kuro-hero-iris-x), var(--kuro-hero-iris-y), 0);
+  transition: transform 70ms linear;
+}
+
+.kuro-hero-field .kuro-mascot-pupil {
+  transform: translate3d(var(--kuro-hero-pupil-x), var(--kuro-hero-pupil-y), 0);
+  transition: transform 55ms linear;
+}
+
+/* Face: rotates with the head but at the smallest range, so the whole mascot appears to look
+   toward the cursor instead of the housing turning while the face stays flat. Sitting between
+   the body (largest) and the eyes (micro) completes the parallax hierarchy. */
+.kuro-hero-field .kuro-mascot-face {
+  transform-origin: 50% 46%;
+  transform: translate3d(var(--kuro-hero-face-x), var(--kuro-hero-face-y), 0)
+    rotateY(var(--kuro-hero-face-rot)) rotateX(var(--kuro-hero-face-tilt));
+  transition: transform 80ms linear;
+}
+
+/* Mouth and features ride with the face group; kept explicit so a future refactor cannot drop them. */
+.kuro-hero-field .kuro-mascot-mouth {
+  transform: translate3d(var(--kuro-hero-face-x), var(--kuro-hero-face-y), 0);
+  transition: transform 80ms linear;
+}
+
+/* Headset/cat-ears sit slightly in front of the body, so they lead the turn. */
+.kuro-hero-field .kuro-mascot-headset,
+.kuro-hero-field [data-mascot-part="cat-points"] {
+  transform-origin: 50% 50%;
+  transform: translate3d(var(--kuro-hero-headset-x), var(--kuro-hero-headset-y), 0)
+    rotateY(var(--kuro-hero-headset-rot));
+  transition: transform 110ms linear;
+}
+
+/* The halo ring floats behind: counter-parallax deepens the parallax stack. */
+.kuro-hero-field .kuro-mascot-halo {
+  transform: translate3d(var(--kuro-hero-ring-x), var(--kuro-hero-ring-y), 0);
+  transition: transform 140ms linear;
+}
+
+/* Speech bubble drifts a hair — enough to feel attached, not enough to distract. */
+.kuro-hero-field .kuro-speech-bubble {
+  transform: translate3d(var(--kuro-hero-bubble-x), var(--kuro-hero-bubble-y), 0);
+  transition: transform 140ms linear;
+}
+
+/* Reduced motion / low power: freeze every parallax layer. */
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-mic,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-eyes,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-face,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-iris,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-pupil,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-mouth,
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-headset,
+.kuro-hero-field[data-hero-motion="off"] [data-mascot-part="cat-points"],
+.kuro-hero-field[data-hero-motion="off"] .kuro-mascot-halo,
+.kuro-hero-field[data-hero-motion="off"] .kuro-speech-bubble {
+  transform: none;
+  transition: none;
+  will-change: auto;
+}
+
+/* Warm radial studio key light + cyan rim. Pure gradients: no filter animation, no layout. */
+.kuro-hero-light {
+  background:
+    radial-gradient(
+      62% 58% at 68% 34%,
+      oklch(0.46 0.075 62 / 0.42) 0%,
+      oklch(0.32 0.05 58 / 0.2) 42%,
+      transparent 72%
+    ),
+    radial-gradient(
+      40% 38% at 30% 72%,
+      oklch(0.42 0.06 225 / 0.16) 0%,
+      transparent 70%
+    );
+}
+
+/* Floor fade grounds the mascot so it reads as standing in the room, not pasted on it. */
+.kuro-hero-floor {
+  height: 42%;
+  background: linear-gradient(
+    to top,
+    oklch(0.12 0.014 48 / 0.85) 0%,
+    oklch(0.15 0.016 50 / 0.45) 38%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kuro-hero-field .kuro-mascot-mic,
+  .kuro-hero-field .kuro-mascot-eyes,
+  .kuro-hero-field .kuro-mascot-face,
+  .kuro-hero-field .kuro-mascot-iris,
+  .kuro-hero-field .kuro-mascot-pupil,
+  .kuro-hero-field .kuro-mascot-mouth,
+  .kuro-hero-field .kuro-mascot-headset,
+  .kuro-hero-field [data-mascot-part="cat-points"],
+  .kuro-hero-field .kuro-mascot-halo,
+  .kuro-hero-field .kuro-speech-bubble {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* WP-012.6 final — dark studio console surface for the Create form.
+   Replaces the bright white `kuro-card` panel so Create belongs to the same dark product as
+   Home. Not a colour inversion: the console is a raised warm-charcoal panel with a subtle inner
+   rim, cream text, and coral action. Inputs are deliberately dark with bright text so the whole
+   route reads as one studio surface. */
+.kuro-console {
+  background-color: var(--kuro-studio-surface);
+  border: 1px solid var(--kuro-studio-border);
+  color: var(--kuro-studio-ink);
+  box-shadow:
+    inset 0 1px 0 oklch(0.34 0.028 58 / 0.55),
+    0 18px 48px -32px oklch(0.08 0.01 50 / 0.95);
+}
+
+.kuro-console-input {
+  caret-color: var(--kuro-studio-cyan);
+}
+
+.kuro-console-input:focus-visible {
+  outline: 2px solid var(--kuro-studio-cyan);
+  outline-offset: 2px;
+  border-color: var(--kuro-studio-cyan);
+}
+
+/* Segmented control rails inside the console keep a dark rail with a warm selected pill. */
+.kuro-console .kuro-segment-rail {
+  background-color: var(--kuro-studio-bg);
+  border-color: var(--kuro-studio-border);
+}
+
+.kuro-console .kuro-segment-option[data-selected="true"] {
+  background-color: var(--kuro-studio-surface-hi);
+  color: var(--kuro-studio-ink);
+  border-color: var(--kuro-studio-border-strong);
+}
+
+.kuro-console .kuro-segment-option[data-selected="false"] {
+  color: var(--kuro-studio-muted);
+}
+
+.kuro-console .kuro-segment-option[data-selected="false"]:hover {
+  color: var(--kuro-studio-ink);
+}
+
+/* Chips and secondary buttons inside the console. */
+.kuro-console .kuro-console-chip {
+  background-color: var(--kuro-studio-bg);
+  border-color: var(--kuro-studio-border);
+  color: var(--kuro-studio-ink);
+}
+
+.kuro-console .kuro-console-chip:hover {
+  border-color: var(--kuro-studio-border-strong);
+  background-color: var(--kuro-studio-surface-hi);
 }
 
 .kuro-mascot-sweep {

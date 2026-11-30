@@ -121,17 +121,17 @@ export function TranscriptDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="kuro-transcript-drawer-title"
-        className="kuro-drawer-sheet relative z-10 flex max-h-[82dvh] w-full max-w-[430px] flex-col rounded-t-[var(--kuro-radius-xl)] border border-b-0 border-[var(--kuro-border)] bg-[var(--kuro-surface)] text-[var(--kuro-ink)] shadow-2xl"
+        className="kuro-drawer-sheet relative z-10 flex max-h-[82dvh] w-full max-w-[430px] flex-col rounded-t-[var(--kuro-radius-xl)] border border-b-0 border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--kuro-border)] px-4 py-3">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--kuro-studio-border)] px-4 py-3">
           <div className="min-w-0">
             <h2
               id="kuro-transcript-drawer-title"
-              className="font-display truncate text-base font-extrabold text-[var(--kuro-ink)]"
+              className="font-display truncate text-base font-extrabold text-[var(--kuro-studio-ink)]"
             >
               {episode.title}
             </h2>
-            <p className="text-xs font-medium text-[var(--kuro-ink-muted)]">
+            <p className="text-xs font-medium text-[var(--kuro-studio-muted)]">
               Transcript · {episode.segments.length} turns
             </p>
           </div>
@@ -141,7 +141,7 @@ export function TranscriptDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close transcript"
-            className="kuro-interactive min-h-11 min-w-11 rounded-xl border border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+            className="kuro-interactive min-h-11 min-w-11 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
           >
             Close
           </button>
@@ -161,7 +161,7 @@ export function TranscriptDrawer({
             const innerContent = (
               <>
                 <div className="mb-0.5 flex items-center gap-1.5">
-                  <span className="font-mono-kuro text-[11px] font-bold text-[var(--kuro-accent-ink)]">
+                  <span className="font-mono-kuro text-[11px] font-bold text-[var(--kuro-studio-accent-ink)]">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   <span
@@ -169,11 +169,11 @@ export function TranscriptDrawer({
                     className="h-2 w-2 shrink-0 rounded-full"
                     style={{ backgroundColor: host?.accentColor ?? "#C2552B" }}
                   />
-                  <span className="font-bold text-[var(--kuro-ink)]">
+                  <span className="font-bold text-[var(--kuro-studio-ink)]">
                     {host?.name ?? segment.speakerId}
                   </span>
                 </div>
-                <p className="text-pretty-kuro leading-snug text-[var(--kuro-ink-muted)] break-words">
+                <p className="text-pretty-kuro leading-snug text-[var(--kuro-studio-muted)] break-words">
                   {segment.text}
                 </p>
               </>
@@ -190,8 +190,8 @@ export function TranscriptDrawer({
                     }}
                     className={`kuro-interactive min-h-11 w-full rounded-xl border px-3 py-2 text-left text-xs ${
                       isActive
-                        ? "border-[var(--kuro-accent)] bg-[var(--kuro-accent-soft)]"
-                        : "border-[var(--kuro-border)] bg-[var(--kuro-surface)] hover:bg-[var(--kuro-surface-muted)]"
+                        ? "border-[var(--kuro-accent)] bg-[var(--kuro-studio-surface-hi)]"
+                        : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] hover:bg-[var(--kuro-studio-surface)]"
                     }`}
                   >
                     {innerContent}
@@ -200,8 +200,8 @@ export function TranscriptDrawer({
                   <div
                     className={`rounded-xl border px-3 py-2 text-xs ${
                       isActive
-                        ? "border-[var(--kuro-accent)] bg-[var(--kuro-accent-soft)]"
-                        : "border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)]/60"
+                        ? "border-[var(--kuro-accent)] bg-[var(--kuro-studio-surface-hi)]"
+                        : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60"
                     }`}
                   >
                     {innerContent}
@@ -212,7 +212,7 @@ export function TranscriptDrawer({
           })}
         </ol>
 
-        <div className="space-y-2 border-t border-[var(--kuro-border)] px-4 pt-3 pb-[max(0.9rem,env(safe-area-inset-bottom))]">
+        <div className="space-y-2 border-t border-[var(--kuro-studio-border)] px-4 pt-3 pb-[max(0.9rem,env(safe-area-inset-bottom))]">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="flex flex-col">
               <button
@@ -226,7 +226,7 @@ export function TranscriptDrawer({
                       ? "Download Audio disabled in Sample Preview"
                       : "Download Audio available after full episode compilation"
                 }
-                className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-accent)]/40 bg-[var(--kuro-accent-soft)] px-3 py-2 text-xs font-extrabold text-[var(--kuro-accent-ink)] hover:opacity-90 disabled:cursor-not-allowed disabled:border-[var(--kuro-border)] disabled:bg-[var(--kuro-surface-muted)] disabled:text-[var(--kuro-ink-muted)]"
+                className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-accent)]/50 bg-[var(--kuro-studio-accent-soft)] px-3 py-2 text-xs font-extrabold text-[var(--kuro-studio-accent-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:border-[var(--kuro-studio-border)] disabled:bg-[var(--kuro-studio-surface)] disabled:text-[var(--kuro-studio-muted)]"
               >
                 Download Audio (.wav)
               </button>
@@ -234,7 +234,7 @@ export function TranscriptDrawer({
                 <p
                   role="status"
                   aria-live="polite"
-                  className="mt-1 text-[11px] font-medium text-[var(--kuro-ready-ink)]"
+                  className="mt-1 text-[11px] font-medium text-[var(--kuro-studio-ready-ink)]"
                 >
                   {downloadedWavMessage}
                 </p>

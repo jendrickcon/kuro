@@ -1,148 +1,268 @@
 "use client";
 
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { SessionEpisodeRecord } from "@/lib/experience/session-episode-store";
+import { KuroMascot } from "@/components/kuro/mascot/kuro-mascot";
+import { SpeechBubble } from "@/components/kuro/mascot/speech-bubble";
+import {
+  attachHeroInteraction,
+  shouldDisableMascotMotion,
+  type HeroInteractionHandle,
+} from "@/lib/experience/mascot-interaction";
+import {
+  applyVisibilityChange,
+  canTapAdvance,
+  createMascotMessageState,
+  createMascotTimerState,
+  getCurrentMascotMessage,
+  nextMascotMessage,
+  resetMascotTimer,
+  MASCOT_FIRST_MESSAGE_DELAY_MS,
+  MASCOT_ROTATION_INTERVAL_MS,
+  type MascotMessageState,
+  type MascotTimerState,
+} from "@/lib/experience/mascot-messages";
 
 export interface HomeScreenProps {
-  demoGreetingEnabled: boolean;
   sessionCount: number;
   continueEntry: SessionEpisodeRecord | null;
-  onToggleDemoGreeting: () => void;
   onCreateNew: () => void;
   onOpenEpisodes: () => void;
   onContinueListening: (entryId: string) => void;
-  onTrySample: () => void;
 }
 
+interface BubbleState {
+  message: MascotMessageState;
+  timer: MascotTimerState;
+}
+
+const INITIAL_BUBBLE_STATE: BubbleState = {
+  message: createMascotMessageState("greeting"),
+  timer: createMascotTimerState(MASCOT_FIRST_MESSAGE_DELAY_MS),
+};
+
+/**
+ * WP-012.6 — mascot-led dark studio Home.
+ *
+ * The dark broadcast environment is the PAGE, not a card: the hero fills the viewport-width
+ * studio surface, and the mascot floats directly on it. Desktop is a two-column studio
+ * (copy left, mascot right); mobile is a mascot-first stack with the bubble above the mascot.
+ *
+ * Interaction: `attachHeroInteraction` owns one normalized field across the WHOLE hero and
+ * writes one eased first step when idle, then continues with CSS custom properties from a single
+ * rAF loop. React state is never touched on pointer movement — only when the visible message changes.
+ *
+ * Home never offers Sample Preview (owner decision 2); it lives on the Create screen.
+ */
 export function HomeScreen({
-  demoGreetingEnabled,
   sessionCount,
   continueEntry,
-  onToggleDemoGreeting,
   onCreateNew,
   onOpenEpisodes,
   onContinueListening,
-  onTrySample,
 }: HomeScreenProps) {
-  const headline = demoGreetingEnabled ? "Hello, Jendrick!" : "Welcome to Kuro";
+  const [bubble, setBubble] = useState<BubbleState>(INITIAL_BUBBLE_STATE);
+  const [motionEnabled, setMotionEnabled] = useState(false);
+  const [eyesOnly, setEyesOnly] = useState(false);
+
+  const heroRef = useRef<HTMLDivElement | null>(null);
+  const fieldSurfaceRef = useRef<HTMLDivElement | null>(null);
+  const mascotSlotRef = useRef<HTMLDivElement | null>(null);
+
+  // Tap/click on the mascot advances the bubble (throttled by the controller).
+  const handleActivateMascot = useCallback(() => {
+    const now = Date.now();
+    setBubble((prev) => {
+      if (!canTapAdvance(prev.message, now)) return prev;
+      return {
+        message: nextMascotMessage(prev.message, now),
+        timer: resetMascotTimer(prev.timer, now, MASCOT_ROTATION_INTERVAL_MS),
+      };
+    });
+  }, []);
+  useEffect(() => {
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+      ?.saveData;
+    const evaluate = () => {
+      const reduce = motionQuery.matches;
+      const disabled = shouldDisableMascotMotion({
+        prefersReducedMotion: reduce,
+        hardwareConcurrency: navigator.hardwareConcurrency,
+        saveData: Boolean(saveData),
+      });
+      setMotionEnabled(!disabled);
+      // Low power (but not reduced motion): keep responsive eyes, drop the body turn.
+      setEyesOnly(!reduce && disabled);
+    };
+    evaluate();
+    motionQuery.addEventListener("change", evaluate);
+    return () => motionQuery.removeEventListener("change", evaluate);
+  }, []);
+
+  // Full-hero interaction field. Mounted once; every value lands in CSS variables.
+  useEffect(() => {
+    const hero = heroRef.current;
+    const surface = fieldSurfaceRef.current;
+    if (!hero || !surface) return;
+
+    // Reduced motion: no pointer field at all. The CSS also freezes every layer, but skipping
+    // the controller here means no listener is attached and no rAF loop ever runs.
+    if (!motionEnabled && !eyesOnly) {
+      surface.style.setProperty("--kuro-hero-x", "0");
+      surface.style.setProperty("--kuro-hero-y", "0");
+      return;
+    }
+
+    const handle: HeroInteractionHandle = attachHeroInteraction({
+      field: hero,
+      surface,
+      hasFinePointer: window.matchMedia("(pointer: fine)").matches,
+      eyesOnly: !motionEnabled && eyesOnly,
+      activationTarget: mascotSlotRef.current,
+      onActivate: handleActivateMascot,
+    });
+
+    return () => handle.dispose();
+  }, [motionEnabled, eyesOnly, handleActivateMascot]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setBubble((prev) => {
+        const { timer, message } = prev;
+        if (!timer.running) return prev;
+        const startedAt = timer.startedAtMs ?? now;
+        const elapsed = now - startedAt;
+        if (elapsed < timer.remainingMs) {
+          return timer.startedAtMs === null
+            ? { ...prev, timer: { ...timer, startedAtMs: now } }
+            : prev;
+        }
+        return {
+          message: nextMascotMessage(message, now),
+          timer: resetMascotTimer(timer, now, MASCOT_ROTATION_INTERVAL_MS),
+        };
+      });
+    }, 500);
+
+    const onVisibility = () => {
+      const now = Date.now();
+      setBubble((prev) => ({
+        ...prev,
+        timer: applyVisibilityChange(prev.timer, document.hidden, now),
+      }));
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  // Bubble rotation — pauses while hidden and never replays a burst of missed rotations.
+
+  const bubbleMessage = getCurrentMascotMessage(bubble.message);
 
   return (
-    <section aria-label="Home" className="mx-auto w-full max-w-[920px] space-y-5">
-      <div className="kuro-card p-5 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <p className="text-xs font-semibold text-[var(--kuro-accent-ink)]">
-            Kuro Study Broadcast Studio · More voices. Clearer ideas.
+    <section
+      ref={heroRef}
+      aria-label="Home"
+      data-kuro-hero="home"
+      data-hero-motion={motionEnabled ? "on" : "off"}
+      className="kuro-hero relative flex min-h-[calc(100dvh-3.5rem)] flex-col justify-center overflow-hidden bg-[var(--kuro-studio-bg)] px-4 pt-8 pb-12 text-[var(--kuro-studio-ink)] sm:px-8 sm:pt-10 lg:px-10 lg:pt-14 lg:pb-16"
+    >
+      {/* Directional studio lighting — decorative, never intercepts input. */}
+      <div aria-hidden="true" className="kuro-hero-light pointer-events-none absolute inset-0" />
+      <div aria-hidden="true" className="kuro-hero-floor pointer-events-none absolute inset-x-0 bottom-0" />
+
+      <div
+        ref={fieldSurfaceRef}
+        className="kuro-hero-field relative z-10 mx-auto grid w-full max-w-[1060px] items-center gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.15fr)] lg:gap-2"
+      >
+        {/* Copy + actions (desktop: left; mobile: below mascot) */}
+        <div className="order-2 min-w-0 lg:order-1 lg:pr-6">
+          <p className="text-[11px] font-bold tracking-[0.18em] text-[var(--kuro-studio-accent)] uppercase">
+            More voices. Clearer ideas.
           </p>
 
-          <button
-            type="button"
-            aria-pressed={demoGreetingEnabled}
-            onClick={onToggleDemoGreeting}
-            className={`kuro-interactive min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold ${
-              demoGreetingEnabled
-                ? "border-[var(--kuro-accent)] bg-[var(--kuro-accent-soft)] text-[var(--kuro-accent-ink)]"
-                : "border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink)] hover:border-[var(--kuro-border-strong)]"
-            }`}
+          <h1
+            tabIndex={-1}
+            className="mt-3 font-display text-[2rem] leading-[1.08] font-extrabold tracking-tight text-[var(--kuro-studio-ink)] outline-none sm:text-5xl lg:text-[3.4rem]"
           >
-            {demoGreetingEnabled ? "Demo mode: Hello, Jendrick! (resets on reload)" : "Preview demo greeting"}
-          </button>
-        </div>
-
-        <div className="mt-4 max-w-2xl space-y-2.5">
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[var(--kuro-ink)] sm:text-4xl">
-            {headline}
+            Welcome to Kuro
           </h1>
-          <p className="font-display text-xl font-bold text-[var(--kuro-ink)] sm:text-2xl">
-            Ready to create a new episode?
+
+          <p className="text-pretty-kuro mt-3 max-w-[46ch] text-sm leading-relaxed text-[var(--kuro-studio-muted)] sm:mt-4 sm:text-base">
+            Turn a difficult topic or a chunk of your reading into a short conversation with
+            distinct Kuromate voices, synchronized captions, and downloadable audio.
           </p>
-          <p className="text-pretty-kuro text-sm leading-relaxed text-[var(--kuro-ink-muted)] sm:text-base">
-            Turn a tough class topic or pasted reading into a multi-host conversation with distinct
-            Kuromate voices, synchronized visuals, captions, and downloadable audio.
-          </p>
-        </div>
 
-        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-          <button
-            type="button"
-            onClick={onCreateNew}
-            className="kuro-interactive min-h-12 rounded-xl bg-[var(--kuro-accent)] px-5 py-3 text-sm font-bold text-white hover:bg-[var(--kuro-accent-hover)]"
-          >
-            Create a new episode
-          </button>
+          <div className="mt-6 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:items-center sm:gap-3">
+            <button
+              type="button"
+              onClick={onCreateNew}
+              className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--kuro-studio-accent)] px-6 py-3.5 text-[15px] font-bold text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)]"
+            >
+              Create a new episode
+              <span aria-hidden="true">→</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onOpenEpisodes}
-            className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)] px-4 py-3 text-sm font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
-          >
-            <span>Episodes from this session</span>
-            <span className="font-mono-kuro rounded-full bg-[var(--kuro-surface-muted)] px-2 py-0.5 text-xs font-bold text-[var(--kuro-ink)]">
-              {sessionCount}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {continueEntry ? (
-        <section
-          aria-label="Continue listening"
-          className="kuro-card border-[var(--kuro-ready-border)] bg-[var(--kuro-ready-bg)]/40 p-4 sm:p-5"
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-[var(--kuro-ready-border)] bg-[var(--kuro-ready-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--kuro-ready-ink)]">
-                  In session memory
+            {sessionCount > 0 ? (
+              <button
+                type="button"
+                onClick={onOpenEpisodes}
+                className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-studio-border)] bg-transparent px-5 py-3 text-sm font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+              >
+                Episodes from this session
+                <span className="font-mono-kuro rounded-full bg-[var(--kuro-studio-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-studio-muted)]">
+                  {sessionCount}
                 </span>
-                <span className="font-mono-kuro text-xs font-semibold text-[var(--kuro-ink-muted)]">
-                  {continueEntry.episode.hosts.length} Kuromates ·{" "}
-                  {continueEntry.snapshot.canDownloadAudio ? "Full WAV ready" : "Opening batch ready"}
-                </span>
-              </div>
-              <h2 className="font-display text-lg font-extrabold text-[var(--kuro-ink)] break-words">
-                {continueEntry.episode.title}
-              </h2>
-            </div>
+              </button>
+            ) : null}
+          </div>
 
+          {continueEntry ? (
             <button
               type="button"
               onClick={() => onContinueListening(continueEntry.entryId)}
-              className="kuro-interactive min-h-11 shrink-0 rounded-xl bg-[var(--kuro-studio-bg)] px-4 py-2.5 text-sm font-bold text-[var(--kuro-studio-ink)] hover:opacity-90"
+              className="kuro-interactive mt-4 flex w-full max-w-sm items-center justify-between gap-3 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 px-4 py-3 text-left hover:border-[var(--kuro-studio-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
             >
-              Continue listening
-            </button>
-          </div>
-        </section>
-      ) : null}
-
-      <section
-        aria-label="Sample episode preview"
-        className="kuro-card bg-[var(--kuro-surface-muted)]/60 p-4 sm:p-5"
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-base font-extrabold text-[var(--kuro-ink)]">
-                Try a sample episode
-              </h2>
-              <span className="rounded-full border border-[var(--kuro-warn-border)] bg-[var(--kuro-warn-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--kuro-warn-ink)]">
-                Sample preview · no live keys needed
+              <span className="min-w-0">
+                <span className="block text-[10px] font-bold tracking-[0.12em] text-[var(--kuro-studio-accent)] uppercase">
+                  Continue listening
+                </span>
+                <span className="mt-0.5 block truncate font-display text-sm font-extrabold text-[var(--kuro-studio-ink)]">
+                  {continueEntry.episode.title}
+                </span>
               </span>
-            </div>
-            <p className="text-pretty-kuro text-xs text-[var(--kuro-ink-muted)] sm:text-sm">
-              Walk through the portrait studio player, camera framing, contextual visuals, and
-              transcript export immediately without calling live synthesis.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onTrySample}
-            className="kuro-interactive min-h-11 shrink-0 rounded-xl border border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)] px-4 py-2.5 text-sm font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
-          >
-            Try a sample episode
-          </button>
+              <span aria-hidden="true" className="shrink-0 text-[var(--kuro-studio-muted)]">
+                →
+              </span>
+            </button>
+          ) : null}
         </div>
-      </section>
+
+        {/* Mascot (desktop: right; mobile: above copy) */}
+        <div className="order-1 flex min-w-0 flex-col items-center lg:order-2">
+          <div className="relative flex w-full flex-col items-center">
+            <SpeechBubble
+              message={bubbleMessage}
+              tone="studio"
+              className="kuro-speech-bubble mb-1 w-full max-w-[300px] sm:max-w-[340px] lg:-translate-x-6"
+            />
+            <div ref={mascotSlotRef} className="w-full max-w-[330px] sm:max-w-[400px] lg:max-w-[520px]">
+              <KuroMascot
+                state={bubble.message.state}
+                motionEnabled={motionEnabled}
+                activationLabel="Talk to the Kuromate studio guide"
+                className="w-full"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

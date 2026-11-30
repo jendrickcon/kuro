@@ -93,7 +93,7 @@ export function ContextualMonitor({
         </span>
       </div>
 
-      <div className="kuro-visual-scroll max-h-[clamp(96px,22dvh,204px)] min-w-0 overflow-y-auto rounded-[var(--kuro-radius-md)] bg-[var(--kuro-surface)] p-2 text-[var(--kuro-ink)]">
+      <div className="kuro-visual-scroll max-h-[clamp(96px,22dvh,204px)] min-w-0 overflow-y-auto rounded-[var(--kuro-radius-md)] bg-[var(--kuro-studio-surface)] p-2 text-[var(--kuro-studio-ink)]">
         {safeCue.type === "comparison" ? <ComparisonVisual cue={safeCue} /> : null}
         {safeCue.type === "timeline" ? <TimelineVisual cue={safeCue} /> : null}
         {safeCue.type === "process" ? <ProcessVisual cue={safeCue} /> : null}

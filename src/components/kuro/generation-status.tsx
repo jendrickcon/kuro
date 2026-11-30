@@ -52,14 +52,15 @@ export function GenerationStatus({
   if (view.stage === "ready_to_play") {
     badgeText = "ON AIR STANDBY";
     badgeClass =
-      "border-[var(--kuro-ready-border)] bg-[var(--kuro-ready-bg)] text-[var(--kuro-ready-ink)]";
+      "border-[var(--kuro-studio-ready-border)] bg-[var(--kuro-studio-ready-bg)] text-[var(--kuro-studio-ready-ink)]";
   } else if (view.stage === "failed_retryable" || view.stage === "failed_blocking") {
     badgeText = view.isConfigBlocked ? "Setup required" : "Action needed";
     badgeClass =
-      "border-[var(--kuro-warn-border)] bg-[var(--kuro-warn-bg)] text-[var(--kuro-warn-ink)]";
+      "border-[var(--kuro-studio-warn-border)] bg-[var(--kuro-studio-warn-bg)] text-[var(--kuro-studio-warn-ink)]";
   } else if (view.stage === "cancelled") {
     badgeText = "Cancelled";
-    badgeClass = "border-slate-300 bg-slate-100 text-slate-900";
+    badgeClass =
+      "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]";
   }
 
   const hostsPreview = episode?.hosts ?? [];
@@ -76,7 +77,7 @@ export function GenerationStatus({
       aria-label="Preparing your conversation"
       className="mx-auto w-full max-w-[920px] space-y-4"
     >
-      <div className="kuro-card p-4 sm:p-6">
+      <div className="kuro-console p-4 sm:p-6">
         <div
           className="kuro-broadcast-opening p-4 sm:p-5"
           data-beat-id={view.broadcastBeatId}
@@ -212,20 +213,20 @@ export function GenerationStatus({
                 key={item.step}
                 className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
                   isComplete
-                    ? "border-[var(--kuro-ready-border)] bg-[var(--kuro-ready-bg)] text-[var(--kuro-ready-ink)]"
+                    ? "border-[var(--kuro-studio-ready-border)] bg-[var(--kuro-studio-ready-bg)] text-[var(--kuro-studio-ready-ink)]"
                     : isCurrent
-                      ? "border-[var(--kuro-accent)] bg-[var(--kuro-accent-soft)] text-[var(--kuro-accent-ink)]"
-                      : "border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink-muted)]"
+                      ? "border-[var(--kuro-accent)] bg-[var(--kuro-studio-accent-soft)] text-[var(--kuro-studio-accent-ink)]"
+                      : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-muted)]"
                 }`}
               >
                 <span
                   aria-hidden="true"
                   className={`font-mono-kuro inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
                     isComplete
-                      ? "bg-[var(--kuro-ready-ink)] text-white"
+                      ? "bg-[var(--kuro-studio-ready-border)] text-white"
                       : isCurrent
                         ? "bg-[var(--kuro-accent)] text-white"
-                        : "bg-[var(--kuro-border)] text-[var(--kuro-ink)]"
+                        : "bg-[var(--kuro-studio-border-strong)] text-[var(--kuro-studio-ink)]"
                   }`}
                 >
                   {isComplete ? "✓" : item.step}
@@ -240,31 +241,31 @@ export function GenerationStatus({
           role="status"
           aria-live="polite"
           data-kuro-recovery-slot="preparation"
-          className="mt-4 rounded-xl border border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] px-3.5 py-3"
+          className="mt-4 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3.5 py-3"
         >
-          <p className="font-display text-sm font-extrabold text-[var(--kuro-ink)] break-words">
+          <p className="font-display text-sm font-extrabold text-[var(--kuro-studio-ink)] break-words">
             {view.stepHeading}
           </p>
-          <p className="mt-0.5 text-sm font-medium text-[var(--kuro-ink)] break-words">
+          <p className="mt-0.5 text-sm font-medium text-[var(--kuro-studio-ink)] break-words">
             {view.statusText}
           </p>
           {view.fallbackNotice ? (
-            <p className="mt-2 rounded-lg border border-[var(--kuro-warn-border)] bg-[var(--kuro-warn-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--kuro-warn-ink)]">
+            <p className="mt-2 rounded-lg border border-[var(--kuro-studio-warn-border)] bg-[var(--kuro-studio-warn-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--kuro-studio-warn-ink)]">
               {view.fallbackNotice}
             </p>
           ) : null}
-          <p className="font-mono-kuro mt-1.5 text-xs font-semibold text-[var(--kuro-ink-muted)]">
+          <p className="font-mono-kuro mt-1.5 text-xs font-semibold text-[var(--kuro-studio-muted)]">
             {view.voiceCountText}
           </p>
           {view.isConfigBlocked && onTrySample ? (
-            <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[var(--kuro-border)] pt-2">
-              <span className="text-xs text-[var(--kuro-ink-muted)]">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[var(--kuro-studio-border)] pt-2">
+              <span className="text-xs text-[var(--kuro-studio-muted)]">
                 Want to explore the studio without live keys?
               </span>
               <button
                 type="button"
                 onClick={onTrySample}
-                className="kuro-interactive min-h-11 rounded-lg border border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)] px-3 py-1.5 text-xs font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+                className="kuro-interactive min-h-11 rounded-lg border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-1.5 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
               >
                 Try a sample episode (preview only)
               </button>
@@ -278,7 +279,7 @@ export function GenerationStatus({
               type="button"
               disabled={!display.canStartPodcast}
               onClick={onStartPodcast}
-              className="kuro-interactive min-h-11 rounded-xl bg-[var(--kuro-accent)] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--kuro-accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--kuro-border)] disabled:text-[var(--kuro-ink-muted)]"
+              className="kuro-interactive min-h-11 rounded-xl bg-[var(--kuro-accent)] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--kuro-accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--kuro-studio-border-strong)] disabled:text-[var(--kuro-studio-muted)]"
             >
               Start podcast
             </button>
@@ -297,7 +298,7 @@ export function GenerationStatus({
           <button
             type="button"
             onClick={onCancelAndEdit}
-            className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)] px-4 py-2.5 text-sm font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+            className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-4 py-2.5 text-sm font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
           >
             Cancel and edit
           </button>

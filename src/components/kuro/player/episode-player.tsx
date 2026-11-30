@@ -328,14 +328,14 @@ export function EpisodePlayer({
                   ref={actionsMenuRef}
                   role="menu"
                   aria-label="Episode actions"
-                  className="absolute top-12 right-0 z-40 w-56 space-y-1 rounded-2xl border border-[var(--kuro-border)] bg-[var(--kuro-surface)] p-1.5 text-[var(--kuro-ink)] shadow-xl"
+                  className="absolute top-12 right-0 z-40 w-56 space-y-1 rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] p-1.5 text-[var(--kuro-studio-ink)] shadow-xl"
                 >
                   <button
                     type="button"
                     role="menuitem"
                     disabled={!snapshot.canDownloadAudio}
                     onClick={handleDownloadWavFromMenu}
-                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)] disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     Download Audio (.wav)
                   </button>
@@ -343,7 +343,7 @@ export function EpisodePlayer({
                     type="button"
                     role="menuitem"
                     onClick={handleDownloadTranscriptFromMenu}
-                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
                   >
                     Download transcript (.txt)
                   </button>
@@ -355,7 +355,7 @@ export function EpisodePlayer({
                         setIsActionsMenuOpen(false);
                         onOpenEpisodes();
                       }}
-                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
                     >
                       Session episodes
                     </button>
@@ -368,7 +368,7 @@ export function EpisodePlayer({
                         setIsActionsMenuOpen(false);
                         onCreateAnother();
                       }}
-                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
                     >
                       Create another episode
                     </button>
@@ -439,9 +439,9 @@ export function EpisodePlayer({
           aria-label="Episode overview and turns"
           className="hidden min-w-0 space-y-3 lg:flex lg:flex-col"
         >
-          <div className="kuro-card p-4">
+          <div className="kuro-console p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono-kuro text-xs font-semibold capitalize text-[var(--kuro-ink-muted)]">
+              <p className="font-mono-kuro text-xs font-semibold capitalize text-[var(--kuro-studio-muted)]">
                 {episode.tone} · {episode.length} · {episode.hosts.length} Kuromates ·{" "}
                 {episode.segments.length} turns
               </p>
@@ -449,18 +449,18 @@ export function EpisodePlayer({
                 <button
                   type="button"
                   onClick={onOpenEpisodes}
-                  className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-border)] bg-[var(--kuro-surface)] px-3 py-1.5 text-xs font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+                  className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3 py-1.5 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
                 >
                   Session episodes
                 </button>
               ) : null}
             </div>
 
-            <h1 className="font-display mt-1 text-xl font-extrabold leading-snug text-[var(--kuro-ink)] break-words">
+            <h1 className="font-display mt-1 text-xl font-extrabold leading-snug text-[var(--kuro-studio-ink)] break-words">
               {episode.title}
             </h1>
-            <p className="mt-1.5 text-pretty-kuro text-xs leading-relaxed text-[var(--kuro-ink-muted)] break-words sm:text-sm">
-              <span className="font-bold text-[var(--kuro-ink)]">Topic:</span> {episode.topic}
+            <p className="mt-1.5 text-pretty-kuro text-xs leading-relaxed text-[var(--kuro-studio-muted)] break-words sm:text-sm">
+              <span className="font-bold text-[var(--kuro-studio-ink)]">Topic:</span> {episode.topic}
             </p>
           </div>
 
@@ -472,12 +472,12 @@ export function EpisodePlayer({
             snapshot={snapshot}
           />
 
-          <div className="kuro-card p-4">
+          <div className="kuro-console p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-sm font-extrabold text-[var(--kuro-ink)]">
+              <h2 className="font-display text-sm font-extrabold text-[var(--kuro-studio-ink)]">
                 Turn transcript
               </h2>
-              <span className="font-mono-kuro text-xs font-semibold text-[var(--kuro-ink-muted)]">
+              <span className="font-mono-kuro text-xs font-semibold text-[var(--kuro-studio-muted)]">
                 Turn {paddedTurn} / {paddedTotal}
               </span>
             </div>
@@ -501,28 +501,28 @@ export function EpisodePlayer({
                         onClick={() => queue.seekToMs(compiledSeg.speechStartMs)}
                         className={`kuro-interactive min-h-11 w-full rounded-xl border px-3 py-2 text-left text-xs ${
                           isActive
-                            ? "border-[var(--kuro-accent)] bg-[var(--kuro-accent-soft)] text-[var(--kuro-ink)]"
-                            : "border-[var(--kuro-border)] bg-[var(--kuro-surface)] text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+                            ? "border-[var(--kuro-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
+                            : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
                         }`}
                       >
-                        <span className="font-mono-kuro mr-1.5 font-bold text-[var(--kuro-accent-ink)]">
+                        <span className="font-mono-kuro mr-1.5 font-bold text-[var(--kuro-studio-accent-ink)]">
                           {String(index + 1).padStart(2, "0")}
                         </span>
                         <span className="font-bold">{host?.name ?? segment.speakerId}:</span>{" "}
-                        <span className="text-[var(--kuro-ink-muted)]">{segment.text}</span>
+                        <span className="text-[var(--kuro-studio-muted)]">{segment.text}</span>
                       </button>
                     ) : (
                       <div
                         className={`rounded-xl border px-3 py-2 text-xs ${
                           isActive
-                            ? "border-[var(--kuro-accent)] bg-[var(--kuro-accent-soft)] text-[var(--kuro-ink)]"
-                            : "border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)]/60 text-[var(--kuro-ink-muted)]"
+                            ? "border-[var(--kuro-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
+                            : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 text-[var(--kuro-studio-muted)]"
                         }`}
                       >
-                        <span className="font-mono-kuro mr-1.5 font-bold text-[var(--kuro-ink)]">
+                        <span className="font-mono-kuro mr-1.5 font-bold text-[var(--kuro-studio-ink)]">
                           {String(index + 1).padStart(2, "0")}
                         </span>
-                        <span className="font-bold text-[var(--kuro-ink)]">
+                        <span className="font-bold text-[var(--kuro-studio-ink)]">
                           {host?.name ?? segment.speakerId}:
                         </span>{" "}
                         <span>{segment.text}</span>
@@ -533,7 +533,7 @@ export function EpisodePlayer({
               })}
             </ol>
 
-            <div className="mt-3 space-y-2 border-t border-[var(--kuro-border)] pt-3">
+            <div className="mt-3 space-y-2 border-t border-[var(--kuro-studio-border)] pt-3">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
@@ -551,7 +551,7 @@ export function EpisodePlayer({
                         ? "Download Audio disabled in Sample Preview"
                         : "Download Audio available after full episode compilation"
                   }
-                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-accent)]/40 bg-[var(--kuro-accent-soft)] px-3 py-2 text-xs font-extrabold text-[var(--kuro-accent-ink)] hover:opacity-90 disabled:cursor-not-allowed disabled:border-[var(--kuro-border)] disabled:bg-[var(--kuro-surface-muted)] disabled:text-[var(--kuro-ink-muted)]"
+                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-accent)]/50 bg-[var(--kuro-studio-accent-soft)] px-3 py-2 text-xs font-extrabold text-[var(--kuro-studio-accent-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:border-[var(--kuro-studio-border)] disabled:bg-[var(--kuro-studio-surface)] disabled:text-[var(--kuro-studio-muted)]"
                 >
                   Download Audio (.wav)
                 </button>
@@ -562,7 +562,7 @@ export function EpisodePlayer({
                 <button
                   type="button"
                   onClick={onCreateAnother}
-                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-border-strong)] bg-[var(--kuro-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
+                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
                 >
                   Create another episode
                 </button>

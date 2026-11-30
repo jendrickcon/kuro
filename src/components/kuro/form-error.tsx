@@ -8,7 +8,7 @@ export function FieldError({ id, message }: { id: string; message: string | null
     <p
       id={id}
       role="alert"
-      className="mt-2 rounded-lg border border-[var(--kuro-danger-border)] bg-[var(--kuro-danger-bg)] px-3 py-2 text-sm font-medium text-[var(--kuro-danger-ink)]"
+      className="mt-2 rounded-lg border border-[var(--kuro-studio-danger-border)] bg-[var(--kuro-studio-danger-bg)] px-3 py-2 text-sm font-medium text-[var(--kuro-studio-danger-ink)]"
     >
       {message}
     </p>
@@ -38,7 +38,7 @@ export function RecoverableErrorCard({
       tabIndex={-1}
       role="alert"
       data-kuro-recovery-slot="form-error"
-      className="rounded-2xl border-2 border-[var(--kuro-danger-border)] bg-[var(--kuro-danger-bg)] p-4 text-[var(--kuro-danger-ink)] focus:outline-none"
+      className="rounded-2xl border-2 border-[var(--kuro-studio-danger-border)] bg-[var(--kuro-studio-danger-bg)] p-4 text-[var(--kuro-studio-danger-ink)] focus:outline-none"
     >
       <p className="font-display text-sm font-extrabold">Could not create conversation</p>
       <p className="mt-1 text-sm">{message}</p>
@@ -47,7 +47,7 @@ export function RecoverableErrorCard({
           <button
             type="button"
             onClick={onRetry}
-            className="kuro-interactive min-h-11 rounded-xl bg-[var(--kuro-danger-ink)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+            className="kuro-interactive min-h-11 rounded-xl bg-[var(--kuro-accent)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--kuro-accent-hover)]"
           >
             Try again
           </button>
@@ -55,7 +55,7 @@ export function RecoverableErrorCard({
         <button
           type="button"
           onClick={onEdit}
-          className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-danger-border)] bg-[var(--kuro-surface)] px-4 py-2 text-sm font-semibold text-[var(--kuro-danger-ink)] hover:bg-[var(--kuro-surface-muted)]"
+          className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-danger-border)] bg-[var(--kuro-studio-surface)] px-4 py-2 text-sm font-semibold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
         >
           Edit notes
         </button>
@@ -63,7 +63,7 @@ export function RecoverableErrorCard({
           <button
             type="button"
             onClick={onTrySample}
-            className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-danger-border)] bg-[var(--kuro-surface)] px-4 py-2 text-sm font-semibold text-[var(--kuro-danger-ink)] hover:bg-[var(--kuro-surface-muted)]"
+            className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-danger-border)] bg-[var(--kuro-studio-surface)] px-4 py-2 text-sm font-semibold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
           >
             Try a sample episode
           </button>
