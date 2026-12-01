@@ -6,8 +6,8 @@
 
 ## Current Milestone Status
 
-- **Completed on `main` (`Verified` — `f3c8b6a`):** `WP-001`–`WP-012` live at [kuro-enuhri.vercel.app](https://kuro-enuhri.vercel.app) (Next.js App Router, Gemini script generation, Deepgram Aura-2 primary TTS + Gemini Flash-Lite fallback, Layer-1 Kuromate identities, hybrid batch compilation with `NO AUDIO, NO ADVANCE`, timeline scrubber, in-browser `.wav` & `.txt` downloads, and zero-key `Sample Preview`).
-- **Next Up (`WP-012.5`):** Owner-led product experience architecture & workflow before `WP-013` (Lucky) and `WP-016` (JR) begin. See [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md) for the canonical `WP-012.5`–`WP-020` sequence and ownership.
+- **Completed on `main` (`Verified` — `532d77e`):** `WP-001`–`WP-012.6` live at [kuro-two-sigma.vercel.app](https://kuro-two-sigma.vercel.app) (Next.js App Router, Gemini script generation, Deepgram Aura-2 primary TTS + Gemini Flash-Lite fallback, Layer-1 Kuromate identities, hybrid batch compilation with `NO AUDIO, NO ADVANCE`, in-browser `.wav` & `.txt` downloads, zero-key `Sample Preview`, `9:16` portrait player, and dark studio Home + compiled playback manifest).
+- **Active / Upcoming (`WP-012.7`, `WP-013`, `WP-016`):** **`WP-012.7`** integrates Kuro's procedural 3D Home guide mascot (with SVG fallback) before **`WP-013`** (Lucky: Kuromates & visual system) and **`WP-016`** (JR: Draft PR #12 Phase 1 audit/prototype only; Phase 2 runtime pending). See [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md).
 
 ## Required First Instructions for Contributor AIs
 

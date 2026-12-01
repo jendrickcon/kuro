@@ -272,14 +272,21 @@ check("H21 Home never sets React state from a pointer handler", () => {
   if (!src.includes("attachHeroInteraction")) throw new Error("hero interaction not attached");
 });
 
-check("H22 no three.js / canvas / webgl introduced", () => {
+check("H22 no three.js in interaction module and no banned 3D/animation wrappers in package.json", () => {
   const src = fs.readFileSync(path.join(root, "src/lib/experience/mascot-interaction.ts"), "utf8");
   for (const bad of ["three", "THREE", "getContext(\"webgl", "getContext('webgl", "canvas"]) {
     if (src.includes(bad)) throw new Error(`${bad} found`);
   }
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-  for (const banned of ["three", "@react-three/fiber", "motion", "lucide-react"]) {
+  for (const banned of [
+    "@react-three/fiber",
+    "@react-three/drei",
+    "motion",
+    "lucide-react",
+    "animejs",
+    "express",
+  ]) {
     if (deps[banned]) throw new Error(`unapproved dependency added: ${banned}`);
   }
 });

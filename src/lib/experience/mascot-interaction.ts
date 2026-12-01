@@ -311,6 +311,13 @@ export function neutralHeroVars(): Record<string, string> {
   return heroFieldToCssVars(HERO_FIELD_CENTER);
 }
 
+export interface HeroPointerChannel {
+  x: number;
+  y: number;
+  active: boolean;
+  lastActivityMs: number;
+}
+
 export interface HeroInteractionOptions {
   /** The element that receives pointer/touch input (the whole hero). */
   field: HTMLElement;
@@ -320,6 +327,8 @@ export interface HeroInteractionOptions {
   hasFinePointer: boolean;
   /** Eyes-only mode for low-power devices. */
   eyesOnly?: boolean;
+  /** Optional mutable ref mirrored in parallel for procedural 3D tracking (no React renders). */
+  fieldRef?: { current: HeroPointerChannel };
   /** Extra callback fired on a tap/click of the mascot itself. */
   onActivate?: () => void;
   /** Optional element whose taps advance the bubble (defaults to `surface`). */
@@ -356,6 +365,16 @@ export function attachHeroInteraction(options: HeroInteractionOptions): HeroInte
     const vars = heroFieldToCssVars(f, { eyesOnly });
     for (const [key, value] of Object.entries(vars)) {
       surface.style.setProperty(key, value);
+    }
+    if (options.fieldRef) {
+      const active = !isHeroFieldSettled(target) || touchActive;
+      options.fieldRef.current = {
+        x: eyesOnly ? 0 : f.x,
+        y: eyesOnly ? 0 : -f.y,
+        active,
+        lastActivityMs:
+          active && typeof performance !== "undefined" ? performance.now() : options.fieldRef.current.lastActivityMs,
+      };
     }
     framesWritten += 1;
   }
@@ -394,6 +413,10 @@ export function attachHeroInteraction(options: HeroInteractionOptions): HeroInte
     const normalized = normalizeHeroPoint({ clientX, clientY }, rect);
     target.x = normalized.x;
     target.y = normalized.y;
+    if (options.fieldRef && !eyesOnly) {
+      options.fieldRef.current.lastActivityMs =
+        typeof performance !== "undefined" ? performance.now() : Date.now();
+    }
     applyFirstEasedStepIfSettled();
     ensureRunning();
   }

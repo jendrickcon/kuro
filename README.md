@@ -7,13 +7,13 @@ Kuro (*Kuro: Adaptive Conversations for Better Understanding*) transforms a topi
 ## Hackathon & Live Production
 
 - **Event:** [SLAY HACKS 2026](https://slayy-hacks.devpost.com/) (Internal cutoff: Dec 7, 2026 Manila; official: Dec 7, 5:00 PM EST).
-- **Live Production:** [kuro-enuhri.vercel.app](https://kuro-enuhri.vercel.app)
+- **Live Production:** [kuro-two-sigma.vercel.app](https://kuro-two-sigma.vercel.app)
 - **Eligibility note:** Each team member must independently verify eligibility on the official Devpost rules page.
 
 ## Current Status & Sequence
 
-- **Completed (`WP-001`–`WP-012`):** Verified live on `main` (`f3c8b6a`): Gemini structured scripts (`WP-009`), Deepgram Aura-2 primary TTS + Gemini Flash-Lite fallback (`WP-010`–`WP-011.5`), Layer-1 Kuromate voice identities (`Leo = Hermes`), hybrid batch compilation (`NO AUDIO, NO ADVANCE`), browser WAV stitching, timeline scrubber, `.wav` & `.txt` downloads, and zero-key `Sample Preview` (`WP-012`).
-- **Next (`WP-012.5` -> `WP-020`):** Owner-led **`WP-012.5`** (experience architecture & 5-screen workflow) runs next before parallel `WP-013` (Lucky) and `WP-016` (JR). See [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md).
+- **Completed (`WP-001`–`WP-012.6`):** Verified live on `main` (`532d77e`): Gemini structured scripts (`WP-009`), Deepgram Aura-2 primary TTS + Gemini Flash-Lite fallback (`WP-010`–`WP-011.5`), Kuromate voice identities, hybrid batch compilation (`NO AUDIO, NO ADVANCE`), in-browser WAV stitching, 5-screen workflow & `9:16` portrait player (`WP-012.5`), and dark studio Home + compiled playback manifest (`WP-012.6`).
+- **Active / Upcoming (`WP-012.7` -> `WP-020`):** Owner-led **`WP-012.7`** (procedural 3D Home mascot + SVG fallback + Home bugfixes on branch) before **`WP-013`** (Lucky) and **`WP-016`** (JR; PR #12 Draft Phase 1 audit/prototype only). See [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md).
 
 ## Core MVP
 

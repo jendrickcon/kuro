@@ -1643,6 +1643,33 @@
 }
 
 /* Warm radial studio key light + cyan rim. Pure gradients: no filter animation, no layout. */
+.kuro-acoustic-slats {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(244, 231, 206, 0.018) 0px,
+    rgba(244, 231, 206, 0.018) 1px,
+    transparent 1px,
+    transparent 34px
+  );
+  mask-image: radial-gradient(75% 65% at 50% 45%, rgba(0, 0, 0, 0.75) 0%, transparent 100%);
+  -webkit-mask-image: radial-gradient(75% 65% at 50% 45%, rgba(0, 0, 0, 0.75) 0%, transparent 100%);
+}
+
+.kuro-speech-bubble-enter {
+  animation: kuro-bubble-fade-in 220ms var(--kuro-ease-out) 1 both;
+}
+
+@keyframes kuro-bubble-fade-in {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(0, 4px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .kuro-hero-light {
   background:
     radial-gradient(

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { KURO_MASCOT_PALETTE } from "@/lib/experience/kuro-mascot-identity";
 import {
   MASCOT_GRILLE_RULES,
   MASCOT_GRILLE_VENTS,
@@ -8,13 +9,13 @@ import {
   MASCOT_VENT_OPACITY,
 } from "@/lib/experience/mascot-grille";
 
-/** Approved Kuro brand mascot palette constants (non-speaking guide; not a Kuromate host). */
+/** Approved Kuro brand mascot palette constants synced with `kuro-mascot-identity.ts` (non-speaking guide; not a Kuromate host). */
 export const KURO_MASCOT_EYE_COLOR = "#38E8FF";
-export const KURO_MASCOT_HALO_GOLD = "#F5BE58";
-export const KURO_MASCOT_HEADSET_COBALT = "#1E4ED8";
-export const KURO_MASCOT_BAND_NAVY = "#111C38";
-export const KURO_MASCOT_CREAM_TRIM = "#F4E7CE";
-export const KURO_MASCOT_CORAL_ACCENT = "#F06449";
+export const KURO_MASCOT_HALO_GOLD = KURO_MASCOT_PALETTE.haloGold;
+export const KURO_MASCOT_HEADSET_COBALT = KURO_MASCOT_PALETTE.headsetCobalt;
+export const KURO_MASCOT_BAND_NAVY = KURO_MASCOT_PALETTE.bandNavy;
+export const KURO_MASCOT_CREAM_TRIM = KURO_MASCOT_PALETTE.creamTrim;
+export const KURO_MASCOT_CORAL_ACCENT = KURO_MASCOT_PALETTE.coralAccent;
 
 export interface KuroMascotIdentProps {
   mode?: "splash" | "static";

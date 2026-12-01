@@ -20,13 +20,15 @@
     "test:wp-012-6": "node scripts/test-wp-012-6.mjs",
     "test:compiled-playback": "node scripts/test-compiled-playback.mjs",
     "test:mascot-home": "node scripts/test-mascot-home.mjs",
-    "test:hero-interaction": "node scripts/test-hero-interaction.mjs"
+    "test:hero-interaction": "node scripts/test-hero-interaction.mjs",
+    "test:wp-012-7": "node scripts/test-wp-012-7.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -34,6 +36,7 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.187.0",
     "eslint": "^9.39.0",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4.3.5",
