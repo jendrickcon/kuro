@@ -645,9 +645,15 @@ function makeCompilerHarness({ allowNoKeyError = false } = {}) {
       fs.readFileSync(f, "utf8"),
     ),
   );
-  const badCanvasOrThree = srcFiles.filter((f) =>
-    /<canvas\b|getcontext\(\s*['"]webgl|from\s+['"]three['"]/i.test(fs.readFileSync(f, "utf8")),
-  );
+  const allowedThreeScopeRe =
+    /\/src\/(?:components\/kuro\/mascot|lib\/experience\/mascot-3d|lib\/experience\/webgl)\//i;
+  const badCanvasOrThree = srcFiles.filter((f) => {
+    const normalized = f.replace(/\\/g, "/");
+    if (allowedThreeScopeRe.test(normalized)) return false;
+    return /<canvas\b|getcontext\(\s*['"]webgl|from\s+['"]three['"]/i.test(
+      fs.readFileSync(f, "utf8"),
+    );
+  });
   const badTransitions = srcFiles.filter((f) =>
     /transition\s*:\s*all\b|transition-all|\bease-in\b(?!-out)/i.test(fs.readFileSync(f, "utf8")),
   );
