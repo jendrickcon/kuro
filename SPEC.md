@@ -44,6 +44,8 @@ Do not implement unless the Project Owner explicitly approves a later work packa
 - Fully offline AI generation, local LLM installation, premature multi-provider AI abstraction, production background queues, or normalized multi-table databases
 - Playwright, Husky, lint-staged, or complex GitHub Actions CI pipelines
 
+> **Narrow Procedural Mascot Exception (`WP-012.7`):** Asset-free procedural Three.js/WebGL rendering using only `three` and `@types/three` is permitted exclusively for Kuro’s non-speaking Home studio-guide mascot. The renderer must use conditional dynamic client-only loading, contain zero external GLB/GLTF/HDRI/image downloads, preserve `KuroMascotIdent` as the mandatory reduced-motion/WebGL-unavailable/low-power/error fallback, render zero frames while hidden or offscreen, and automatically fall back after sustained unacceptable performance. Canvas/WebGL remains excluded from the portrait podcast player, Kuromate host avatars, contextual visuals, forms, navigation, captions, controls, error states, and media export unless approved in a future work package.
+
 ## 5. Core User Flow
 
 1. **Create screen:** Enter a topic or pasted study text; select tone (`casual`/`serious`), length (`quick`/`detailed`), and hosts (`2`/`3`).
@@ -91,7 +93,7 @@ type Episode = {
 - **Segmented TTS:** Generate speech per dialogue turn (not one uncontrolled multi-speaker clip) for reliable speaker switching, segment-level caption sync, visual cue triggers, measurable duration, single-segment retries, and consistent host voices. Limit concurrency to ~2–3 requests at a time.
 - **WP-003 verification:** Inspect actual TTS response format (do not assume raw PCM or WAV beforehand), sample rate, bit depth, channels, container, voice availability, rate limits, retry behavior, browser playback, and Vercel compatibility.
 - **Combined audio download:** Verify compatible audio parameters across turns, decode/stitch in dialogue order into one downloadable file (e.g., WAV), and verify in Chrome + one other player. If server stitching proves unreliable, keep sequential playback and treat combined download as a stretch goal — never fake it.
-- **Player & demo video:** Native browser audio with a controlled sequential queue and React/CSS animations (no Canvas unless explicitly approved). Record the Devpost demo video via screen recording.
+- **Player & demo video:** Native browser audio with a controlled sequential queue and React/CSS animations (no Canvas unless explicitly approved; see Section 4 `Narrow Procedural Mascot Exception (WP-012.7)` for Home studio mascot bounds). Record the Devpost demo video via screen recording.
 - **Persistence:** None in the initial skeleton (mock JSON, static sample, in-memory result, browser object URLs). If needed later, use a minimal Supabase layout: one `episodes` table (`jsonb` episode + minimal metadata) and one Storage bucket.
 
 ## 8. Contextual Visuals
