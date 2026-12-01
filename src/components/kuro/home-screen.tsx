@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SessionEpisodeRecord } from "@/lib/experience/session-episode-store";
 import { KuroMascot } from "@/components/kuro/mascot/kuro-mascot";
 import { SpeechBubble } from "@/components/kuro/mascot/speech-bubble";
+import { KURO_MASCOT_COPY } from "@/lib/experience/kuro-mascot-identity";
 import {
   attachHeroInteraction,
   shouldDisableMascotMotion,
   type HeroInteractionHandle,
+  type HeroPointerChannel,
 } from "@/lib/experience/mascot-interaction";
 import {
   applyVisibilityChange,
@@ -17,7 +19,6 @@ import {
   getCurrentMascotMessage,
   nextMascotMessage,
   resetMascotTimer,
-  MASCOT_FIRST_MESSAGE_DELAY_MS,
   MASCOT_ROTATION_INTERVAL_MS,
   type MascotMessageState,
   type MascotTimerState,
@@ -34,25 +35,23 @@ export interface HomeScreenProps {
 interface BubbleState {
   message: MascotMessageState;
   timer: MascotTimerState;
+  announce: boolean;
 }
 
 const INITIAL_BUBBLE_STATE: BubbleState = {
   message: createMascotMessageState("greeting"),
-  timer: createMascotTimerState(MASCOT_FIRST_MESSAGE_DELAY_MS),
+  timer: createMascotTimerState(MASCOT_ROTATION_INTERVAL_MS),
+  announce: false,
 };
 
 /**
- * WP-012.6 — mascot-led dark studio Home.
+ * WP-012.7 — mascot-led dark studio Home.
  *
- * The dark broadcast environment is the PAGE, not a card: the hero fills the viewport-width
- * studio surface, and the mascot floats directly on it. Desktop is a two-column studio
- * (copy left, mascot right); mobile is a mascot-first stack with the bubble above the mascot.
- *
- * Interaction: `attachHeroInteraction` owns one normalized field across the WHOLE hero and
- * writes one eased first step when idle, then continues with CSS custom properties from a single
- * rAF loop. React state is never touched on pointer movement — only when the visible message changes.
- *
- * Home never offers Sample Preview (owner decision 2); it lives on the Create screen.
+ * Full-bleed dark broadcast studio with Kuro's procedural Three.js guide mascot (SVG
+ * fallback preserved for reduced-motion/unavailable/low-power/error conditions), whole-hero
+ * scroll-safe pointer tracking via mutable refs, automatic silent bubble rotation, keyboard/
+ * tap-accessible activation with tap-only screen-reader announcements, and unconditional
+ * "Episodes from this session" CTA.
  */
 export function HomeScreen({
   sessionCount,
@@ -62,24 +61,34 @@ export function HomeScreen({
   onContinueListening,
 }: HomeScreenProps) {
   const [bubble, setBubble] = useState<BubbleState>(INITIAL_BUBBLE_STATE);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [motionEnabled, setMotionEnabled] = useState(false);
   const [eyesOnly, setEyesOnly] = useState(false);
 
   const heroRef = useRef<HTMLDivElement | null>(null);
   const fieldSurfaceRef = useRef<HTMLDivElement | null>(null);
-  const mascotSlotRef = useRef<HTMLDivElement | null>(null);
+  const pointerFieldRef = useRef<HeroPointerChannel>({
+    x: 0,
+    y: 0,
+    active: false,
+    lastActivityMs: 0,
+  });
+  const tapSignalRef = useRef(0);
 
-  // Tap/click on the mascot advances the bubble (throttled by the controller).
+  // User-triggered tap / click / Enter / Space advances the bubble and announces politely.
   const handleActivateMascot = useCallback(() => {
     const now = Date.now();
+    tapSignalRef.current += 1;
     setBubble((prev) => {
       if (!canTapAdvance(prev.message, now)) return prev;
       return {
         message: nextMascotMessage(prev.message, now),
         timer: resetMascotTimer(prev.timer, now, MASCOT_ROTATION_INTERVAL_MS),
+        announce: true,
       };
     });
   }, []);
+
   useEffect(() => {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
@@ -91,8 +100,8 @@ export function HomeScreen({
         hardwareConcurrency: navigator.hardwareConcurrency,
         saveData: Boolean(saveData),
       });
+      setPrefersReducedMotion(reduce);
       setMotionEnabled(!disabled);
-      // Low power (but not reduced motion): keep responsive eyes, drop the body turn.
       setEyesOnly(!reduce && disabled);
     };
     evaluate();
@@ -100,17 +109,16 @@ export function HomeScreen({
     return () => motionQuery.removeEventListener("change", evaluate);
   }, []);
 
-  // Full-hero interaction field. Mounted once; every value lands in CSS variables.
+  // Full-hero interaction field writing CSS variables + mutable 3D pointer ref (`0` React commits/frame).
   useEffect(() => {
     const hero = heroRef.current;
     const surface = fieldSurfaceRef.current;
     if (!hero || !surface) return;
 
-    // Reduced motion: no pointer field at all. The CSS also freezes every layer, but skipping
-    // the controller here means no listener is attached and no rAF loop ever runs.
     if (!motionEnabled && !eyesOnly) {
       surface.style.setProperty("--kuro-hero-x", "0");
       surface.style.setProperty("--kuro-hero-y", "0");
+      pointerFieldRef.current = { x: 0, y: 0, active: false, lastActivityMs: 0 };
       return;
     }
 
@@ -119,15 +127,26 @@ export function HomeScreen({
       surface,
       hasFinePointer: window.matchMedia("(pointer: fine)").matches,
       eyesOnly: !motionEnabled && eyesOnly,
-      activationTarget: mascotSlotRef.current,
-      onActivate: handleActivateMascot,
+      fieldRef: pointerFieldRef,
     });
 
     return () => handle.dispose();
-  }, [motionEnabled, eyesOnly, handleActivateMascot]);
+  }, [motionEnabled, eyesOnly]);
 
+  // Automatic silent speech-bubble rotation; starts on mount when visible, pauses when hidden.
   useEffect(() => {
+    const syncToVisibility = () => {
+      const now = Date.now();
+      setBubble((prev) => ({
+        ...prev,
+        timer: applyVisibilityChange(prev.timer, document.hidden, now),
+      }));
+    };
+
+    syncToVisibility();
+
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       const now = Date.now();
       setBubble((prev) => {
         const { timer, message } = prev;
@@ -142,26 +161,18 @@ export function HomeScreen({
         return {
           message: nextMascotMessage(message, now),
           timer: resetMascotTimer(timer, now, MASCOT_ROTATION_INTERVAL_MS),
+          announce: false,
         };
       });
     }, 500);
 
-    const onVisibility = () => {
-      const now = Date.now();
-      setBubble((prev) => ({
-        ...prev,
-        timer: applyVisibilityChange(prev.timer, document.hidden, now),
-      }));
-    };
-    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("visibilitychange", syncToVisibility);
 
     return () => {
       window.clearInterval(id);
-      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("visibilitychange", syncToVisibility);
     };
   }, []);
-
-  // Bubble rotation — pauses while hidden and never replays a burst of missed rotations.
 
   const bubbleMessage = getCurrentMascotMessage(bubble.message);
 
@@ -173,7 +184,8 @@ export function HomeScreen({
       data-hero-motion={motionEnabled ? "on" : "off"}
       className="kuro-hero relative flex min-h-[calc(100dvh-3.5rem)] flex-col justify-center overflow-hidden bg-[var(--kuro-studio-bg)] px-4 pt-8 pb-12 text-[var(--kuro-studio-ink)] sm:px-8 sm:pt-10 lg:px-10 lg:pt-14 lg:pb-16"
     >
-      {/* Directional studio lighting — decorative, never intercepts input. */}
+      {/* Decorative broadcast studio backdrop & subtle acoustic slats (never intercepts input). */}
+      <div aria-hidden="true" className="kuro-acoustic-slats pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="kuro-hero-light pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="kuro-hero-floor pointer-events-none absolute inset-x-0 bottom-0" />
 
@@ -209,18 +221,16 @@ export function HomeScreen({
               <span aria-hidden="true">→</span>
             </button>
 
-            {sessionCount > 0 ? (
-              <button
-                type="button"
-                onClick={onOpenEpisodes}
-                className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-studio-border)] bg-transparent px-5 py-3 text-sm font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
-              >
-                Episodes from this session
-                <span className="font-mono-kuro rounded-full bg-[var(--kuro-studio-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-studio-muted)]">
-                  {sessionCount}
-                </span>
-              </button>
-            ) : null}
+            <button
+              type="button"
+              onClick={onOpenEpisodes}
+              className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-studio-border)] bg-transparent px-5 py-3 text-sm font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+            >
+              Episodes from this session
+              <span className="font-mono-kuro rounded-full bg-[var(--kuro-studio-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-studio-muted)]">
+                {sessionCount}
+              </span>
+            </button>
           </div>
 
           {continueEntry ? (
@@ -249,14 +259,22 @@ export function HomeScreen({
           <div className="relative flex w-full flex-col items-center">
             <SpeechBubble
               message={bubbleMessage}
+              announce={bubble.announce}
+              reducedMotion={prefersReducedMotion}
               tone="studio"
               className="kuro-speech-bubble mb-1 w-full max-w-[300px] sm:max-w-[340px] lg:-translate-x-6"
             />
-            <div ref={mascotSlotRef} className="w-full max-w-[330px] sm:max-w-[400px] lg:max-w-[520px]">
+            <div className="w-full max-w-[330px] sm:max-w-[400px] lg:max-w-[520px]">
               <KuroMascot
                 state={bubble.message.state}
                 motionEnabled={motionEnabled}
-                activationLabel="Talk to the Kuromate studio guide"
+                enable3D
+                isHomeRoute
+                lowPower={!motionEnabled && eyesOnly}
+                pointerFieldRef={pointerFieldRef}
+                tapSignalRef={tapSignalRef}
+                onActivate={handleActivateMascot}
+                activationLabel={KURO_MASCOT_COPY.activationLabel}
                 className="w-full"
               />
             </div>
