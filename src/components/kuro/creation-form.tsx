@@ -115,7 +115,9 @@ export function CreationForm({
   const [workspaceMode, setWorkspaceMode] = useState<CreateWorkspaceMode>("create");
   const [hasSwitchedMode, setHasSwitchedMode] = useState(false);
   const [cameraPreview, setCameraPreview] = useState<StudioCameraPreview>("wide");
+  const [activeHostIndex, setActiveHostIndex] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const safeActiveHostIndex = activeHostIndex >= hostCount ? 0 : activeHostIndex;
 
   const createHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const studioHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -191,14 +193,17 @@ export function CreationForm({
         </p>
       </div>
 
-      {/* Responsive layout: Live Studio Preview above (mobile) / left column (desktop >= 1024px) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:items-start lg:gap-6">
-        <div className="min-w-0 lg:sticky lg:top-20">
+      {/* Responsive layout: compact mobile preview above / sticky 9:16 portrait preview left at >= 1024px */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,368px)_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <div className="min-w-0 lg:sticky lg:top-[76px] lg:self-start">
           <KuromatePreview
             hostCount={hostCount}
             styleConfig={studioStyle}
             cameraPreview={cameraPreview}
+            activeHostIndex={safeActiveHostIndex}
             reducedMotion={reducedMotion}
+            onCameraPreviewChange={setCameraPreview}
+            onActiveHostIndexChange={setActiveHostIndex}
           />
         </div>
 

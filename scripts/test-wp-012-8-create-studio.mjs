@@ -390,8 +390,88 @@ check(
     cssSrc.includes(".kuro-workspace-bar--studio") &&
     cssSrc.includes("--studio-camera-zoom") &&
     cssSrc.includes(".kuro-art-risograph") &&
+    cssSrc.includes(".kuro-portrait-cam-divider") &&
+    cssSrc.includes(".kuro-studio-modal-panel") &&
     /prefers-reduced-motion:\s*reduce[\s\S]*\.kuro-studio-camera-rig/.test(cssSrc),
 );
 
-console.log(`\nWP-012.8 Slice 2 Create & Studio tests complete: ${passed} passed, ${failed} failed.`);
+// =========================================================================
+// 6. Slice 2.5 — 9:16 Portrait Stage & Fullscreen Modal Checks
+// =========================================================================
+const portraitStageSrc = read("src/components/kuro/studio/studio-portrait-stage.tsx");
+const modalSrc = read("src/components/kuro/studio/studio-preview-modal.tsx");
+
+check(
+  "16. StudioPortraitStage exists and renders stacked Wide (2-row / 3-row), solo Focus, and upper/lower Visual split",
+  portraitStageSrc.includes("export function StudioPortraitStage") &&
+    portraitStageSrc.includes("aspect-[9/16]") &&
+    portraitStageSrc.includes('hosts.length === 3 ? "grid-rows-3" : "grid-rows-2"') &&
+    portraitStageSrc.includes("kuro-portrait-cam-divider") &&
+    portraitStageSrc.includes('data-portrait-focus-solo="true"') &&
+    portraitStageSrc.includes('data-portrait-visual-display="true"') &&
+    portraitStageSrc.includes('data-portrait-visual-cast="true"') &&
+    portraitStageSrc.includes("ContinuousRoomLayer"),
+);
+
+check(
+  "17. StudioPreviewModal mounts via createPortal, enforces dialog a11y, scroll lock, background inert, Tab trap & focus restore",
+  modalSrc.includes("export function StudioPreviewModal") &&
+    modalSrc.includes("createPortal(") &&
+    modalSrc.includes("document.body") &&
+    modalSrc.includes("z-[100]") &&
+    modalSrc.includes('role="dialog"') &&
+    modalSrc.includes('aria-modal="true"') &&
+    modalSrc.includes('aria-labelledby="kuro-studio-modal-title"') &&
+    modalSrc.includes('document.body.style.overflow = "hidden"') &&
+    modalSrc.includes("child.inert = true") &&
+    modalSrc.includes('event.key === "Escape"') &&
+    modalSrc.includes('event.key === "Tab"') &&
+    modalSrc.includes("triggerRef.current?.focus()") &&
+    modalSrc.includes('aria-label="Close full studio preview"'),
+);
+
+const mobileTriggerMatch = previewSrc.match(
+  /data-kuro-preview-expand-mobile="true"[\s\S]*?<\/button>/,
+);
+check(
+  "18. KuromatePreview renders desktop 9:16 inline + expand button, mobile single tappable preview button with Full preview hint & no nested buttons",
+  previewSrc.includes("<StudioPortraitStage") &&
+    previewSrc.includes("<StudioPreviewModal") &&
+    previewSrc.includes('data-kuro-preview-expand-desktop="true"') &&
+    previewSrc.includes('aria-label="Open full studio preview"') &&
+    previewSrc.includes('aria-label="Open full 9:16 studio preview"') &&
+    previewSrc.includes("Full preview") &&
+    previewSrc.includes("calc((100dvh - 276px) * 9 / 16)") &&
+    Boolean(mobileTriggerMatch) &&
+    !/<button\b/.test(mobileTriggerMatch[0]),
+);
+
+check(
+  "19. CreationForm anchors desktop sticky 9:16 left column and syncs activeHostIndex cleanly",
+  formSrc.includes("lg:sticky lg:top-[76px] lg:self-start") &&
+    formSrc.includes("safeActiveHostIndex") &&
+    formSrc.includes("onActiveHostIndexChange={setActiveHostIndex}"),
+);
+
+check(
+  "20. Preserved test:wp-012-6 Checks 6a-6c invariants on kuromate-preview.tsx",
+  /getFixtureByHostCount\(hostCount\)/.test(previewSrc) &&
+    /hosts\.map\(/.test(previewSrc) &&
+    /data-cast-count=\{hosts\.length\}/.test(previewSrc) &&
+    /h-9 w-11/.test(previewSrc) &&
+    !/h-7 w-9/.test(previewSrc) &&
+    /overflow-hidden/.test(previewSrc) &&
+    !/w-\[106%\]|-mx-3/.test(previewSrc),
+);
+
+check(
+  "21. Zero Canvas, Three.js, WebGL, storage APIs, dangerouslySetInnerHTML, or forbidden brands across Slice 2.5 files",
+  !/<canvas|from ["']three|WebGL|localStorage|sessionStorage|indexedDB|caches\.open|dangerouslySetInnerHTML|Kuro AI|KuroCast|Klaro|Kurzgesagt|playful/i.test(
+    portraitStageSrc + modalSrc + previewSrc,
+  ),
+);
+
+console.log(
+  `\nWP-012.8 Slice 2 & 2.5 Create & Studio tests complete: ${passed} passed, ${failed} failed.`,
+);
 if (failed > 0) process.exit(1);

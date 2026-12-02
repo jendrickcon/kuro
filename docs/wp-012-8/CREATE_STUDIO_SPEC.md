@@ -41,3 +41,18 @@
   - `camera.position.y` ⇐ `panYPercent * 0.06`
   - `camera.position.z` / `fov` ⇐ scaled inversely by `zoom`
   - `studioGroup.rotation.y` ⇐ `roomRotateYDeg * (Math.PI / 180)`
+
+---
+
+## 4. 9:16 Portrait Live Studio Preview & Fullscreen Modal (Slice 2.5)
+
+- **Shared 9:16 Portrait Broadcast Stage ([studio-portrait-stage.tsx](../../src/components/kuro/studio/studio-portrait-stage.tsx)):**
+  - Pure React/SVG/CSS 9:16 (`aspect-[9/16]`) live stage mirroring Kuro's portrait podcast stage (`Wide`, `Focus`, `Visual`), reacting live to all 3 Art Styles (`Editorial Vector`, `Risograph`, `Paper Cutout`), 5 Backdrops (`Classic Studio`, `Classroom`, `Forest`, `Noir Lounge`, `Observatory`), 5 Cast Styles (`Classic`, `Cat`, `Dog`, `Noir`, `Scholar`), and optional custom display names.
+  - **`Wide`:** Continuous stacked same-room multi-camera feed (`grid-rows-2` for 2 Kuromates, `grid-rows-3` for 3 Kuromates) with thin `kuro-portrait-cam-divider` splits, seamless vertical/horizontal background alignment across stacked panes, angled spotlights, studio desk horizon, and restrained lower-edge `Name · role` caption.
+  - **`Focus`:** Unsplit full-frame solo speaker shot (`data-portrait-focus-solo="true"`, zero empty stacked rows) with depth parallax and a dedicated lower studio desk & unobstructed `Name · Role` lower-third bar cleanly below the solo Kuromate.
+  - **`Visual`:** Upper `KEY TRADEOFF MODEL` diagram display (`data-portrait-visual-display="true"`) styled to match the active art style + lower horizontal cast sharing the continuous studio desk (`data-portrait-visual-cast="true"`).
+- **Responsive Create Placement ([kuromate-preview.tsx](../../src/components/kuro/kuromate-preview.tsx), [creation-form.tsx](../../src/components/kuro/creation-form.tsx)):**
+  - **Desktop (`>= 1024px`):** Sticky left preview column (`lg:sticky lg:top-[76px]`) renders `StudioPortraitStage` bounded cleanly above the fold via `min(100%, calc((100dvh - 276px) * 9 / 16))` alongside a `44×44px` `Expand full studio preview` button (`data-kuro-preview-expand-desktop="true"`).
+  - **Mobile / Tablet (`< 1024px`):** Preserves the compact above-fold preview rendered as one accessible `<button>` (`data-kuro-preview-expand-mobile="true"`, zero nested buttons) with a subtle `Full preview` corner hint pill; tapping opens the fullscreen 9:16 Studio Preview Modal.
+- **Fullscreen Portal Modal ([studio-preview-modal.tsx](../../src/components/kuro/studio/studio-preview-modal.tsx)):**
+  - Mounts via `createPortal(..., document.body)` at `z-[100]` (`role="dialog"`, `aria-modal="true"`, `aria-labelledby`), locks `document.body.style.overflow = "hidden"`, marks non-portal `document.body` direct children `inert` + `aria-hidden="true"`, traps `Tab`/`Shift+Tab`, supports `Escape`, backdrop click, and `44×44px` close button with guaranteed focus restoration to the opener button, plus bottom `Wide | Focus | Visual` and conditional `Focus` speaker pills (`Maya`, `Leo`, optional `Sam`).

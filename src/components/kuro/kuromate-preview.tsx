@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { getFixtureByHostCount } from "@/lib/episode/fixtures";
 import {
   resolvePreviewCameraInstruction,
@@ -18,6 +18,8 @@ import {
   KUROMATE_IDENTITY_PROFILE_IDS,
   type KuromateIdentityProfileId,
 } from "@/lib/tts/kuromate-identity-ids";
+import { StudioPortraitStage } from "@/components/kuro/studio/studio-portrait-stage";
+import { StudioPreviewModal } from "@/components/kuro/studio/studio-preview-modal";
 
 /** Canonical Kuromate identity -> placeholder display palette. */
 const IDENTITY_TINT: Readonly<Record<KuromateIdentityProfileId, { body: string; accent: string }>> = {
@@ -31,10 +33,14 @@ const IDENTITY_TINT: Readonly<Record<KuromateIdentityProfileId, { body: string; 
 
 function resolveTint(voiceId: string, index: number) {
   if ((KUROMATE_IDENTITY_PROFILE_IDS as readonly string[]).includes(voiceId)) {
-    return IDENTITY_TINT[voiceId as KuromateIdentityProfileId];
+    return IDENTITY_TINT[hostVoiceFallback(voiceId)];
   }
   const fallback = KUROMATE_IDENTITY_PROFILE_IDS[index % KUROMATE_IDENTITY_PROFILE_IDS.length];
   return IDENTITY_TINT[fallback];
+}
+
+function hostVoiceFallback(voiceId: string): KuromateIdentityProfileId {
+  return voiceId as KuromateIdentityProfileId;
 }
 
 const BACKDROP_GRADIENTS: Readonly<Record<StudioBackdrop, string>> = {
@@ -49,6 +55,23 @@ const BACKDROP_GRADIENTS: Readonly<Record<StudioBackdrop, string>> = {
   observatory:
     "radial-gradient(68% 74% at 50% 16%, oklch(0.36 0.08 258 / 0.38), oklch(0.12 0.024 260 / 0.96) 78%)",
 };
+
+function ExpandGlyph({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 18 18"
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M11.25 3.25h3.5v3.5M14.75 3.25l-4.25 4.25M6.75 14.75h-3.5v-3.5M3.25 14.75l4.25-4.25" />
+    </svg>
+  );
+}
 
 function BackdropMotif({ backdrop }: { backdrop: StudioBackdrop }) {
   if (backdrop === "classroom") {
@@ -164,14 +187,8 @@ function CastHeadAccessory({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex items-center justify-center gap-1"
       >
-        <span
-          className="h-3 w-3 rounded-full border"
-          style={{ borderColor: accent }}
-        />
-        <span
-          className="h-3 w-3 rounded-full border"
-          style={{ borderColor: accent }}
-        />
+        <span className="h-3 w-3 rounded-full border" style={{ borderColor: accent }} />
+        <span className="h-3 w-3 rounded-full border" style={{ borderColor: accent }} />
       </span>
     );
   }
@@ -182,23 +199,36 @@ export interface KuromatePreviewProps {
   hostCount: 2 | 3;
   styleConfig?: StudioStyleConfig;
   cameraPreview?: StudioCameraPreview;
+  activeHostIndex?: number;
   reducedMotion?: boolean;
+  onCameraPreviewChange?: (next: StudioCameraPreview) => void;
+  onActiveHostIndexChange?: (idx: number) => void;
   className?: string;
 }
 
 /**
- * Shared Live Studio Preview (`WP-012.8 Slice 2`, evolved in-place from `WP-012.6`).
- * Stays mounted across Create <-> Kuromate Studio mode swaps (`data-kuro-slot="studio-preview"`),
- * preserves `test:wp-012-6` Checks 6a/6b/6c invariants, and applies renderer-independent
- * `studio-camera.ts` transforms via `--studio-camera-*` CSS custom properties.
+ * Shared Live Studio Preview (`WP-012.8 Slice 2.5`).
+ * - Desktop (`>= 1024px`): renders real 9:16 portrait broadcast stage (`StudioPortraitStage`) inline
+ *   beside Create / Studio panels, plus a 44x44 expand button for fullscreen inspection.
+ * - Mobile / Tablet (`< 1024px`): preserves the compact horizontal preview above Create / Studio
+ *   wrapped in one semantic button (`Open full 9:16 studio preview`) with a subtle corner hint.
+ * Preserves `test:wp-012-6` Checks 6a/6b/6c invariants on `kuromate-preview.tsx`.
  */
 export function KuromatePreview({
   hostCount,
   styleConfig = DEFAULT_STUDIO_STYLE_CONFIG,
   cameraPreview = "wide",
+  activeHostIndex = 0,
   reducedMotion = false,
+  onCameraPreviewChange,
+  onActiveHostIndexChange,
   className = "",
 }: KuromatePreviewProps) {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const desktopExpandRef = useRef<HTMLButtonElement | null>(null);
+  const mobileExpandRef = useRef<HTMLButtonElement | null>(null);
+  const activeTriggerRef = useRef<HTMLButtonElement | null>(null);
+
   const { hosts } = getFixtureByHostCount(hostCount);
   const displayNames = hosts.map((host, idx) =>
     resolveKuromateDisplayName(host, styleConfig.displayNames, idx),
@@ -217,6 +247,16 @@ export function KuromatePreview({
   });
   const cameraVars = studioCameraToCssVars(cameraInstruction, reducedMotion) as CSSProperties;
 
+  const openFromDesktop = () => {
+    activeTriggerRef.current = desktopExpandRef.current;
+    setIsModalOpen(true);
+  };
+
+  const openFromMobile = () => {
+    activeTriggerRef.current = mobileExpandRef.current;
+    setIsModalOpen(true);
+  };
+
   return (
     <section
       aria-label="Live studio preview"
@@ -228,7 +268,7 @@ export function KuromatePreview({
       data-camera-preview={cameraPreview}
       className={`rounded-[var(--kuro-radius-xl)] border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-3.5 pt-3.5 pb-3 text-[var(--kuro-studio-ink)] sm:px-4 ${className}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="font-display text-sm font-bold text-[var(--kuro-studio-ink)]">
             Live Studio Preview
@@ -237,96 +277,153 @@ export function KuromatePreview({
             Changes update your Kuromate stage immediately.
           </p>
         </div>
-        <span className="font-mono-kuro shrink-0 rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--kuro-studio-ink)]">
-          {hosts.length} Kuromates
-        </span>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="font-mono-kuro rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--kuro-studio-ink)]">
+            {hosts.length} Kuromates
+          </span>
+
+          <button
+            ref={desktopExpandRef}
+            type="button"
+            onClick={openFromDesktop}
+            aria-label="Open full studio preview"
+            data-kuro-preview-expand-desktop="true"
+            className="kuro-interactive hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] lg:inline-flex"
+          >
+            <ExpandGlyph />
+          </button>
+        </div>
       </div>
 
-      {/* Shared Live Stage: overflow-hidden, camera-choreographed via --studio-camera-* */}
-      <div
-        aria-hidden="true"
-        style={cameraVars}
-        className={`kuro-studio-stage kuro-art-${styleConfig.artStyle} relative mt-3 overflow-hidden rounded-[var(--kuro-radius-md)] border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]`}
+      {/* Desktop (`>= 1024px`) inline 9:16 portrait stage sized safely inside viewport height */}
+      <div className="mt-3 hidden justify-center lg:flex">
+        <div style={{ width: "min(100%, calc((100dvh - 276px) * 9 / 16))" }}>
+          <StudioPortraitStage
+            hostCount={hostCount}
+            styleConfig={styleConfig}
+            cameraPreview={cameraPreview}
+            activeHostIndex={activeHostIndex}
+            reducedMotion={reducedMotion}
+          />
+        </div>
+      </div>
+
+      {/* Mobile & Tablet (`< 1024px`) compact tappable stage opening fullscreen 9:16 modal */}
+      <button
+        ref={mobileExpandRef}
+        type="button"
+        onClick={openFromMobile}
+        aria-label="Open full 9:16 studio preview"
+        data-kuro-preview-expand-mobile="true"
+        className="kuro-interactive group mt-3 block w-full rounded-[var(--kuro-radius-md)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] lg:hidden"
       >
         <div
-          className="kuro-studio-camera-bg pointer-events-none absolute inset-0"
-          style={{ background: BACKDROP_GRADIENTS[styleConfig.backdrop] }}
+          aria-hidden="true"
+          style={cameraVars}
+          className={`kuro-studio-stage kuro-art-${styleConfig.artStyle} relative overflow-hidden rounded-[var(--kuro-radius-md)] border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] transition-colors group-hover:border-[var(--kuro-studio-border-strong)]`}
         >
-          <BackdropMotif backdrop={styleConfig.backdrop} />
-        </div>
-
-        {styleConfig.artStyle === "risograph" ? (
-          <div aria-hidden="true" className="kuro-art-risograph-grain pointer-events-none absolute inset-0" />
-        ) : null}
-
-        <div className="kuro-studio-camera-rig relative">
-          {cameraPreview === "visual" ? (
-            <div className="pointer-events-none absolute top-3 right-3 z-10 flex h-16 w-[38%] flex-col justify-between rounded-lg border border-dashed border-[var(--kuro-studio-cyan)]/45 bg-black/35 p-2">
-              <span className="block h-1.5 w-10 rounded-full bg-[var(--kuro-studio-cyan)]/60" />
-              <div className="flex items-end gap-1">
-                <span className="h-3 w-2 rounded-t-xs bg-[var(--kuro-studio-cyan)]/40" />
-                <span className="h-5 w-2 rounded-t-xs bg-[var(--kuro-studio-cyan)]/65" />
-                <span className="h-4 w-2 rounded-t-xs bg-[var(--kuro-studio-cyan)]/50" />
-              </div>
-            </div>
-          ) : null}
-
-          <div className="kuro-studio-camera-fg relative flex items-end justify-center gap-6 px-4 pt-9 pb-0 sm:gap-10">
-            {hosts.map((host, idx) => {
-              const tint = resolveTint(host.voiceId, idx);
-              const elevated = hosts.length === 3 && idx === 1;
-              return (
-                <div
-                  key={host.id}
-                  className={`flex flex-col items-center ${elevated ? "-translate-y-1.5" : ""}`}
-                  title={`${displayNames[idx]} — ${host.role}`}
-                >
-                  {/* Head (`h-9 w-11` invariant for WP-012.6 Check 6b) */}
-                  <div
-                    className={`kuro-studio-host-head relative flex h-9 w-11 items-center justify-center rounded-[42%] border-2 border-white/25 sm:h-11 sm:w-14 ${
-                      styleConfig.artStyle === "paper-cutout"
-                        ? "shadow-[0_6px_0_rgba(0,0,0,0.32),inset_0_-3px_6px_rgba(0,0,0,0.35)]"
-                        : "shadow-[inset_0_-3px_6px_rgba(0,0,0,0.35)]"
-                    }`}
-                    style={{ backgroundColor: tint.body }}
-                  >
-                    <CastHeadAccessory castStyle={styleConfig.castStyle} accent={tint.accent} />
-                    <div className="flex gap-2">
-                      <span
-                        className="h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2"
-                        style={{
-                          backgroundColor: tint.accent,
-                          boxShadow: `0 0 6px ${tint.accent}`,
-                        }}
-                      />
-                      <span
-                        className="h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2"
-                        style={{
-                          backgroundColor: tint.accent,
-                          boxShadow: `0 0 6px ${tint.accent}`,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Torso */}
-                  <div
-                    className="-mt-px h-8 w-10 rounded-t-lg border-x-2 border-t-2 border-white/20 sm:h-10 sm:w-13"
-                    style={{ backgroundColor: tint.body }}
-                  />
-                </div>
-              );
-            })}
+          <div
+            className="kuro-studio-camera-bg pointer-events-none absolute inset-0"
+            style={{ background: BACKDROP_GRADIENTS[styleConfig.backdrop] }}
+          >
+            <BackdropMotif backdrop={styleConfig.backdrop} />
           </div>
 
-          {/* Desk surface */}
-          <div className="relative h-3 w-full border-t-2 border-white/15 bg-[var(--kuro-studio-surface-hi)]" />
+          {styleConfig.artStyle === "risograph" ? (
+            <div
+              aria-hidden="true"
+              className="kuro-art-risograph-grain pointer-events-none absolute inset-0"
+            />
+          ) : null}
+
+          <div className="kuro-studio-camera-rig relative">
+            {cameraPreview === "visual" ? (
+              <div className="pointer-events-none absolute top-3 right-3 z-10 flex h-16 w-[38%] flex-col justify-between rounded-lg border border-dashed border-[var(--kuro-studio-cyan)]/45 bg-black/35 p-2">
+                <span className="block h-1.5 w-10 rounded-full bg-[var(--kuro-studio-cyan)]/60" />
+                <div className="flex items-end gap-1">
+                  <span className="h-3 w-2 rounded-t-xs bg-[var(--kuro-studio-cyan)]/40" />
+                  <span className="h-5 w-2 rounded-t-xs bg-[var(--kuro-studio-cyan)]/65" />
+                  <span className="h-4 w-2 rounded-t-xs bg-[var(--kuro-studio-cyan)]/50" />
+                </div>
+              </div>
+            ) : null}
+
+            <div className="kuro-studio-camera-fg relative flex items-end justify-center gap-6 px-4 pt-9 pb-0 sm:gap-10">
+              {hosts.map((host, idx) => {
+                const tint = resolveTint(host.voiceId, idx);
+                const elevated = hosts.length === 3 && idx === 1;
+                return (
+                  <div
+                    key={host.id}
+                    className={`flex flex-col items-center ${elevated ? "-translate-y-1.5" : ""}`}
+                    title={`${displayNames[idx]} — ${host.role}`}
+                  >
+                    {/* Head (`h-9 w-11` invariant preserved for WP-012.6 Check 6b) */}
+                    <div
+                      className={`kuro-studio-host-head relative flex h-9 w-11 items-center justify-center rounded-[42%] border-2 border-white/25 sm:h-11 sm:w-14 ${
+                        styleConfig.artStyle === "paper-cutout"
+                          ? "shadow-[0_6px_0_rgba(0,0,0,0.32),inset_0_-3px_6px_rgba(0,0,0,0.35)]"
+                          : "shadow-[inset_0_-3px_6px_rgba(0,0,0,0.35)]"
+                      }`}
+                      style={{ backgroundColor: tint.body }}
+                    >
+                      <CastHeadAccessory castStyle={styleConfig.castStyle} accent={tint.accent} />
+                      <div className="flex gap-2">
+                        <span
+                          className="h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2"
+                          style={{
+                            backgroundColor: tint.accent,
+                            boxShadow: `0 0 6px ${tint.accent}`,
+                          }}
+                        />
+                        <span
+                          className="h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2"
+                          style={{
+                            backgroundColor: tint.accent,
+                            boxShadow: `0 0 6px ${tint.accent}`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Torso */}
+                    <div
+                      className="-mt-px h-8 w-10 rounded-t-lg border-x-2 border-t-2 border-white/20 sm:h-10 sm:w-13"
+                      style={{ backgroundColor: tint.body }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desk surface */}
+            <div className="relative h-3 w-full border-t-2 border-white/15 bg-[var(--kuro-studio-surface-hi)]" />
+          </div>
+
+          {/* Quiet high-contrast corner hint pill inside compact frame */}
+          <span className="pointer-events-none absolute right-2 bottom-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/75 px-2.5 py-1 text-[10.5px] font-semibold text-white backdrop-blur-xs">
+            <span aria-hidden="true">⤢</span> Full preview
+          </span>
         </div>
-      </div>
+      </button>
 
       <p className="mt-2 truncate text-center text-xs font-medium text-[var(--kuro-studio-ink)]">
         {summaryText}
       </p>
+
+      <StudioPreviewModal
+        isOpen={isModalOpen}
+        hostCount={hostCount}
+        styleConfig={styleConfig}
+        cameraPreview={cameraPreview}
+        activeHostIndex={activeHostIndex}
+        reducedMotion={reducedMotion}
+        triggerRef={activeTriggerRef}
+        onCameraPreviewChange={onCameraPreviewChange}
+        onActiveHostIndexChange={onActiveHostIndexChange}
+        onClose={() => setIsModalOpen(false)}
+      />
     </section>
   );
 }
