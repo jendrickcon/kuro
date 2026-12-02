@@ -58,7 +58,7 @@ function PlusGlyph({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-function StudioMicGlyph({ className = "h-4 w-4" }: { className?: string }) {
+function StudioSlidersGlyph({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 18 18"
@@ -66,12 +66,16 @@ function StudioMicGlyph({ className = "h-4 w-4" }: { className?: string }) {
       className={className}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <rect x="5.25" y="2.75" width="7.5" height="8.5" rx="3.75" />
-      <path d="M3.5 9.25a5.5 5.5 0 0 0 11 0M9 14.75v1.5" />
+      <path d="M2.75 4.75h4M10.25 4.75h5" />
+      <circle cx="8.5" cy="4.75" r="1.75" />
+      <path d="M2.75 9h8M14.25 9h1" />
+      <circle cx="12.5" cy="9" r="1.75" />
+      <path d="M2.75 13.25h2.5M8.75 13.25h6.5" />
+      <circle cx="7" cy="13.25" r="1.75" />
     </svg>
   );
 }
@@ -252,16 +256,17 @@ export function CreationForm({
                   onClick={() => switchWorkspaceMode("studio")}
                   aria-label="Open Kuromate Studio"
                   data-kuro-workspace-studio-trigger="true"
-                  className="kuro-interactive inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-cyan)] hover:border-[var(--kuro-studio-cyan)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:opacity-60"
+                  className="kuro-interactive inline-flex h-12 min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-cyan)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:opacity-60"
                 >
-                  <StudioMicGlyph className="h-4 w-4" />
+                  <StudioSlidersGlyph className="h-4 w-4 shrink-0 text-[var(--kuro-studio-cyan)]" />
+                  <span className="truncate">Studio</span>
                 </button>
               ) : (
                 <div
                   data-kuro-workspace-studio-pill="true"
                   className="inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-xl border border-[var(--kuro-studio-cyan)]/45 bg-[var(--kuro-studio-surface-hi)] px-4 text-sm font-bold text-[var(--kuro-studio-ink)]"
                 >
-                  <StudioMicGlyph className="h-4 w-4 shrink-0 text-[var(--kuro-studio-cyan)]" />
+                  <StudioSlidersGlyph className="h-4 w-4 shrink-0 text-[var(--kuro-studio-cyan)]" />
                   <span className="kuro-workspace-label kuro-workspace-label--in truncate">
                     Kuromate Studio
                   </span>

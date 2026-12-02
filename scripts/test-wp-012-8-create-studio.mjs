@@ -573,6 +573,15 @@ check(
     previewSrc.includes("const activeStepIndex = reducedMotion ? 0 :"),
 );
 
+check(
+  "28. Studio workspace button uses StudioSlidersGlyph with explicit Studio label (zero mic-recording glyph)",
+  formSrc.includes("StudioSlidersGlyph") &&
+    !/StudioMicGlyph/.test(formSrc) &&
+    formSrc.includes('data-kuro-workspace-studio-trigger="true"') &&
+    formSrc.includes('aria-label="Open Kuromate Studio"') &&
+    />\s*Studio\s*<\/span>/.test(formSrc),
+);
+
 console.log(
   `\nWP-012.8 Slice 2, 2.5 & 2.5B Create & Studio tests complete: ${passed} passed, ${failed} failed.`,
 );

@@ -2153,7 +2153,7 @@
 }
 
 .kuro-workspace-bar--create {
-  grid-template-columns: minmax(0, 1fr) 48px;
+  grid-template-columns: minmax(0, 1fr) 100px;
 }
 
 .kuro-workspace-bar--studio {

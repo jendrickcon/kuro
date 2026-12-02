@@ -151,18 +151,96 @@ function createCatPointShape(): THREE.Shape {
   return s;
 }
 
+type SmileCubicSegment = readonly [
+  readonly [number, number],
+  readonly [number, number],
+  readonly [number, number],
+  readonly [number, number],
+];
+
+const APPROVED_SVG_SMILE_SEGMENTS: readonly SmileCubicSegment[] = [
+  [
+    [132, 157.5],
+    [134.5, 162.5],
+    [136, 165],
+    [138.5, 164.5],
+  ],
+  [
+    [138.5, 164.5],
+    [141, 164],
+    [142, 159],
+    [144.5, 159.5],
+  ],
+  [
+    [144.5, 159.5],
+    [147.5, 160],
+    [148.5, 169.5],
+    [152, 169.5],
+  ],
+  [
+    [152, 169.5],
+    [155.5, 169.5],
+    [157, 162.5],
+    [160, 162.5],
+  ],
+  [
+    [160, 162.5],
+    [163, 162.5],
+    [164.5, 169.5],
+    [168, 169.5],
+  ],
+  [
+    [168, 169.5],
+    [171.5, 169.5],
+    [172.5, 160],
+    [175.5, 159.5],
+  ],
+  [
+    [175.5, 159.5],
+    [178, 159],
+    [179, 164],
+    [181.5, 164.5],
+  ],
+  [
+    [181.5, 164.5],
+    [184, 165],
+    [185.5, 162.5],
+    [188, 157.5],
+  ],
+];
+
+function evalCubicBezierPoint(seg: SmileCubicSegment, t: number): readonly [number, number] {
+  const mt = 1 - t;
+  const mt2 = mt * mt;
+  const t2 = t * t;
+  const w0 = mt2 * mt;
+  const w1 = 3 * mt2 * t;
+  const w2 = 3 * mt * t2;
+  const w3 = t2 * t;
+  const [p0, c1, c2, p3] = seg;
+  return [
+    w0 * p0[0] + w1 * c1[0] + w2 * c2[0] + w3 * p3[0],
+    w0 * p0[1] + w1 * c1[1] + w2 * c2[1] + w3 * p3[1],
+  ];
+}
+
 function buildSmileCurvePoints(amplitudeScale = 1, smileLift = 1): THREE.Vector3[] {
-  const count = 33;
+  const subdivisions = 6;
   const out: THREE.Vector3[] = [];
-  for (let i = 0; i < count; i++) {
-    const u = i / (count - 1);
-    const t = u * 2 - 1;
-    const x = t * 0.28;
-    const parabola = (t * t - 0.62) * 0.095 * smileLift;
-    const envelope = Math.pow(Math.sin(u * Math.PI), 1.25);
-    const wave = Math.cos(t * Math.PI * 3.0) * 0.026 * amplitudeScale * envelope;
-    const zCurve = (1 - t * t) * 0.026;
-    out.push(new THREE.Vector3(x, parabola + wave, zCurve));
+  for (let sIdx = 0; sIdx < APPROVED_SVG_SMILE_SEGMENTS.length; sIdx++) {
+    const seg = APPROVED_SVG_SMILE_SEGMENTS[sIdx];
+    const startStep = sIdx === 0 ? 0 : 1;
+    for (let step = startStep; step <= subdivisions; step++) {
+      const t = step / subdivisions;
+      const [svgX, svgY] = evalCubicBezierPoint(seg, t);
+      const nx = (svgX - 160) / 28;
+      const x = nx * 0.275;
+      const rawY = (163.5 - svgY) * (0.55 / 56);
+      const baseY = (nx * nx - 0.52) * 0.068;
+      const y = baseY * smileLift + (rawY - baseY) * amplitudeScale;
+      const zCurve = (1 - nx * nx) * 0.026;
+      out.push(new THREE.Vector3(x, y, zCurve));
+    }
   }
   return out;
 }
@@ -346,7 +424,7 @@ export function buildKuroMascot3DRig(maxAnisotropy: number): KuroMascot3DRig {
   digitalDisplay.add(smileGroup);
 
   const smileCurve = new THREE.CatmullRomCurve3(buildSmileCurvePoints(1, 1));
-  const smileTubeGeo = registry.trackGeometry(new THREE.TubeGeometry(smileCurve, 40, 0.0165, 8, false));
+  const smileTubeGeo = registry.trackGeometry(new THREE.TubeGeometry(smileCurve, 56, 0.0158, 8, false));
   const smileTubeMesh = new THREE.Mesh(smileTubeGeo, materials.smileMaterial);
   smileGroup.add(smileTubeMesh);
 

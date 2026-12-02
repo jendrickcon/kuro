@@ -1,6 +1,6 @@
-# WP-012.8 — Cumulative Handoff: UI/UX Foundations (Slice 1 + Slice 2 + Slice 2.5 + Slice 2.5B + Slice 2.6 + Slice 2.6B)
+# WP-012.8 — Cumulative Handoff: UI/UX Foundations (Slice 1 + Slice 2 + Slice 2.5 + Slice 2.5B + Slice 2.6 + Slice 2.6B + Slice 2.6C)
 
-- **Status:** Slice 1 (Episodes) + Slice 2 (Create & Kuromate Studio) + Slice 2.5 (9:16 Portrait Stage & Modal) + Slice 2.5B (Same-Room Panoramic Stage & Auto-Directed Preview) + Slice 2.6 (Kuro Mascot SVG Parity & Home CTA Polish) + **Slice 2.6B (Mascot Fit, Soundwave Smile, Zero-Scroll Home & Dwell Waves)** Complete · **Slice 3** (Player/Preparation style integration) Not Yet Started
+- **Status:** Slice 1 (Episodes) + Slice 2 (Create & Kuromate Studio) + Slice 2.5 (9:16 Portrait Stage & Modal) + Slice 2.5B (Same-Room Panoramic Stage & Auto-Directed Preview) + Slice 2.6 (Kuro Mascot SVG Parity & Home CTA Polish) + Slice 2.6B (Mascot Fit, Soundwave Smile, Zero-Scroll Home & Dwell Waves) + **Slice 2.6C (Zero SVG Flash, 3D=SVG Smile & Studio Sliders Button)** Complete · **Slice 3** (Player/Preparation style integration) Not Yet Started
 - **Work Package:** `WP-012.8` — UI/UX Foundations, Structure, and Dark-Studio Skin *(Owner-Led: Jendrick)*
 - **Branch:** `feat/wp-012-8-ui-ux-foundations-skin` · **Draft PR:** [#14](https://github.com/jendrickcon/kuro/pull/14)
 - **Base (`origin/main`):** `6ecb8fb87973f3abe18b0f0768a8e1d8c2b1ce97` (`PR #13` WP-012.7 merged)
@@ -91,4 +91,19 @@
 - **Slice 2.6B Verification & Chrome QA:**
   - `npm run test:wp-012-7`: **`19` passed, `0` failed** (`test:wp-012-6`: `50/50`, `test:wp-012-8:mascot-parity`: `50/50`, `test:hero-interaction`: `29/29`, `test:mascot-home`: `27/27`, `test:experience`: `24/24`, `test:wp-012-8`: `23/23`, `test:wp-012-8:create-studio`: `27/27`, `typecheck`, `lint`, `next build`, `git diff --check`). *(`test:generation` and `test:tts` skipped to preserve live provider quota.)*
   - Production Chrome CDP QA (`next start -p 3076`): verified WebGL `data-mascot-renderer="three"` center + tilted gaze, reduced-motion SVG fallback close-up, cursor dwell `1` pulse (`3` concentric rings after 420ms -> auto-cleanup `0` -> `0` under reduced motion), exact copy + single-row desktop CTAs + dark `html/body` surface + zero scroll (`scrollHeight === innerHeight`, `scrollWidth === innerWidth`) at `360×800`, `390×844`, `1024×768`, `1280×720`, `1280×800`, and `1440×900`, with `0` console/runtime errors.
+- **Slice 3 Boundary:** Portrait Player (`VideoPodcastStage`) and Broadcast Preparation `StudioStyleConfig` style integration remain **Slice 3**.
+
+---
+
+## 7. Slice 2.6C Addendum — Zero SVG Return Flash, 3D=SVG Soundwave Smile & Studio Sliders Button
+
+- **Zero Split-Second SVG Flash on Return to `#home` ([kuro-mascot.tsx](../../src/components/kuro/mascot/kuro-mascot.tsx)):**
+  - Added module-scope in-memory `session3DCache` (zero persistent storage APIs). Once Three.js initializes via `handle3DReady`, subsequent client mounts returning to `#home` (`enable3D && isHomeRoute && !permanentlyDowngraded`, reduced-motion & Save-Data off) hold the exact `aspect-[320/290]` stage space cleanly without flashing `<KuroMascotIdent>` while `KuroMascot3DLoader` initializes, while preserving immediate SVG rendering for SSR, initial first-load hydration, reduced-motion, Save-Data, low-power hardware, WebGL unavailable, software renderer, context loss, low FPS, error boundary, and static contexts.
+- **3D = SVG 1:1 Soundwave Smile ([geometry.ts](../../src/lib/experience/mascot-3d/geometry.ts)):**
+  - Replaced `buildSmileCurvePoints` to sample the exact 8 symmetric cubic Bezier segments of the approved SVG soundwave-smile (`49` points + `TubeGeometry(smileCurve, 56, 0.0158, 8, false)`), preserving `amplitudeScale` and `smileLift` behavior well within `<= 12,000` triangles.
+- **Studio Sliders Trigger ([creation-form.tsx](../../src/components/kuro/creation-form.tsx), [globals.css](../../src/app/globals.css), [test-wp-012-8-create-studio.mjs](../../scripts/test-wp-012-8-create-studio.mjs)):**
+  - Replaced `StudioMicGlyph` with stroke-only horizontal 3-track `StudioSlidersGlyph` and added an explicit `whitespace-nowrap` `Studio` label on `.kuro-workspace-bar--create` (`minmax(0, 1fr) 100px`), preserving `aria-label="Open Kuromate Studio"`, smooth morphing into `Kuromate Studio`, and zero horizontal overflow down to `320px`. Added Check #28 to `test:wp-012-8:create-studio`.
+- **Slice 2.6C Verification & Chrome QA:**
+  - Full deterministic chain (`typecheck`, `lint`, `test:wp-012-7` `19/19`, `test:mascot-home` `27/27`, `test:hero-interaction` `29/29`, `test:wp-012-6` `50/50`, `test:experience` `24/24`, `test:wp-012-8` `23/23`, `test:wp-012-8:create-studio` `28/28`, `test:wp-012-8:mascot-parity` `50/50`, `next build`, `git diff --check`) passed exit `0` *(live-quota `test:generation` and `test:tts` skipped)*.
+  - Local production Chrome CDP QA (`next start -p 3077`): `MutationObserver` confirmed **`0` SVG mounts** during `#home -> #create -> #home` (`svgFlashCount: 0`), `mascot-3d-smile.png` matched the approved SVG smile 1:1, and `#create` `[sliders] Studio` rendered cleanly without overflow at `1280×800`, `360×800`, and `320×640` before morphing smoothly into `Kuromate Studio` (`0` console/runtime errors).
 - **Slice 3 Boundary:** Portrait Player (`VideoPodcastStage`) and Broadcast Preparation `StudioStyleConfig` style integration remain **Slice 3**.
