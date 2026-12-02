@@ -256,10 +256,9 @@ export function CreationForm({
                   onClick={() => switchWorkspaceMode("studio")}
                   aria-label="Open Kuromate Studio"
                   data-kuro-workspace-studio-trigger="true"
-                  className="kuro-interactive inline-flex h-12 min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-cyan)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:opacity-60"
+                  className="kuro-interactive inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-cyan)] hover:border-[var(--kuro-studio-cyan)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:opacity-60"
                 >
-                  <StudioSlidersGlyph className="h-4 w-4 shrink-0 text-[var(--kuro-studio-cyan)]" />
-                  <span className="truncate">Studio</span>
+                  <StudioSlidersGlyph className="h-4 w-4" />
                 </button>
               ) : (
                 <div

@@ -13,7 +13,19 @@ import { PodcastStage } from "@/components/kuro/player/podcast-stage";
 import { TranscriptDownload } from "@/components/kuro/player/transcript-download";
 import { TranscriptDrawer } from "@/components/kuro/player/transcript-drawer";
 import { downloadEpisodeTranscriptFile } from "@/lib/experience/downloads";
+import {
+  EMPTY_AUDIO_ENVELOPE,
+  computeSampleCadenceEnergy,
+  computeWavAmplitudeEnvelope,
+  sampleAudioEnvelopeAtMs,
+  type AudioEnvelope,
+} from "@/lib/experience/audio-envelope";
 import { selectEditorialShot } from "@/lib/experience/editorial-shot-selector";
+import {
+  DEFAULT_STUDIO_STYLE_CONFIG,
+  resolveKuromateDisplayName,
+  type StudioStyleConfig,
+} from "@/lib/experience/studio-style";
 import {
   buildSubtitleCues,
   resolveActiveSubtitleCue,
@@ -30,6 +42,8 @@ export interface EpisodePlayerProps {
     length: EpisodeLength;
     hostCount: 2 | 3;
   };
+  studioStyle?: StudioStyleConfig;
+  getAudioWavBlob?: (batchIndex: number) => Blob | null;
   onBack: () => void;
   onOpenEpisodes?: () => void;
   onCreateAnother?: () => void;
@@ -46,6 +60,8 @@ export function EpisodePlayer({
   usedFallback,
   queue,
   requestedOptions,
+  studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
+  getAudioWavBlob,
   onBack,
   onOpenEpisodes,
   onCreateAnother,
@@ -56,11 +72,35 @@ export function EpisodePlayer({
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
   const [sampleResetNonce, setSampleResetNonce] = useState(0);
   const [actionStatusMessage, setActionStatusMessage] = useState<string | null>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
+  const stageRef = useRef<HTMLElement | null>(null);
+  const envelopeRef = useRef<{ key: string; startOffsetMs: number; envelope: AudioEnvelope }>({
+    key: "",
+    startOffsetMs: 0,
+    envelope: EMPTY_AUDIO_ENVELOPE,
+  });
+  const playbackAnchorRef = useRef<{
+    anchorTimeMs: number;
+    baseElapsedMs: number;
+    baseSampleIntraMs: number;
+  }>({
+    anchorTimeMs: 0,
+    baseElapsedMs: 0,
+    baseSampleIntraMs: 0,
+  });
   const transcriptTriggerRef = useRef<HTMLButtonElement | null>(null);
   const actionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const exportCleanupsRef = useRef<Array<() => void>>([]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setPrefersReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -205,10 +245,125 @@ export function EpisodePlayer({
     [cues, timingWindow.intraElapsedMs],
   );
 
-  const hostMap = useMemo(
-    () => new Map(episode.hosts.map((host) => [host.id, host])),
-    [episode.hosts],
+  const resolvedHostMap = useMemo(
+    () =>
+      new Map(
+        episode.hosts.map((host, idx) => [
+          host.id,
+          {
+            ...host,
+            name: resolveKuromateDisplayName(host, studioStyle.displayNames, idx),
+          },
+        ]),
+      ),
+    [episode.hosts, studioStyle.displayNames],
   );
+
+  const resolvedActiveHost = useMemo(() => {
+    const targetId = snapshot?.activeHost?.id ?? currentSegment?.speakerId;
+    if (!targetId) return snapshot?.activeHost;
+    return resolvedHostMap.get(targetId) ?? snapshot?.activeHost;
+  }, [currentSegment?.speakerId, resolvedHostMap, snapshot?.activeHost]);
+
+  const activeBatchIndex = snapshot?.activeBatchIndex ?? 0;
+  const activeBatchStartMs = snapshot?.canDownloadAudio
+    ? 0
+    : (snapshot?.batches[activeBatchIndex]?.startMs ?? 0);
+  const activeWavBlob = snapshot?.isSamplePreview ? null : (getAudioWavBlob?.(activeBatchIndex) ?? null);
+  const wavCacheKey = activeWavBlob
+    ? `${episode.id}:${snapshot?.canDownloadAudio ? "full" : activeBatchIndex}:${activeWavBlob.size}`
+    : "";
+
+  // Extract PCM WAV loudness envelope once per compiled blob without blocking UI.
+  useEffect(() => {
+    if (!activeWavBlob || !wavCacheKey) {
+      envelopeRef.current = { key: "", startOffsetMs: 0, envelope: EMPTY_AUDIO_ENVELOPE };
+      return;
+    }
+    if (envelopeRef.current.key === wavCacheKey) {
+      envelopeRef.current.startOffsetMs = activeBatchStartMs;
+      return;
+    }
+
+    let cancelled = false;
+    activeWavBlob
+      .arrayBuffer()
+      .then((buf) => {
+        if (cancelled) return;
+        envelopeRef.current = {
+          key: wavCacheKey,
+          startOffsetMs: activeBatchStartMs,
+          envelope: computeWavAmplitudeEnvelope(buf, 40),
+        };
+      })
+      .catch(() => {
+        if (!cancelled) {
+          envelopeRef.current = { key: wavCacheKey, startOffsetMs: 0, envelope: EMPTY_AUDIO_ENVELOPE };
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeBatchStartMs, activeWavBlob, wavCacheKey]);
+
+  const snapshotElapsedMs = snapshot?.elapsedMs ?? 0;
+  useEffect(() => {
+    playbackAnchorRef.current = {
+      anchorTimeMs: typeof performance !== "undefined" ? performance.now() : Date.now(),
+      baseElapsedMs: snapshotElapsedMs,
+      baseSampleIntraMs: sampleIntraElapsedMs,
+    };
+  }, [sampleIntraElapsedMs, snapshotElapsedMs]);
+
+  const shouldDriveAudioEnergy =
+    Boolean(snapshot?.hasStartedPodcast) &&
+    snapshot?.playbackStatus === "playing" &&
+    !prefersReducedMotion &&
+    !snapshot?.isBufferingAtBoundary;
+  const isSampleMode = Boolean(snapshot?.isSamplePreview);
+  const isAudioSpeaking = Boolean(snapshot?.isSpeaking) && !Boolean(snapshot?.isInPadding);
+
+  // Zero-re-render rAF loop writing CSS `--kuro-audio-energy` directly on the stage node.
+  useEffect(() => {
+    const stageEl = stageRef.current;
+    if (!shouldDriveAudioEnergy) {
+      stageEl?.style.setProperty("--kuro-audio-energy", "0");
+      return;
+    }
+
+    let rafId = 0;
+    const tick = () => {
+      const targetEl = stageRef.current;
+      if (targetEl) {
+        const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+        const deltaMs = Math.max(0, nowMs - playbackAnchorRef.current.anchorTimeMs);
+        let energy = 0;
+
+        if (!isAudioSpeaking) {
+          energy = 0;
+        } else if (isSampleMode || envelopeRef.current.envelope.samples.length === 0) {
+          const liveSampleMs = playbackAnchorRef.current.baseSampleIntraMs + deltaMs;
+          energy = computeSampleCadenceEnergy(liveSampleMs, true);
+        } else {
+          const liveElapsedMs = playbackAnchorRef.current.baseElapsedMs + deltaMs;
+          energy = sampleAudioEnvelopeAtMs(
+            envelopeRef.current.envelope,
+            Math.max(0, liveElapsedMs - envelopeRef.current.startOffsetMs),
+          );
+        }
+
+        targetEl.style.setProperty("--kuro-audio-energy", energy.toFixed(3));
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      stageEl?.style.setProperty("--kuro-audio-energy", "0");
+    };
+  }, [isAudioSpeaking, isSampleMode, shouldDriveAudioEnergy]);
 
   const shotDecision = useMemo(() => {
     return selectEditorialShot({
@@ -216,7 +371,7 @@ export function EpisodePlayer({
       activeSegmentIndex: snapshot?.activeSegmentIndex ?? 0,
       activeSegment: currentSegment,
       previousSegment: snapshot?.previousSegment ?? null,
-      activeHost: snapshot?.activeHost ?? hostMap.get(currentSegment?.speakerId ?? ""),
+      activeHost: resolvedActiveHost ?? snapshot?.activeHost ?? resolvedHostMap.get(currentSegment?.speakerId ?? ""),
       previousHost: snapshot?.previousHost,
       isSpeaking: snapshot?.isSpeaking ?? false,
       isInPadding: snapshot?.isInPadding ?? false,
@@ -224,7 +379,7 @@ export function EpisodePlayer({
       playbackStatus: snapshot?.playbackStatus ?? "idle",
       isBufferingAtBoundary: snapshot?.isBufferingAtBoundary ?? false,
     });
-  }, [currentSegment, episode, hostMap, snapshot]);
+  }, [currentSegment, episode, resolvedActiveHost, resolvedHostMap, snapshot]);
 
   if (!snapshot || !snapshot.hasStartedPodcast || !currentSegment) {
     return null;
@@ -384,7 +539,7 @@ export function EpisodePlayer({
             </p>
           ) : null}
 
-          {/* Depth Planes 1–3: 3D Broadcast Studio Stage */}
+          {/* Depth Planes 1–3: Directed Broadcast Studio Stage */}
           <PodcastStage
             episode={episode}
             currentSegment={currentSegment}
@@ -393,6 +548,9 @@ export function EpisodePlayer({
             isSilentFallback={snapshot.isSamplePreview}
             isInPadding={snapshot.isInPadding}
             isPreparingAudio={snapshot.isBufferingAtBoundary}
+            studioStyle={studioStyle}
+            reducedMotion={prefersReducedMotion}
+            stageRef={stageRef}
           />
 
           {/* Depth Plane 4: Conditional Recovery + 1–2 Line Subtitles + Compact Scrubber/Controls */}
@@ -405,7 +563,7 @@ export function EpisodePlayer({
             />
 
             <CaptionPanel
-              activeHost={snapshot.activeHost}
+              activeHost={resolvedActiveHost}
               currentSegment={currentSegment}
               activeCue={activeCue}
               status={snapshot.playbackStatus}
@@ -484,7 +642,7 @@ export function EpisodePlayer({
 
             <ol className="mt-2.5 max-h-[300px] space-y-1.5 overflow-y-auto pr-1">
               {episode.segments.map((segment, index) => {
-                const host = hostMap.get(segment.speakerId);
+                const host = resolvedHostMap.get(segment.speakerId);
                 const isActive = index === snapshot.activeSegmentIndex;
                 const compiledSeg = snapshot.timeline[index];
                 const canJumpToTurn =
@@ -575,7 +733,7 @@ export function EpisodePlayer({
       <TranscriptDrawer
         isOpen={isTranscriptOpen}
         episode={episode}
-        hostMap={hostMap}
+        hostMap={resolvedHostMap}
         activeSegmentIndex={snapshot.activeSegmentIndex}
         isSamplePreview={snapshot.isSamplePreview}
         canScrub={snapshot.canScrub}

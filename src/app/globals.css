@@ -2153,7 +2153,7 @@
 }
 
 .kuro-workspace-bar--create {
-  grid-template-columns: minmax(0, 1fr) 100px;
+  grid-template-columns: minmax(0, 1fr) 48px;
 }
 
 .kuro-workspace-bar--studio {
@@ -2296,6 +2296,156 @@
   to {
     opacity: 1;
     transform: scale(1) translateY(0);
+  }
+}
+
+/* ============================================================================
+   WP-012.8 Slice 3 — Shared Ambient Backdrop, Warm-Up Prep, Frosted HUD & Audio Energy
+   ============================================================================ */
+.kuro-ambient-studio-grid {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(244, 231, 206, 0.008) 0px,
+    rgba(244, 231, 206, 0.008) 1px,
+    transparent 1px,
+    transparent 34px
+  );
+  mask-image: radial-gradient(80% 70% at 50% 35%, rgba(0, 0, 0, 0.65) 0%, transparent 100%);
+  -webkit-mask-image: radial-gradient(80% 70% at 50% 35%, rgba(0, 0, 0, 0.65) 0%, transparent 100%);
+}
+
+.kuro-ambient-studio-wash {
+  background:
+    radial-gradient(
+      64% 52% at 62% 18%,
+      oklch(0.46 0.075 62 / 0.19) 0%,
+      oklch(0.32 0.05 58 / 0.09) 46%,
+      transparent 75%
+    ),
+    radial-gradient(
+      46% 38% at 24% 82%,
+      oklch(0.42 0.06 225 / 0.08) 0%,
+      transparent 72%
+    );
+}
+
+/* Semi-transparent frosted broadcast HUD visuals so Panoramic Studio stays alive behind visuals */
+.kuro-visual-hud {
+  background-color: oklch(0.14 0.02 50 / 0.54);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.kuro-visual-hud--editorial-vector {
+  border-color: rgba(56, 232, 255, 0.28);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+.kuro-visual-hud--risograph {
+  border-color: rgba(56, 232, 255, 0.36);
+  box-shadow:
+    2px -2px 0 rgba(56, 232, 255, 0.28),
+    -2px 2px 0 rgba(255, 122, 77, 0.28);
+}
+
+.kuro-visual-hud--paper-cutout {
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.34);
+}
+
+/* Studio Warm-Up seat arrival & live mic-check meter bars */
+.kuro-warmup-host {
+  transition-property: opacity, transform;
+  transition-duration: 360ms;
+  transition-timing-function: var(--kuro-ease-out);
+}
+
+.kuro-warmup-stage[data-intro-skipped="true"] .kuro-warmup-host,
+.kuro-warmup-stage[data-intro-skipped="true"] .kuro-warmup-meter-bar {
+  animation: none;
+  transition: none;
+}
+
+@keyframes kuro-warmup-meter-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 0.95;
+  }
+}
+
+.kuro-warmup-meter-bar {
+  transform-origin: bottom center;
+}
+
+.kuro-warmup-meter-bar--active {
+  animation: kuro-warmup-meter-pulse 900ms ease-in-out infinite;
+}
+
+/* Real PCM WAV / sample audio-energy motion driven via --kuro-audio-energy (0..1) */
+.kuromate-seat[data-state="speaking"] .kuromate-body,
+.kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-body {
+  transform: translate3d(
+      0,
+      calc(var(--kuro-audio-energy, 0) * -4.5px),
+      0
+    )
+    scale(calc(1 + var(--kuro-audio-energy, 0) * 0.025));
+  transition-property: transform;
+  transition-duration: 75ms;
+  transition-timing-function: linear;
+}
+
+.kuromate-seat[data-state="speaking"] .kuromate-stage-light,
+.kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-stage-light {
+  opacity: calc(0.26 + var(--kuro-audio-energy, 0) * 0.46);
+  transform: scale(calc(1 + var(--kuro-audio-energy, 0) * 0.14));
+}
+
+.kuromate-seat[data-state="speaking"] .kuromate-wave-bar:nth-child(1),
+.kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-wave-bar:nth-child(1) {
+  transform: scaleY(calc(0.9 + var(--kuro-audio-energy, 0.35) * 1.15));
+}
+
+.kuromate-seat[data-state="speaking"] .kuromate-wave-bar:nth-child(2),
+.kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-wave-bar:nth-child(2) {
+  transform: scaleY(calc(1.05 + var(--kuro-audio-energy, 0.35) * 1.55));
+}
+
+.kuromate-seat[data-state="speaking"] .kuromate-wave-bar:nth-child(3),
+.kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-wave-bar:nth-child(3) {
+  transform: scaleY(calc(0.85 + var(--kuro-audio-energy, 0.35) * 1.05));
+}
+
+.kuromate-seat[data-state="reacting"] .kuromate-body {
+  transform: translate3d(0, calc(var(--kuro-audio-energy, 0) * -1.8px), 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kuro-warmup-host,
+  .kuro-warmup-meter-bar,
+  .kuro-warmup-meter-bar--active {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .kuromate-seat[data-state="speaking"] .kuromate-body,
+  .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-body {
+    transform: translateY(-2.5px) !important;
+  }
+
+  .kuromate-seat[data-state="speaking"] .kuromate-wave-bar,
+  .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-wave-bar {
+    transform: scaleY(1.65) !important;
+  }
+
+  .kuromate-seat[data-state="reacting"] .kuromate-body {
+    transform: none !important;
   }
 }
 

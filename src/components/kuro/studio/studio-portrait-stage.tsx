@@ -37,7 +37,7 @@ const IDENTITY_TINT: Readonly<Record<KuromateIdentityProfileId, { body: string; 
   kuromate_guest_03_v1: { body: "#0E7490", accent: "#67E8F9" },
 };
 
-function resolveHostTint(host: Host, index: number) {
+export function resolveHostTint(host: Pick<Host, "voiceId">, index: number) {
   if ((KUROMATE_IDENTITY_PROFILE_IDS as readonly string[]).includes(host.voiceId)) {
     return IDENTITY_TINT[host.voiceId as KuromateIdentityProfileId];
   }
@@ -45,24 +45,33 @@ function resolveHostTint(host: Host, index: number) {
   return IDENTITY_TINT[fallback];
 }
 
-function CastAccessoryOverlay({
+export function CastAccessoryOverlay({
   castStyle,
   accent,
+  earColor,
   size = "md",
 }: {
   castStyle: StudioCastStyle;
   accent: string;
+  earColor?: string;
   size?: "sm" | "md" | "lg";
 }) {
   if (castStyle === "cat") {
     const earSize = size === "lg" ? "h-3.5 w-3.5" : size === "sm" ? "h-2.5 w-2.5" : "h-3 w-3";
+    const earStyle = earColor ? { backgroundColor: earColor } : undefined;
     return (
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -top-2 inset-x-2 flex justify-between"
       >
-        <span className={`${earSize} rotate-45 rounded-tl-xs border-t border-l border-white/30 bg-inherit`} />
-        <span className={`${earSize} rotate-45 rounded-tl-xs border-t border-l border-white/30 bg-inherit`} />
+        <span
+          className={`${earSize} rotate-45 rounded-tl-xs border-t border-l border-white/30 bg-inherit`}
+          style={earStyle}
+        />
+        <span
+          className={`${earSize} rotate-45 rounded-tl-xs border-t border-l border-white/30 bg-inherit`}
+          style={earStyle}
+        />
       </span>
     );
   }
@@ -227,13 +236,7 @@ function VisualStudyChartPanel({ artStyle }: { artStyle: StudioArtStyle }) {
   return (
     <div
       data-portrait-visual-display="true"
-      className={`relative flex flex-col justify-between overflow-hidden rounded-xl border p-3 ${
-        isRisograph
-          ? "border-[#38E8FF]/35 bg-[#121622] shadow-[2px_-2px_0_rgba(56,232,255,0.35),-2px_2px_0_rgba(255,122,77,0.35)]"
-          : isPaper
-            ? "border-white/20 bg-[var(--kuro-studio-surface)] shadow-[0_8px_0_rgba(0,0,0,0.36)]"
-            : "border-white/15 bg-[var(--kuro-studio-surface)]/92"
-      }`}
+      className={`kuro-visual-hud kuro-visual-hud--${artStyle} relative flex flex-col justify-between overflow-hidden rounded-xl border p-3`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-bold tracking-wider text-[var(--kuro-studio-cyan)] uppercase">

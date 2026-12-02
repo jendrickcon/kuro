@@ -574,12 +574,21 @@ check(
 );
 
 check(
-  "28. Studio workspace button uses StudioSlidersGlyph with explicit Studio label (zero mic-recording glyph)",
+  "28. Studio workspace trigger uses circular 48x48 icon-only StudioSlidersGlyph (zero mic glyph or cramped text label)",
   formSrc.includes("StudioSlidersGlyph") &&
     !/StudioMicGlyph/.test(formSrc) &&
     formSrc.includes('data-kuro-workspace-studio-trigger="true"') &&
     formSrc.includes('aria-label="Open Kuromate Studio"') &&
-    />\s*Studio\s*<\/span>/.test(formSrc),
+    formSrc.includes("h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full") &&
+    !/>\s*Studio\s*<\/span>/.test(formSrc) &&
+    cssSrc.includes("grid-template-columns: minmax(0, 1fr) 48px;"),
+);
+
+check(
+  "29. Suggested starter topic replace function replaces cleanly and never spam-appends",
+  !/\$\{current\.replace/.test(topicsSrc) &&
+    topicsSrc.includes("export function applySuggestedTopic") &&
+    topicsSrc.includes("return prompt.trim();"),
 );
 
 console.log(

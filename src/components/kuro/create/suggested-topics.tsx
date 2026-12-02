@@ -13,13 +13,10 @@ export const SUGGESTED_TOPICS = EPISODE_STARTER_TOPICS;
 
 /**
  * Applies a suggested topic to the draft.
- * Replaces the text when the draft is empty; otherwise appends after a space so the
- * learner never loses something they already typed.
+ * Replaces cleanly so clicking or spam-clicking starter tags never appends duplicate prompts.
  */
-export function applySuggestedTopic(current: string, prompt: string): string {
-  const trimmed = current.trim();
-  if (trimmed.length === 0) return prompt;
-  return `${current.replace(/\s+$/, "")} ${prompt}`;
+export function applySuggestedTopic(_current: string, prompt: string): string {
+  return prompt.trim();
 }
 
 function RefreshGlyph({ angle }: { angle: number }) {

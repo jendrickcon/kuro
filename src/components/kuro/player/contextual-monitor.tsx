@@ -7,6 +7,7 @@ import { FactCardVisual } from "@/components/kuro/visuals/fact-card-visual";
 import { ProcessVisual } from "@/components/kuro/visuals/process-visual";
 import { TimelineVisual } from "@/components/kuro/visuals/timeline-visual";
 import type { CameraAnchor } from "@/lib/experience/editorial-shot-selector";
+import type { StudioArtStyle } from "@/lib/experience/studio-style";
 
 const CUE_LABELS: Record<Exclude<VisualCue["type"], "none">, string> = {
   comparison: "Comparison",
@@ -20,18 +21,20 @@ export interface ContextualMonitorProps {
   isPlaying: boolean;
   priority?: "visual" | "speaker" | "cast";
   speakerAnchor?: CameraAnchor;
+  artStyle?: StudioArtStyle;
 }
 
 /**
  * Top safe-zone contextual display in Depth Plane 2 (`data-kuro-slot="contextual-visual"`).
- * Renders atmospheric lighting & equalizer silhouette when `visualCue.type === "none"` and
- * glides meaningful semantic HTML charts forward in 3D space when active.
+ * Renders atmospheric equalizer silhouette when `visualCue.type === "none"` and semi-transparent
+ * frosted broadcast HUD cards styled to match the active `artStyle` so the panoramic room stays visible.
  */
 export function ContextualMonitor({
   visualCue,
   isPlaying,
   priority = "speaker",
   speakerAnchor = "closeup-center",
+  artStyle = "editorial-vector",
 }: ContextualMonitorProps) {
   const warnedRef = useRef(false);
   const parsed = VisualCueSchema.safeParse(visualCue);
@@ -81,10 +84,11 @@ export function ContextualMonitor({
       data-cue-type={safeCue.type}
       data-visual-priority={priority}
       data-visual-side={visualSide}
-      className="kuro-visual-card-3d w-full rounded-[var(--kuro-radius-lg)] border border-white/18 bg-[var(--kuro-studio-surface)]/92 p-2 shadow-lg backdrop-blur-xs"
+      data-art-style={artStyle}
+      className={`kuro-visual-card-3d kuro-visual-hud kuro-visual-hud--${artStyle} w-full rounded-[var(--kuro-radius-lg)] border p-2 shadow-lg`}
     >
       <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-wide text-[var(--kuro-studio-ink-muted)]">
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-wide text-[var(--kuro-studio-ink)]">
           <span
             aria-hidden="true"
             className="h-2 w-2 rounded-full bg-[var(--active-host-accent,var(--kuro-accent))]"
@@ -93,7 +97,7 @@ export function ContextualMonitor({
         </span>
       </div>
 
-      <div className="kuro-visual-scroll max-h-[clamp(96px,22dvh,204px)] min-w-0 overflow-y-auto rounded-[var(--kuro-radius-md)] bg-[var(--kuro-studio-surface)] p-2 text-[var(--kuro-studio-ink)]">
+      <div className="kuro-visual-scroll max-h-[clamp(96px,22dvh,204px)] min-w-0 overflow-y-auto rounded-[var(--kuro-radius-md)] border border-white/10 bg-[oklch(0.11_0.016_48/0.46)] p-2 text-[var(--kuro-studio-ink)]">
         {safeCue.type === "comparison" ? <ComparisonVisual cue={safeCue} /> : null}
         {safeCue.type === "timeline" ? <TimelineVisual cue={safeCue} /> : null}
         {safeCue.type === "process" ? <ProcessVisual cue={safeCue} /> : null}
