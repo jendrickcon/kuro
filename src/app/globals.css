@@ -85,9 +85,10 @@
 }
 
 @layer base {
+  html,
   body {
-    background-color: var(--kuro-bg);
-    color: var(--kuro-ink);
+    background-color: var(--kuro-studio-bg);
+    color: var(--kuro-studio-ink);
     font-family: var(--font-sans);
     line-height: 1.5;
     text-rendering: optimizeLegibility;
@@ -1696,7 +1697,67 @@
   );
 }
 
+@keyframes kuro-dwell-ring {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.24);
+  }
+  18% {
+    opacity: 0.56;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.9);
+  }
+}
+
+.kuro-dwell-pulse {
+  position: absolute;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+}
+
+.kuro-dwell-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 112px;
+  height: 112px;
+  border-radius: 9999px;
+  border: 1.75px solid var(--kuro-studio-accent);
+  box-shadow: 0 0 14px -4px oklch(0.75 0.15 45 / 0.36);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: kuro-dwell-ring 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kuro-dwell-ring--cyan {
+  width: 138px;
+  height: 138px;
+  border-color: oklch(0.84 0.13 205 / 0.72);
+  box-shadow: 0 0 16px -4px oklch(0.84 0.13 205 / 0.28);
+  animation-delay: 140ms;
+  animation-duration: 1280ms;
+}
+
+.kuro-dwell-ring--outer {
+  width: 164px;
+  height: 164px;
+  border-color: oklch(0.76 0.14 42 / 0.44);
+  box-shadow: none;
+  animation-delay: 280ms;
+  animation-duration: 1400ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .kuro-hero-dwell-layer,
+  .kuro-dwell-pulse,
+  .kuro-dwell-ring {
+    display: none;
+    animation: none;
+  }
+
   .kuro-hero-field .kuro-mascot-mic,
   .kuro-hero-field .kuro-mascot-eyes,
   .kuro-hero-field .kuro-mascot-face,

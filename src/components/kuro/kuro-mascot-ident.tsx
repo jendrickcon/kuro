@@ -438,25 +438,10 @@ export function KuroMascotIdent({
 
         {/* Dimensional cobalt headset wrapping body with subtle beveled cat points and cream ear cushions */}
         <g data-mascot-part="headset" className="kuro-mascot-headset">
-          {/* Primary curved dark-navy band */}
-          <path
-            d="M 64 134 C 64 60, 102 36, 160 36 C 218 36, 256 60, 256 134"
-            stroke={`url(#${ids.bandGrad})`}
-            strokeWidth="15"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 69 128 C 70 61, 105 39, 160 39 C 215 39, 250 61, 251 128"
-            stroke="#598EF3"
-            strokeOpacity="0.48"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-
-          {/* Subtle rounded cat-inspired headset points seated naturally on upper band */}
+          {/* Render cat points behind the primary band stroke so base seams seat flush on top */}
           <g data-mascot-part="cat-points">
             <path
-              d="M 86 68 C 84 46, 94 25, 107 24 C 117 26, 123 44, 122 61 Z"
+              d="M 88 68 C 86 50, 94 32, 104 31 C 113 32, 118 44, 118 56 Z"
               fill={`url(#${ids.bandGrad})`}
               stroke="#598EF3"
               strokeOpacity="0.48"
@@ -464,11 +449,11 @@ export function KuroMascotIdent({
               strokeLinejoin="round"
             />
             <path
-              d="M 94 60 C 94 46, 100 34, 107 33 C 113 35, 116 46, 116 57 Z"
+              d="M 94 60 C 94 49, 99 39, 105 38 C 110 39, 113 47, 113 54 Z"
               fill={KURO_MASCOT_PALETTE.innerEarNavy}
             />
             <path
-              d="M 234 68 C 236 46, 226 25, 213 24 C 203 26, 197 44, 198 61 Z"
+              d="M 232 68 C 234 50, 226 32, 216 31 C 207 32, 202 44, 202 56 Z"
               fill={`url(#${ids.bandGrad})`}
               stroke="#598EF3"
               strokeOpacity="0.48"
@@ -476,10 +461,25 @@ export function KuroMascotIdent({
               strokeLinejoin="round"
             />
             <path
-              d="M 226 60 C 226 46, 220 34, 213 33 C 207 35, 204 46, 204 57 Z"
+              d="M 226 60 C 226 49, 221 39, 215 38 C 210 39, 207 47, 207 54 Z"
               fill={KURO_MASCOT_PALETTE.innerEarNavy}
             />
           </g>
+
+          {/* Primary curved dark-navy band hugged closely around mic crown */}
+          <path
+            d="M 65 132 C 66 68, 103 50, 160 50 C 217 50, 254 68, 255 132"
+            stroke={`url(#${ids.bandGrad})`}
+            strokeWidth="14.5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 70 127 C 71 69, 106 53, 160 53 C 214 53, 249 69, 250 127"
+            stroke="#598EF3"
+            strokeOpacity="0.48"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
 
           {/* Left cobalt earcup dome + cyan rim + warm cream inner cushion + pivot cap */}
           <g data-mascot-earcup="left">
@@ -601,26 +601,26 @@ export function KuroMascotIdent({
               </g>
             </g>
 
-            {/* Restrained cyan under-glow + crisp single smiling audio-waveform mouth */}
+            {/* Restrained cyan under-glow + crisp symmetric audio-waveform smile */}
             <path
               d="M 132 158 C 138 164, 143 157, 148 164 C 153 171, 157 160, 160 166 C 163 160, 167 171, 172 164 C 177 157, 182 164, 188 158"
               stroke={KURO_MASCOT_EYE_COLOR}
-              strokeOpacity="0.28"
-              strokeWidth="7.5"
+              strokeOpacity="0.16"
+              strokeWidth="7"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
             <path
               data-mascot-part="waveform-smile"
               className="kuro-mascot-mouth"
-              d="M 132 158 C 138 164, 143 157, 148 164 C 153 171, 157 160, 160 166 C 163 160, 167 171, 172 164 C 177 157, 182 164, 188 158"
+              d="M 132 157.5 C 134.5 162.5, 136 165, 138.5 164.5 C 141 164, 142 159, 144.5 159.5 C 147.5 160, 148.5 169.5, 152 169.5 C 155.5 169.5, 157 162.5, 160 162.5 C 163 162.5, 164.5 169.5, 168 169.5 C 171.5 169.5, 172.5 160, 175.5 159.5 C 178 159, 179 164, 181.5 164.5 C 184 165, 185.5 162.5, 188 157.5"
               stroke={KURO_MASCOT_EYE_COLOR}
-              strokeWidth="3.8"
+              strokeWidth="3.6"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
             <path
-              d="M 132 158 C 138 164, 143 157, 148 164 C 153 171, 157 160, 160 166 C 163 160, 167 171, 172 164 C 177 157, 182 164, 188 158"
+              d="M 132 157.5 C 134.5 162.5, 136 165, 138.5 164.5 C 141 164, 142 159, 144.5 159.5 C 147.5 160, 148.5 169.5, 152 169.5 C 155.5 169.5, 157 162.5, 160 162.5 C 163 162.5, 164.5 169.5, 168 169.5 C 171.5 169.5, 172.5 160, 175.5 159.5 C 178 159, 179 164, 181.5 164.5 C 184 165, 185.5 162.5, 188 157.5"
               stroke="#C8FAFF"
               strokeOpacity="0.72"
               strokeWidth="1.15"

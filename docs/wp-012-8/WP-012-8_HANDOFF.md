@@ -1,6 +1,6 @@
-# WP-012.8 — Cumulative Handoff: UI/UX Foundations (Slice 1 + Slice 2 + Slice 2.5 + Slice 2.5B + Slice 2.6)
+# WP-012.8 — Cumulative Handoff: UI/UX Foundations (Slice 1 + Slice 2 + Slice 2.5 + Slice 2.5B + Slice 2.6 + Slice 2.6B)
 
-- **Status:** Slice 1 (Episodes) + Slice 2 (Create & Kuromate Studio) + Slice 2.5 (9:16 Portrait Stage & Modal) + Slice 2.5B (Same-Room Panoramic Stage & Auto-Directed Preview) + **Slice 2.6 (Kuro Mascot SVG Parity & Home CTA Polish)** Complete · **Slice 3** (Player/Preparation style integration) Not Yet Started
+- **Status:** Slice 1 (Episodes) + Slice 2 (Create & Kuromate Studio) + Slice 2.5 (9:16 Portrait Stage & Modal) + Slice 2.5B (Same-Room Panoramic Stage & Auto-Directed Preview) + Slice 2.6 (Kuro Mascot SVG Parity & Home CTA Polish) + **Slice 2.6B (Mascot Fit, Soundwave Smile, Zero-Scroll Home & Dwell Waves)** Complete · **Slice 3** (Player/Preparation style integration) Not Yet Started
 - **Work Package:** `WP-012.8` — UI/UX Foundations, Structure, and Dark-Studio Skin *(Owner-Led: Jendrick)*
 - **Branch:** `feat/wp-012-8-ui-ux-foundations-skin` · **Draft PR:** [#14](https://github.com/jendrickcon/kuro/pull/14)
 - **Base (`origin/main`):** `6ecb8fb87973f3abe18b0f0768a8e1d8c2b1ce97` (`PR #13` WP-012.7 merged)
@@ -70,4 +70,25 @@
   - Focused parity suite ([test-wp-012-8-mascot-parity.mjs](../../scripts/test-wp-012-8-mascot-parity.mjs) / `npm run test:wp-012-8:mascot-parity`): **`50` passed, `0` failed**.
   - Full deterministic suite (`typecheck`, `lint`, `test:schema` 11/11, `test:wav` 21/21, `test:audio-queue` 69/69, `test:experience` 24/24, `test:wp-012-6` 50/50, `test:compiled-playback` 23/23, `test:mascot-home` 27/27, `test:hero-interaction` 29/29, `test:wp-012-8` 23/23, `test:wp-012-8:create-studio` 27/27, `test:wp-012-8:mascot-parity` 50/50, `next build`, `git diff --check`) passed exit `0` after the final code edit. (`test:generation` & `test:tts` skipped to preserve live quota; untouched `test:wp-012-7` Check #13 CRLF mismatch pre-existing on `kuro-mascot.tsx`.)
   - Headless Chrome CDP QA (`qa-wp-012-8-slice26.mjs` on `next start -p 3075`) exited `0` (`ok: true`, `0` console/hydration/page/request errors) across all 9 viewports (`320×640` through `1440×900` + `150%` zoom): Splash `360×800` & `1280×800` SVG ring clear below bezel/yoke, Home SVG `reduced-motion` (`492×446`) vs Three.js (`492×446`) exact bounding-box parity, `64×58px` readability, and single-row Home CTA non-wrapping at `1024×768`/`1280×800`/`1440×900`.
+- **Slice 3 Boundary:** Portrait Player (`VideoPodcastStage`) and Broadcast Preparation `StudioStyleConfig` style integration remain **Slice 3**.
+
+---
+
+## 6. Slice 2.6B Addendum — Mascot Fit & Soundwave Smile (3D + SVG) + Zero-Scroll Home & Soundwave Dwell
+
+- **Mascot Fit & Zero Cat-Ear Phasing:**
+  - **3D ([geometry.ts](../../src/lib/experience/mascot-3d/geometry.ts)):** Tightened headband ellipse (`bandRadiusX = 0.885`, `bandRadiusY = 0.845`, `bandCenterY = 0.13`, `bandTubeRadius = 0.072`) to hug the silver mic crown (`~0.038` clearance); reshaped `createCatPointShape` with curved upward corner bases and anchored `min.y` at `0` along the ellipse outward normal (`outerSeat = 0.012`), eliminating all cat-ear protrusion beneath the headband underside across center and tilted gaze angles.
+  - **SVG ([kuro-mascot-ident.tsx](../../src/components/kuro/kuro-mascot-ident.tsx)):** Moved `data-mascot-part="cat-points"` cleanly behind the `14.5px` primary headband stroke (`M 65 132 C 66 68, 103 50, 160 50 ...`), lowering the arch over the crown while keeping top vents (`y = 75, 80, 85`) unobstructed and seating both ears strictly on the upper outer rim.
+- **Symmetric Soundwave-Smile (3D + SVG):**
+  - Updated `buildSmileCurvePoints` (33 symmetric points via `cos(t * Math.PI * 3.0)`) and smoothed `smileTubeGeo` (`40, 0.0165, 8`) in [geometry.ts](../../src/lib/experience/mascot-3d/geometry.ts).
+  - Upgraded `data-mascot-part="waveform-smile"` and its `#C8FAFF` highlight in [kuro-mascot-ident.tsx](../../src/components/kuro/kuro-mascot-ident.tsx) to a mirror-symmetric soundwave-smile inside `MASCOT_WAVEFORM_BOUNDS`, retaining the soft cyan underlay bloom (`strokeOpacity="0.16"`) so `test:wp-012-6` Check #42 remains green.
+- **Zero-Scroll `#home`, Dark Overscroll, Copy & Cursor Dwell Waves:**
+  - Updated `html, body` base background/ink to `var(--kuro-studio-bg)` / `var(--kuro-studio-ink)` and added GPU-only (`transform`/`opacity`) `.kuro-dwell-pulse` / `.kuro-dwell-ring` animations (disabled under `prefers-reduced-motion: reduce`) in [globals.css](../../src/app/globals.css).
+  - Removed extra `pb-24` under `#home` (`min-h-dvh`, `screen === "episodes"` mobile bottom padding only) in [kuro-app-shell.tsx](../../src/components/kuro/kuro-app-shell.tsx).
+  - Added optional 300ms desktop `onPointerDwell` / `dwellMs` detection to `attachHeroInteraction` in [mascot-interaction.ts](../../src/lib/experience/mascot-interaction.ts) (zero React state updates per move; cleared on leave, hidden tab, and dispose).
+  - Tuned `#home` hero sizing (`calc(100dvh - 3.625rem)`), mascot height scaling, DOM `dwellLayerRef` ripple emitter (`<= 3` concurrent pulses), and sharper hero copy (`"Hear any topic click."`) in [home-screen.tsx](../../src/components/kuro/home-screen.tsx).
+  - Normalized `\r\n -> \n` in `read()` in [test-wp-012-7.mjs](../../scripts/test-wp-012-7.mjs) so Check #13 passes cleanly (`19/19`) on Windows.
+- **Slice 2.6B Verification & Chrome QA:**
+  - `npm run test:wp-012-7`: **`19` passed, `0` failed** (`test:wp-012-6`: `50/50`, `test:wp-012-8:mascot-parity`: `50/50`, `test:hero-interaction`: `29/29`, `test:mascot-home`: `27/27`, `test:experience`: `24/24`, `test:wp-012-8`: `23/23`, `test:wp-012-8:create-studio`: `27/27`, `typecheck`, `lint`, `next build`, `git diff --check`). *(`test:generation` and `test:tts` skipped to preserve live provider quota.)*
+  - Production Chrome CDP QA (`next start -p 3076`): verified WebGL `data-mascot-renderer="three"` center + tilted gaze, reduced-motion SVG fallback close-up, cursor dwell `1` pulse (`3` concentric rings after 420ms -> auto-cleanup `0` -> `0` under reduced motion), exact copy + single-row desktop CTAs + dark `html/body` surface + zero scroll (`scrollHeight === innerHeight`, `scrollWidth === innerWidth`) at `360×800`, `390×844`, `1024×768`, `1280×720`, `1280×800`, and `1440×900`, with `0` console/runtime errors.
 - **Slice 3 Boundary:** Portrait Player (`VideoPodcastStage`) and Broadcast Preparation `StudioStyleConfig` style integration remain **Slice 3**.

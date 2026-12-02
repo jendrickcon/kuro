@@ -21,6 +21,10 @@ export const MASCOT_GAZE_MAX_HZ = 30;
 export const MASCOT_IDLE_RESET_MS = 6000;
 /** Minimum pointer travel (px) before touch drag engages gaze tracking. */
 export const MASCOT_TOUCH_DRAG_THRESHOLD_PX = 14;
+/** Calm hover pause (ms) before emitting an ambient hero soundwave ripple. */
+export const MASCOT_POINTER_DWELL_MS = 300;
+/** Minimum pointer displacement (px) required to re-arm the dwell ripple at a new spot. */
+const MASCOT_DWELL_MOVE_THRESHOLD_PX = 10;
 
 export const MASCOT_GAZE_IDLE: MascotGaze = Object.freeze({ x: 0, y: 0 });
 
@@ -333,6 +337,10 @@ export interface HeroInteractionOptions {
   onActivate?: () => void;
   /** Optional element whose taps advance the bubble (defaults to `surface`). */
   activationTarget?: HTMLElement | null;
+  /** Optional callback fired once after a fine pointer rests calmly for `dwellMs` inside the field. */
+  onPointerDwell?: (point: { x: number; y: number }) => void;
+  /** Calm hover threshold in ms before firing `onPointerDwell` (default 300ms). */
+  dwellMs?: number;
 }
 
 export interface HeroInteractionHandle {
@@ -360,6 +368,42 @@ export function attachHeroInteraction(options: HeroInteractionOptions): HeroInte
   let touchActive = false;
   let touchStart: { x: number; y: number } | null = null;
   let touchReturnTimer: ReturnType<typeof setTimeout> | null = null;
+  let dwellTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastDwellSpot: { x: number; y: number } | null = null;
+  let lastDwellEmitSpot: { x: number; y: number } | null = null;
+  const dwellDelayMs = Math.max(120, options.dwellMs ?? MASCOT_POINTER_DWELL_MS);
+
+  function clearDwellTimer() {
+    if (dwellTimer) {
+      clearTimeout(dwellTimer);
+      dwellTimer = null;
+    }
+  }
+
+  function schedulePointerDwell(localX: number, localY: number) {
+    if (!hasFinePointer || eyesOnly || !options.onPointerDwell || disposed || document.hidden) return;
+    if (
+      lastDwellEmitSpot &&
+      Math.hypot(localX - lastDwellEmitSpot.x, localY - lastDwellEmitSpot.y) < MASCOT_DWELL_MOVE_THRESHOLD_PX
+    ) {
+      return;
+    }
+    if (
+      lastDwellSpot &&
+      Math.hypot(localX - lastDwellSpot.x, localY - lastDwellSpot.y) < 3 &&
+      dwellTimer
+    ) {
+      return;
+    }
+    lastDwellSpot = { x: localX, y: localY };
+    clearDwellTimer();
+    dwellTimer = setTimeout(() => {
+      dwellTimer = null;
+      if (disposed || document.hidden) return;
+      lastDwellEmitSpot = { x: localX, y: localY };
+      options.onPointerDwell?.({ x: localX, y: localY });
+    }, dwellDelayMs);
+  }
 
   function write(f: HeroField) {
     const vars = heroFieldToCssVars(f, { eyesOnly });
@@ -408,9 +452,9 @@ export function attachHeroInteraction(options: HeroInteractionOptions): HeroInte
     rafId = requestAnimationFrame(tick);
   }
 
-  function updateTargetFromPoint(clientX: number, clientY: number) {
-    const rect = field.getBoundingClientRect();
-    const normalized = normalizeHeroPoint({ clientX, clientY }, rect);
+  function updateTargetFromPoint(clientX: number, clientY: number, rect?: DOMRect) {
+    const resolvedRect = rect ?? field.getBoundingClientRect();
+    const normalized = normalizeHeroPoint({ clientX, clientY }, resolvedRect);
     target.x = normalized.x;
     target.y = normalized.y;
     if (options.fieldRef && !eyesOnly) {
@@ -434,10 +478,15 @@ export function attachHeroInteraction(options: HeroInteractionOptions): HeroInte
 
   function onPointerMove(event: PointerEvent) {
     if (event.pointerType === "touch") return; // touch handled in the drag path
-    updateTargetFromPoint(event.clientX, event.clientY);
+    const rect = field.getBoundingClientRect();
+    updateTargetFromPoint(event.clientX, event.clientY, rect);
+    schedulePointerDwell(event.clientX - rect.left, event.clientY - rect.top);
   }
 
   function onPointerLeave() {
+    clearDwellTimer();
+    lastDwellSpot = null;
+    lastDwellEmitSpot = null;
     target.x = 0;
     target.y = 0;
     ensureRunning();
@@ -497,6 +546,7 @@ export function attachHeroInteraction(options: HeroInteractionOptions): HeroInte
   /** Hidden tab: stop the loop entirely; visible tab: resume only if not settled. */
   function onVisibilityChange() {
     if (document.hidden) {
+      clearDwellTimer();
       running = false;
       if (rafId) cancelAnimationFrame(rafId);
       rafId = 0;
@@ -527,6 +577,7 @@ export function attachHeroInteraction(options: HeroInteractionOptions): HeroInte
       running = false;
       if (rafId) cancelAnimationFrame(rafId);
       rafId = 0;
+      clearDwellTimer();
       if (touchReturnTimer) clearTimeout(touchReturnTimer);
       field.removeEventListener("pointermove", onPointerMove);
       field.removeEventListener("pointerleave", onPointerLeave);
