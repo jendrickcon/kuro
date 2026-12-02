@@ -1,5 +1,5 @@
-// WP-012.8 Slice 1 verification: Episodes media library selectors, store lastPlayedAtMs,
-// progress/CTA derivation, starter topic routing, and unslop / acceptance criteria checks.
+// WP-012.8 Slice 1 verification: Your Kuro Episodes media library redesign,
+// disclosure tooltip, unified poster preview, 3-tag starter topic refresh, and invariants.
 import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
@@ -20,7 +20,7 @@ function check(name, condition, detail = "") {
 }
 
 function read(relPath) {
-  return fs.readFileSync(path.join(root, relPath), "utf8");
+  return fs.readFileSync(path.join(root, relPath), "utf8").replace(/\r\n/g, "\n");
 }
 
 function resolveAliasTarget(specifier) {
@@ -130,9 +130,11 @@ function makeRecord({ entryId, createdAtMs, lastPlayedAtMs = null, snapshot = ma
   };
 }
 
-// 1-4. Featured episode & newest-first recent ordering
+// =========================================================================
+// 1. Featured Episode & Recent Ordering
+// =========================================================================
 check(
-  "1. Empty session returns null featured episode (Sample Preview fallback)",
+  "01. Empty session returns null featured episode (Sample Preview fallback)",
   library.selectFeaturedEpisode([], null) === null,
 );
 
@@ -141,14 +143,14 @@ const eMid = makeRecord({ entryId: "e2", createdAtMs: 2000, lastPlayedAtMs: null
 const eNew = makeRecord({ entryId: "e3", createdAtMs: 3000, lastPlayedAtMs: null });
 
 check(
-  "2. When nothing has been played, newest created episode is featured",
+  "02. When nothing has been played, newest created episode is featured",
   library.selectFeaturedEpisode([eOld, eNew, eMid], null)?.entryId === "e3",
 );
 
 const eOldPlayed = makeRecord({ entryId: "e1", createdAtMs: 1000, lastPlayedAtMs: 9000 });
 const eMidPlayed = makeRecord({ entryId: "e2", createdAtMs: 2000, lastPlayedAtMs: 5000 });
 check(
-  "3. Most recently played episode wins Featured even if older by createdAtMs",
+  "03. Most recently played episode wins Featured even if older by createdAtMs",
   library.selectFeaturedEpisode([eOldPlayed, eNew, eMidPlayed], "e2")?.entryId === "e1",
 );
 
@@ -156,56 +158,68 @@ const recentIds = library
   .getRecentSessionEpisodes([eOldPlayed, eNew, eMidPlayed], "e1")
   .map((item) => item.entryId);
 check(
-  "4. Recent episodes exclude featured entry and sort newest to oldest",
+  "04. Recent episodes exclude featured entry and sort newest to oldest",
   JSON.stringify(recentIds) === JSON.stringify(["e3", "e2"]),
   `got ${JSON.stringify(recentIds)}`,
 );
 
-// 5-8. Progress & CTA derivation
+// =========================================================================
+// 2. Playback Meta, Progress & Aria Labels
+// =========================================================================
 const freshMeta = library.deriveEpisodePlaybackMeta(makeSnapshot({ elapsedMs: 0 }));
 check(
-  "5. Fresh playable episode derives Play CTA and 0% progress",
+  "05. Fresh playable episode derives Play CTA, 0% progress, and Play \"...\" aria-label",
   freshMeta.ctaLabel === "Play" &&
     freshMeta.ctaMode === "continue" &&
     freshMeta.progressPercent === 0 &&
     !freshMeta.isInProgress &&
-    freshMeta.durationLabel === "2:00",
+    freshMeta.durationLabel === "2:00" &&
+    library.buildFeaturedPlayAriaLabel(freshMeta.ctaLabel, "Quantum Basics") ===
+      'Play "Quantum Basics"',
 );
 
 const midMeta = library.deriveEpisodePlaybackMeta(
   makeSnapshot({ elapsedMs: 76_800, fullDurationMs: 120_000, hasStartedPodcast: true }),
 );
 check(
-  "6. Partially played episode derives Continue CTA, 64% progress, and Continue listening label",
+  "06. Partially played episode derives Continue CTA, 64% progress, and Continue \"...\" aria-label",
   midMeta.ctaLabel === "Continue" &&
     midMeta.ctaMode === "continue" &&
     midMeta.progressPercent === 64 &&
     midMeta.isInProgress &&
-    midMeta.featuredLabel === "Continue listening",
+    library.buildFeaturedPlayAriaLabel(midMeta.ctaLabel, "Quantum Basics") ===
+      'Continue "Quantum Basics"',
 );
 
 const doneMeta = library.deriveEpisodePlaybackMeta(
   makeSnapshot({ playbackStatus: "complete", elapsedMs: 120_000, fullDurationMs: 120_000 }),
 );
 check(
-  "7. Completed episode derives Replay CTA and 100% progress",
+  "07. Completed episode derives Replay CTA, 100% progress, and Replay \"...\" aria-label",
   doneMeta.ctaLabel === "Replay" &&
     doneMeta.ctaMode === "replay" &&
     doneMeta.progressPercent === 100 &&
-    doneMeta.isComplete,
+    doneMeta.isComplete &&
+    library.buildFeaturedPlayAriaLabel(doneMeta.ctaLabel, "Quantum Basics") ===
+      'Replay "Quantum Basics"',
 );
 
 const blockedMeta = library.deriveEpisodePlaybackMeta(
   makeSnapshot({ canPlay: false, hasStartedPodcast: false, hasBlockingFailure: true }),
 );
 check(
-  "8. Unavailable episode surfaces clean Audio unavailable state and disables playback",
-  blockedMeta.isUnavailable && !blockedMeta.canOpen && blockedMeta.featuredLabel === "Audio unavailable",
+  "08. Unavailable episode surfaces clean Audio unavailable state and disables playback",
+  blockedMeta.isUnavailable &&
+    !blockedMeta.canOpen &&
+    blockedMeta.featuredLabel === "Audio unavailable",
 );
 
-// 9. Store tracks lastPlayedAtMs on openEpisode without breaking disclosure constants
+// =========================================================================
+// 3. Store Invariants: lastPlayedAtMs, 5-Episode Eviction & Exact Disposal
+// =========================================================================
 {
   let clock = 10_000;
+  let disposals = 0;
   const store = createSessionEpisodeStore({
     now: () => {
       clock += 1000;
@@ -237,7 +251,9 @@ check(
         syncClock() {},
         getCompiledWavBlob: () => null,
         cancel() {},
-        dispose() {},
+        dispose() {
+          disposals += 1;
+        },
       };
     },
   });
@@ -245,7 +261,7 @@ check(
   const first = store.createSessionEpisode({ episode: getFixtureByHostCount(2), source: "generated" });
   const second = store.createSessionEpisode({ episode: getFixtureByHostCount(3), source: "generated" });
   check(
-    "9a. New episodes start with null lastPlayedAtMs until opened/played",
+    "09a. New episodes start with null lastPlayedAtMs until opened/played",
     store.getEntryById(first.entryId)?.lastPlayedAtMs === null &&
       store.getEntryById(second.entryId)?.lastPlayedAtMs === null,
   );
@@ -254,60 +270,218 @@ check(
   const afterOpen = store.getState();
   const featured = library.selectFeaturedEpisode(afterOpen.entries, afterOpen.activeEntryId);
   check(
-    "9b. Opening older session episode stamps lastPlayedAtMs and promotes it to Featured",
+    "09b. Opening older session episode stamps lastPlayedAtMs and promotes it to Featured",
     (store.getEntryById(first.entryId)?.lastPlayedAtMs ?? 0) > 0 &&
       featured?.entryId === first.entryId &&
       MAX_SESSION_EPISODES === 5 &&
       SESSION_NON_PERSISTENCE_DISCLOSURE.length > 0,
   );
+
+  // Fill past MAX_SESSION_EPISODES (5) and confirm eviction count + exact-once dispose
+  for (let i = 0; i < 4; i += 1) {
+    store.createSessionEpisode({ episode: getFixtureByHostCount(2), source: "generated" });
+  }
+  const capped = store.getState();
+  check(
+    "09c. Store retains 5 entries max, increments evictedCount cleanly, and disposes evicted controllers once",
+    capped.entries.length === 5 && capped.evictedCount === 1 && disposals === 1,
+    `entries=${capped.entries.length}, evicted=${capped.evictedCount}, disposals=${disposals}`,
+  );
   store.disposeAll();
+  check(
+    "09d. disposeAll revokes remaining 5 session controllers exactly once (total 6)",
+    disposals === 6,
+    `disposals=${disposals}`,
+  );
 }
 
-// 10-14. Static UI/UX & Acceptance Criteria checks
+// =========================================================================
+// 4. Randomized Starter-Topic Pool, Determinism & Non-Repeating Helper
+// =========================================================================
+const uniqueTopicIds = new Set(library.EPISODE_STARTER_TOPICS.map((t) => t.id));
+check(
+  "10a. Curated starter pool has 12-15 unique college-study items with valid prompts",
+  library.EPISODE_STARTER_TOPICS.length >= 12 &&
+    library.EPISODE_STARTER_TOPICS.length <= 15 &&
+    uniqueTopicIds.size === library.EPISODE_STARTER_TOPICS.length &&
+    library.STARTER_TOPIC_BATCH_SIZE === 3 &&
+    library.EPISODE_STARTER_TOPICS.every((t) => t.label.trim().length > 0 && t.prompt.trim().length >= 20),
+);
+
+const initA = library.getInitialStarterTopicBatch();
+const initB = library.getInitialStarterTopicBatch();
+check(
+  "10b. Deterministic initial 3-item batch matches across repeated SSR/hydration calls",
+  initA.length === 3 &&
+    initB.length === 3 &&
+    JSON.stringify(initA.map((t) => t.id)) === JSON.stringify(initB.map((t) => t.id)) &&
+    JSON.stringify(initA.map((t) => t.id)) ===
+      JSON.stringify(library.EPISODE_STARTER_TOPICS.slice(0, 3).map((t) => t.id)),
+);
+
+// Deterministic seeded LCG PRNG for repeatable shuffle checks
+function createSeededRng(seed = 1337) {
+  let state = seed >>> 0;
+  return () => {
+    state = (1664525 * state + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
+let allRefreshesValid = true;
+const seededRng = createSeededRng(42);
+let currentBatch = initA;
+for (let step = 0; step < 20; step += 1) {
+  const prevIds = new Set(currentBatch.map((t) => t.id));
+  const nextBatch = library.pickNextStarterTopicBatch(
+    [...prevIds],
+    library.EPISODE_STARTER_TOPICS,
+    3,
+    seededRng,
+  );
+  const nextIds = new Set(nextBatch.map((t) => t.id));
+  if (
+    nextBatch.length !== 3 ||
+    nextIds.size !== 3 ||
+    nextBatch.some((item) => prevIds.has(item.id))
+  ) {
+    allRefreshesValid = false;
+    break;
+  }
+  currentBatch = nextBatch;
+}
+
+const smallPool = library.EPISODE_STARTER_TOPICS.slice(0, 4);
+const smallBatch1 = smallPool.slice(0, 3);
+const smallBatch2 = library.pickNextStarterTopicBatch(
+  smallBatch1.map((t) => t.id),
+  smallPool,
+  3,
+  createSeededRng(99),
+);
+const identicalSmallBatch =
+  smallBatch2.length === 3 &&
+  smallBatch2.every((t) => smallBatch1.some((prev) => prev.id === t.id));
+
+check(
+  "10c. pickNextStarterTopicBatch never repeats active IDs (20x seeded steps + 4-item pool guard)",
+  allRefreshesValid && !identicalSmallBatch,
+);
+
+// =========================================================================
+// 5. Static Component, CSS, Scope & Cleanliness Audits
+// =========================================================================
+const libSrc = read("src/lib/experience/episodes-library.ts");
 const episodesSrc = read("src/components/kuro/session-episodes-screen.tsx");
 const shellSrc = read("src/components/kuro/kuro-app-shell.tsx");
 const cssSrc = read("src/app/globals.css");
+const pkgJson = JSON.parse(read("package.json"));
 
 check(
-  "10. Starter topics include non-empty labels & prompts routed into Create without auto-submit",
-  library.EPISODE_STARTER_TOPICS.length >= 6 &&
-    library.EPISODE_STARTER_TOPICS.every((t) => t.label.trim().length > 0 && t.prompt.trim().length >= 20) &&
+  "11. Header identity shows 'Your Kuro Episodes', subtitle, and exact quiet disclosure line",
+  episodesSrc.includes("Your Kuro Episodes") &&
+    episodesSrc.includes("Your latest conversations, ready to continue or replay.") &&
+    library.QUIET_SESSION_DISCLOSURE === "Episodes stay available until this tab closes.",
+);
+
+check(
+  "12. Accessible ? tooltip uses >=44px trigger, mouse-only hover, focus/Escape/outside close, and mobile-safe non-interactive panel",
+  episodesSrc.includes('aria-label="Temporary session storage details"') &&
+    episodesSrc.includes('role="tooltip"') &&
+    episodesSrc.includes('id="kuro-session-disclosure-tooltip"') &&
+    episodesSrc.includes("aria-expanded={isDisclosureOpen}") &&
+    episodesSrc.includes('aria-controls="kuro-session-disclosure-tooltip"') &&
+    episodesSrc.includes('event.pointerType === "mouse"') &&
+    episodesSrc.includes('event.key === "Escape"') &&
+    episodesSrc.includes("disclosureTriggerRef.current?.focus()") &&
+    episodesSrc.includes("min-h-11 min-w-11") &&
+    episodesSrc.includes("w-full max-w-full") &&
+    episodesSrc.includes("sm:w-[360px]") &&
+    !episodesSrc.match(/id="kuro-session-disclosure-tooltip"[\s\S]{0,600}<(button|a)\b/),
+);
+
+const featuredSection = episodesSrc.slice(
+  episodesSrc.indexOf('data-kuro-episodes-featured="true"'),
+  episodesSrc.indexOf('data-kuro-episodes-create-band="true"'),
+);
+const previewButtonMatch = featuredSection.match(/<button[\s\S]*?<EpisodePoster[\s\S]*?<\/button>/);
+check(
+  "13. Featured preview renders single interactive button with EpisodePoster, Sample badge inside frame, clamped progress, and zero external Play buttons",
+  episodesSrc.includes('data-kuro-slot={isFeaturedSlot ? "episode-poster" : undefined}') &&
+    Boolean(previewButtonMatch) &&
+    (previewButtonMatch[0].match(/<button\b/g) ?? []).length === 1 &&
+    episodesSrc.includes("Sample Preview") &&
+    featuredSection.includes("isSample") &&
+    featuredSection.includes("EpisodeOverflowMenu") &&
+    episodesSrc.includes("Remove from session") &&
+    !/Play sample/i.test(featuredSection) &&
+    episodesSrc.includes("active:scale-[0.98]") &&
+    episodesSrc.includes("Math.min(100, Math.max(0, progressPercent))"),
+);
+
+check(
+  "14. Create band shows single dominant Create CTA, honest first/next copy, and Need an idea? label (never Genres/Filters/Categories)",
+  (episodesSrc.match(/data-kuro-episodes-primary-create="true"/g) ?? []).length === 1 &&
+    episodesSrc.includes("What should your first episode explore?") &&
+    episodesSrc.includes("What should your next episode explore?") &&
+    episodesSrc.includes("Create a new episode") &&
+    episodesSrc.includes("Need an idea?") &&
+    !/\b(Genres|Filters|Categories)\b/i.test(episodesSrc),
+);
+
+check(
+  "15. Zero Math.random() in SessionEpisodesScreen render; client mount uses requestAnimationFrame randomization; chips route cleanly to Create",
+  !/Math\.random/.test(episodesSrc) &&
+    /useEffect\(\(\)\s*=>\s*\{[\s\S]*?pickNextStarterTopicBatch/.test(episodesSrc) &&
     /onSelectStarterTopic/.test(episodesSrc) &&
     /handleSelectStarterTopic/.test(shellSrc) &&
     /navigateToScreen\("create"\)/.test(shellSrc),
 );
 
 check(
-  "11. Exactly one dominant Create CTA on Episodes screen (no duplicate header Create button)",
-  (episodesSrc.match(/data-kuro-episodes-primary-create="true"/g) ?? []).length === 1 &&
-    !/\+ Create episode/.test(episodesSrc),
+  "16. Single-row .kuro-topic-strip, truncated non-shrinking chips, 3px accessible scrollbar, pinned >=44x44 refresh button with +360deg rotation & reduced-motion guard",
+  /\.kuro-topic-strip\s*\{[\s\S]*flex-wrap:\s*nowrap;[\s\S]*overflow-x:\s*auto;[\s\S]*overscroll-behavior-inline:\s*contain;/.test(
+    cssSrc,
+  ) &&
+    !/scrollbar-width:\s*none/.test(cssSrc) &&
+    /\.kuro-topic-strip::-webkit-scrollbar\s*\{\s*height:\s*3px;/.test(cssSrc) &&
+    /\.kuro-topic-chip\s*\{[\s\S]*flex:\s*0 0 auto;[\s\S]*text-overflow:\s*ellipsis;[\s\S]*white-space:\s*nowrap;/.test(
+      cssSrc,
+    ) &&
+    episodesSrc.includes('aria-label="Show different topic ideas"') &&
+    episodesSrc.includes('data-kuro-topic-refresh="true"') &&
+    episodesSrc.includes("h-11 w-11 min-h-11 min-w-11 shrink-0") &&
+    episodesSrc.includes("setRefreshAngle((prev) => prev + 360)") &&
+    episodesSrc.includes('aria-live="polite"') &&
+    /prefers-reduced-motion:\s*reduce[\s\S]*?\.kuro-topic-refresh-icon\s*\{[\s\S]*transition:\s*none\s*!important;/.test(
+      cssSrc,
+    ),
 );
 
 check(
-  "12. Forbidden technical/slop copy removed from Episodes screen",
-  !/Nothing compiled/i.test(episodesSrc) &&
-    !/SAMPLE &amp; BACKUP/i.test(episodesSrc) &&
-    !/SAMPLE & BACKUP/i.test(episodesSrc) &&
-    !/Built-in walkthrough/i.test(episodesSrc) &&
-    !/no live voice requests/i.test(episodesSrc) &&
-    !/WP-018/i.test(episodesSrc) &&
-    !/captions only/i.test(episodesSrc) &&
-    !/No episodes yet/i.test(episodesSrc),
-);
-
-check(
-  "13. Two-line CSS truncation, tabular numbers, pure dark-mode cover outline, and responsive grid (1 col mobile -> 2 sm -> 3 lg)",
-  /kuro-clamp-2/.test(episodesSrc) &&
+  "17. Recent empty/populated copy, Sample Preview Explore shelf placement, and truncation/tabular/dark outline styles verified",
+  episodesSrc.includes("Your generated episodes will appear here.") &&
+    episodesSrc.includes("Your other generated episodes will appear here.") &&
+    episodesSrc.includes('data-kuro-episodes-explore="true"') &&
+    /\{hasSessionEpisodes\s*\?\s*\(\s*<section[\s\S]*aria-label="Explore Kuro"/.test(episodesSrc) &&
+    episodesSrc.includes("kuro-clamp-2") &&
     /-webkit-line-clamp:\s*2/.test(cssSrc) &&
     /font-variant-numeric:\s*tabular-nums/.test(cssSrc) &&
-    /oklch\(1 0 0 \/ 0\.1\)/.test(cssSrc) &&
-    /grid-cols-1[^"]*sm:grid-cols-2[^"]*lg:grid-cols-3/.test(episodesSrc),
+    /oklch\(1 0 0 \/ 0\.1\)/.test(cssSrc),
 );
 
 check(
-  "14. No browser persistence introduced in episodes-library or session-episodes-screen",
-  !/localStorage|sessionStorage|indexedDB/.test(episodesSrc) &&
-    !/localStorage|sessionStorage|indexedDB/.test(read("src/lib/experience/episodes-library.ts")),
+  "18. Forbidden legacy/slop/storage/dependency patterns absent across Episodes Slice 1 files",
+  !/localStorage|sessionStorage|indexedDB|caches\.open/.test(episodesSrc) &&
+    !/localStorage|sessionStorage|indexedDB|caches\.open/.test(libSrc) &&
+    !/Cloud library|Saved across devices|Account history/i.test(episodesSrc) &&
+    !/Nothing compiled|SAMPLE &|Built-in walkthrough|no live voice requests|WP-018|captions only|No episodes yet/i.test(
+      episodesSrc,
+    ) &&
+    !/Three|CanvasTexture|webgl/i.test(episodesSrc) &&
+    pkgJson.scripts["test:wp-012-8"] === "node scripts/test-wp-012-8-episodes.mjs" &&
+    Object.keys(pkgJson.dependencies).length === 6 &&
+    Object.keys(pkgJson.devDependencies).length === 9,
 );
 
 console.log(`\nWP-012.8 Episodes tests complete: ${passed} passed, ${failed} failed.`);

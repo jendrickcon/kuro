@@ -1,22 +1,23 @@
 # Kuro Project Roadmap Brief
 
-**Production Deployment:** [https://kuro-two-sigma.vercel.app](https://kuro-two-sigma.vercel.app) · **Main SHA:** `532d77e` (`WP-012.6` merged)
+**Production Deployment:** [https://kuro-two-sigma.vercel.app](https://kuro-two-sigma.vercel.app) · **Main SHA:** `6ecb8fb` (`WP-012.7` merged)
 
 **Team Aliases:** **Lucky = Angel** · **JR = John Rae** · **Project Owner = Jendrick** *(two contributors + owner lead; no fourth contributor)*
 
 Status legend: **Complete (`Verified`)** · **In Progress** · **Queued** · **Draft (Phase 1)** · **Owner confirmation required** · **Proposed (`Post-Hackathon`)**
 
-## Completed Foundation & Core Engine (`WP-001`–`WP-012.6` — `Complete [Verified]`)
+## Completed Foundation & Core Engine (`WP-001`–`WP-012.7` — `Complete [Verified]`)
 - **WP-001–WP-008.6 (`Complete [Verified]`):** Product pitch, locked MVP scope ([SPEC.md](../../SPEC.md)), UI/UX specs (`docs/wp-002/`), Zod contracts (`contracts/episode.schema.ts`), Next.js skeleton, `prototype/index.html`, creation flow, shared-desk player, onboarding docs, and Kuromate terminology.
 - **WP-009–WP-012 (`Complete [Verified]`):** Gemini `gemini-3.8-flash` (+ `gemini-3.5-flash-lite`) script engine, Deepgram Aura-2 primary TTS + Gemini Flash-Lite fallback, Layer-1 Kuromate identities (`Maya=thalia`, `Leo=hermes`, `Sam=orion`), hybrid batch compilation (`NO AUDIO, NO ADVANCE`), `24 kHz` mono WAV stitching, scrubber, downloads, and zero-key `Sample Preview`.
 - **WP-012.5 (`Complete [Verified]`):** 5-screen product workflow (`Home -> Create -> Preparation -> 9:16 Portrait Player -> Episodes`), 5 editorial shots with stable seats, 1–2 line synchronized subtitles, and procedural SVG Splash ident (`PR #10` merged `22098be`).
 - **WP-012.6 (`Complete [Verified]`):** Mascot-led dark studio Home, dedicated dark Create console, `3+3+3` SVG mascot refinement (`KuroMascotIdent`), whole-hero pointer tracking, pure compiled-playback manifest module, and dark session media library (`PR #11` merged `532d77e`).
+- **WP-012.7 (`Complete [Verified]`):** Asset-free procedural Three.js Home mascot (`KuroMascot3D`), reusable `webgl/` guardrails, permanent `KuroMascotIdent` SVG fallback, `3+3+3` outer-frame vents, Home bugfixes, narrow `SPEC.md` exception, and canonical docs sync (`PR #13` merged `6ecb8fb`).
 
-## Active & Upcoming Hackathon Packages (`WP-012.7`–`WP-020`)
+## Active & Upcoming Hackathon Packages (`WP-012.8`–`WP-020`)
 
 | WP | Scope | Owner & Status |
 | --- | --- | --- |
-| **WP-012.7** | **Procedural Kuro Mascot Integration & Home Sync:** Narrow `SPEC.md` exception for asset-free procedural Three.js Home mascot (`KuroMascot3D`) with reusable `webgl/` guardrails, mandatory `KuroMascotIdent` SVG fallback, 3+3+3 outer-frame 3D vents, Home bugfixes (auto-rotation, keyboard/a11y activation, naming, Episodes at `0`), and canonical doc sync. | **Jendrick (Project Owner)** — **`In Progress` (`feat/wp-012-7-procedural-3d-mascot`)** |
+| **WP-012.8** | **UI/UX Foundations, Structure, and Dark-Studio Skin:** Slice 1 refines **Your Kuro Episodes** (unified `EpisodePoster`, `?` temporary-session tooltip, randomized 3-tag starter topics with pinned animated refresh, newest-first recent episodes, `360×800` fold fit); remaining screens pending subsequent slices. | **Jendrick (Project Owner)** — **`In Progress` (`feat/wp-012-8-ui-ux-foundations-skin`, Slice 1 Draft)** |
 | **WP-013** | **Kuromate & Full Visual Redesign:** Built on top of approved `WP-012.5`/`WP-012.6`/`WP-012.7`: Maya, Leo, Sam character artwork, contextual-chart styling, dark sub-panel polish, responsive typography, and UI refinement. | **Lucky (Angel)** — **`Queued`** |
 | **WP-014** | **Trusted-Source Experience:** Improve generation from **pasted study material** and clearly distinguish source-based explanations from open-topic generation *(honoring `SPEC.md`: no PDF upload, live web search, or claim citations)*. | **Owner confirmation required** |
 | **WP-015** | **Interaction & Accessibility Polish:** Animation refinement, responsive behavior, reduced motion, keyboard navigation, loading transitions, and smaller UX details. | **Owner confirmation required** *(provisional: Lucky + owner integration)* |

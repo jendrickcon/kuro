@@ -1973,6 +1973,17 @@
   .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-wave-bar {
     transform: scaleY(1.65);
   }
+
+  .kuro-topic-chip-enter,
+  .kuro-disclosure-tooltip,
+  .kuro-episode-menu {
+    animation: none !important;
+  }
+
+  .kuro-topic-refresh-icon {
+    transition: none !important;
+    transform: none !important;
+  }
 }
 
 /* ============================================================================
@@ -1994,6 +2005,58 @@
   outline-offset: -1px;
 }
 
+.kuro-topic-strip {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.38 0.018 56 / 0.26) transparent;
+}
+
+.kuro-topic-strip::-webkit-scrollbar {
+  height: 3px;
+}
+
+.kuro-topic-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.kuro-topic-strip::-webkit-scrollbar-thumb {
+  background: oklch(0.38 0.018 56 / 0.26);
+  border-radius: 9999px;
+}
+
+.kuro-topic-chip {
+  flex: 0 0 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kuro-topic-chip-enter {
+  animation: kuro-topic-chip-fade 150ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes kuro-topic-chip-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.kuro-topic-refresh-icon {
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.kuro-disclosure-tooltip,
 .kuro-episode-menu {
   animation: kuro-episode-menu-enter 140ms var(--kuro-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
 }

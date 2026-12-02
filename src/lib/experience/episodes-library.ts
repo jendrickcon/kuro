@@ -8,8 +8,12 @@ export interface EpisodeStarterTopic {
   prompt: string;
 }
 
+export type StarterTopic = EpisodeStarterTopic;
+
+export const STARTER_TOPIC_BATCH_SIZE = 3;
+
 /**
- * Curated starter prompts displayed below the Episodes creation bar.
+ * Curated starter prompts displayed below the Episodes creation bar (shown in 3-tag batches).
  * Selecting one routes to Create with the draft prefilled — never auto-submitting.
  */
 export const EPISODE_STARTER_TOPICS: readonly EpisodeStarterTopic[] = [
@@ -55,10 +59,116 @@ export const EPISODE_STARTER_TOPICS: readonly EpisodeStarterTopic[] = [
     prompt:
       "Explain the economic and social shifts that sparked the Industrial Revolution and reshaped daily life.",
   },
+  {
+    id: "microeconomics",
+    label: "Microeconomics",
+    prompt:
+      "Explain price elasticity of demand and why essentials behave differently from luxury goods when prices shift.",
+  },
+  {
+    id: "cell-biology",
+    label: "Cell biology",
+    prompt:
+      "Walk through cellular respiration from glycolysis to oxidative phosphorylation without losing the big picture.",
+  },
+  {
+    id: "algorithms",
+    label: "Algorithms",
+    prompt:
+      "Compare dynamic programming and greedy algorithms, and show how to spot which approach fits a problem.",
+  },
+  {
+    id: "psychology",
+    label: "Psychology",
+    prompt:
+      "Explain how working memory differs from long-term memory and what encoding strategies help retention for exams.",
+  },
+  {
+    id: "world-politics",
+    label: "World politics",
+    prompt:
+      "Explain how international trade institutions mediate disputes between countries and where their enforcement stops.",
+  },
+  {
+    id: "statistics",
+    label: "Statistics",
+    prompt:
+      "Clarify the difference between p-values, confidence intervals, and practical effect size in everyday research.",
+  },
+  {
+    id: "philosophy",
+    label: "Philosophy",
+    prompt:
+      "Compare utilitarianism and deontological ethics using a realistic decision dilemma college students actually debate.",
+  },
 ] as const;
 
 export const SAMPLE_PREVIEW_DURATION_LABEL = "1:48";
-export const QUIET_SESSION_DISCLOSURE = "Episodes stay available until this tab is closed.";
+export const QUIET_SESSION_DISCLOSURE = "Episodes stay available until this tab closes.";
+
+function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const raw = rng();
+    const clamped = Number.isFinite(raw) ? Math.min(0.999999999, Math.max(0, raw)) : 0;
+    const j = Math.floor(clamped * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Deterministic initial 3-item starter batch for SSR and initial client hydration.
+ * Never calls `Math.random()` during render.
+ */
+export function getInitialStarterTopicBatch(
+  pool: readonly EpisodeStarterTopic[] = EPISODE_STARTER_TOPICS,
+  count: number = STARTER_TOPIC_BATCH_SIZE,
+): EpisodeStarterTopic[] {
+  return pool.slice(0, Math.max(0, count));
+}
+
+/**
+ * Picks the next non-repeating starter-topic batch using an injectable RNG.
+ * Excludes all currently displayed IDs when the pool has enough remaining items; otherwise
+ * guarantees the returned batch never matches the identical current batch when pool permits.
+ */
+export function pickNextStarterTopicBatch(
+  currentIds: readonly string[],
+  pool: readonly EpisodeStarterTopic[] = EPISODE_STARTER_TOPICS,
+  count: number = STARTER_TOPIC_BATCH_SIZE,
+  rng: () => number = Math.random,
+): EpisodeStarterTopic[] {
+  if (pool.length === 0 || count <= 0) return [];
+  const targetCount = Math.min(count, pool.length);
+  const currentSet = new Set(currentIds);
+  const freshPool = pool.filter((item) => !currentSet.has(item.id));
+
+  if (freshPool.length >= targetCount) {
+    return shuffleWithRng(freshPool, rng).slice(0, targetCount);
+  }
+
+  const reusedPool = shuffleWithRng(
+    pool.filter((item) => currentSet.has(item.id)),
+    rng,
+  );
+  const combined = [...shuffleWithRng(freshPool, rng), ...reusedPool].slice(0, targetCount);
+  const sameSet =
+    combined.length === currentSet.size && combined.every((item) => currentSet.has(item.id));
+
+  if (sameSet && pool.length > targetCount && freshPool.length > 0) {
+    const replacement = freshPool[0];
+    return [replacement, ...combined.slice(0, targetCount - 1)];
+  }
+  return combined;
+}
+
+export function buildFeaturedPlayAriaLabel(
+  ctaLabel: "Play" | "Continue" | "Replay",
+  title: string,
+): string {
+  return `${ctaLabel} "${title}"`;
+}
 
 export interface EpisodePlaybackMeta {
   durationMs: number | null;

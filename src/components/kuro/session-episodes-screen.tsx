@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Host } from "@contracts/episode.schema";
 import { getSampleEpisode } from "@/lib/episode/fixtures";
 import {
@@ -10,19 +10,26 @@ import {
   downloadEpisodeTranscriptFile,
 } from "@/lib/experience/downloads";
 import {
+  buildFeaturedPlayAriaLabel,
   deriveEpisodePlaybackMeta,
-  EPISODE_STARTER_TOPICS,
   formatEpisodeLengthLabel,
+  getInitialStarterTopicBatch,
   getRecentSessionEpisodes,
+  pickNextStarterTopicBatch,
   QUIET_SESSION_DISCLOSURE,
   SAMPLE_PREVIEW_DURATION_LABEL,
   selectFeaturedEpisode,
+  type StarterTopic,
 } from "@/lib/experience/episodes-library";
 import {
   MAX_SESSION_EPISODES,
   SESSION_NON_PERSISTENCE_DISCLOSURE,
   type SessionEpisodeRecord,
 } from "@/lib/experience/session-episode-store";
+import {
+  KUROMATE_IDENTITY_PROFILE_IDS,
+  type KuromateIdentityProfileId,
+} from "@/lib/tts/kuromate-identity-ids";
 
 export interface SessionEpisodesScreenProps {
   entries: SessionEpisodeRecord[];
@@ -35,7 +42,26 @@ export interface SessionEpisodesScreenProps {
   onTrySample: () => void;
 }
 
-const STUDIO_BAR_HEIGHTS = [26, 44, 68, 52, 84, 62, 40, 76, 56, 34, 48, 30] as const;
+const POSTER_WAVE_BARS = [24, 42, 68, 52, 86, 62, 38, 76, 54, 34, 48, 28] as const;
+
+const POSTER_IDENTITY_TINTS: Readonly<
+  Record<KuromateIdentityProfileId, { body: string; accent: string }>
+> = {
+  kuromate_maya_v1: { body: "#1E4ED8", accent: "#38E8FF" },
+  kuromate_leo_v1: { body: "#D97706", accent: "#F5BE58" },
+  kuromate_sam_v1: { body: "#059669", accent: "#7CE3B0" },
+  kuromate_guest_01_v1: { body: "#7C3AED", accent: "#C4B5FD" },
+  kuromate_guest_02_v1: { body: "#BE123C", accent: "#FDA4AF" },
+  kuromate_guest_03_v1: { body: "#0E7490", accent: "#67E8F9" },
+};
+
+function resolveHostTint(host: Host, index: number) {
+  if ((KUROMATE_IDENTITY_PROFILE_IDS as readonly string[]).includes(host.voiceId)) {
+    return POSTER_IDENTITY_TINTS[host.voiceId as KuromateIdentityProfileId];
+  }
+  const fallbackId = KUROMATE_IDENTITY_PROFILE_IDS[index % KUROMATE_IDENTITY_PROFILE_IDS.length];
+  return POSTER_IDENTITY_TINTS[fallbackId];
+}
 
 function PlayGlyph({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -68,6 +94,31 @@ function ReplayGlyph({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
+function RefreshTopicsGlyph({
+  className = "h-4 w-4",
+  angle = 0,
+}: {
+  className?: string;
+  angle?: number;
+}) {
+  return (
+    <svg
+      viewBox="0 0 18 18"
+      aria-hidden="true"
+      className={`kuro-topic-refresh-icon ${className}`}
+      style={{ transform: `rotate(${angle}deg)` }}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M14.5 9a5.5 5.5 0 1 1-1.35-3.61" />
+      <path d="M14.5 3.25v2.7h-2.7" />
+    </svg>
+  );
+}
+
 function PlusGlyph({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <svg
@@ -94,7 +145,7 @@ function MoreGlyph({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-function InfoGlyph({ className = "h-4 w-4" }: { className?: string }) {
+function QuestionGlyph({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 18 18"
@@ -107,8 +158,8 @@ function InfoGlyph({ className = "h-4 w-4" }: { className?: string }) {
       strokeLinejoin="round"
     >
       <circle cx="9" cy="9" r="6.75" />
-      <path d="M9 8.25v3.5" />
-      <circle cx="9" cy="5.75" r="0.6" fill="currentColor" stroke="none" />
+      <path d="M7.15 7.15a2 2 0 1 1 2.9 1.78c-.63.33-1.05.78-1.05 1.47v.35" />
+      <circle cx="9" cy="12.7" r="0.6" fill="currentColor" stroke="none" />
     </svg>
   );
 }
@@ -166,8 +217,8 @@ function TrashGlyph({ className = "h-4 w-4" }: { className?: string }) {
 
 function HostDots({ hosts, compact = false }: { hosts: readonly Host[]; compact?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden="true" className="inline-flex items-center -space-x-1">
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <span aria-hidden="true" className="inline-flex shrink-0 items-center -space-x-1">
         {hosts.map((host) => (
           <span
             key={host.id}
@@ -193,6 +244,7 @@ interface EpisodeOverflowMenuProps {
   onDownloadWav: () => void;
   onDownloadTranscript: () => void;
   onRemove: () => void;
+  compactButton?: boolean;
 }
 
 function EpisodeOverflowMenu({
@@ -205,18 +257,37 @@ function EpisodeOverflowMenu({
   onDownloadWav,
   onDownloadTranscript,
   onRemove,
+  compactButton = false,
 }: EpisodeOverflowMenuProps) {
   const isOpen = openMenuId === menuId;
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const wasOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (wasOpenRef.current && !isOpen) {
+      // Restore focus to trigger when menu closes via Escape (if focus wasn't moved elsewhere)
+      const active = document.activeElement;
+      if (!active || active === document.body || triggerRef.current?.parentElement?.contains(active)) {
+        triggerRef.current?.focus();
+      }
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen]);
 
   return (
-    <div className="relative" data-episode-menu-root="true">
+    <div className="relative shrink-0" data-episode-menu-root="true">
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label={`More actions for ${title}`}
         onClick={() => onToggleMenu(isOpen ? null : menuId)}
-        className="kuro-interactive inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--kuro-studio-border)] bg-transparent text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] hover:text-[var(--kuro-studio-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+        className={`kuro-interactive inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] hover:text-[var(--kuro-studio-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] ${
+          compactButton
+            ? "border-[var(--kuro-studio-border)]/80 bg-transparent"
+            : "border-[var(--kuro-studio-border)] bg-transparent"
+        }`}
       >
         <MoreGlyph />
       </button>
@@ -225,7 +296,7 @@ function EpisodeOverflowMenu({
         <div
           role="menu"
           aria-label={`Actions for ${title}`}
-          className="kuro-episode-menu absolute right-0 bottom-full z-30 mb-2 w-52 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface-hi)] p-1.5 shadow-[0_14px_34px_-12px_oklch(0.06_0.01_45/0.85)]"
+          className="kuro-episode-menu absolute right-0 bottom-full z-30 mb-2 w-56 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface-hi)] p-1.5 shadow-[0_14px_34px_-12px_oklch(0.06_0.01_45/0.85)]"
         >
           <button
             type="button"
@@ -235,7 +306,7 @@ function EpisodeOverflowMenu({
               onDownloadWav();
               onToggleMenu(null);
             }}
-            className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--kuro-studio-ink)] transition-colors hover:bg-[var(--kuro-studio-bg)]/70 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--kuro-studio-ink)] transition-colors hover:bg-[var(--kuro-studio-bg)]/70 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <DownloadGlyph className="h-4 w-4 shrink-0 text-[var(--kuro-studio-muted)]" />
             <span className="min-w-0 flex-1">
@@ -256,16 +327,13 @@ function EpisodeOverflowMenu({
               onDownloadTranscript();
               onToggleMenu(null);
             }}
-            className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--kuro-studio-ink)] transition-colors hover:bg-[var(--kuro-studio-bg)]/70 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--kuro-studio-ink)] transition-colors hover:bg-[var(--kuro-studio-bg)]/70 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <TranscriptGlyph className="h-4 w-4 shrink-0 text-[var(--kuro-studio-muted)]" />
             <span>Download transcript</span>
           </button>
 
-          <div
-            role="separator"
-            className="my-1 h-px bg-[var(--kuro-studio-border)]"
-          />
+          <div role="separator" className="my-1 h-px bg-[var(--kuro-studio-border)]" />
 
           <button
             type="button"
@@ -274,10 +342,10 @@ function EpisodeOverflowMenu({
               onRemove();
               onToggleMenu(null);
             }}
-            className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--kuro-studio-muted)] transition-colors hover:bg-[var(--kuro-studio-danger-bg)]/70 hover:text-[var(--kuro-studio-danger-ink)]"
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[var(--kuro-studio-danger-ink)] transition-colors hover:bg-[var(--kuro-studio-danger-bg)]/75"
           >
             <TrashGlyph className="h-4 w-4 shrink-0" />
-            <span>Remove</span>
+            <span>Remove from session</span>
           </button>
         </div>
       ) : null}
@@ -285,155 +353,196 @@ function EpisodeOverflowMenu({
   );
 }
 
-interface StudioCoverFrameProps {
+interface EpisodePosterProps {
   hosts: readonly Host[];
+  title?: string;
   durationLabel: string;
   progressPercent: number;
-  label?: string;
+  ctaMode?: "continue" | "replay";
   isSample?: boolean;
   variant: "featured" | "compact" | "grid";
-  onClick?: () => void;
-  disabled?: boolean;
-  playAriaLabel?: string;
+  isFeaturedSlot?: boolean;
 }
 
-function StudioCoverFrame({
+/**
+ * Shared prototype podcast poster scene built purely with Kuro studio styling & SVG/HTML
+ * silhouettes (reusing placeholder host palette from `kuromate-preview.tsx`).
+ */
+function EpisodePoster({
   hosts,
+  title,
   durationLabel,
   progressPercent,
-  label,
+  ctaMode = "continue",
   isSample = false,
   variant,
-  onClick,
-  disabled = false,
-  playAriaLabel,
-}: StudioCoverFrameProps) {
+  isFeaturedSlot = false,
+}: EpisodePosterProps) {
   const isCompact = variant === "compact";
   const isFeatured = variant === "featured";
+  const clampedProgress = Math.min(100, Math.max(0, progressPercent));
 
-  const frameContent = (
+  return (
     <div
+      data-kuro-slot={isFeaturedSlot ? "episode-poster" : undefined}
       className={`kuro-media-cover-outline relative flex w-full items-center justify-center overflow-hidden bg-[#0e0a08] ${
         isFeatured
-          ? "aspect-[16/9] rounded-xl md:h-full md:min-h-[224px] md:aspect-auto"
+          ? "aspect-[16/9] max-h-[224px] rounded-xl sm:aspect-[16/8.2] sm:max-h-[300px] lg:aspect-[21/8.5] lg:max-h-[320px]"
           : isCompact
-            ? "h-[72px] w-[72px] rounded-lg"
+            ? "h-[68px] w-[68px] rounded-lg"
             : "aspect-[16/10] rounded-xl"
       }`}
     >
-      {/* Subtle studio lamp depth inside the media frame only */}
+      {/* Portrait studio overhead lamp + subtle contextual monitor outline */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background: isSample
-            ? "radial-gradient(circle at 50% 38%, oklch(0.38 0.055 72 / 0.34) 0%, oklch(0.14 0.015 48 / 0.1) 62%, transparent 100%)"
-            : "radial-gradient(circle at 50% 36%, oklch(0.36 0.045 48 / 0.38) 0%, oklch(0.14 0.014 48 / 0.08) 64%, transparent 100%)",
+            ? "radial-gradient(circle at 50% 34%, oklch(0.42 0.065 72 / 0.38) 0%, oklch(0.15 0.015 48 / 0.14) 64%, transparent 100%)"
+            : "radial-gradient(circle at 50% 32%, oklch(0.42 0.055 46 / 0.42) 0%, oklch(0.14 0.015 48 / 0.12) 64%, transparent 100%)",
         }}
       />
 
-      {/* Quiet studio acoustic bars + Kuromate seat presence */}
-      <div
-        aria-hidden="true"
-        className={`relative z-10 flex flex-col items-center justify-center ${
-          isCompact
-            ? "gap-1.5 px-2"
-            : isFeatured && label
-              ? "gap-2.5 px-4 pt-5 sm:gap-3 sm:pt-2"
-              : "gap-3 px-4"
-        }`}
-      >
+      {!isCompact ? (
         <div
-          className={`flex items-center justify-center ${
-            isFeatured ? "gap-2.5 sm:gap-3" : isCompact ? "gap-1.5" : "gap-2"
-          }`}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-[16%] top-[18%] h-[42%] rounded-xl border border-white/[0.06] bg-white/[0.02]"
         >
-          {hosts.map((host) => (
-            <div
-              key={host.id}
-              className={`flex items-center justify-center rounded-full border border-white/10 bg-white/[0.04] ${
-                isFeatured
-                  ? "h-10 w-10 text-xs font-semibold sm:h-12 sm:w-12 sm:text-sm"
-                  : isCompact
-                    ? "h-6 w-6 text-[10px] font-semibold"
-                    : "h-9 w-9 text-xs font-semibold"
-              } text-[var(--kuro-studio-ink)]`}
-            >
-              <span
-                className={`${
-                  isFeatured ? "mr-1 h-2 w-2" : isCompact ? "hidden" : "mr-1 h-1.5 w-1.5"
-                } rounded-full`}
-                style={{ backgroundColor: host.accentColor }}
-              />
-              {host.name.slice(0, 1)}
-            </div>
-          ))}
-        </div>
-
-        {!isCompact ? (
-          <div className="flex h-6 items-end gap-1 opacity-55">
-            {STUDIO_BAR_HEIGHTS.slice(0, isFeatured ? 12 : 8).map((height, idx) => (
+          <div className="flex h-full items-center justify-center gap-1 opacity-40">
+            {POSTER_WAVE_BARS.slice(0, isFeatured ? 12 : 8).map((height, idx) => (
               <span
                 key={idx}
                 className="w-[3px] rounded-full bg-[var(--kuro-studio-ink)]/55"
-                style={{ height: `${Math.round(height * 0.24)}px` }}
+                style={{ height: `${Math.round(height * (isFeatured ? 0.34 : 0.24))}%` }}
               />
             ))}
           </div>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
-      {/* Top-left quiet label on featured frame */}
-      {isFeatured && label ? (
-        <span
-          className={`absolute top-3 left-3 z-10 rounded-full px-2.5 py-1 text-[11px] font-medium backdrop-blur-sm ${
-            isSample
-              ? "bg-[var(--kuro-studio-gold)]/16 text-[var(--kuro-studio-gold)]"
-              : "bg-black/45 text-[var(--kuro-studio-ink)]"
+      {/* Placeholder Kuromate silhouette cast derived dynamically from hosts[] */}
+      <div
+        aria-hidden="true"
+        className={`relative z-10 flex flex-col items-center justify-end ${
+          isFeatured ? "mt-auto pb-2.5 sm:pb-3.5" : isCompact ? "mt-auto pb-1.5" : "mt-auto pb-2"
+        }`}
+      >
+        <div
+          className={`flex items-end justify-center ${
+            isFeatured ? "gap-4 sm:gap-7" : isCompact ? "gap-1.5" : "gap-3"
           }`}
         >
-          {label}
-        </span>
+          {hosts.map((host, idx) => {
+            const tint = resolveHostTint(host, idx);
+            const elevated = hosts.length === 3 && idx === 1;
+            return (
+              <div
+                key={host.id}
+                className={`flex flex-col items-center ${elevated ? "-translate-y-1" : ""}`}
+              >
+                <div
+                  className={`flex items-center justify-center rounded-[42%] border border-white/25 shadow-[inset_0_-2px_5px_rgba(0,0,0,0.4)] ${
+                    isFeatured
+                      ? "h-8 w-10 sm:h-11 sm:w-13"
+                      : isCompact
+                        ? "h-4 w-5"
+                        : "h-7 w-9"
+                  }`}
+                  style={{ backgroundColor: tint.body }}
+                >
+                  <span className={`flex ${isCompact ? "gap-0.5" : "gap-1.5"}`}>
+                    <span
+                      className={`${isCompact ? "h-0.5 w-0.5" : "h-1.5 w-1.5"} rounded-full`}
+                      style={{ backgroundColor: tint.accent }}
+                    />
+                    <span
+                      className={`${isCompact ? "h-0.5 w-0.5" : "h-1.5 w-1.5"} rounded-full`}
+                      style={{ backgroundColor: tint.accent }}
+                    />
+                  </span>
+                </div>
+                <div
+                  className={`-mt-px rounded-t-md border-x border-t border-white/20 ${
+                    isFeatured
+                      ? "h-6 w-9 sm:h-8 sm:w-12"
+                      : isCompact
+                        ? "h-2.5 w-4"
+                        : "h-5 w-8"
+                  }`}
+                  style={{ backgroundColor: tint.body }}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <div
+          className={`${
+            isCompact ? "w-14" : isFeatured ? "w-44 sm:w-64" : "w-32"
+          } h-1.5 rounded-full border-t border-white/15 bg-[var(--kuro-studio-surface-hi)]`}
+        />
+      </div>
+
+      {/* Top contrast scrim & internal overlays for Featured poster */}
+      {isFeatured ? (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/82 via-black/48 to-transparent"
+          />
+
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 sm:p-4">
+            <span className="kuro-clamp-2 min-w-0 flex-1 font-display text-[15px] leading-snug font-semibold tracking-tight text-white sm:text-xl">
+              {title}
+            </span>
+
+            {isSample ? (
+              <span className="shrink-0 rounded-full border border-[var(--kuro-studio-gold)]/35 bg-black/65 px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--kuro-studio-gold)] backdrop-blur-xs">
+                Sample Preview
+              </span>
+            ) : null}
+          </div>
+
+          {/* Centered decorative Play / Continue / Replay visual (non-interactive; parent is one button) */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
+          >
+            <span className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-black/62 text-white shadow-[0_10px_28px_-10px_rgba(0,0,0,0.85)] backdrop-blur-xs transition-transform duration-150 group-hover:scale-105">
+              {ctaMode === "replay" ? (
+                <ReplayGlyph className="h-5 w-5" />
+              ) : (
+                <PlayGlyph className="h-5 w-5" />
+              )}
+            </span>
+          </span>
+        </>
       ) : null}
 
       {/* Bottom-right tabular duration stamp */}
       <span
-        className={`kuro-tabular font-mono-kuro absolute z-10 rounded bg-black/65 font-medium text-[var(--kuro-studio-ink)] ${
+        className={`kuro-tabular font-mono-kuro pointer-events-none absolute z-20 rounded bg-black/75 font-medium text-[var(--kuro-studio-ink)] ${
           isCompact
             ? "right-1 bottom-1 px-1 py-0.5 text-[9.5px]"
-            : "right-3 bottom-3 px-2 py-0.5 text-[11px]"
+            : "right-2.5 bottom-2.5 px-2 py-0.5 text-[11px]"
         }`}
       >
         {durationLabel}
       </span>
 
-      {/* Bottom progress hairline when partially played */}
-      {progressPercent > 0 ? (
+      {/* 3px terracotta progress line along bottom edge ONLY when real progress > 0 */}
+      {clampedProgress > 0 ? (
         <div
           aria-hidden="true"
-          className="absolute right-0 bottom-0 left-0 z-20 h-[3px] bg-white/12"
+          className="pointer-events-none absolute right-0 bottom-0 left-0 z-20 h-[3px] bg-white/15"
         >
           <div
             className="h-full bg-[var(--kuro-studio-accent)] transition-[width] duration-200"
-            style={{ width: `${progressPercent}%` }}
+            style={{ width: `${clampedProgress}%` }}
           />
         </div>
       ) : null}
     </div>
-  );
-
-  if (!onClick) return frameContent;
-
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      aria-label={playAriaLabel}
-      className="kuro-interactive group block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-60"
-    >
-      {frameContent}
-    </button>
   );
 }
 
@@ -448,9 +557,21 @@ export function SessionEpisodesScreen({
   onTrySample,
 }: SessionEpisodesScreenProps) {
   const [downloadFeedback, setDownloadFeedback] = useState<string | null>(null);
-  const [showDisclosureDetail, setShowDisclosureDetail] = useState(false);
+  const [isDisclosureOpen, setIsDisclosureOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const sectionRef = useRef<HTMLElement | null>(null);
+  const [topicBatch, setTopicBatch] = useState<readonly StarterTopic[]>(() =>
+    getInitialStarterTopicBatch(),
+  );
+  const [batchVersion, setBatchVersion] = useState(0);
+  const [refreshAngle, setRefreshAngle] = useState(0);
+  const [refreshAnnouncement, setRefreshAnnouncement] = useState("");
+
+  const disclosureContainerRef = useRef<HTMLDivElement | null>(null);
+  const disclosureTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const disclosureCloseTimerRef = useRef<number | null>(null);
+  const suppressNextFocusOpenRef = useRef(false);
+  const nonMousePointerRef = useRef(false);
+  const announceRafRef = useRef<number | null>(null);
 
   const sampleEpisode = useMemo(() => getSampleEpisode(), []);
   const featuredEntry = useMemo(
@@ -462,6 +583,71 @@ export function SessionEpisodesScreen({
     [entries, featuredEntry?.entryId],
   );
 
+  // Randomize starter topics on client mount (deferred via rAF for hydration & React 19 lint safety).
+  useEffect(() => {
+    const rafId = window.requestAnimationFrame(() => {
+      setTopicBatch((prev) => pickNextStarterTopicBatch(prev.map((item) => item.id)));
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (announceRafRef.current !== null) {
+        window.cancelAnimationFrame(announceRafRef.current);
+      }
+      if (disclosureCloseTimerRef.current !== null) {
+        window.clearTimeout(disclosureCloseTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearDisclosureCloseTimer = useCallback(() => {
+    if (disclosureCloseTimerRef.current !== null) {
+      window.clearTimeout(disclosureCloseTimerRef.current);
+      disclosureCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const openDisclosure = useCallback(() => {
+    clearDisclosureCloseTimer();
+    setIsDisclosureOpen(true);
+  }, [clearDisclosureCloseTimer]);
+
+  const scheduleDisclosureClose = useCallback(() => {
+    clearDisclosureCloseTimer();
+    disclosureCloseTimerRef.current = window.setTimeout(() => {
+      disclosureCloseTimerRef.current = null;
+      setIsDisclosureOpen(false);
+    }, 140);
+  }, [clearDisclosureCloseTimer]);
+
+  // Disclosure Escape + outside pointerdown closing
+  useEffect(() => {
+    if (!isDisclosureOpen) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node | null;
+      if (target && disclosureContainerRef.current?.contains(target)) return;
+      clearDisclosureCloseTimer();
+      setIsDisclosureOpen(false);
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        clearDisclosureCloseTimer();
+        suppressNextFocusOpenRef.current = true;
+        setIsDisclosureOpen(false);
+        disclosureTriggerRef.current?.focus();
+      }
+    }
+
+    window.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isDisclosureOpen, clearDisclosureCloseTimer]);
+
+  // Episode overflow menu Escape + outside pointerdown closing
   useEffect(() => {
     if (!openMenuId) return;
 
@@ -485,49 +671,117 @@ export function SessionEpisodesScreen({
     };
   }, [openMenuId]);
 
+  const handleRefreshTopics = () => {
+    setTopicBatch((prev) => pickNextStarterTopicBatch(prev.map((item) => item.id)));
+    setBatchVersion((prev) => prev + 1);
+    setRefreshAngle((prev) => prev + 360);
+    setRefreshAnnouncement("");
+    if (announceRafRef.current !== null) {
+      window.cancelAnimationFrame(announceRafRef.current);
+    }
+    announceRafRef.current = window.requestAnimationFrame(() => {
+      announceRafRef.current = null;
+      setRefreshAnnouncement("New topic ideas shown.");
+    });
+  };
+
   const featuredMeta = featuredEntry ? deriveEpisodePlaybackMeta(featuredEntry.snapshot) : null;
   const featuredWavReady = featuredEntry ? canDownloadEpisodeWav(featuredEntry.snapshot) : false;
   const featuredTranscriptReady = featuredEntry
     ? canDownloadEpisodeTranscript(featuredEntry.episode)
     : false;
-
   const hasSessionEpisodes = entries.length > 0;
 
   return (
     <section
-      ref={sectionRef}
-      aria-label="Episodes from this session"
-      className="kuro-episodes relative min-h-[70vh] bg-[var(--kuro-studio-bg)] px-4 pt-6 pb-12 text-[var(--kuro-studio-ink)] sm:px-6 sm:pt-8"
+      aria-label="Your Kuro Episodes"
+      className="kuro-episodes relative min-h-[70vh] bg-[var(--kuro-studio-bg)] px-4 pt-3 pb-10 text-[var(--kuro-studio-ink)] sm:px-6 sm:pt-6 sm:pb-12"
     >
-      <div className="mx-auto w-full max-w-[1040px] space-y-8">
-        {/* A. Quiet Header + Single-Line Disclosure */}
-        <header className="space-y-1.5">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--kuro-studio-ink)] sm:text-3xl">
-            Episodes
+      <div className="mx-auto w-full max-w-[1040px] space-y-3 sm:space-y-6">
+        {/* A. Page Header + Inline Quiet Session Disclosure + Floating ? Tooltip */}
+        <header ref={disclosureContainerRef} className="relative space-y-0.5">
+          <h1 className="font-display text-[22px] leading-[1.15] font-semibold tracking-tight text-[var(--kuro-studio-ink)] sm:text-3xl">
+            Your Kuro Episodes
           </h1>
 
-          <div className="flex items-center gap-1.5 text-xs text-[var(--kuro-studio-muted)]">
+          <p className="text-xs leading-[1.35] text-[var(--kuro-studio-muted)] sm:text-sm">
+            Your latest conversations, ready to continue or replay.
+          </p>
+
+          <div className="flex items-center gap-1 pt-0.5 text-xs text-[var(--kuro-studio-muted)]">
             <p className="leading-snug">{QUIET_SESSION_DISCLOSURE}</p>
+
             <button
+              ref={disclosureTriggerRef}
               type="button"
-              aria-expanded={showDisclosureDetail}
-              aria-label="Session storage details"
-              onClick={() => setShowDisclosureDetail((prev) => !prev)}
-              className="kuro-interactive -my-2 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg text-[var(--kuro-studio-muted)] hover:text-[var(--kuro-studio-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+              aria-label="Temporary session storage details"
+              aria-expanded={isDisclosureOpen}
+              aria-controls="kuro-session-disclosure-tooltip"
+              aria-describedby={isDisclosureOpen ? "kuro-session-disclosure-tooltip" : undefined}
+              onPointerEnter={(event) => {
+                if (event.pointerType === "mouse") {
+                  openDisclosure();
+                }
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === "mouse") {
+                  scheduleDisclosureClose();
+                }
+              }}
+              onPointerDown={(event) => {
+                nonMousePointerRef.current = event.pointerType !== "mouse";
+                suppressNextFocusOpenRef.current = true;
+              }}
+              onFocus={() => {
+                if (suppressNextFocusOpenRef.current) {
+                  suppressNextFocusOpenRef.current = false;
+                  return;
+                }
+                openDisclosure();
+              }}
+              onBlur={(event) => {
+                const next = event.relatedTarget as Node | null;
+                if (next && disclosureContainerRef.current?.contains(next)) return;
+                scheduleDisclosureClose();
+              }}
+              onClick={() => {
+                clearDisclosureCloseTimer();
+                if (nonMousePointerRef.current) {
+                  nonMousePointerRef.current = false;
+                  setIsDisclosureOpen((prev) => !prev);
+                } else {
+                  setIsDisclosureOpen((prev) => !prev);
+                }
+              }}
+              className="kuro-interactive -my-2.5 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-[var(--kuro-studio-muted)] hover:text-[var(--kuro-studio-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
             >
-              <InfoGlyph className="h-3.5 w-3.5" />
+              <QuestionGlyph className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          {showDisclosureDetail ? (
-            <div className="max-w-[60ch] space-y-1 pt-1 text-xs leading-relaxed text-[var(--kuro-studio-muted)]">
+          {isDisclosureOpen ? (
+            <div
+              id="kuro-session-disclosure-tooltip"
+              role="tooltip"
+              onPointerEnter={(event) => {
+                if (event.pointerType === "mouse") {
+                  clearDisclosureCloseTimer();
+                }
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === "mouse") {
+                  scheduleDisclosureClose();
+                }
+              }}
+              className="kuro-disclosure-tooltip absolute top-full left-0 right-0 z-40 mt-1.5 w-full max-w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface-hi)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--kuro-studio-ink)] shadow-[0_14px_34px_-12px_oklch(0.06_0.01_45/0.88)] sm:right-auto sm:w-[360px] sm:max-w-[360px]"
+            >
               <p>
                 {SESSION_NON_PERSISTENCE_DISCLOSURE} Keep up to {MAX_SESSION_EPISODES} episodes per
                 session, or download WAV and transcript files from an episode menu to save them
                 offline.
               </p>
               {evictedCount > 0 ? (
-                <p>
+                <p className="mt-1.5 text-[var(--kuro-studio-muted)]">
                   {evictedCount} older episode{evictedCount === 1 ? " was" : "s were"} cleared after
                   reaching the {MAX_SESSION_EPISODES}-episode session limit.
                 </p>
@@ -546,132 +800,101 @@ export function SessionEpisodesScreen({
           </p>
         ) : null}
 
-        {/* B. Featured / Continue Listening Card */}
+        {/* B. Unified Featured Podcast Preview (Single Interactive Preview Button + Slim Footer) */}
         <section aria-label="Featured episode" data-kuro-episodes-featured="true">
           {featuredEntry && featuredMeta ? (
-            <article className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/85 p-3 sm:p-4">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.08fr_1fr] md:items-center md:gap-6">
-                <StudioCoverFrame
+            <article className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/85 p-2 sm:p-3">
+              <button
+                type="button"
+                disabled={!featuredMeta.canOpen}
+                onClick={() => onPlayEpisode(featuredEntry.entryId, featuredMeta.ctaMode)}
+                aria-label={buildFeaturedPlayAriaLabel(
+                  featuredMeta.ctaLabel,
+                  featuredEntry.episode.title,
+                )}
+                className="kuro-interactive group block w-full rounded-xl text-left transition-transform duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <EpisodePoster
                   hosts={featuredEntry.episode.hosts}
+                  title={featuredEntry.episode.title}
                   durationLabel={featuredMeta.durationLabel}
                   progressPercent={featuredMeta.progressPercent}
-                  label={featuredMeta.featuredLabel}
+                  ctaMode={featuredMeta.ctaMode}
                   variant="featured"
-                  disabled={!featuredMeta.canOpen}
-                  onClick={() => onPlayEpisode(featuredEntry.entryId, featuredMeta.ctaMode)}
-                  playAriaLabel={`${featuredMeta.ctaLabel} ${featuredEntry.episode.title}`}
+                  isFeaturedSlot
                 />
+              </button>
 
-                <div className="flex min-w-0 flex-col justify-between gap-4 px-1 pb-1 md:py-2 md:pr-2 md:pl-0">
-                  <div className="space-y-2">
-                    <h2 className="kuro-clamp-2 font-display text-xl font-semibold leading-snug tracking-tight text-[var(--kuro-studio-ink)] sm:text-2xl">
-                      {featuredEntry.episode.title}
-                    </h2>
+              <div className="mt-1.5 flex min-h-9 items-center justify-between gap-2 px-1 text-xs text-[var(--kuro-studio-muted)] sm:mt-2 sm:text-[13px]">
+                <HostDots hosts={featuredEntry.episode.hosts} />
 
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--kuro-studio-muted)] sm:text-sm">
-                      <HostDots hosts={featuredEntry.episode.hosts} />
+                <div className="flex shrink-0 items-center gap-2">
+                  <span>{formatEpisodeLengthLabel(featuredEntry.episode.length)}</span>
+                  {featuredMeta.isInProgress ? (
+                    <>
                       <span aria-hidden="true">·</span>
-                      <span>{formatEpisodeLengthLabel(featuredEntry.episode.length)}</span>
-                      {featuredMeta.isInProgress ? (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="kuro-tabular font-mono-kuro text-[var(--kuro-studio-ink)]">
-                            {featuredMeta.progressPercent}%
-                          </span>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 pt-1">
-                    <button
-                      type="button"
-                      disabled={!featuredMeta.canOpen}
-                      onClick={() => onPlayEpisode(featuredEntry.entryId, featuredMeta.ctaMode)}
-                      className="kuro-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--kuro-studio-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--kuro-studio-bg)] hover:bg-white disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
-                    >
-                      {featuredMeta.ctaMode === "replay" ? (
-                        <ReplayGlyph className="h-4 w-4" />
-                      ) : (
-                        <PlayGlyph className="h-3.5 w-3.5" />
-                      )}
-                      <span>{featuredMeta.ctaLabel}</span>
-                    </button>
-
-                    <EpisodeOverflowMenu
-                      menuId={`featured-${featuredEntry.entryId}`}
-                      openMenuId={openMenuId}
-                      onToggleMenu={setOpenMenuId}
-                      title={featuredEntry.episode.title}
-                      wavReady={featuredWavReady}
-                      transcriptReady={featuredTranscriptReady}
-                      onDownloadWav={() => {
-                        const res = downloadCompiledEpisodeWav(featuredEntry.controller);
-                        if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
-                      }}
-                      onDownloadTranscript={() => {
-                        const res = downloadEpisodeTranscriptFile(featuredEntry.episode);
-                        setDownloadFeedback(`Downloaded transcript (${res.filename})`);
-                      }}
-                      onRemove={() => onRemoveEpisode(featuredEntry.entryId)}
-                    />
-                  </div>
+                      <span className="kuro-tabular font-mono-kuro text-[var(--kuro-studio-ink)]">
+                        {featuredMeta.progressPercent}%
+                      </span>
+                    </>
+                  ) : null}
+                  <EpisodeOverflowMenu
+                    menuId={`featured-${featuredEntry.entryId}`}
+                    openMenuId={openMenuId}
+                    onToggleMenu={setOpenMenuId}
+                    title={featuredEntry.episode.title}
+                    wavReady={featuredWavReady}
+                    transcriptReady={featuredTranscriptReady}
+                    onDownloadWav={() => {
+                      const res = downloadCompiledEpisodeWav(featuredEntry.controller);
+                      if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
+                    }}
+                    onDownloadTranscript={() => {
+                      const res = downloadEpisodeTranscriptFile(featuredEntry.episode);
+                      setDownloadFeedback(`Downloaded transcript (${res.filename})`);
+                    }}
+                    onRemove={() => onRemoveEpisode(featuredEntry.entryId)}
+                    compactButton
+                  />
                 </div>
               </div>
             </article>
           ) : (
-            <article className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/85 p-3 sm:p-4">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.08fr_1fr] md:items-center md:gap-6">
-                <StudioCoverFrame
+            <article className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/85 p-2 sm:p-3">
+              <button
+                type="button"
+                onClick={onTrySample}
+                aria-label={buildFeaturedPlayAriaLabel("Play", sampleEpisode.title)}
+                className="kuro-interactive group block w-full rounded-xl text-left transition-transform duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+              >
+                <EpisodePoster
                   hosts={sampleEpisode.hosts}
+                  title={sampleEpisode.title}
                   durationLabel={SAMPLE_PREVIEW_DURATION_LABEL}
                   progressPercent={0}
-                  label="Sample Preview"
+                  ctaMode="continue"
                   isSample
                   variant="featured"
-                  onClick={onTrySample}
-                  playAriaLabel={`Play sample preview: ${sampleEpisode.title}`}
+                  isFeaturedSlot
                 />
+              </button>
 
-                <div className="flex min-w-0 flex-col justify-between gap-4 px-1 pb-1 md:py-2 md:pr-2 md:pl-0">
-                  <div className="space-y-2">
-                    <h2 className="kuro-clamp-2 font-display text-xl font-semibold leading-snug tracking-tight text-[var(--kuro-studio-ink)] sm:text-2xl">
-                      {sampleEpisode.title}
-                    </h2>
-
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--kuro-studio-muted)] sm:text-sm">
-                      <HostDots hosts={sampleEpisode.hosts} />
-                      <span aria-hidden="true">·</span>
-                      <span>{formatEpisodeLengthLabel(sampleEpisode.length)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>Captions preview</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={onTrySample}
-                      className="kuro-interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--kuro-studio-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--kuro-studio-bg)] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
-                    >
-                      <PlayGlyph className="h-3.5 w-3.5" />
-                      <span>Play sample</span>
-                    </button>
-                  </div>
-                </div>
+              <div className="mt-1.5 flex min-h-9 items-center justify-between gap-2 px-1 text-xs text-[var(--kuro-studio-muted)] sm:mt-2 sm:text-[13px]">
+                <HostDots hosts={sampleEpisode.hosts} />
+                <span className="shrink-0">{formatEpisodeLengthLabel(sampleEpisode.length)}</span>
               </div>
             </article>
           )}
         </section>
 
-        {/* C. Creation Prompt + Starter Topic Chips (Single Dominant Create Action) */}
+        {/* C. Create-Next-Episode Band + 3-Tag Randomized Topic Row + Pinned Refresh */}
         <section
           aria-label="Create your next episode"
           data-kuro-episodes-create-band="true"
-          className="space-y-4 border-y border-[var(--kuro-studio-border)]/80 py-6"
+          className="space-y-2.5 border-y border-[var(--kuro-studio-border)]/80 py-3 sm:space-y-3.5 sm:py-5"
         >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-            <h2 className="font-display text-lg font-semibold tracking-tight text-[var(--kuro-studio-ink)] sm:text-xl">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <h2 className="font-display text-base leading-snug font-semibold tracking-tight text-[var(--kuro-studio-ink)] sm:text-xl">
               {hasSessionEpisodes
                 ? "What should your next episode explore?"
                 : "What should your first episode explore?"}
@@ -688,26 +911,54 @@ export function SessionEpisodesScreen({
             </button>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <p className="text-xs font-medium text-[var(--kuro-studio-muted)]">Need an idea?</p>
-            <div className="flex flex-wrap gap-2" role="list" aria-label="Starter episode topics">
-              {EPISODE_STARTER_TOPICS.map((topic) => (
-                <button
-                  key={topic.id}
-                  type="button"
-                  role="listitem"
-                  onClick={() => onSelectStarterTopic(topic.prompt)}
-                  className="kuro-interactive min-h-10 rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/75 px-3.5 py-2 text-xs font-medium text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
-                >
-                  {topic.label}
-                </button>
-              ))}
+
+            <div className="flex items-center gap-2">
+              <div
+                className="kuro-topic-strip"
+                role="group"
+                aria-label="Starter episode topics"
+              >
+                {topicBatch.map((topic) => (
+                  <button
+                    key={`${batchVersion}-${topic.id}`}
+                    type="button"
+                    onClick={() => onSelectStarterTopic(topic.prompt)}
+                    title={topic.label}
+                    aria-label={topic.label}
+                    className={`kuro-interactive kuro-topic-chip min-h-11 max-w-[138px] rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/80 px-3.5 py-2 text-xs font-medium text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:max-w-[180px] ${
+                      batchVersion > 0 ? "kuro-topic-chip-enter" : ""
+                    }`}
+                  >
+                    {topic.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRefreshTopics}
+                aria-label="Show different topic ideas"
+                data-kuro-topic-refresh="true"
+                className="kuro-interactive inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/80 text-[var(--kuro-studio-ink)] transition-transform duration-100 hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+              >
+                <RefreshTopicsGlyph angle={refreshAngle} className="h-4 w-4" />
+              </button>
             </div>
+
+            <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+              {refreshAnnouncement}
+            </span>
           </div>
         </section>
 
         {/* D. Recent Episodes (Newest to Oldest) */}
-        <section aria-label="Recent episodes" className="space-y-4">
+        <section
+          aria-label="Recent episodes"
+          data-kuro-episodes-recent="true"
+          className="space-y-3"
+        >
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="font-display text-base font-semibold text-[var(--kuro-studio-ink)] sm:text-lg">
               Recent episodes
@@ -721,11 +972,11 @@ export function SessionEpisodesScreen({
 
           {!hasSessionEpisodes ? (
             <p className="text-sm text-[var(--kuro-studio-muted)]">
-              Your created episodes will appear here.
+              Your generated episodes will appear here.
             </p>
           ) : recentEntries.length === 0 ? (
             <p className="text-sm text-[var(--kuro-studio-muted)]">
-              Your other created episodes will appear here.
+              Your other generated episodes will appear here.
             </p>
           ) : (
             <ul
@@ -744,44 +995,52 @@ export function SessionEpisodesScreen({
                   >
                     {/* Mobile compact horizontal row (< 640px) */}
                     <div className="flex items-center gap-3 sm:hidden">
-                      <div className="shrink-0">
-                        <StudioCoverFrame
-                          hosts={entry.episode.hosts}
-                          durationLabel={meta.durationLabel}
-                          progressPercent={meta.progressPercent}
-                          variant="compact"
-                          disabled={!meta.canOpen}
-                          onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
-                          playAriaLabel={`${meta.ctaLabel} ${entry.episode.title}`}
-                        />
-                      </div>
-
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <h3 className="kuro-clamp-2 font-display text-sm font-semibold leading-snug text-[var(--kuro-studio-ink)]">
-                          {entry.episode.title}
-                        </h3>
-                        <p className="kuro-tabular flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-[var(--kuro-studio-muted)]">
-                          <span className="font-mono-kuro">{meta.durationLabel}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{formatEpisodeLengthLabel(entry.episode.length)}</span>
-                        </p>
-                        <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--kuro-studio-muted)]">
-                          <HostDots hosts={entry.episode.hosts} compact />
-                          {meta.isInProgress ? (
-                            <span className="kuro-tabular font-mono-kuro shrink-0 text-[var(--kuro-studio-ink)]">
-                              {meta.progressPercent}%
-                            </span>
-                          ) : null}
+                      <button
+                        type="button"
+                        disabled={!meta.canOpen}
+                        onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
+                        aria-label={buildFeaturedPlayAriaLabel(meta.ctaLabel, entry.episode.title)}
+                        className="kuro-interactive group flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-55"
+                      >
+                        <div className="shrink-0">
+                          <EpisodePoster
+                            hosts={entry.episode.hosts}
+                            durationLabel={meta.durationLabel}
+                            progressPercent={meta.progressPercent}
+                            variant="compact"
+                          />
                         </div>
-                      </div>
+
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <h3 className="kuro-clamp-2 font-display text-sm leading-snug font-semibold text-[var(--kuro-studio-ink)]">
+                            {entry.episode.title}
+                          </h3>
+                          <p className="kuro-tabular flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-[var(--kuro-studio-muted)]">
+                            <span className="font-mono-kuro">{meta.durationLabel}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{formatEpisodeLengthLabel(entry.episode.length)}</span>
+                            {meta.isInProgress ? (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-[var(--kuro-studio-ink)]">
+                                  {meta.progressPercent}%
+                                </span>
+                              </>
+                            ) : null}
+                          </p>
+                          <div className="text-[11.5px] text-[var(--kuro-studio-muted)]">
+                            <HostDots hosts={entry.episode.hosts} compact />
+                          </div>
+                        </div>
+                      </button>
 
                       <div className="flex shrink-0 items-center gap-1">
                         <button
                           type="button"
                           disabled={!meta.canOpen}
                           onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
-                          aria-label={`${meta.ctaLabel} ${entry.episode.title}`}
-                          className="kuro-interactive inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-[var(--kuro-studio-ink)] text-[var(--kuro-studio-bg)] hover:bg-white disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+                          aria-label={buildFeaturedPlayAriaLabel(meta.ctaLabel, entry.episode.title)}
+                          className="kuro-interactive inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-[var(--kuro-studio-ink)] text-[var(--kuro-studio-bg)] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           {meta.ctaMode === "replay" ? (
                             <ReplayGlyph className="h-4 w-4" />
@@ -812,19 +1071,24 @@ export function SessionEpisodesScreen({
 
                     {/* Tablet / Desktop media card (>= 640px) */}
                     <div className="hidden sm:flex sm:flex-1 sm:flex-col sm:justify-between sm:gap-3">
-                      <div className="space-y-3">
-                        <StudioCoverFrame
-                          hosts={entry.episode.hosts}
-                          durationLabel={meta.durationLabel}
-                          progressPercent={meta.progressPercent}
-                          variant="grid"
+                      <div className="space-y-2.5">
+                        <button
+                          type="button"
                           disabled={!meta.canOpen}
                           onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
-                          playAriaLabel={`${meta.ctaLabel} ${entry.episode.title}`}
-                        />
+                          aria-label={buildFeaturedPlayAriaLabel(meta.ctaLabel, entry.episode.title)}
+                          className="kuro-interactive group block w-full rounded-xl text-left transition-transform duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-55"
+                        >
+                          <EpisodePoster
+                            hosts={entry.episode.hosts}
+                            durationLabel={meta.durationLabel}
+                            progressPercent={meta.progressPercent}
+                            variant="grid"
+                          />
+                        </button>
 
-                        <div className="space-y-1.5 px-0.5">
-                          <h3 className="kuro-clamp-2 font-display text-[15px] font-semibold leading-snug text-[var(--kuro-studio-ink)]">
+                        <div className="space-y-1 px-0.5">
+                          <h3 className="kuro-clamp-2 font-display text-[15px] leading-snug font-semibold text-[var(--kuro-studio-ink)]">
                             {entry.episode.title}
                           </h3>
                           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--kuro-studio-muted)]">
@@ -848,7 +1112,7 @@ export function SessionEpisodesScreen({
                           type="button"
                           disabled={!meta.canOpen}
                           onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
-                          className="kuro-interactive inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[var(--kuro-studio-ink)] px-3.5 py-2 text-xs font-semibold text-[var(--kuro-studio-bg)] hover:bg-white disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+                          className="kuro-interactive inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--kuro-studio-ink)] px-3.5 py-2 text-xs font-semibold text-[var(--kuro-studio-bg)] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           {meta.ctaMode === "replay" ? (
                             <ReplayGlyph className="h-3.5 w-3.5" />
@@ -884,11 +1148,12 @@ export function SessionEpisodesScreen({
           )}
         </section>
 
-        {/* E. Explore Kuro — quiet Sample Preview shelf when user already has session episodes */}
+        {/* E. Explore Kuro — quiet Sample Preview shelf ONLY when user already has session episodes */}
         {hasSessionEpisodes ? (
           <section
             aria-label="Explore Kuro"
-            className="space-y-3 border-t border-[var(--kuro-studio-border)]/70 pt-6"
+            data-kuro-episodes-explore="true"
+            className="space-y-3 border-t border-[var(--kuro-studio-border)]/70 pt-5"
           >
             <h2 className="font-display text-base font-semibold text-[var(--kuro-studio-ink)]">
               Explore Kuro
@@ -907,10 +1172,6 @@ export function SessionEpisodesScreen({
                   <span className="kuro-tabular font-mono-kuro text-[var(--kuro-studio-muted)]">
                     {SAMPLE_PREVIEW_DURATION_LABEL}
                   </span>
-                  <span aria-hidden="true" className="text-[var(--kuro-studio-muted)]">
-                    ·
-                  </span>
-                  <span className="text-[var(--kuro-studio-muted)]">Captions preview</span>
                 </span>
                 <span className="kuro-clamp-2 block font-display text-sm font-semibold text-[var(--kuro-studio-ink)] sm:text-[15px]">
                   {sampleEpisode.title}
@@ -919,7 +1180,7 @@ export function SessionEpisodesScreen({
 
               <span
                 aria-hidden="true"
-                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--kuro-studio-border)] px-3.5 py-2 text-xs font-semibold text-[var(--kuro-studio-ink)] group-hover:border-[var(--kuro-studio-border-strong)]"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--kuro-studio-border)] px-3.5 py-2 text-xs font-semibold text-[var(--kuro-studio-ink)] group-hover:border-[var(--kuro-studio-border-strong)]"
               >
                 <PlayGlyph className="h-3 w-3" />
                 Play
