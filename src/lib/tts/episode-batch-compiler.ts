@@ -394,6 +394,7 @@ export function createEpisodeBatchCompiler(
   let currentSegmentIndex = 0;
   let elapsedMs = 0;
   let pausedAtTimeSec = 0;
+  let pendingSeekLoad = false;
   let wantsToPlayAfterBoundary = false;
   let isBufferingAtBoundary = false;
   let boundaryFailedBatchIndex: number | null = null;
@@ -879,6 +880,7 @@ export function createEpisodeBatchCompiler(
     const tokenAtStart = sessionToken;
     playingBatchIndex = batchIndex;
     pausedAtTimeSec = Math.max(0, offsetWithinBatchSec);
+    pendingSeekLoad = false;
     elapsedMs = batch.startMs + Math.round(pausedAtTimeSec * 1000);
     isBufferingAtBoundary = false;
     boundaryFailedBatchIndex = null;
@@ -1256,18 +1258,30 @@ export function createEpisodeBatchCompiler(
     elapsedMs = clampedMs;
     currentSegmentIndex = lookup.index;
     const wasPlaying = preservePlayingState && playbackStatus === "playing";
+    const wasComplete = playbackStatus === "complete";
+    const effectiveEndMs = fullDurationMs ?? compiledDurationMs;
 
     if (targetBatch.batchIndex === playingBatchIndex && wasPlaying) {
       options.audioDriver.seekTo(offsetSec);
       pausedAtTimeSec = offsetSec;
+      pendingSeekLoad = false;
       emit();
       return;
+    }
+
+    if (wasComplete && clampedMs < effectiveEndMs) {
+      playbackStatus = "paused";
     }
 
     pausedAtTimeSec = offsetSec;
     if (wasPlaying) {
       void startBatchPlayback(targetBatch.batchIndex, offsetSec);
     } else {
+      if (targetBatch.batchIndex !== playingBatchIndex || wasComplete) {
+        pendingSeekLoad = true;
+      } else {
+        options.audioDriver.seekTo(offsetSec);
+      }
       playingBatchIndex = targetBatch.batchIndex;
       emit();
     }
@@ -1339,7 +1353,12 @@ export function createEpisodeBatchCompiler(
         return;
       }
 
-      if (playbackStatus === "paused" && batches[playingBatchIndex]?.objectUrl && !isAutoplayBlocked) {
+      if (
+        playbackStatus === "paused" &&
+        !pendingSeekLoad &&
+        batches[playingBatchIndex]?.objectUrl &&
+        !isAutoplayBlocked
+      ) {
         void options.audioDriver
           .resume(makeDriverCallbacks(sessionToken, playingBatchIndex))
           .then((outcome) => {
@@ -1390,6 +1409,9 @@ export function createEpisodeBatchCompiler(
       if (isSamplePreview) {
         currentSegmentIndex = Math.max(0, currentSegmentIndex - 1);
         elapsedMs = compiledTimeline[currentSegmentIndex]?.startMs ?? 0;
+        if (playbackStatus === "complete" && currentSegmentIndex < turns.length - 1) {
+          playbackStatus = "paused";
+        }
         emit();
         if (playbackStatus === "playing") scheduleSampleAdvance(currentSegmentIndex);
         return;
