@@ -220,6 +220,7 @@ export function CreationForm({
             >
               {isCreateMode ? (
                 <button
+                  key="workspace-create-submit"
                   type="submit"
                   disabled={!readiness.canSubmit || isSubmitting}
                   data-kuro-create-submit="true"
@@ -238,9 +239,13 @@ export function CreationForm({
                 </button>
               ) : (
                 <button
+                  key="workspace-return-create"
                   type="button"
                   disabled={isSubmitting}
-                  onClick={() => switchWorkspaceMode("create")}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    switchWorkspaceMode("create");
+                  }}
                   aria-label="Return to episode creation"
                   data-kuro-workspace-return="true"
                   className="kuro-interactive inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
