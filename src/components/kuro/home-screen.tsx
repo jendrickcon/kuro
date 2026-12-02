@@ -191,10 +191,10 @@ export function HomeScreen({
 
       <div
         ref={fieldSurfaceRef}
-        className="kuro-hero-field relative z-10 mx-auto grid w-full max-w-[1060px] items-center gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.15fr)] lg:gap-2"
+        className="kuro-hero-field relative z-10 mx-auto grid w-full max-w-[1140px] items-center gap-6 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.95fr)] lg:gap-4"
       >
         {/* Copy + actions (desktop: left; mobile: below mascot) */}
-        <div className="order-2 min-w-0 lg:order-1 lg:pr-6">
+        <div className="order-2 min-w-0 lg:order-1 lg:pr-1">
           <p className="text-[11px] font-bold tracking-[0.18em] text-[var(--kuro-studio-accent)] uppercase">
             More voices. Clearer ideas.
           </p>
@@ -211,11 +211,15 @@ export function HomeScreen({
             distinct Kuromate voices, synchronized captions, and downloadable audio.
           </p>
 
-          <div className="mt-6 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:items-center sm:gap-3">
+          <div
+            data-kuro-home-cta-row="true"
+            className="mt-6 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 xl:flex-nowrap"
+          >
             <button
               type="button"
               onClick={onCreateNew}
-              className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--kuro-studio-accent)] px-6 py-3.5 text-[15px] font-bold text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)]"
+              data-kuro-home-primary-cta="true"
+              className="kuro-interactive inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--kuro-studio-accent)] px-5 py-3 text-[15px] font-bold whitespace-nowrap text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)]"
             >
               Create a new episode
               <span aria-hidden="true">→</span>
@@ -224,7 +228,8 @@ export function HomeScreen({
             <button
               type="button"
               onClick={onOpenEpisodes}
-              className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-studio-border)] bg-transparent px-5 py-3 text-sm font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+              data-kuro-home-episodes-cta="true"
+              className="kuro-interactive inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-studio-border)] bg-transparent px-4 py-3 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
             >
               Episodes from this session
               <span className="font-mono-kuro rounded-full bg-[var(--kuro-studio-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-studio-muted)]">

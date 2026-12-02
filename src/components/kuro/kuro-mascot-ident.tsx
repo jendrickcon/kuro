@@ -24,11 +24,14 @@ export interface KuroMascotIdentProps {
 
 export const KURO_MASCOT_GRILLE_RULES = MASCOT_GRILLE_RULES;
 
+const EQ_BAR_HEIGHTS = [4.5, 8, 11.5, 12, 10.5, 7.5, 4.2] as const;
+
 /**
- * Pure procedural inline SVG + CSS 3D bust of Kuro's studio guide mascot:
- * short broad silver-blue vintage broadcast microphone, visibly separate
- * cobalt-blue headset with subtle cat-pointed band accents, matching cyan eyes,
- * smiling audio-waveform mouth, and warm golden broadcast halo.
+ * Pure procedural inline SVG + CSS 3D bust of Kuro's studio guide mascot (`WP-012.8 Slice 2.6`):
+ * matches `KuroMascot3D` across silhouette, raised metallic bezel, recessed display, luminous
+ * eyes and waveform smile, clean outer-frame 3+3+3 capsule grille, cobalt/cream headset with
+ * beveled cat-inspired points, 7-bar cyan equalizer + 2 coral controls, U-yoke, and lower
+ * floating warm gold broadcast ring.
  */
 export function KuroMascotIdent({
   mode = "static",
@@ -36,19 +39,23 @@ export function KuroMascotIdent({
 }: KuroMascotIdentProps) {
   const uid = useId().replace(/:/g, "");
   const ids = {
-    haloGlow: `${uid}-halo-glow`,
-    haloRing: `${uid}-halo-ring`,
+    ambientWarm: `${uid}-ambient-warm`,
     cyanRim: `${uid}-cyan-rim`,
+    ringUnderGlow: `${uid}-ring-underglow`,
+    contactShadow: `${uid}-contact-shadow`,
+    haloRing: `${uid}-halo-ring`,
     micBody: `${uid}-mic-body`,
-    micBevel: `${uid}-mic-bevel`,
-    grilleInterior: `${uid}-grille-interior`,
+    micSheen: `${uid}-mic-sheen`,
+    bezelMetal: `${uid}-bezel-metal`,
+    displayChamber: `${uid}-display-chamber`,
+    displayGlow: `${uid}-display-glow`,
     grilleClip: `${uid}-grille-clip`,
     sweepGrad: `${uid}-sweep-grad`,
     collarGrad: `${uid}-collar-grad`,
     yokeGrad: `${uid}-yoke-grad`,
     bandGrad: `${uid}-band-grad`,
     cupGrad: `${uid}-cup-grad`,
-    floorFade: `${uid}-floor-fade`,
+    cushionGrad: `${uid}-cushion-grad`,
   };
 
   return (
@@ -65,138 +72,220 @@ export function KuroMascotIdent({
         className="h-auto w-full overflow-visible"
       >
         <defs>
-          <radialGradient id={ids.haloGlow} cx="50%" cy="48%" r="50%">
-            <stop offset="0%" stopColor={KURO_MASCOT_HALO_GOLD} stopOpacity="0.42" />
-            <stop offset="48%" stopColor={KURO_MASCOT_HALO_GOLD} stopOpacity="0.16" />
+          <radialGradient id={ids.ambientWarm} cx="50%" cy="46%" r="50%">
+            <stop offset="0%" stopColor={KURO_MASCOT_HALO_GOLD} stopOpacity="0.22" />
+            <stop offset="56%" stopColor={KURO_MASCOT_HALO_GOLD} stopOpacity="0.06" />
             <stop offset="100%" stopColor={KURO_MASCOT_HALO_GOLD} stopOpacity="0" />
           </radialGradient>
 
-          <linearGradient id={ids.haloRing} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor={KURO_MASCOT_HALO_GOLD} stopOpacity="0.22" />
-            <stop offset="28%" stopColor="#FFE19C" stopOpacity="0.96" />
-            <stop offset="68%" stopColor={KURO_MASCOT_HALO_GOLD} stopOpacity="0.88" />
-            <stop offset="100%" stopColor={KURO_MASCOT_HALO_GOLD} stopOpacity="0.25" />
-          </linearGradient>
-
-          <radialGradient id={ids.cyanRim} cx="50%" cy="42%" r="48%">
-            <stop offset="0%" stopColor={KURO_MASCOT_EYE_COLOR} stopOpacity="0.28" />
-            <stop offset="62%" stopColor={KURO_MASCOT_EYE_COLOR} stopOpacity="0.06" />
+          <radialGradient id={ids.cyanRim} cx="50%" cy="44%" r="48%">
+            <stop offset="0%" stopColor={KURO_MASCOT_EYE_COLOR} stopOpacity="0.24" />
+            <stop offset="64%" stopColor={KURO_MASCOT_EYE_COLOR} stopOpacity="0.05" />
             <stop offset="100%" stopColor={KURO_MASCOT_EYE_COLOR} stopOpacity="0" />
           </radialGradient>
 
-          <linearGradient id={ids.micBody} x1="16%" y1="8%" x2="86%" y2="92%">
+          <radialGradient id={ids.ringUnderGlow} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={KURO_MASCOT_HALO_GOLD} stopOpacity="0.46" />
+            <stop offset="52%" stopColor={KURO_MASCOT_PALETTE.haloEmissive} stopOpacity="0.18" />
+            <stop offset="100%" stopColor={KURO_MASCOT_HALO_GOLD} stopOpacity="0" />
+          </radialGradient>
+
+          <radialGradient id={ids.contactShadow} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#050403" stopOpacity="0.72" />
+            <stop offset="60%" stopColor="#050403" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#050403" stopOpacity="0" />
+          </radialGradient>
+
+          <linearGradient id={ids.haloRing} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={KURO_MASCOT_PALETTE.haloEmissive} />
+            <stop offset="28%" stopColor="#FFE4A1" />
+            <stop offset="56%" stopColor={KURO_MASCOT_HALO_GOLD} />
+            <stop offset="86%" stopColor="#FFE19C" />
+            <stop offset="100%" stopColor={KURO_MASCOT_PALETTE.haloEmissive} />
+          </linearGradient>
+
+          <linearGradient id={ids.micBody} x1="16%" y1="6%" x2="86%" y2="94%">
             <stop offset="0%" stopColor="#F2F8FD" />
-            <stop offset="34%" stopColor="#D3E2F1" />
-            <stop offset="70%" stopColor="#9FB6CF" />
-            <stop offset="100%" stopColor="#637994" />
+            <stop offset="28%" stopColor={KURO_MASCOT_PALETTE.silverBody} />
+            <stop offset="68%" stopColor="#94ACC6" />
+            <stop offset="100%" stopColor="#5C728C" />
           </linearGradient>
 
-          <linearGradient id={ids.micBevel} x1="0%" y1="0%" x2="100%" y2="100%">
+          <linearGradient id={ids.micSheen} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.92" />
-            <stop offset="55%" stopColor="#B8CEE4" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#4A607A" stopOpacity="0.85" />
+            <stop offset="55%" stopColor={KURO_MASCOT_PALETTE.silverBezel} stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#465C76" stopOpacity="0.88" />
           </linearGradient>
 
-          <linearGradient id={ids.grilleInterior} x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor="#1D2B40" />
-            <stop offset="52%" stopColor="#111B2B" />
-            <stop offset="100%" stopColor="#1A2639" />
+          <linearGradient id={ids.bezelMetal} x1="14%" y1="4%" x2="86%" y2="96%">
+            <stop offset="0%" stopColor="#F4FAFF" />
+            <stop offset="46%" stopColor={KURO_MASCOT_PALETTE.silverBezel} />
+            <stop offset="100%" stopColor="#6D849E" />
           </linearGradient>
+
+          <radialGradient id={ids.displayChamber} cx="50%" cy="44%" r="58%">
+            <stop offset="0%" stopColor="#162338" />
+            <stop offset="68%" stopColor={KURO_MASCOT_PALETTE.displayDark} />
+            <stop offset="100%" stopColor="#09101C" />
+          </radialGradient>
+
+          <radialGradient id={ids.displayGlow} cx="50%" cy="48%" r="50%">
+            <stop offset="0%" stopColor={KURO_MASCOT_EYE_COLOR} stopOpacity="0.14" />
+            <stop offset="100%" stopColor={KURO_MASCOT_EYE_COLOR} stopOpacity="0" />
+          </radialGradient>
 
           <clipPath id={ids.grilleClip}>
-            <rect x="102" y="92" width="116" height="92" rx="34" />
+            <rect x="104" y="94" width="112" height="88" rx="30" />
           </clipPath>
 
           <linearGradient id={ids.sweepGrad} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor={KURO_MASCOT_EYE_COLOR} stopOpacity="0" />
-            <stop offset="50%" stopColor={KURO_MASCOT_EYE_COLOR} stopOpacity="0.46" />
+            <stop offset="50%" stopColor={KURO_MASCOT_EYE_COLOR} stopOpacity="0.42" />
             <stop offset="100%" stopColor={KURO_MASCOT_EYE_COLOR} stopOpacity="0" />
           </linearGradient>
 
           <linearGradient id={ids.collarGrad} x1="12%" y1="0%" x2="88%" y2="100%">
-            <stop offset="0%" stopColor="#DCE8F4" />
-            <stop offset="48%" stopColor="#9DB4CC" />
-            <stop offset="100%" stopColor="#5D728C" />
+            <stop offset="0%" stopColor={KURO_MASCOT_PALETTE.silverBezel} />
+            <stop offset="50%" stopColor="#9AB2CA" />
+            <stop offset="100%" stopColor="#586E87" />
           </linearGradient>
 
-          <linearGradient id={ids.yokeGrad} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#DCE7F3" />
-            <stop offset="55%" stopColor="#89A0BA" />
-            <stop offset="100%" stopColor="#44576F" stopOpacity="0.25" />
+          <linearGradient id={ids.yokeGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#BACCDF" />
+            <stop offset="52%" stopColor={KURO_MASCOT_PALETTE.slateMetal} />
+            <stop offset="100%" stopColor="#46586E" />
           </linearGradient>
 
-          <linearGradient id={ids.bandGrad} x1="20%" y1="0%" x2="80%" y2="100%">
+          <linearGradient id={ids.bandGrad} x1="18%" y1="0%" x2="82%" y2="100%">
             <stop offset="0%" stopColor="#263B6B" />
-            <stop offset="50%" stopColor={KURO_MASCOT_BAND_NAVY} />
-            <stop offset="100%" stopColor="#091024" />
+            <stop offset="52%" stopColor={KURO_MASCOT_BAND_NAVY} />
+            <stop offset="100%" stopColor={KURO_MASCOT_PALETTE.innerEarNavy} />
           </linearGradient>
 
-          <linearGradient id={ids.cupGrad} x1="15%" y1="10%" x2="85%" y2="90%">
-            <stop offset="0%" stopColor="#3B6EF6" />
-            <stop offset="52%" stopColor={KURO_MASCOT_HEADSET_COBALT} />
-            <stop offset="100%" stopColor="#102C85" />
+          <linearGradient id={ids.cupGrad} x1="12%" y1="8%" x2="88%" y2="92%">
+            <stop offset="0%" stopColor="#477BF8" />
+            <stop offset="48%" stopColor={KURO_MASCOT_HEADSET_COBALT} />
+            <stop offset="100%" stopColor="#0E2778" />
           </linearGradient>
 
-          <linearGradient id={ids.floorFade} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#6E849E" stopOpacity="0.85" />
-            <stop offset="100%" stopColor="#141922" stopOpacity="0" />
+          <linearGradient id={ids.cushionGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FBF3E4" />
+            <stop offset="55%" stopColor={KURO_MASCOT_CREAM_TRIM} />
+            <stop offset="100%" stopColor="#CEB792" />
           </linearGradient>
         </defs>
 
-        {/* Stage Layer 1: Warm golden broadcast halo + cool cyan rim light */}
-        <g data-mascot-part="halo" className="kuro-mascot-halo">
-          <circle cx="160" cy="146" r="134" fill={`url(#${ids.haloGlow})`} />
-          <circle cx="160" cy="136" r="98" fill={`url(#${ids.cyanRim})`} />
-          <g transform="rotate(-7 160 154)">
+        {/* Ambient hero backdrop halo + floating warm gold ring strictly below yoke/stem */}
+        <g data-mascot-part="halo" data-mascot-ring-cy="268" className="kuro-mascot-halo">
+          <circle cx="160" cy="134" r="126" fill={`url(#${ids.ambientWarm})`} />
+          <circle cx="160" cy="132" r="96" fill={`url(#${ids.cyanRim})`} />
+          <ellipse cx="160" cy="281" rx="84" ry="7.5" fill={`url(#${ids.contactShadow})`} />
+          <ellipse cx="160" cy="269" rx="96" ry="17" fill={`url(#${ids.ringUnderGlow})`} />
+
+          <g data-mascot-part="gold-ring">
             <ellipse
               cx="160"
-              cy="154"
-              rx="116"
-              ry="38"
-              stroke={`url(#${ids.haloRing})`}
+              cy="269.5"
+              rx="64"
+              ry="12"
+              stroke={KURO_MASCOT_PALETTE.haloEmissive}
+              strokeOpacity="0.65"
               strokeWidth="6.5"
-              strokeLinecap="round"
             />
             <ellipse
               cx="160"
-              cy="154"
-              rx="116"
-              ry="38"
-              stroke="#FFF2CC"
-              strokeOpacity="0.35"
-              strokeWidth="1.5"
+              cy="268"
+              rx="64"
+              ry="12"
+              stroke={`url(#${ids.haloRing})`}
+              strokeWidth="5.2"
+            />
+            <ellipse
+              cx="160"
+              cy="267"
+              rx="63.5"
+              ry="11.2"
+              stroke="#FFF3D4"
+              strokeOpacity="0.58"
+              strokeWidth="1.2"
             />
           </g>
         </g>
 
-        {/* Stage Layer 2: Short, broad silver-blue vintage microphone bust & recessed upper grille */}
+        {/* Metallic U-yoke, sculpted silver-blue microphone capsule, 3+3+3 outer vents, bezel, & lower collar */}
         <g data-mascot-part="mic-grille" className="kuro-mascot-mic">
-          {/* Metallic U-yoke framing lower bust smoothly fading into studio backdrop */}
+          {/* U-Yoke + side bosses + lower stem */}
+          <g data-mascot-part="yoke">
+            <path
+              d="M 83 187 V 214 C 83 237, 114 248, 160 248 C 206 248, 237 237, 237 214 V 187"
+              stroke={`url(#${ids.yokeGrad})`}
+              strokeWidth="8.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 83 187 V 214 C 83 235, 114 246, 160 246 C 206 246, 237 235, 237 214 V 187"
+              stroke="#E6F0FA"
+              strokeOpacity="0.34"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+            <rect
+              x="77"
+              y="181"
+              width="13"
+              height="12"
+              rx="4"
+              fill={KURO_MASCOT_PALETTE.silverBezel}
+              stroke="#4D627B"
+              strokeWidth="1.3"
+            />
+            <rect
+              x="230"
+              y="181"
+              width="13"
+              height="12"
+              rx="4"
+              fill={KURO_MASCOT_PALETTE.silverBezel}
+              stroke="#4D627B"
+              strokeWidth="1.3"
+            />
+            <rect
+              x="150"
+              y="244"
+              width="20"
+              height="13.5"
+              rx="4.5"
+              fill={`url(#${ids.yokeGrad})`}
+              stroke="#3C4E63"
+              strokeWidth="1.2"
+            />
+          </g>
+
+          {/* Sculpted broad silver-blue vintage microphone shell */}
           <path
-            d="M 84 178 V 222 C 84 252, 114 268, 160 268 C 206 268, 236 252, 236 222 V 178"
-            stroke={`url(#${ids.yokeGrad})`}
-            strokeWidth="10"
+            d="M 88 122 C 88 78, 116 66, 160 66 C 204 66, 232 78, 232 122 V 188 C 232 217, 206 232, 160 232 C 114 232, 88 217, 88 188 Z"
+            fill={`url(#${ids.micBody})`}
+            stroke={`url(#${ids.micSheen})`}
+            strokeWidth="2.8"
+          />
+
+          {/* Warm bottom ring bounce glint + crown shoulder speculars (leaving crown vents clear) */}
+          <path
+            d="M 118 224 C 134 229, 186 229, 202 224"
+            stroke={KURO_MASCOT_HALO_GOLD}
+            strokeOpacity="0.32"
+            strokeWidth="2.5"
             strokeLinecap="round"
           />
-          <rect x="148" y="256" width="24" height="24" rx="8" fill={`url(#${ids.floorFade})`} />
-
-          {/* Main broad silver-blue vintage broadcast microphone shell */}
           <path
-            d="M 88 122 C 88 86, 116 74, 160 74 C 204 74, 232 86, 232 122 V 188 C 232 222, 206 244, 160 244 C 114 244, 88 222, 88 188 Z"
-            fill={`url(#${ids.micBody})`}
-            stroke={`url(#${ids.micBevel})`}
-            strokeWidth="3"
-          />
-
-          {/* Metallic highlights leave a clear center channel for the top frame vents. */}
-          <path
-            d="M 116 83 C 124 80, 134 78, 144 77 M 176 77 C 186 78, 196 80, 204 83"
+            d="M 114 76 C 122 72, 132 70, 142 69.5 M 178 69.5 C 188 70, 198 72, 206 76"
             stroke="#FFFFFF"
             strokeOpacity="0.82"
-            strokeWidth="3"
+            strokeWidth="2.6"
             strokeLinecap="round"
           />
 
+          {/* Physical 3+3+3 outer-frame capsule vents (shell sibling, clear of bezel & display) */}
           <g data-mascot-part="physical-grille">
             {MASCOT_GRILLE_VENTS.map((vent) => (
               <rect
@@ -213,21 +302,32 @@ export function KuroMascotIdent({
             ))}
           </g>
 
-          {/* Recessed digital display bezel; physical vents remain on the outer shell. */}
+          {/* Raised metallic face bezel framing deeply recessed dark digital display */}
           <rect
             data-mascot-part="digital-display-bezel"
-            x="100"
-            y="90"
-            width="120"
-            height="96"
-            rx="35"
-            fill={`url(#${ids.grilleInterior})`}
-            stroke="#59708C"
-            strokeWidth="2.5"
+            x="98.75"
+            y="88.75"
+            width="122.5"
+            height="98.5"
+            rx="35.5"
+            fill={`url(#${ids.bezelMetal})`}
+            stroke="#4F6580"
+            strokeWidth="2"
           />
+          <rect
+            x="102.5"
+            y="92.5"
+            width="115"
+            height="91"
+            rx="31.5"
+            fill={`url(#${ids.displayChamber})`}
+            stroke="#27394F"
+            strokeWidth="1.6"
+          />
+          <rect x="104" y="94" width="112" height="88" rx="30" fill={`url(#${ids.displayGlow})`} />
 
           <g clipPath={`url(#${ids.grilleClip})`}>
-            {/* Diagonal cyan light sweep active during splash preparation beat */}
+            {/* Diagonal cyan light sweep active during splash ident beat */}
             <rect
               className="kuro-mascot-sweep"
               x="52"
@@ -239,159 +339,277 @@ export function KuroMascotIdent({
             />
           </g>
 
-          {/* Distinct silver-blue lower housing collar + recessed mini control strip + 2 coral dots */}
+          {/* Distinct lower collar + dark status panel + 7 cyan EQ bars + 2 bezeled coral controls */}
           <g data-mascot-part="lower-collar">
             <path
-              d="M 94 192 H 226 C 225 220, 202 238, 160 238 C 118 238, 95 220, 94 192 Z"
+              d="M 93 190 H 227 C 226 216, 203 230, 160 230 C 117 230, 94 216, 93 190 Z"
               fill={`url(#${ids.collarGrad})`}
               stroke="#485C75"
-              strokeWidth="2"
+              strokeWidth="1.8"
             />
-            <rect x="97" y="189" width="126" height="4.5" rx="2.25" fill="#172334" />
+            <rect x="92" y="186.5" width="136" height="4" rx="2" fill="#141F30" />
+            <line
+              x1="97"
+              y1="191.5"
+              x2="223"
+              y2="191.5"
+              stroke="#EFF7FF"
+              strokeOpacity="0.45"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
+
+            {/* Recessed dark pill housing 7-bar cyan equalizer */}
             <rect
-              x="136"
-              y="204"
-              width="48"
-              height="18"
-              rx="6"
-              fill="#121C2C"
-              stroke="#526985"
+              data-mascot-part="status-panel"
+              x="130"
+              y="199"
+              width="60"
+              height="19"
+              rx="9"
+              fill={KURO_MASCOT_PALETTE.displayDark}
+              stroke="#5A728F"
               strokeWidth="1.5"
             />
-            <rect x="147" y="211" width="3" height="5" rx="1.5" fill={KURO_MASCOT_EYE_COLOR} opacity="0.65" />
-            <rect x="153" y="209" width="3" height="9" rx="1.5" fill={KURO_MASCOT_EYE_COLOR} opacity="0.85" />
-            <rect x="159" y="207" width="3" height="12" rx="1.5" fill={KURO_MASCOT_EYE_COLOR} opacity="0.95" />
-            <rect x="165" y="209" width="3" height="9" rx="1.5" fill={KURO_MASCOT_EYE_COLOR} opacity="0.85" />
-            <rect x="171" y="211" width="3" height="5" rx="1.5" fill={KURO_MASCOT_EYE_COLOR} opacity="0.65" />
+            <g data-mascot-part="equalizer">
+              {EQ_BAR_HEIGHTS.map((barH, idx) => {
+                const x = 140.5 + idx * 6;
+                const y = 208.5 - barH / 2;
+                return (
+                  <rect
+                    key={idx}
+                    data-mascot-eq-bar={idx}
+                    x={x}
+                    y={y}
+                    width="3"
+                    height={barH}
+                    rx="1.5"
+                    fill={KURO_MASCOT_EYE_COLOR}
+                    fillOpacity={0.78 + (idx === 3 ? 0.2 : 0)}
+                  />
+                );
+              })}
+            </g>
 
-            <circle cx="116" cy="213" r="4.5" fill={KURO_MASCOT_CORAL_ACCENT} />
-            <circle cx="114.6" cy="211.6" r="1.4" fill="#FFD6CC" fillOpacity="0.8" />
-            <circle cx="204" cy="213" r="4.5" fill={KURO_MASCOT_CORAL_ACCENT} />
-            <circle cx="202.6" cy="211.6" r="1.4" fill="#FFD6CC" fillOpacity="0.8" />
+            {/* Two physical bezeled coral controls matching 3D placement */}
+            <g data-mascot-part="coral-controls">
+              <circle
+                cx="113"
+                cy="208.5"
+                r="6.2"
+                fill={KURO_MASCOT_PALETTE.slateMetal}
+                stroke="#35465B"
+                strokeWidth="1"
+              />
+              <circle
+                data-mascot-coral-control="left"
+                cx="113"
+                cy="208.5"
+                r="4.5"
+                fill={KURO_MASCOT_CORAL_ACCENT}
+                stroke={KURO_MASCOT_PALETTE.coralEmissive}
+                strokeOpacity="0.55"
+                strokeWidth="1"
+              />
+              <circle cx="111.7" cy="207.1" r="1.35" fill="#FFD6CC" fillOpacity="0.88" />
+
+              <circle
+                cx="207"
+                cy="208.5"
+                r="6.2"
+                fill={KURO_MASCOT_PALETTE.slateMetal}
+                stroke="#35465B"
+                strokeWidth="1"
+              />
+              <circle
+                data-mascot-coral-control="right"
+                cx="207"
+                cy="208.5"
+                r="4.5"
+                fill={KURO_MASCOT_CORAL_ACCENT}
+                stroke={KURO_MASCOT_PALETTE.coralEmissive}
+                strokeOpacity="0.55"
+                strokeWidth="1"
+              />
+              <circle cx="205.7" cy="207.1" r="1.35" fill="#FFD6CC" fillOpacity="0.88" />
+            </g>
           </g>
         </g>
 
-        {/* Stage Layer 3: Visibly separate cobalt-blue headset with subtle cat points */}
+        {/* Dimensional cobalt headset wrapping body with subtle beveled cat points and cream ear cushions */}
         <g data-mascot-part="headset" className="kuro-mascot-headset">
-          {/* Deep navy structural headband arching cleanly above mic dome */}
+          {/* Primary curved dark-navy band */}
           <path
-            d="M 68 134 C 68 72, 104 48, 160 48 C 216 48, 252 72, 252 134"
+            d="M 64 134 C 64 60, 102 36, 160 36 C 218 36, 256 60, 256 134"
             stroke={`url(#${ids.bandGrad})`}
             strokeWidth="15"
             strokeLinecap="round"
           />
           <path
-            d="M 73 128 C 74 72, 107 50, 160 50 C 213 50, 246 72, 247 128"
+            d="M 69 128 C 70 61, 105 39, 160 39 C 215 39, 250 61, 251 128"
             stroke="#598EF3"
-            strokeOpacity="0.45"
+            strokeOpacity="0.48"
             strokeWidth="2.4"
             strokeLinecap="round"
           />
 
-          {/* Two subtle beveled cat-inspired pointed accents integrated into upper band */}
+          {/* Subtle rounded cat-inspired headset points seated naturally on upper band */}
           <g data-mascot-part="cat-points">
             <path
-              d="M 92 67 C 93 52, 99 39, 108 38 C 115 41, 118 52, 118 61 Z"
+              d="M 86 68 C 84 46, 94 25, 107 24 C 117 26, 123 44, 122 61 Z"
               fill={`url(#${ids.bandGrad})`}
               stroke="#598EF3"
-              strokeOpacity="0.45"
+              strokeOpacity="0.48"
               strokeWidth="1.6"
               strokeLinejoin="round"
             />
             <path
-              d="M 228 67 C 227 52, 221 39, 212 38 C 205 41, 202 52, 202 61 Z"
+              d="M 94 60 C 94 46, 100 34, 107 33 C 113 35, 116 46, 116 57 Z"
+              fill={KURO_MASCOT_PALETTE.innerEarNavy}
+            />
+            <path
+              d="M 234 68 C 236 46, 226 25, 213 24 C 203 26, 197 44, 198 61 Z"
               fill={`url(#${ids.bandGrad})`}
               stroke="#598EF3"
-              strokeOpacity="0.45"
+              strokeOpacity="0.48"
               strokeWidth="1.6"
               strokeLinejoin="round"
             />
-          </g>
-
-          {/* Left cobalt earcup + warm cream cushion trim + cyan edge accent */}
-          <g>
-            <rect
-              x="48"
-              y="110"
-              width="32"
-              height="74"
-              rx="16"
-              fill={`url(#${ids.cupGrad})`}
-              stroke={KURO_MASCOT_EYE_COLOR}
-              strokeOpacity="0.55"
-              strokeWidth="1.8"
-            />
-            <rect x="74" y="118" width="9" height="58" rx="4.5" fill={KURO_MASCOT_CREAM_TRIM} />
             <path
-              d="M 55 126 V 168"
-              stroke="#93C5FD"
-              strokeOpacity="0.45"
-              strokeWidth="2.5"
-              strokeLinecap="round"
+              d="M 226 60 C 226 46, 220 34, 213 33 C 207 35, 204 46, 204 57 Z"
+              fill={KURO_MASCOT_PALETTE.innerEarNavy}
             />
           </g>
 
-          {/* Right cobalt earcup + warm cream cushion trim + cyan edge accent */}
-          <g>
+          {/* Left cobalt earcup dome + cyan rim + warm cream inner cushion + pivot cap */}
+          <g data-mascot-earcup="left">
             <rect
-              x="240"
-              y="110"
-              width="32"
+              x="73"
+              y="111"
+              width="12"
+              height="60"
+              rx="6"
+              fill={`url(#${ids.cushionGrad})`}
+              stroke="#A9926E"
+              strokeOpacity="0.65"
+              strokeWidth="1"
+            />
+            <rect
+              x="47"
+              y="104"
+              width="31"
               height="74"
-              rx="16"
+              rx="15.5"
               fill={`url(#${ids.cupGrad})`}
               stroke={KURO_MASCOT_EYE_COLOR}
-              strokeOpacity="0.55"
-              strokeWidth="1.8"
+              strokeOpacity="0.84"
+              strokeWidth="2.4"
             />
-            <rect x="237" y="118" width="9" height="58" rx="4.5" fill={KURO_MASCOT_CREAM_TRIM} />
             <path
-              d="M 265 126 V 168"
+              d="M 54 120 V 162"
               stroke="#93C5FD"
-              strokeOpacity="0.45"
-              strokeWidth="2.5"
+              strokeOpacity="0.58"
+              strokeWidth="2.6"
               strokeLinecap="round"
+            />
+            <rect
+              x="42"
+              y="130"
+              width="6.5"
+              height="22"
+              rx="3.2"
+              fill={KURO_MASCOT_PALETTE.slateMetal}
+              stroke="#334357"
+              strokeWidth="1"
+            />
+          </g>
+
+          {/* Right cobalt earcup dome + cyan rim + warm cream inner cushion + pivot cap */}
+          <g data-mascot-earcup="right">
+            <rect
+              x="235"
+              y="111"
+              width="12"
+              height="60"
+              rx="6"
+              fill={`url(#${ids.cushionGrad})`}
+              stroke="#A9926E"
+              strokeOpacity="0.65"
+              strokeWidth="1"
+            />
+            <rect
+              x="242"
+              y="104"
+              width="31"
+              height="74"
+              rx="15.5"
+              fill={`url(#${ids.cupGrad})`}
+              stroke={KURO_MASCOT_EYE_COLOR}
+              strokeOpacity="0.84"
+              strokeWidth="2.4"
+            />
+            <path
+              d="M 266 120 V 162"
+              stroke="#93C5FD"
+              strokeOpacity="0.52"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+            <rect
+              x="271.5"
+              y="130"
+              width="6.5"
+              height="22"
+              rx="3.2"
+              fill={KURO_MASCOT_PALETTE.slateMetal}
+              stroke="#334357"
+              strokeWidth="1"
             />
           </g>
         </g>
 
-        {/* Stage Layer 3: Face group — rotates with the head but at a REDUCED range.
-            Face content lives here so the turn reads as the whole mascot looking at the
-            cursor, instead of the housing turning while the face stays flat. */}
+        {/* Face group rotates gently with gaze variables; display keeps clean eyes + smiling waveform */}
         <g data-mascot-part="face" className="kuro-mascot-face">
           <g data-mascot-part="digital-display">
-            {/* Stage Layer 4: Eyes. Structure is socket -> stable iris -> moving pupil.
-              The previous version moved the whole cyan disc as one unit, which reads as the
-              eyeball sliding rather than the mascot looking. Now the iris holds still (tiny
-              base travel) while the pupil and its highlight travel further, inside the iris. */}
             <g data-mascot-part="eyes" className="kuro-mascot-eyes">
               <g data-mascot-eye="left">
-              {/* socket glow — static */}
-                <ellipse cx="134" cy="130" rx="16" ry="17" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
-              {/* iris — moves only slightly */}
+                <ellipse cx="134" cy="130" rx="18" ry="19" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
+                <ellipse cx="134" cy="130" rx="13" ry="14" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.28" />
+                <ellipse cx="134" cy="130" rx="11.2" ry="12.6" fill={KURO_MASCOT_PALETTE.eyeCyanRim} fillOpacity="0.6" />
                 <g className="kuro-mascot-iris">
                   <ellipse cx="134" cy="130" rx="10" ry="11.5" fill={KURO_MASCOT_EYE_COLOR} />
                 </g>
-              {/* pupil + highlight — moves furthest, clamped inside the iris */}
                 <g className="kuro-mascot-pupil">
-                  <circle cx="134" cy="131" r="4.6" fill="#0B2B36" fillOpacity="0.55" />
+                  <circle cx="134" cy="131" r="4.4" fill="#0B2B36" fillOpacity="0.6" />
                   <circle cx="131.6" cy="126.4" r="3" fill="#ECFCFF" />
+                  <circle cx="137" cy="134" r="1.2" fill="#BDF6FF" fillOpacity="0.72" />
                 </g>
               </g>
 
               <g data-mascot-eye="right">
-                <ellipse cx="186" cy="130" rx="16" ry="17" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
+                <ellipse cx="186" cy="130" rx="18" ry="19" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.24" />
+                <ellipse cx="186" cy="130" rx="13" ry="14" fill={KURO_MASCOT_EYE_COLOR} fillOpacity="0.28" />
+                <ellipse cx="186" cy="130" rx="11.2" ry="12.6" fill={KURO_MASCOT_PALETTE.eyeCyanRim} fillOpacity="0.6" />
                 <g className="kuro-mascot-iris">
                   <ellipse cx="186" cy="130" rx="10" ry="11.5" fill={KURO_MASCOT_EYE_COLOR} />
                 </g>
                 <g className="kuro-mascot-pupil">
-                  <circle cx="186" cy="131" r="4.6" fill="#0B2B36" fillOpacity="0.55" />
+                  <circle cx="186" cy="131" r="4.4" fill="#0B2B36" fillOpacity="0.6" />
                   <circle cx="183.6" cy="126.4" r="3" fill="#ECFCFF" />
+                  <circle cx="189" cy="134" r="1.2" fill="#BDF6FF" fillOpacity="0.72" />
                 </g>
               </g>
             </g>
 
-            {/* Stage Layer 5: Gentle smiling audio-waveform mouth below eyes */}
+            {/* Restrained cyan under-glow + crisp single smiling audio-waveform mouth */}
+            <path
+              d="M 132 158 C 138 164, 143 157, 148 164 C 153 171, 157 160, 160 166 C 163 160, 167 171, 172 164 C 177 157, 182 164, 188 158"
+              stroke={KURO_MASCOT_EYE_COLOR}
+              strokeOpacity="0.28"
+              strokeWidth="7.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
             <path
               data-mascot-part="waveform-smile"
               className="kuro-mascot-mouth"
@@ -400,7 +618,14 @@ export function KuroMascotIdent({
               strokeWidth="3.8"
               strokeLinecap="round"
               strokeLinejoin="round"
-              pathLength={100}
+            />
+            <path
+              d="M 132 158 C 138 164, 143 157, 148 164 C 153 171, 157 160, 160 166 C 163 160, 167 171, 172 164 C 177 157, 182 164, 188 158"
+              stroke="#C8FAFF"
+              strokeOpacity="0.72"
+              strokeWidth="1.15"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
           </g>
         </g>
