@@ -75,6 +75,7 @@ export function EpisodePlayer({
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
   const stageRef = useRef<HTMLElement | null>(null);
+  const smoothedEnergyRef = useRef(0);
   const envelopeRef = useRef<{ key: string; startOffsetMs: number; envelope: AudioEnvelope }>({
     key: "",
     startOffsetMs: 0,
@@ -324,10 +325,11 @@ export function EpisodePlayer({
   const isSampleMode = Boolean(snapshot?.isSamplePreview);
   const isAudioSpeaking = Boolean(snapshot?.isSpeaking) && !Boolean(snapshot?.isInPadding);
 
-  // Zero-re-render rAF loop writing CSS `--kuro-audio-energy` directly on the stage node.
+  // Zero-re-render rAF loop writing smoothed CSS `--kuro-audio-energy` directly on the stage node.
   useEffect(() => {
     const stageEl = stageRef.current;
     if (!shouldDriveAudioEnergy) {
+      smoothedEnergyRef.current = 0;
       stageEl?.style.setProperty("--kuro-audio-energy", "0");
       return;
     }
@@ -338,22 +340,25 @@ export function EpisodePlayer({
       if (targetEl) {
         const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
         const deltaMs = Math.max(0, nowMs - playbackAnchorRef.current.anchorTimeMs);
-        let energy = 0;
+        let targetEnergy = 0;
 
         if (!isAudioSpeaking) {
-          energy = 0;
+          targetEnergy = 0;
         } else if (isSampleMode || envelopeRef.current.envelope.samples.length === 0) {
           const liveSampleMs = playbackAnchorRef.current.baseSampleIntraMs + deltaMs;
-          energy = computeSampleCadenceEnergy(liveSampleMs, true);
+          targetEnergy = computeSampleCadenceEnergy(liveSampleMs, true);
         } else {
           const liveElapsedMs = playbackAnchorRef.current.baseElapsedMs + deltaMs;
-          energy = sampleAudioEnvelopeAtMs(
+          targetEnergy = sampleAudioEnvelopeAtMs(
             envelopeRef.current.envelope,
             Math.max(0, liveElapsedMs - envelopeRef.current.startOffsetMs),
           );
         }
 
-        targetEl.style.setProperty("--kuro-audio-energy", energy.toFixed(3));
+        const nextSmoothed =
+          smoothedEnergyRef.current + (targetEnergy - smoothedEnergyRef.current) * 0.22;
+        smoothedEnergyRef.current = nextSmoothed < 0.004 ? 0 : nextSmoothed;
+        targetEl.style.setProperty("--kuro-audio-energy", smoothedEnergyRef.current.toFixed(3));
       }
       rafId = window.requestAnimationFrame(tick);
     };
@@ -361,6 +366,7 @@ export function EpisodePlayer({
     rafId = window.requestAnimationFrame(tick);
     return () => {
       window.cancelAnimationFrame(rafId);
+      smoothedEnergyRef.current = 0;
       stageEl?.style.setProperty("--kuro-audio-energy", "0");
     };
   }, [isAudioSpeaking, isSampleMode, shouldDriveAudioEnergy]);

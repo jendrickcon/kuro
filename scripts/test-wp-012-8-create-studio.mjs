@@ -405,15 +405,17 @@ const studioRoomSrc = read("src/lib/experience/studio-room.ts");
 const modalSrc = read("src/components/kuro/studio/studio-preview-modal.tsx");
 
 check(
-  "16. StudioPortraitStage uses StudioPanoramicRoom with stacked Wide (2/3 rows), solo Focus, and upper/lower Visual split",
+  "16. StudioPortraitStage uses StudioPanoramicRoom with stacked Wide (2/3 rows), solo Focus, and non-resizing Visual overlay",
   portraitStageSrc.includes("export function StudioPortraitStage") &&
     portraitStageSrc.includes("StudioPanoramicRoom") &&
     portraitStageSrc.includes("aspect-[9/16]") &&
     portraitStageSrc.includes('hosts.length === 3 ? "grid-rows-3" : "grid-rows-2"') &&
+    portraitStageSrc.includes('cameraPreview === "wide" || cameraPreview === "visual"') &&
     portraitStageSrc.includes("kuro-portrait-cam-divider") &&
     portraitStageSrc.includes('data-portrait-focus-solo="true"') &&
     portraitStageSrc.includes('data-portrait-visual-display="true"') &&
-    portraitStageSrc.includes('data-portrait-visual-cast="true"') &&
+    portraitStageSrc.includes('data-portrait-visual-overlay="true"') &&
+    !portraitStageSrc.includes('h-[42%]') &&
     portraitStageSrc.includes('data-studio-desk-ledge="true"') &&
     portraitStageSrc.includes("StudioMicBoom"),
 );

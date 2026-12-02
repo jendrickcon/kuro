@@ -24,6 +24,7 @@ export interface KuromateHostProps {
   hostCount: 2 | 3;
   sizeVariant?: KuromateSizeVariant;
   isAudioOwner?: boolean;
+  isOffCamera?: boolean;
   castStyle?: StudioCastStyle;
   artStyle?: StudioArtStyle;
   displayName?: string;
@@ -44,6 +45,7 @@ export function KuromateHost({
   hostCount,
   sizeVariant = hostCount === 3 ? "compact" : "standard",
   isAudioOwner = state === "speaking",
+  isOffCamera = false,
   castStyle = "classic",
   artStyle = "editorial-vector",
   displayName,
@@ -72,6 +74,8 @@ export function KuromateHost({
       data-host-count={hostCount}
       data-size-variant={sizeVariant}
       data-audio-owner={isAudioOwner ? "true" : "false"}
+      data-off-camera={isOffCamera ? "true" : "false"}
+      aria-hidden={isOffCamera ? "true" : undefined}
       data-cast-style={castStyle}
       className="kuromate-seat"
       style={accentStyle}

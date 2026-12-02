@@ -178,7 +178,96 @@ export function assembleEpisodeCandidate(
   const draft = rawDraft as Record<string, unknown>;
   const rawHosts = Array.isArray(draft.hosts) ? draft.hosts : [];
 
-  const identityInputs = rawHosts
+  const CANONICAL_VOICE_IDS = [
+    "kuromate_maya_v1",
+    "kuromate_leo_v1",
+    "kuromate_sam_v1",
+  ] as const;
+  const CANONICAL_DEFAULT_NAMES: Readonly<Record<(typeof CANONICAL_VOICE_IDS)[number], string>> = {
+    kuromate_maya_v1: "Maya",
+    kuromate_leo_v1: "Leo",
+    kuromate_sam_v1: "Sam",
+  };
+
+  const canonicalAssigned: ((typeof CANONICAL_VOICE_IDS)[number] | null)[] = rawHosts.map(
+    () => null,
+  );
+  const usedCanonicalVoices = new Set<string>();
+
+  // Pass 1: Explicit canonical match by requested voiceId, id, or name (prevents Maya/Leo swaps).
+  rawHosts.forEach((item, idx) => {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) return;
+    const hostObj = item as Record<string, unknown>;
+    const normalizedId = typeof hostObj.id === "string" ? hostObj.id.trim().toLowerCase() : "";
+    const normalizedName = typeof hostObj.name === "string" ? hostObj.name.trim().toLowerCase() : "";
+    const normalizedVoiceId =
+      typeof hostObj.voiceId === "string" ? hostObj.voiceId.trim().toLowerCase() : "";
+
+    let matched: (typeof CANONICAL_VOICE_IDS)[number] | null = null;
+    if (
+      normalizedVoiceId === "kuromate_maya_v1" ||
+      normalizedId.includes("maya") ||
+      normalizedName.includes("maya")
+    ) {
+      matched = "kuromate_maya_v1";
+    } else if (
+      normalizedVoiceId === "kuromate_leo_v1" ||
+      normalizedId.includes("leo") ||
+      normalizedName.includes("leo")
+    ) {
+      matched = "kuromate_leo_v1";
+    } else if (
+      normalizedVoiceId === "kuromate_sam_v1" ||
+      normalizedId.includes("sam") ||
+      normalizedName.includes("sam")
+    ) {
+      matched = "kuromate_sam_v1";
+    }
+
+    if (matched && !usedCanonicalVoices.has(matched)) {
+      canonicalAssigned[idx] = matched;
+      usedCanonicalVoices.add(matched);
+    }
+  });
+
+  // Pass 2: Role-based canonical match for hosts without canonical names (explainer->Maya, learner->Leo).
+  rawHosts.forEach((item, idx) => {
+    if (canonicalAssigned[idx] || typeof item !== "object" || item === null || Array.isArray(item)) {
+      return;
+    }
+    const hostObj = item as Record<string, unknown>;
+    const role = typeof hostObj.role === "string" ? hostObj.role.trim().toLowerCase() : "";
+    let matched: (typeof CANONICAL_VOICE_IDS)[number] | null = null;
+    if (role === "explainer" && !usedCanonicalVoices.has("kuromate_maya_v1")) {
+      matched = "kuromate_maya_v1";
+    } else if (role === "learner" && !usedCanonicalVoices.has("kuromate_leo_v1")) {
+      matched = "kuromate_leo_v1";
+    } else if (
+      (role === "skeptic" || role === "storyteller" || role === "specialist" || role === "moderator") &&
+      !usedCanonicalVoices.has("kuromate_sam_v1")
+    ) {
+      matched = "kuromate_sam_v1";
+    }
+
+    if (matched) {
+      canonicalAssigned[idx] = matched;
+      usedCanonicalVoices.add(matched);
+    }
+  });
+
+  // Pass 3: Seat-order canonical fill for standard 2-3 host drafts (zero random guest/whisper voices).
+  rawHosts.forEach((item, idx) => {
+    if (canonicalAssigned[idx] || typeof item !== "object" || item === null || Array.isArray(item)) {
+      return;
+    }
+    const remaining = CANONICAL_VOICE_IDS.find((voiceId) => !usedCanonicalVoices.has(voiceId));
+    if (remaining) {
+      canonicalAssigned[idx] = remaining;
+      usedCanonicalVoices.add(remaining);
+    }
+  });
+
+  const overflowInputs = rawHosts
     .filter(
       (item): item is Record<string, unknown> =>
         typeof item === "object" && item !== null && !Array.isArray(item),
@@ -189,7 +278,10 @@ export function assembleEpisodeCandidate(
       voiceId: typeof hostObj.voiceId === "string" ? hostObj.voiceId : undefined,
       avatarId: typeof hostObj.avatarId === "string" ? hostObj.avatarId : undefined,
     }));
-  const assignedIdentities = resolveEpisodeVoiceIdentities(identityInputs);
+  const overflowIdentities =
+    rawHosts.length > CANONICAL_VOICE_IDS.length
+      ? resolveEpisodeVoiceIdentities(overflowInputs)
+      : null;
 
   const enrichedHosts = rawHosts.map((item, idx) => {
     if (typeof item !== "object" || item === null || Array.isArray(item)) {
@@ -199,10 +291,21 @@ export function assembleEpisodeCandidate(
     const hostId =
       typeof hostObj.id === "string" && hostObj.id.trim() ? hostObj.id.trim() : `host_${idx + 1}`;
     const role = typeof hostObj.role === "string" ? hostObj.role : "explainer";
-    const stableVoiceId = assignedIdentities.get(hostId) ?? `kuromate_guest_0${Math.min(3, idx + 1)}_v1`;
+    const lockedVoice = canonicalAssigned[idx];
+    const stableVoiceId =
+      lockedVoice ??
+      overflowIdentities?.get(hostId) ??
+      `kuromate_guest_0${Math.min(3, idx + 1)}_v1`;
+    const rawName = typeof hostObj.name === "string" ? hostObj.name.trim() : "";
+    const resolvedName =
+      rawName.length > 0
+        ? rawName
+        : lockedVoice
+          ? CANONICAL_DEFAULT_NAMES[lockedVoice]
+          : `Host ${idx + 1}`;
     return {
       id: hostObj.id,
-      name: hostObj.name,
+      name: resolvedName,
       role: hostObj.role,
       voiceId: stableVoiceId,
       accentColor: HOST_ACCENTS[idx % HOST_ACCENTS.length],

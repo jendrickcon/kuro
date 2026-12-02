@@ -393,21 +393,21 @@ function EpisodePoster({
             : "aspect-[16/10] rounded-xl"
       }`}
     >
-      {/* Portrait studio overhead lamp + subtle contextual monitor outline */}
+      {/* Portrait studio overhead lamp (strictly behind artwork at z-0) + subtle contextual monitor outline */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none absolute inset-0 z-0"
         style={{
           background: isSample
-            ? "radial-gradient(circle at 50% 34%, oklch(0.42 0.065 72 / 0.38) 0%, oklch(0.15 0.015 48 / 0.14) 64%, transparent 100%)"
-            : "radial-gradient(circle at 50% 32%, oklch(0.42 0.055 46 / 0.42) 0%, oklch(0.14 0.015 48 / 0.12) 64%, transparent 100%)",
+            ? "radial-gradient(circle at 50% 34%, oklch(0.42 0.065 72 / 0.2) 0%, oklch(0.15 0.015 48 / 0.08) 64%, transparent 100%)"
+            : "radial-gradient(circle at 50% 32%, oklch(0.42 0.055 46 / 0.22) 0%, oklch(0.14 0.015 48 / 0.08) 64%, transparent 100%)",
         }}
       />
 
       {!isCompact ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-[16%] top-[18%] h-[42%] rounded-xl border border-white/[0.06] bg-white/[0.02]"
+          className="pointer-events-none absolute inset-x-[16%] top-[18%] z-10 h-[42%] rounded-xl border border-white/[0.06] bg-white/[0.02]"
         >
           <div className="flex h-full items-center justify-center gap-1 opacity-40">
             {POSTER_WAVE_BARS.slice(0, isFeatured ? 12 : 8).map((height, idx) => (
@@ -695,7 +695,7 @@ export function SessionEpisodesScreen({
   return (
     <section
       aria-label="Your Kuro Episodes"
-      className="kuro-episodes relative min-h-[70vh] bg-[var(--kuro-studio-bg)] px-4 pt-3 pb-10 text-[var(--kuro-studio-ink)] sm:px-6 sm:pt-6 sm:pb-12"
+      className="kuro-episodes relative min-h-[70vh] bg-transparent px-4 pt-3 pb-10 text-[var(--kuro-studio-ink)] sm:px-6 sm:pt-6 sm:pb-12"
     >
       <div className="mx-auto w-full max-w-[1040px] space-y-3 sm:space-y-6">
         {/* A. Page Header + Inline Quiet Session Disclosure + Floating ? Tooltip */}
@@ -803,7 +803,7 @@ export function SessionEpisodesScreen({
         {/* B. Unified Featured Podcast Preview (Single Interactive Preview Button + Slim Footer) */}
         <section aria-label="Featured episode" data-kuro-episodes-featured="true">
           {featuredEntry && featuredMeta ? (
-            <article className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/85 p-2 sm:p-3">
+            <article className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] p-2 sm:p-3">
               <button
                 type="button"
                 disabled={!featuredMeta.canOpen}
@@ -860,7 +860,7 @@ export function SessionEpisodesScreen({
               </div>
             </article>
           ) : (
-            <article className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/85 p-2 sm:p-3">
+            <article className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] p-2 sm:p-3">
               <button
                 type="button"
                 onClick={onTrySample}
@@ -927,7 +927,7 @@ export function SessionEpisodesScreen({
                     onClick={() => onSelectStarterTopic(topic.prompt)}
                     title={topic.label}
                     aria-label={topic.label}
-                    className={`kuro-interactive kuro-topic-chip min-h-11 max-w-[138px] rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/80 px-3.5 py-2 text-xs font-medium text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:max-w-[180px] ${
+                    className={`kuro-interactive kuro-topic-chip min-h-11 max-w-[138px] rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3.5 py-2 text-xs font-medium text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:max-w-[180px] ${
                       batchVersion > 0 ? "kuro-topic-chip-enter" : ""
                     }`}
                   >
@@ -941,7 +941,7 @@ export function SessionEpisodesScreen({
                 onClick={handleRefreshTopics}
                 aria-label="Show different topic ideas"
                 data-kuro-topic-refresh="true"
-                className="kuro-interactive inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/80 text-[var(--kuro-studio-ink)] transition-transform duration-100 hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+                className="kuro-interactive inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] transition-transform duration-100 hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
               >
                 <RefreshTopicsGlyph angle={refreshAngle} className="h-4 w-4" />
               </button>
@@ -991,7 +991,7 @@ export function SessionEpisodesScreen({
                 return (
                   <li
                     key={entry.entryId}
-                    className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/65 p-2.5 transition-colors hover:border-[var(--kuro-studio-border-strong)] sm:flex sm:flex-col sm:p-3"
+                    className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] p-2.5 transition-colors hover:border-[var(--kuro-studio-border-strong)] sm:flex sm:flex-col sm:p-3"
                   >
                     {/* Mobile compact horizontal row (< 640px) */}
                     <div className="flex items-center gap-3 sm:hidden">
@@ -1162,7 +1162,7 @@ export function SessionEpisodesScreen({
             <button
               type="button"
               onClick={onTrySample}
-              className="kuro-interactive group flex w-full items-center justify-between gap-4 rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/45 px-4 py-3 text-left hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)]/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+              className="kuro-interactive group flex w-full items-center justify-between gap-4 rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-4 py-3 text-left hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
             >
               <span className="min-w-0 flex-1 space-y-1">
                 <span className="inline-flex items-center gap-2 text-xs">

@@ -133,25 +133,29 @@ export function cloneStudioStyleConfig(
 }
 
 /**
- * Normalizes repo fixture/episode host IDs (`host_maya`, `host_leo`, `host_sam`)
- * and fallback indices into the canonical presentation-name key.
+ * Normalizes `voiceId` (`kuromate_maya_v1`, `kuromate_leo_v1`, `kuromate_sam_v1`),
+ * host IDs (`host_maya`, `host_leo`, `host_sam`), host names, and fallback indices
+ * into the canonical presentation-name key.
  */
 export function resolveCanonicalKuromateKey(
-  host: Pick<Host, "id" | "name"> | string,
+  host: (Pick<Host, "id" | "name"> & { voiceId?: string }) | string,
   index = 0,
 ): CanonicalKuromateKey {
+  const rawVoiceId = (typeof host === "string" ? "" : (host.voiceId ?? "")).trim().toLowerCase();
   const rawId = (typeof host === "string" ? host : host.id).trim().toLowerCase();
   const rawName = (typeof host === "string" ? "" : host.name).trim().toLowerCase();
 
-  if (rawId === "maya" || rawId === "host_maya" || rawId.includes("maya") || rawName === "maya") {
-    return "maya";
-  }
-  if (rawId === "leo" || rawId === "host_leo" || rawId.includes("leo") || rawName === "leo") {
-    return "leo";
-  }
-  if (rawId === "sam" || rawId === "host_sam" || rawId.includes("sam") || rawName === "sam") {
-    return "sam";
-  }
+  if (rawVoiceId === "kuromate_maya_v1" || rawVoiceId.includes("maya")) return "maya";
+  if (rawVoiceId === "kuromate_leo_v1" || rawVoiceId.includes("leo")) return "leo";
+  if (rawVoiceId === "kuromate_sam_v1" || rawVoiceId.includes("sam")) return "sam";
+
+  if (rawId === "maya" || rawId === "host_maya" || rawId.includes("maya")) return "maya";
+  if (rawId === "leo" || rawId === "host_leo" || rawId.includes("leo")) return "leo";
+  if (rawId === "sam" || rawId === "host_sam" || rawId.includes("sam")) return "sam";
+
+  if (rawName === "maya" || rawName.includes("maya")) return "maya";
+  if (rawName === "leo" || rawName.includes("leo")) return "leo";
+  if (rawName === "sam" || rawName.includes("sam")) return "sam";
 
   if (index === 0) return "maya";
   if (index === 1) return "leo";
@@ -159,14 +163,15 @@ export function resolveCanonicalKuromateKey(
 }
 
 export function resolveKuromateDisplayName(
-  host: Pick<Host, "id" | "name">,
+  host: Pick<Host, "id" | "name"> & { voiceId?: string },
   displayNames: KuromateDisplayNames | undefined,
   index = 0,
 ): string {
   const key = resolveCanonicalKuromateKey(host, index);
   const custom = displayNames?.[key]?.trim();
   if (custom && custom.length > 0) return custom;
-  return CANONICAL_KUROMATE_DEFAULTS[key] || host.name;
+  const hostName = host.name.trim();
+  return hostName || CANONICAL_KUROMATE_DEFAULTS[key];
 }
 
 const VALID_DISPLAY_NAME_PATTERN = /^[\p{L}\p{N} '\u2019-]+$/u;

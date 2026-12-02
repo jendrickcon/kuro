@@ -14,7 +14,7 @@ import {
   resolveEditorialCameraInstruction,
   studioCameraToCssVars,
 } from "@/lib/experience/studio-camera";
-import { getFocusSeatCrop, getVisualRoomCrop } from "@/lib/experience/studio-room";
+import { getVisualRoomCrop } from "@/lib/experience/studio-room";
 import {
   DEFAULT_STUDIO_STYLE_CONFIG,
   resolveKuromateDisplayName,
@@ -64,19 +64,26 @@ export function PodcastStage({
   const activeSpeakerHost = hostById.get(shotDecision.audioOwnerHostId) ?? episode.hosts[0];
   const hasVisualCue = currentSegment.visualCue.type !== "none";
 
-  const cameraInstruction = resolveEditorialCameraInstruction(shotDecision, studioStyle.artStyle);
+  const rawCameraInstruction = resolveEditorialCameraInstruction(shotDecision, studioStyle.artStyle);
+  const cameraInstruction =
+    shotDecision.shotType === "visual-explanation"
+      ? {
+          ...rawCameraInstruction,
+          zoom: 1,
+          panXPercent: 0,
+          panYPercent: 0,
+          backdropParallaxXPercent: 0,
+          foregroundParallaxXPercent: 0,
+          roomRotateYDeg: 0,
+        }
+      : rawCameraInstruction;
   const cameraVars = studioCameraToCssVars(cameraInstruction, reducedMotion);
   const stageVars = {
     "--active-host-accent": activeSpeakerHost?.accentColor ?? "#c2552b",
     ...cameraVars,
   } as CSSProperties;
 
-  const isSoloFocusShot =
-    shotDecision.shotType === "speaker-closeup" ||
-    (shotDecision.shotType === "reaction-shot" && shotDecision.hostFraming.length === 1);
-  const focusSeat =
-    shotDecision.studioSeats[shotDecision.cameraFocusHostId] ?? shotDecision.speakerStudioSeat;
-  const activeRoomCrop = isSoloFocusShot ? getFocusSeatCrop(focusSeat) : getVisualRoomCrop();
+  const activeRoomCrop = getVisualRoomCrop();
 
   function resolveHostState(hostId: string): KuromateHostState {
     if (isPreparingAudio) return "idle";
@@ -100,22 +107,24 @@ export function PodcastStage({
   }
 
   function resolveSizeVariant(): KuromateSizeVariant {
-    if (shotDecision.shotType === "visual-explanation") return "docked";
     if (shotDecision.shotType === "speaker-closeup") return "closeup";
     if (shotDecision.shotType === "reaction-shot" && shotDecision.hostFraming.length === 1) {
       return "closeup";
     }
-    if (shotDecision.hostFraming.length === 3) return "compact";
+    if (hostCount === 3) return "compact";
     return "standard";
   }
 
   const sizeVariant = resolveSizeVariant();
+  const framedByHostId = new Map(shotDecision.hostFraming.map((framing) => [framing.hostId, framing]));
 
   function resolveLookDirection(
     hostState: KuromateHostState,
     globalSeatIdx: number,
   ): "left" | "right" | "center" {
-    if (shotDecision.hostFraming.length === 1) return "center";
+    if (shotDecision.shotType !== "visual-explanation" && shotDecision.hostFraming.length === 1) {
+      return "center";
+    }
     if (hostState === "listening" || hostState === "reacting") {
       if (activeSeatIndex < globalSeatIdx) return "left";
       if (activeSeatIndex > globalSeatIdx) return "right";
@@ -148,28 +157,24 @@ export function PodcastStage({
       style={stageVars}
       className={`kuro-studio-stage kuro-art-${studioStyle.artStyle} relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden text-[var(--kuro-studio-ink)]`}
     >
-      {/* Depth Plane 1: Panoramic Same-Room Studio + Editorial Camera Parallax + Keylight */}
+      {/* Depth Plane 1: Subtle Background Bounce (z-0) strictly behind Panoramic Same-Room Studio */}
       <div aria-hidden="true" className="kuro-stage-architecture">
-        <div className="kuro-studio-camera-bg absolute inset-0">
+        <div className="kuro-stage-keylight" />
+        <div className="kuro-studio-camera-bg absolute inset-0 z-10">
           <StudioPanoramicRoom
             backdrop={studioStyle.backdrop}
             artStyle={studioStyle.artStyle}
             crop={activeRoomCrop}
           />
         </div>
-        <div className="kuro-stage-keylight" />
-        <div className="kuro-stage-horizon" />
+        <div className="kuro-stage-horizon z-10" />
         {studioStyle.artStyle === "risograph" ? (
-          <div className="kuro-art-risograph-grain absolute inset-0" />
+          <div className="kuro-art-risograph-grain absolute inset-0 z-10" />
         ) : null}
       </div>
 
-      {/* Depth Plane 2 (~35%): Frosted Broadcast HUD Contextual Visual / Equalizer Silhouette */}
-      <div
-        className={`kuro-stage-visual-zone z-10 px-3 pt-[calc(max(0.45rem,env(safe-area-inset-top))+3.5rem)] ${
-          hasVisualCue ? "relative shrink-0" : "pointer-events-none absolute inset-x-0 top-0"
-        }`}
-      >
+      {/* Depth Plane 2 (Overlay): Frosted Broadcast HUD Contextual Visual / Equalizer Silhouette */}
+      <div className="kuro-stage-visual-zone pointer-events-none absolute inset-x-3 top-[calc(max(0.45rem,env(safe-area-inset-top))+3.6rem)] z-30">
         <ContextualMonitor
           visualCue={currentSegment.visualCue}
           isPlaying={status === "playing" && !isPreparingAudio}
@@ -180,24 +185,41 @@ export function PodcastStage({
       </div>
 
       {/* Depth Plane 3 (~35%): Directed Camera-Tracked Kuromates & Curved Studio Desk */}
-      <div
-        className={`kuro-stage-hosts-zone relative z-20 flex min-h-0 flex-1 flex-col justify-end px-2 ${
-          hasVisualCue ? "pt-3.5" : "pt-2"
-        }`}
-      >
+      <div className="kuro-stage-hosts-zone relative z-20 flex min-h-0 flex-1 flex-col justify-end px-2 pt-2">
         <div
           className="kuro-studio-camera-rig flex min-h-0 w-full flex-1 flex-col"
           style={{ transformOrigin: "50% 85%" }}
         >
           <div className="kuro-studio-camera-fg flex min-h-0 w-full flex-1 flex-col">
             <div className="kuro-stage-hosts-stage">
-              {shotDecision.hostFraming.map((framing) => {
-                const host = hostById.get(framing.hostId);
-                if (!host) return null;
-                const globalSeatIdx = Math.max(
-                  0,
-                  episode.hosts.findIndex((candidate) => candidate.id === host.id),
-                );
+              {episode.hosts.map((host, globalSeatIdx) => {
+                const studioSeat =
+                  shotDecision.studioSeats[host.id] ??
+                  (hostCount === 3
+                    ? globalSeatIdx === 0
+                      ? "left"
+                      : globalSeatIdx === 1
+                        ? "center"
+                        : "right"
+                    : globalSeatIdx === 0
+                      ? "left"
+                      : "right");
+                const steadySeatAnchor =
+                  hostCount === 3
+                    ? studioSeat === "left"
+                      ? "wide-left"
+                      : studioSeat === "center"
+                        ? "wide-center"
+                        : "wide-right"
+                    : studioSeat === "left"
+                      ? "two-shot-left"
+                      : "two-shot-right";
+                const framed = framedByHostId.get(host.id);
+                const isVisualOverlayShot = shotDecision.shotType === "visual-explanation";
+                const isOffCamera = isVisualOverlayShot ? false : !framed;
+                const cameraAnchor = isVisualOverlayShot
+                  ? steadySeatAnchor
+                  : (framed?.cameraAnchor ?? steadySeatAnchor);
                 const hostState = resolveHostState(host.id);
                 const displayName = resolveKuromateDisplayName(
                   host,
@@ -210,11 +232,12 @@ export function PodcastStage({
                     host={host}
                     state={hostState}
                     lookDirection={resolveLookDirection(hostState, globalSeatIdx)}
-                    studioSeat={framing.studioSeat}
-                    cameraAnchor={framing.cameraAnchor}
+                    studioSeat={studioSeat}
+                    cameraAnchor={cameraAnchor}
                     hostCount={hostCount}
                     sizeVariant={sizeVariant}
-                    isAudioOwner={framing.isAudioOwner}
+                    isAudioOwner={host.id === shotDecision.audioOwnerHostId}
+                    isOffCamera={isOffCamera}
                     castStyle={studioStyle.castStyle}
                     artStyle={studioStyle.artStyle}
                     displayName={displayName}

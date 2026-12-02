@@ -29,8 +29,11 @@ export function buildEpisodeSystemInstruction(): string {
     "- Do NOT invent citations, URLs, statistics, study authors, or claim you searched recent news.",
     "- Do NOT give medical, legal, or financial professional advice.",
     "- Do NOT mention being an AI, prompts, schemas, or Kuromate branding inside the dialogue.",
-    "- Keep episode title <= 80 characters and host names <= 20 characters (simple first names).",
-    "- Use host IDs matching ^[a-zA-Z0-9_-]+$ (e.g., host_1, host_2) and segment IDs (seg_01, seg_02...).",
+    "- Keep episode title <= 80 characters and host names <= 20 characters (simple canonical Kuro names).",
+    "- ALWAYS use canonical Kuro host names, IDs, and roles so voices stay locked to their characters:",
+    "  - For 2 hosts: Maya (id: host_maya, role: explainer) and Leo (id: host_leo, role: learner).",
+    "  - For 3 hosts: Maya (id: host_maya, role: explainer), Leo (id: host_leo, role: learner), and Sam (id: host_sam, role: skeptic, storyteller, specialist, or moderator).",
+    "- Use host IDs matching ^[a-zA-Z0-9_-]+$ (`host_maya`, `host_leo`, and `host_sam` for 3 hosts) and segment IDs (seg_01, seg_02...).",
     "- Order segments contiguously starting at order = 0.",
     "- Include 0 to 3 meaningful visualCue objects total across the episode; NEVER put meaningful cues on consecutive turns.",
     "- Use visualCue { type: 'none' } for all other turns.",
@@ -44,8 +47,8 @@ export function buildEpisodeUserPrompt(request: CreateEpisodeRequest): string {
   const turnRange = request.length === "quick" ? "8 to 10" : "12 to 15";
   const hostGuidance =
     request.hostCount === 2
-      ? "Use exactly 2 hosts: one 'explainer' and one 'learner'."
-      : "Use exactly 3 hosts: 'explainer', 'learner', and a distinct third perspective ('skeptic', 'storyteller', 'specialist', or 'moderator') who meaningfully challenges, exemplifies, or bridges ideas.";
+      ? "Use exactly 2 canonical hosts: Maya (id: 'host_maya', role: 'explainer') and Leo (id: 'host_leo', role: 'learner')."
+      : "Use exactly 3 canonical hosts: Maya (id: 'host_maya', role: 'explainer'), Leo (id: 'host_leo', role: 'learner'), and Sam (id: 'host_sam', role: 'skeptic', 'storyteller', 'specialist', or 'moderator') who meaningfully challenges, exemplifies, or bridges ideas.";
   const toneGuidance =
     request.tone === "casual"
       ? [

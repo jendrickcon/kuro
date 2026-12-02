@@ -85,7 +85,7 @@ export function ContextualMonitor({
       data-visual-priority={priority}
       data-visual-side={visualSide}
       data-art-style={artStyle}
-      className={`kuro-visual-card-3d kuro-visual-hud kuro-visual-hud--${artStyle} w-full rounded-[var(--kuro-radius-lg)] border p-2 shadow-lg`}
+      className={`kuro-visual-card-3d kuro-visual-hud kuro-visual-hud--${artStyle} kuro-visual-hud-enter pointer-events-auto w-full rounded-[var(--kuro-radius-lg)] border p-2 shadow-lg`}
     >
       <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
         <span className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-wide text-[var(--kuro-studio-ink)]">

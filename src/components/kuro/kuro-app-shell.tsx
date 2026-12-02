@@ -405,7 +405,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
 
   return (
     <div
-      className="relative min-h-dvh bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
+      className="relative isolate min-h-dvh bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
     >
       {showAmbientBackdrop ? (
         <div
@@ -430,16 +430,16 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
         />
 
         <main
-        className={
-          isImmersivePlayer
-            ? "mx-auto w-full p-0 md:max-w-[1160px] md:px-6 md:pt-5 md:pb-8"
-            : isStudioScreen
-              ? `w-full ${screen === "episodes" && showMobileNavPadding ? "pb-24 md:pb-0" : "pb-0"}`
-              : `mx-auto w-full max-w-[1160px] px-3 pt-4 sm:px-6 sm:pt-6 ${
-                  showMobileNavPadding ? "pb-24 md:pb-10" : "pb-8"
-                }`
-        }
-      >
+          className={
+            isImmersivePlayer
+              ? "relative z-10 mx-auto w-full p-0 md:max-w-[1160px] md:px-6 md:pt-5 md:pb-8"
+              : isStudioScreen
+                ? `relative z-10 w-full ${screen === "episodes" && showMobileNavPadding ? "pb-24 md:pb-0" : "pb-0"}`
+                : `relative z-10 mx-auto w-full max-w-[1160px] px-3 pt-4 sm:px-6 sm:pt-6 ${
+                    showMobileNavPadding ? "pb-24 md:pb-10" : "pb-8"
+                  }`
+          }
+        >
         {screen === "home" ? (
           <HomeScreen
             sessionCount={state.entries.length}

@@ -10,7 +10,6 @@ import {
 } from "@/lib/experience/studio-camera";
 import {
   getFocusSeatCrop,
-  getVisualRoomCrop,
   getWideSeatCrop,
   resolveSeatForHostIndex,
 } from "@/lib/experience/studio-room";
@@ -289,7 +288,7 @@ function VisualStudyChartPanel({ artStyle }: { artStyle: StudioArtStyle }) {
       </div>
 
       <p className="text-[11px] leading-snug text-[var(--kuro-studio-muted)]">
-        Contextual diagram docks cleanly above the seated Kuromates.
+        Visual cue overlays cleanly over the live studio stage.
       </p>
     </div>
   );
@@ -327,10 +326,9 @@ export function StudioPortraitStage({
 
   const focusSeat = activeHost ? resolveStudioSeat(fixtureEpisode, activeHost.id) : "left";
   const focusCrop = getFocusSeatCrop(focusSeat);
-  const visualCrop = getVisualRoomCrop();
 
   const cameraInstruction = resolvePreviewCameraInstruction({
-    preview: cameraPreview,
+    preview: cameraPreview === "visual" ? "wide" : cameraPreview,
     hostCount,
     artStyle: styleConfig.artStyle,
     focusHostId: activeHost?.id ?? null,
@@ -357,10 +355,11 @@ export function StudioPortraitStage({
         />
       ) : null}
 
-      {/* 1. WIDE: Stacked Same-Room Multi-Camera Broadcast (2 rows for 2 hosts, 3 rows for 3 hosts) */}
-      {cameraPreview === "wide" ? (
+      {/* 1. WIDE & VISUAL CAST: Stacked Same-Room Multi-Camera Broadcast (2 rows for 2 hosts, 3 rows for 3 hosts) */}
+      {cameraPreview === "wide" || cameraPreview === "visual" ? (
         <div
           data-portrait-wide-grid="true"
+          data-portrait-visual-cast={cameraPreview === "visual" ? "true" : undefined}
           className={`grid h-full w-full ${hosts.length === 3 ? "grid-rows-3" : "grid-rows-2"}`}
         >
           {hosts.map((host, idx) => {
@@ -490,48 +489,13 @@ export function StudioPortraitStage({
         </div>
       ) : null}
 
-      {/* 3. VISUAL: Editorial Visual-Explanation Split (Upper ~58% Visual + Lower ~42% Cast) */}
+      {/* 3. VISUAL: Non-resizing Frosted Broadcast HUD Overlay directly atop unchanged Wide stage */}
       {cameraPreview === "visual" ? (
         <div
-          data-room-crop={`${visualCrop.x},${visualCrop.y},${visualCrop.width},${visualCrop.height}`}
-          className="relative flex h-full w-full flex-col justify-between overflow-hidden"
+          data-portrait-visual-overlay="true"
+          className="pointer-events-none absolute inset-x-3 top-1/2 z-30 -translate-y-1/2"
         >
-          <StudioPanoramicRoom
-            backdrop={styleConfig.backdrop}
-            artStyle={styleConfig.artStyle}
-            crop={visualCrop}
-          />
-
-          <div className="relative z-10 flex h-[58%] flex-col justify-center p-3">
-            <VisualStudyChartPanel artStyle={styleConfig.artStyle} />
-          </div>
-
-          <div
-            data-portrait-visual-cast="true"
-            className="relative z-10 flex h-[42%] flex-col justify-end"
-          >
-            <div className="flex items-end justify-center gap-3 px-3 pb-0">
-              {hosts.map((host, idx) => (
-                <div key={host.id} className="flex flex-col items-center gap-1">
-                  <PortraitKuromateFigure
-                    host={host}
-                    index={idx}
-                    castStyle={styleConfig.castStyle}
-                    artStyle={styleConfig.artStyle}
-                    scaleClass="visual"
-                  />
-                </div>
-              ))}
-            </div>
-            <div
-              data-studio-desk-ledge="true"
-              className="relative flex h-8 items-center justify-center gap-2 border-t-2 border-white/15 bg-[var(--kuro-studio-surface-hi)] px-2.5"
-            >
-              <p className="truncate text-[11px] font-semibold text-[var(--kuro-studio-ink)]">
-                {displayNames.join(" · ")}
-              </p>
-            </div>
-          </div>
+          <VisualStudyChartPanel artStyle={styleConfig.artStyle} />
         </div>
       ) : null}
     </div>

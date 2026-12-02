@@ -55,6 +55,8 @@ module.registerHooks({
 
 const audioEnvelopeMod = await import("@/lib/experience/audio-envelope");
 const loadingMod = await import("@/lib/episode/unified-loading-state");
+const geminiServiceMod = await import("@/lib/episode/gemini-service");
+const studioStyleMod = await import("@/lib/experience/studio-style");
 
 function buildSyntheticWav(samples) {
   const dataBytes = samples.length * 2;
@@ -253,6 +255,162 @@ check(
     !/localStorage|sessionStorage|indexedDB|caches\.open|<canvas|from ["']three|WebGL|transition-all|Kurzgesagt|Kuro AI|KuroCast|Klaro/i.test(
       read("src/lib/experience/audio-envelope.ts") + prepSrc + playerSrc + stageSrc + hostSrc + monitorSrc,
     ),
+);
+
+const promptSrc = read("src/lib/episode/gemini-prompt.ts");
+
+// =========================================================================
+// 6. WP-012.8 Slice 3B Patch Checks (Voice Lock, Smooth Focus, Non-Resizing Visuals)
+// =========================================================================
+check(
+  "15. Gemini prompt explicitly locks canonical Maya / Leo / Sam host names, IDs, and roles",
+  promptSrc.includes("host_maya") &&
+    promptSrc.includes("host_leo") &&
+    promptSrc.includes("host_sam") &&
+    promptSrc.includes("Maya") &&
+    promptSrc.includes("Leo") &&
+    promptSrc.includes("Sam"),
+);
+
+const sampleRequest2Host = {
+  input: "Explain how cellular respiration works in eukaryotic cells.",
+  tone: "casual",
+  hostCount: 2,
+  length: "quick",
+};
+const sampleRequest3Host = {
+  ...sampleRequest2Host,
+  hostCount: 3,
+};
+const candStandard2 = geminiServiceMod.assembleEpisodeCandidate(
+  {
+    title: "Cell Energy",
+    hosts: [
+      { id: "host_maya", name: "Maya", role: "explainer" },
+      { id: "host_leo", name: "Leo", role: "learner" },
+    ],
+    segments: [],
+  },
+  sampleRequest2Host,
+);
+const candSwapped2 = geminiServiceMod.assembleEpisodeCandidate(
+  {
+    title: "Cell Energy",
+    hosts: [
+      { id: "host_1", name: "Leo", role: "learner" },
+      { id: "host_2", name: "Maya", role: "explainer" },
+    ],
+    segments: [],
+  },
+  sampleRequest2Host,
+);
+const candNonCanonical2 = geminiServiceMod.assembleEpisodeCandidate(
+  {
+    title: "Cell Energy",
+    hosts: [
+      { id: "host_1", name: "Alex", role: "explainer" },
+      { id: "host_2", name: "Jordan", role: "learner" },
+    ],
+    segments: [],
+  },
+  sampleRequest2Host,
+);
+const candStandard3 = geminiServiceMod.assembleEpisodeCandidate(
+  {
+    title: "Cell Energy",
+    hosts: [
+      { id: "host_maya", name: "Maya", role: "explainer" },
+      { id: "host_leo", name: "Leo", role: "learner" },
+      { id: "host_sam", name: "Sam", role: "skeptic" },
+    ],
+    segments: [],
+  },
+  sampleRequest3Host,
+);
+
+check(
+  "16. assembleEpisodeCandidate locks Maya/Leo/Sam canonical voiceIds with zero gender swaps or guest voices",
+  candStandard2?.hosts?.[0]?.voiceId === "kuromate_maya_v1" &&
+    candStandard2?.hosts?.[1]?.voiceId === "kuromate_leo_v1" &&
+    candSwapped2?.hosts?.[0]?.voiceId === "kuromate_leo_v1" &&
+    candSwapped2?.hosts?.[1]?.voiceId === "kuromate_maya_v1" &&
+    candNonCanonical2?.hosts?.[0]?.voiceId === "kuromate_maya_v1" &&
+    candNonCanonical2?.hosts?.[1]?.voiceId === "kuromate_leo_v1" &&
+    candStandard3?.hosts?.[0]?.voiceId === "kuromate_maya_v1" &&
+    candStandard3?.hosts?.[1]?.voiceId === "kuromate_leo_v1" &&
+    candStandard3?.hosts?.[2]?.voiceId === "kuromate_sam_v1" &&
+    ![...candNonCanonical2.hosts, ...candStandard3.hosts].some((h) =>
+      String(h.voiceId).includes("guest"),
+    ),
+  JSON.stringify({
+    std2: candStandard2?.hosts,
+    swapped2: candSwapped2?.hosts,
+    nonCanon2: candNonCanonical2?.hosts,
+    std3: candStandard3?.hosts,
+  }),
+);
+
+check(
+  "17. studio-style resolves voiceId before index and preserves host.name when custom override is empty",
+  studioStyleMod.resolveCanonicalKuromateKey(
+    { id: "host_1", name: "Speaker", voiceId: "kuromate_leo_v1" },
+    0,
+  ) === "leo" &&
+    studioStyleMod.resolveCanonicalKuromateKey(
+      { id: "host_2", name: "Speaker", voiceId: "kuromate_maya_v1" },
+      1,
+    ) === "maya" &&
+    studioStyleMod.resolveKuromateDisplayName(
+      { id: "host_1", name: "Alex", voiceId: "kuromate_maya_v1" },
+      {},
+      0,
+    ) === "Alex" &&
+    studioStyleMod.resolveKuromateDisplayName(
+      { id: "host_1", name: "Alex", voiceId: "kuromate_maya_v1" },
+      { maya: "Aria" },
+      0,
+    ) === "Aria",
+);
+
+check(
+  "18. Player stage eliminates twitchy focus switching, keeps hosts persistently mounted & non-docked on visuals",
+  stageSrc.includes("kuro-stage-visual-zone pointer-events-none absolute inset-x-3") &&
+    stageSrc.includes("episode.hosts.map") &&
+    stageSrc.includes("isOffCamera={isOffCamera}") &&
+    stageSrc.includes("getVisualRoomCrop()") &&
+    !stageSrc.includes("getFocusSeatCrop") &&
+    !/return\s+"docked"/.test(stageSrc) &&
+    hostSrc.includes("data-off-camera={isOffCamera") &&
+    playerSrc.includes("smoothedEnergyRef") &&
+    playerSrc.includes("* 0.22") &&
+    cssSrc.includes('.kuromate-seat[data-off-camera="true"]') &&
+    cssSrc.includes(".kuro-visual-hud-enter") &&
+    !/animation:\s*kuromate-talk-lean/.test(cssSrc),
+);
+
+check(
+  "19. StudioPortraitStage overlays visual cue cleanly over unchanged Wide stacked stage without resizing",
+  portraitSrc.includes('cameraPreview === "wide" || cameraPreview === "visual"') &&
+    portraitSrc.includes('data-portrait-visual-overlay="true"') &&
+    !portraitSrc.includes('h-[42%]'),
+);
+
+const episodesSrc = read("src/components/kuro/session-episodes-screen.tsx");
+
+check(
+  "20. Warm glow layering keeps ambient backdrop z-0 behind z-10 content, Episodes cards opaque, Poster glow z-0 behind z-10/z-20 art, and Player keylight behind StudioPanoramicRoom",
+  shellSrc.includes('className="relative isolate min-h-dvh') &&
+    shellSrc.includes('className="pointer-events-none fixed inset-0 z-0 overflow-hidden"') &&
+    shellSrc.includes('<div className="relative z-10">') &&
+    episodesSrc.includes("relative min-h-[70vh] bg-transparent") &&
+    !/bg-\[var\(--kuro-studio-surface\)\]\/(?:85|80|65|45|75)/.test(episodesSrc) &&
+    episodesSrc.includes('className="pointer-events-none absolute inset-0 z-0"') &&
+    episodesSrc.includes('inset-x-[16%] top-[18%] z-10') &&
+    stageSrc.indexOf('<div className="kuro-stage-keylight" />') > -1 &&
+    stageSrc.indexOf('<div className="kuro-stage-keylight" />') <
+      stageSrc.indexOf("<StudioPanoramicRoom") &&
+    cssSrc.includes("rgba(244, 231, 206, 0.022)") &&
+    /\.kuro-stage-keylight\s*\{[\s\S]*z-index:\s*0;/.test(cssSrc),
 );
 
 console.log(`\nWP-012.8 Final Slice 3 tests complete: ${passed} passed, ${failed} failed.`);
