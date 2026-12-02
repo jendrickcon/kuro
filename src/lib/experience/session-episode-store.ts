@@ -22,6 +22,7 @@ export interface SessionEpisodeRecord {
   usedFallback: boolean;
   requestedOptions?: SessionRequestedOptions;
   createdAtMs: number;
+  lastPlayedAtMs: number | null;
   snapshot: EpisodeBatchCompilerSnapshot;
   controller: EpisodeBatchCompilerController;
 }
@@ -92,6 +93,7 @@ export function createSessionEpisodeStore(options: {
       usedFallback: entry.usedFallback,
       requestedOptions: entry.requestedOptions,
       createdAtMs: entry.createdAtMs,
+      lastPlayedAtMs: entry.lastPlayedAtMs,
       snapshot: entry.snapshot,
       controller: entry.controller,
     };
@@ -156,6 +158,7 @@ export function createSessionEpisodeStore(options: {
       usedFallback: input.usedFallback,
       requestedOptions: input.requestedOptions,
       createdAtMs: now(),
+      lastPlayedAtMs: null,
       snapshot: controller.getSnapshot(),
       controller,
       unsubscribe: () => {},
@@ -163,7 +166,14 @@ export function createSessionEpisodeStore(options: {
     };
 
     record.unsubscribe = controller.subscribe((nextSnap) => {
+      const prevSnap = record.snapshot;
       record.snapshot = nextSnap;
+      const beganPlayback =
+        (!prevSnap.hasStartedPodcast && nextSnap.hasStartedPodcast) ||
+        (prevSnap.playbackStatus !== "playing" && nextSnap.playbackStatus === "playing");
+      if (beganPlayback) {
+        record.lastPlayedAtMs = now();
+      }
       if (initialized) {
         notify();
       }
@@ -250,6 +260,7 @@ export function createSessionEpisodeStore(options: {
       if (!target || target.disposed) return null;
       pauseAllExcept(target.entryId);
       activeEntryId = target.entryId;
+      target.lastPlayedAtMs = now();
       const mode = opts?.mode ?? "continue";
       if (mode === "replay") {
         target.controller.replay();

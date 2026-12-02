@@ -21,7 +21,8 @@
     "test:compiled-playback": "node scripts/test-compiled-playback.mjs",
     "test:mascot-home": "node scripts/test-mascot-home.mjs",
     "test:hero-interaction": "node scripts/test-hero-interaction.mjs",
-    "test:wp-012-7": "node scripts/test-wp-012-7.mjs"
+    "test:wp-012-7": "node scripts/test-wp-012-7.mjs",
+    "test:wp-012-8": "node scripts/test-wp-012-8-episodes.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

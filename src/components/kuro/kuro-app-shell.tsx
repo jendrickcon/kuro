@@ -367,6 +367,14 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
     navigateToScreen(opened.snapshot.hasStartedPodcast ? "player" : "prepare");
   }
 
+  function handleSelectStarterTopic(prompt: string) {
+    setInput(prompt);
+    setFieldError(null);
+    setRequestError(null);
+    navigateToScreen("create");
+    focusTextarea();
+  }
+
   function handleNavClick(dest: KuroNavDestination) {
     navigateToScreen(dest);
   }
@@ -492,6 +500,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             onPlayEpisode={handleOpenSessionEpisode}
             onRemoveEpisode={(entryId) => store.removeSessionEpisode(entryId)}
             onCreateAnother={() => navigateToScreen("create")}
+            onSelectStarterTopic={handleSelectStarterTopic}
             onTrySample={handleTrySample}
           />
         ) : null}

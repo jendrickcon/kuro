@@ -1974,3 +1974,38 @@
     transform: scaleY(1.65);
   }
 }
+
+/* ============================================================================
+   WP-012.8 — Episodes Media Library Surfaces & Precision Details
+   ============================================================================ */
+.kuro-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.kuro-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.kuro-media-cover-outline {
+  outline: 1px solid oklch(1 0 0 / 0.1);
+  outline-offset: -1px;
+}
+
+.kuro-episode-menu {
+  animation: kuro-episode-menu-enter 140ms var(--kuro-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
+@keyframes kuro-episode-menu-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
