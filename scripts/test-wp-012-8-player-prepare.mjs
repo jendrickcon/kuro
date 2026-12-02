@@ -373,17 +373,19 @@ check(
 );
 
 check(
-  "18. Player stage eliminates twitchy focus switching, keeps hosts persistently mounted & non-docked on visuals",
+  "18. Player stage renders true multi-cam cuts (solo Focus, vertical Split, stacked Wide), keeps visual HUD always-absolute & non-docked, smooths audio energy, and centers unclipped halo",
   stageSrc.includes("kuro-stage-visual-zone pointer-events-none absolute inset-x-3") &&
-    stageSrc.includes("episode.hosts.map") &&
-    stageSrc.includes("isOffCamera={isOffCamera}") &&
-    stageSrc.includes("getVisualRoomCrop()") &&
-    !stageSrc.includes("getFocusSeatCrop") &&
+    stageSrc.includes("getFocusSeatCrop") &&
+    stageSrc.includes("getWideSeatCrop") &&
+    stageSrc.includes('data-player-cam-layout={camLayout}') &&
+    stageSrc.includes('data-player-cam-split="true"') &&
+    stageSrc.includes('data-player-cam-stacked="true"') &&
     !/return\s+"docked"/.test(stageSrc) &&
-    hostSrc.includes("data-off-camera={isOffCamera") &&
+    hostSrc.includes("data-layout-mode={layoutMode}") &&
     playerSrc.includes("smoothedEnergyRef") &&
     playerSrc.includes("* 0.22") &&
-    cssSrc.includes('.kuromate-seat[data-off-camera="true"]') &&
+    cssSrc.includes('.kuro-player-cam-divider-v') &&
+    cssSrc.includes('transform: translateX(-50%) scale(calc(1 + var(--kuro-audio-energy, 0) * 0.12))') &&
     cssSrc.includes(".kuro-visual-hud-enter") &&
     !/animation:\s*kuromate-talk-lean/.test(cssSrc),
 );
@@ -396,6 +398,11 @@ check(
 );
 
 const episodesSrc = read("src/components/kuro/session-episodes-screen.tsx");
+const storeSrc = read("src/lib/experience/session-episode-store.ts");
+const roomSrc = read("src/components/kuro/studio/studio-panoramic-room.tsx");
+const controlsSrc = read("src/components/kuro/player/playback-controls.tsx");
+const transcriptDlSrc = read("src/components/kuro/player/transcript-download.tsx");
+const noticeSrc = read("src/components/kuro/player/player-notice.tsx");
 
 check(
   "20. Warm glow layering keeps ambient backdrop z-0 behind z-10 content, Episodes cards opaque, Poster glow z-0 behind z-10/z-20 art, and Player keylight behind StudioPanoramicRoom",
@@ -411,6 +418,48 @@ check(
       stageSrc.indexOf("<StudioPanoramicRoom") &&
     cssSrc.includes("rgba(244, 231, 206, 0.022)") &&
     /\.kuro-stage-keylight\s*\{[\s\S]*z-index:\s*0;/.test(cssSrc),
+);
+
+check(
+  "21. Sample Preview receives and preserves user's chosen StudioStyleConfig",
+  storeSrc.includes("openSamplePreview: (sampleEpisode: Episode, studioStyle?: StudioStyleConfig)") &&
+    storeSrc.includes("openSamplePreview(sampleEpisode, studioStyle)") &&
+    shellSrc.includes("store.openSamplePreview(sample, cloneStudioStyleConfig(studioStyle))"),
+);
+
+check(
+  "22. StudioPanoramicRoom & GenerationStatus animate all 5 backdrops and off-screen host arrivals cleanly",
+  roomSrc.includes("animateWarmup") &&
+    roomSrc.includes("data-animate-warmup=") &&
+    roomSrc.includes("kuro-prep-blinds-left") &&
+    roomSrc.includes("kuro-prep-chalk-eraser") &&
+    roomSrc.includes("kuro-prep-pine-sway") &&
+    roomSrc.includes("kuro-prep-noir-blinds") &&
+    roomSrc.includes("kuro-prep-dome-shutter-left") &&
+    prepSrc.includes("data-arrival-side={seat.arrivalSide}") &&
+    prepSrc.includes("animateWarmup={shouldAnimateWarmup}") &&
+    cssSrc.includes('.kuro-warmup-host[data-arrived="false"][data-arrival-side="left"]') &&
+    cssSrc.includes('.kuro-warmup-host[data-arrived="true"]'),
+);
+
+check(
+  "23. PlaybackControls renders balanced 3-button transport bar with Play, Pause, and Replay SVGs (zero Restart button)",
+  controlsSrc.includes("grid-cols-3") &&
+    !/grid-cols-4/.test(controlsSrc) &&
+    !/Restart episode from turn 1|>Restart</.test(controlsSrc) &&
+    controlsSrc.includes('data-transport-icon="play"') &&
+    controlsSrc.includes('data-transport-icon="pause"') &&
+    controlsSrc.includes('data-transport-icon="replay"'),
+);
+
+check(
+  "24. TranscriptDownload avoids height expansion with crisp hover, PlayerNotice hides normal ready pill, and Player rail aligns flush with custom dark scrollbars",
+  !/<p[^>]*>[\s\S]*downloadedMessage/.test(transcriptDlSrc) &&
+    transcriptDlSrc.includes("hover:bg-[var(--kuro-studio-surface-hi)]") &&
+    noticeSrc.includes("isNormalReadyGenerated") &&
+    playerSrc.includes("lg:items-stretch") &&
+    playerSrc.includes("kuro-studio-scroll mt-2.5 min-h-0 flex-1") &&
+    cssSrc.includes(".kuro-studio-scroll::-webkit-scrollbar-thumb"),
 );
 
 console.log(`\nWP-012.8 Final Slice 3 tests complete: ${passed} passed, ${failed} failed.`);

@@ -14,6 +14,8 @@ export type KuromateHostState =
   | "complete";
 
 export type KuromateSizeVariant = "closeup" | "standard" | "compact" | "docked";
+export type KuromateLayoutMode = "stage" | "cell";
+export type KuromateCellVariant = "solo" | "split-2" | "split-3" | "stacked-2" | "stacked-3";
 
 export interface KuromateHostProps {
   host: Host;
@@ -23,6 +25,8 @@ export interface KuromateHostProps {
   cameraAnchor: CameraAnchor;
   hostCount: 2 | 3;
   sizeVariant?: KuromateSizeVariant;
+  layoutMode?: KuromateLayoutMode;
+  cellVariant?: KuromateCellVariant;
   isAudioOwner?: boolean;
   isOffCamera?: boolean;
   castStyle?: StudioCastStyle;
@@ -44,6 +48,8 @@ export function KuromateHost({
   cameraAnchor,
   hostCount,
   sizeVariant = hostCount === 3 ? "compact" : "standard",
+  layoutMode = "stage",
+  cellVariant,
   isAudioOwner = state === "speaking",
   isOffCamera = false,
   castStyle = "classic",
@@ -73,6 +79,8 @@ export function KuromateHost({
       data-state={state}
       data-host-count={hostCount}
       data-size-variant={sizeVariant}
+      data-layout-mode={layoutMode}
+      data-cell-variant={cellVariant}
       data-audio-owner={isAudioOwner ? "true" : "false"}
       data-off-camera={isOffCamera ? "true" : "false"}
       aria-hidden={isOffCamera ? "true" : undefined}

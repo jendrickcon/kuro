@@ -65,7 +65,7 @@ export interface SessionEpisodeStore {
     requestedOptions?: SessionRequestedOptions;
     studioStyle?: StudioStyleConfig;
   }) => SessionEpisodeRecord;
-  openSamplePreview: (sampleEpisode: Episode) => SessionEpisodeRecord;
+  openSamplePreview: (sampleEpisode: Episode, studioStyle?: StudioStyleConfig) => SessionEpisodeRecord;
   openEpisode: (entryId: string, opts?: { mode?: "continue" | "replay" }) => SessionEpisodeRecord | null;
   pauseActivePlayback: () => void;
   cancelActiveUnstartedEpisode: (entryId: string) => void;
@@ -248,7 +248,7 @@ export function createSessionEpisodeStore(options: {
       notify();
       return toPublicRecord(record);
     },
-    openSamplePreview(sampleEpisode) {
+    openSamplePreview(sampleEpisode, studioStyle) {
       pauseAllExcept(null);
       if (sampleEntry) {
         disposeEntryOnce(sampleEntry);
@@ -258,6 +258,7 @@ export function createSessionEpisodeStore(options: {
         episode: sampleEpisode,
         source: "sample",
         usedFallback: false,
+        studioStyle,
       });
       sampleEntry = record;
       activeEntryId = record.entryId;

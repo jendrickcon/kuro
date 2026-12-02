@@ -757,22 +757,23 @@
 
 .kuromate-stage-light {
   position: absolute;
-  top: -12px;
+  top: -48px;
   left: 50%;
   transform: translateX(-50%);
-  width: 124%;
-  height: 112%;
+  transform-origin: 50% 60%;
+  width: 180%;
+  height: 165%;
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    ellipse at 50% 24%,
-    color-mix(in srgb, var(--kuromate-accent) 40%, transparent) 0%,
-    rgba(255, 255, 255, 0.08) 44%,
-    transparent 74%
+    ellipse at 50% 42%,
+    color-mix(in srgb, var(--kuromate-accent) 42%, transparent) 0%,
+    rgba(255, 255, 255, 0.08) 34%,
+    transparent 62%
   );
-  transition-property: opacity;
-  transition-duration: var(--kuro-duration-base);
-  transition-timing-function: var(--kuro-ease-out);
+  transition-property: opacity, transform;
+  transition-duration: var(--kuro-duration-base), 120ms;
+  transition-timing-function: var(--kuro-ease-out), ease-out;
 }
 
 .kuromate-seat[data-state="speaking"] .kuromate-stage-light {
@@ -2353,17 +2354,38 @@
   box-shadow: 0 8px 0 rgba(0, 0, 0, 0.34);
 }
 
-/* Studio Warm-Up seat arrival & live mic-check meter bars */
+/* Studio Warm-Up seat off-screen arrival & live mic-check meter bars */
 .kuro-warmup-host {
   transition-property: opacity, transform;
-  transition-duration: 360ms;
-  transition-timing-function: var(--kuro-ease-out);
+  transition-duration: 720ms, 420ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease-out;
+}
+
+.kuro-warmup-host[data-arrived="false"][data-arrival-side="left"] {
+  opacity: 0;
+  transform: translate3d(-160%, 0, 0);
+}
+
+.kuro-warmup-host[data-arrived="false"][data-arrival-side="right"] {
+  opacity: 0;
+  transform: translate3d(160%, 0, 0);
+}
+
+.kuro-warmup-host[data-arrived="false"][data-arrival-side="bottom"] {
+  opacity: 0;
+  transform: translate3d(0, 115%, 0);
+}
+
+.kuro-warmup-host[data-arrived="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 .kuro-warmup-stage[data-intro-skipped="true"] .kuro-warmup-host,
-.kuro-warmup-stage[data-intro-skipped="true"] .kuro-warmup-meter-bar {
-  animation: none;
-  transition: none;
+.kuro-warmup-stage[data-intro-skipped="true"] .kuro-warmup-meter-bar,
+.kuro-warmup-stage[data-intro-skipped="true"] svg * {
+  animation: none !important;
+  transition: none !important;
 }
 
 @keyframes kuro-warmup-meter-pulse {
@@ -2402,8 +2424,8 @@
 
 .kuromate-seat[data-state="speaking"] .kuromate-stage-light,
 .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-stage-light {
-  opacity: calc(0.26 + var(--kuro-audio-energy, 0) * 0.46);
-  transform: scale(calc(1 + var(--kuro-audio-energy, 0) * 0.14));
+  opacity: calc(0.32 + var(--kuro-audio-energy, 0) * 0.44);
+  transform: translateX(-50%) scale(calc(1 + var(--kuro-audio-energy, 0) * 0.12));
 }
 
 .kuromate-seat[data-state="speaking"] .kuromate-wave-bar:nth-child(1),
@@ -2429,7 +2451,8 @@
   .kuro-warmup-host,
   .kuro-warmup-meter-bar,
   .kuro-warmup-meter-bar--active,
-  .kuro-visual-hud-enter {
+  .kuro-visual-hud-enter,
+  svg[data-animate-warmup="true"] * {
     animation: none !important;
     transition: none !important;
     transform: none !important;
@@ -2440,6 +2463,11 @@
     transform: translateY(-2.5px) !important;
   }
 
+  .kuromate-seat[data-state="speaking"] .kuromate-stage-light,
+  .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-stage-light {
+    transform: translateX(-50%) !important;
+  }
+
   .kuromate-seat[data-state="speaking"] .kuromate-wave-bar,
   .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-wave-bar {
     transform: scaleY(1.65) !important;
@@ -2448,5 +2476,306 @@
   .kuromate-seat[data-state="reacting"] .kuromate-body {
     transform: none !important;
   }
+}
+
+/* ============================================================================
+   WP-012.8 Slice 4 — Multi-Cam Cell Framing, Backdrop Warm-Up & Dark Scrollbars
+   ============================================================================ */
+.kuro-player-cam-divider-v {
+  border-left: 1.5px solid oklch(0.08 0.01 45 / 0.92);
+  box-shadow: inset 1px 0 0 oklch(1 0 0 / 0.08);
+}
+
+.kuromate-seat[data-layout-mode="cell"] {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  z-index: 6;
+  animation: none;
+}
+
+.kuromate-seat[data-layout-mode="cell"] .kuromate-floating-label {
+  max-width: 128px;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="solo"] {
+  --figure-scale: 2.02;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="solo"] .kuromate-floating-label {
+  bottom: 16px;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-2"] {
+  --figure-scale: 1.48;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-3"] {
+  --figure-scale: 1.04;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-2"] {
+  --figure-scale: 1.32;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-3"] {
+  --figure-scale: 0.94;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-audio-owner="true"] {
+  --speaking-boost: 1.05;
+  z-index: 8;
+}
+
+@media (max-width: 400px) {
+  .kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-2"] {
+    --figure-scale: 1.28;
+  }
+
+  .kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-3"] {
+    --figure-scale: 0.9;
+  }
+}
+
+@media (max-height: 700px) {
+  .kuromate-seat[data-layout-mode="cell"][data-cell-variant="solo"] {
+    --figure-scale: 1.68;
+  }
+
+  .kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-2"] {
+    --figure-scale: 1.08;
+  }
+
+  .kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-3"] {
+    --figure-scale: 0.78;
+  }
+}
+
+/* Custom dark-studio scrollbars */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.38 0.02 52 / 0.65) oklch(0.14 0.014 48);
+}
+
+.kuro-studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.42 0.025 52 / 0.72) oklch(0.15 0.015 48 / 0.65);
+}
+
+.kuro-studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.kuro-studio-scroll::-webkit-scrollbar-track {
+  background: oklch(0.15 0.015 48 / 0.65);
+  border-radius: 999px;
+}
+
+.kuro-studio-scroll::-webkit-scrollbar-thumb {
+  background: oklch(0.42 0.025 52 / 0.72);
+  border-radius: 999px;
+  border: 1px solid oklch(0.2 0.016 50 / 0.5);
+}
+
+.kuro-studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.54 0.032 54 / 0.85);
+}
+
+/* Living animated Studio Preparation backdrop SVG layers */
+@keyframes kuro-prep-part-left {
+  0% {
+    transform: translateX(0);
+    opacity: 0.76;
+  }
+  100% {
+    transform: translateX(-68px);
+    opacity: 0;
+  }
+}
+
+@keyframes kuro-prep-part-right {
+  0% {
+    transform: translateX(0);
+    opacity: 0.76;
+  }
+  100% {
+    transform: translateX(68px);
+    opacity: 0;
+  }
+}
+
+@keyframes kuro-prep-clock-tick {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kuro-prep-plant-gentle {
+  0%,
+  100% {
+    transform: rotate(-1.8deg);
+  }
+  50% {
+    transform: rotate(2.2deg);
+  }
+}
+
+@keyframes kuro-prep-lamp-warm {
+  0%,
+  100% {
+    opacity: 0.52;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
+@keyframes kuro-prep-eraser-sweep {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(198px);
+  }
+}
+
+@keyframes kuro-prep-chalk-reveal {
+  0% {
+    stroke-dashoffset: 320;
+    opacity: 0.45;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.92;
+  }
+}
+
+@keyframes kuro-prep-sunbeam-drift {
+  0%,
+  100% {
+    opacity: 0.14;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 0.34;
+    transform: translateX(-8px);
+  }
+}
+
+@keyframes kuro-prep-pine-wind {
+  0%,
+  100% {
+    transform: skewX(-1.2deg);
+  }
+  50% {
+    transform: skewX(1.4deg);
+  }
+}
+
+@keyframes kuro-prep-mote-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(6px, -8px, 0);
+    opacity: 0.95;
+  }
+}
+
+@keyframes kuro-prep-blinds-warm {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.48;
+  }
+}
+
+@keyframes kuro-prep-twinkle {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes kuro-prep-planet-glide {
+  0%,
+  100% {
+    transform: translate3d(-4px, 1px, 0);
+  }
+  50% {
+    transform: translate3d(4px, -2px, 0);
+  }
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-blinds-left,
+svg[data-animate-warmup="true"] .kuro-prep-dome-shutter-left {
+  animation: kuro-prep-part-left 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-blinds-right,
+svg[data-animate-warmup="true"] .kuro-prep-dome-shutter-right {
+  animation: kuro-prep-part-right 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-clock-hand {
+  transform-origin: 152px 50px;
+  animation: kuro-prep-clock-tick 12s linear infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-plant-sway {
+  transform-origin: 507px 96px;
+  animation: kuro-prep-plant-gentle 4.2s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-lamp-glow {
+  animation: kuro-prep-lamp-warm 2.6s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-chalk-eraser {
+  animation: kuro-prep-eraser-sweep 3.2s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-chalk-draw {
+  stroke-dasharray: 320;
+  animation: kuro-prep-chalk-reveal 2.8s ease-out infinite alternate;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-sunbeam {
+  animation: kuro-prep-sunbeam-drift 4.4s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-pine-sway {
+  transform-origin: center 146px;
+  animation: kuro-prep-pine-wind 4.6s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-firefly {
+  animation: kuro-prep-mote-float 3.4s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-noir-blinds {
+  animation: kuro-prep-blinds-warm 3.2s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-city-twinkle,
+svg[data-animate-warmup="true"] .kuro-prep-star-twinkle {
+  animation: kuro-prep-twinkle 2.8s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-planet-drift {
+  animation: kuro-prep-planet-glide 6s ease-in-out infinite;
 }
 

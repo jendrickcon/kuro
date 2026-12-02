@@ -361,7 +361,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       setPreparingEntryId(null);
     }
     const sample = EpisodeSchema.parse(getSampleEpisode());
-    store.openSamplePreview(sample);
+    store.openSamplePreview(sample, cloneStudioStyleConfig(studioStyle));
     navigateToScreen("player");
   }
 

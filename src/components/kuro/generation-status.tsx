@@ -92,8 +92,10 @@ export function GenerationStatus({
     name: resolveKuromateDisplayName(host, studioStyle.displayNames, idx),
     tint: resolveHostTint(host, idx),
     micReady: isReady || view.voicesReadyCount > idx,
-    arrived: view.stepNumber >= 2 || isReady,
+    arrivalSide: (idx === 0 ? "left" : idx === 1 ? "right" : "bottom") as "left" | "right" | "bottom",
+    arrived: display.skipIntroMotion || view.stepNumber >= 2 || isReady,
   }));
+  const shouldAnimateWarmup = !display.skipIntroMotion && !isFailure && view.stage !== "cancelled";
 
   const resolvedTopicSnippet = (episode?.topic ?? topicPreview ?? "").trim();
   const roomCrop = getVisualRoomCrop();
@@ -188,6 +190,7 @@ export function GenerationStatus({
                 backdrop={studioStyle.backdrop}
                 artStyle={studioStyle.artStyle}
                 crop={roomCrop}
+                animateWarmup={shouldAnimateWarmup}
               />
 
               {studioStyle.artStyle === "risograph" ? (
@@ -217,9 +220,10 @@ export function GenerationStatus({
                   <div
                     key={seat.key}
                     data-warmup-seat={seat.name}
-                    className={`kuro-warmup-host flex flex-col items-center ${
-                      seat.arrived ? "translate-y-0 opacity-100" : "translate-y-3 opacity-60"
-                    }`}
+                    data-arrival-side={seat.arrivalSide}
+                    data-arrived={seat.arrived ? "true" : "false"}
+                    style={{ transitionDelay: seat.arrived && !display.skipIntroMotion ? `${idx * 120}ms` : "0ms" }}
+                    className="kuro-warmup-host flex flex-col items-center"
                   >
                     {/* Live mic-check levels per host */}
                     <div
@@ -332,7 +336,7 @@ export function GenerationStatus({
           role="status"
           aria-live="polite"
           data-kuro-recovery-slot="preparation"
-          className="mt-4 space-y-3 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/85 p-3.5 sm:p-4"
+          className="mt-4 space-y-3 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] p-3.5 sm:p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-display text-sm font-extrabold text-[var(--kuro-studio-ink)] break-words">

@@ -127,11 +127,6 @@ export function EpisodePlayer({
     queue.next();
   }, [queue]);
 
-  const handleRestart = useCallback(() => {
-    setSampleResetNonce((n) => n + 1);
-    queue.restart();
-  }, [queue]);
-
   const handleReplay = useCallback(() => {
     setSampleResetNonce((n) => n + 1);
     queue.replay();
@@ -429,7 +424,7 @@ export function EpisodePlayer({
 
   return (
     <article aria-label={episode.title} className="mx-auto w-full md:max-w-[1120px]">
-      <div className="grid grid-cols-1 items-start lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:gap-5">
+      <div className="grid grid-cols-1 items-start lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:items-stretch lg:gap-5">
         {/* 9:16 Immersive Portrait Broadcast Frame */}
         <div className="kuro-portrait-frame relative flex flex-col">
           {/* Depth Plane 4 Top Overlay HUD */}
@@ -496,7 +491,7 @@ export function EpisodePlayer({
                     role="menuitem"
                     disabled={!snapshot.canDownloadAudio}
                     onClick={handleDownloadWavFromMenu}
-                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     Download Audio (.wav)
                   </button>
@@ -504,7 +499,7 @@ export function EpisodePlayer({
                     type="button"
                     role="menuitem"
                     onClick={handleDownloadTranscriptFromMenu}
-                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
                   >
                     Download transcript (.txt)
                   </button>
@@ -516,7 +511,7 @@ export function EpisodePlayer({
                         setIsActionsMenuOpen(false);
                         onOpenEpisodes();
                       }}
-                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
                     >
                       Session episodes
                     </button>
@@ -529,7 +524,7 @@ export function EpisodePlayer({
                         setIsActionsMenuOpen(false);
                         onCreateAnother();
                       }}
-                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
                     >
                       Create another episode
                     </button>
@@ -592,16 +587,15 @@ export function EpisodePlayer({
               onTogglePlayPause={handleTogglePlayPause}
               onPrevious={handlePrevious}
               onNext={handleNext}
-              onRestart={handleRestart}
               onSeekToMs={queue.seekToMs}
             />
           </div>
         </div>
 
-        {/* Desktop Theater Companion Rail (Transcript & Exports stay here on lg+, never duplicated below video) */}
+        {/* Desktop Theater Companion Rail (Transcript & Exports flush with 9:16 portrait height on lg+) */}
         <aside
           aria-label="Episode overview and turns"
-          className="hidden min-w-0 space-y-3 lg:flex lg:flex-col"
+          className="hidden min-w-0 lg:flex lg:h-[min(86dvh,780px)] lg:min-h-[460px] lg:flex-col lg:gap-3"
         >
           <div className="kuro-console p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -613,7 +607,7 @@ export function EpisodePlayer({
                 <button
                   type="button"
                   onClick={onOpenEpisodes}
-                  className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3 py-1.5 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                  className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3 py-1.5 text-xs font-bold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)]"
                 >
                   Session episodes
                 </button>
@@ -636,7 +630,7 @@ export function EpisodePlayer({
             snapshot={snapshot}
           />
 
-          <div className="kuro-console p-4">
+          <div className="kuro-console flex min-h-0 flex-1 flex-col p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-sm font-extrabold text-[var(--kuro-studio-ink)]">
                 Turn transcript
@@ -646,7 +640,7 @@ export function EpisodePlayer({
               </span>
             </div>
 
-            <ol className="mt-2.5 max-h-[300px] space-y-1.5 overflow-y-auto pr-1">
+            <ol className="kuro-studio-scroll mt-2.5 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1.5">
               {episode.segments.map((segment, index) => {
                 const host = resolvedHostMap.get(segment.speakerId);
                 const isActive = index === snapshot.activeSegmentIndex;
@@ -666,7 +660,7 @@ export function EpisodePlayer({
                         className={`kuro-interactive min-h-11 w-full rounded-xl border px-3 py-2 text-left text-xs ${
                           isActive
                             ? "border-[var(--kuro-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
-                            : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                            : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)]"
                         }`}
                       >
                         <span className="font-mono-kuro mr-1.5 font-bold text-[var(--kuro-studio-accent-ink)]">
@@ -697,7 +691,7 @@ export function EpisodePlayer({
               })}
             </ol>
 
-            <div className="mt-3 space-y-2 border-t border-[var(--kuro-studio-border)] pt-3">
+            <div className="mt-3 shrink-0 space-y-2 border-t border-[var(--kuro-studio-border)] pt-3">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
@@ -715,7 +709,7 @@ export function EpisodePlayer({
                         ? "Download Audio disabled in Sample Preview"
                         : "Download Audio available after full episode compilation"
                   }
-                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-accent)]/50 bg-[var(--kuro-studio-accent-soft)] px-3 py-2 text-xs font-extrabold text-[var(--kuro-studio-accent-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:border-[var(--kuro-studio-border)] disabled:bg-[var(--kuro-studio-surface)] disabled:text-[var(--kuro-studio-muted)]"
+                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)]/60 hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:border-[var(--kuro-studio-border)] disabled:bg-[var(--kuro-studio-surface)] disabled:text-[var(--kuro-studio-muted)] disabled:opacity-55"
                 >
                   Download Audio (.wav)
                 </button>
@@ -726,7 +720,7 @@ export function EpisodePlayer({
                 <button
                   type="button"
                   onClick={onCreateAnother}
-                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)]"
                 >
                   Create another episode
                 </button>

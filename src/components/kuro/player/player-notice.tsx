@@ -25,6 +25,20 @@ export function PlayerNotice({
   snapshot,
 }: PlayerNoticeProps) {
   const isSample = source === "sample" || snapshot.isSamplePreview;
+  const isNormalReadyGenerated =
+    !isSample &&
+    source === "generated" &&
+    !usedFallback &&
+    !snapshot.hasBlockingFailure &&
+    !snapshot.isConfigBlocked &&
+    !snapshot.hasRetryableFailure &&
+    !snapshot.isBufferingAtBoundary &&
+    !snapshot.providerFallbackActivated &&
+    snapshot.compilationState === "complete";
+  if (isNormalReadyGenerated) {
+    return null;
+  }
+
   const hasIssue =
     snapshot.hasRetryableFailure ||
     snapshot.hasBlockingFailure ||
