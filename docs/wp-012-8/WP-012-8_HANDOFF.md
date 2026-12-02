@@ -1,6 +1,6 @@
-# WP-012.8 — Cumulative Handoff: UI/UX Foundations (Slice 1 + Slice 2 + Slice 2.5)
+# WP-012.8 — Cumulative Handoff: UI/UX Foundations (Slice 1 + Slice 2 + Slice 2.5 + Slice 2.5B)
 
-- **Status:** Slice 1 (Episodes) + Slice 2 (Create & Kuromate Studio) + **Slice 2.5 (9:16 Portrait Live Studio Preview & Fullscreen Modal)** Complete · **Slice 3** (Player/Preparation style integration & Home/Splash SVG parity) Not Yet Started
+- **Status:** Slice 1 (Episodes) + Slice 2 (Create & Kuromate Studio) + Slice 2.5 (9:16 Portrait Stage & Modal) + **Slice 2.5B (Same-Room Panoramic Stage & Auto-Directed Preview)** Complete · **Slice 3** (Player/Preparation style integration & Home/Splash SVG parity) Not Yet Started
 - **Work Package:** `WP-012.8` — UI/UX Foundations, Structure, and Dark-Studio Skin *(Owner-Led: Jendrick)*
 - **Branch:** `feat/wp-012-8-ui-ux-foundations-skin` · **Draft PR:** [#14](https://github.com/jendrickcon/kuro/pull/14)
 - **Base (`origin/main`):** `6ecb8fb87973f3abe18b0f0768a8e1d8c2b1ce97` (`PR #13` WP-012.7 merged)
@@ -42,3 +42,17 @@
   - `npm run test:wp-012-8:create-studio`: **`21` passed, `0` failed** (`Checks 16–21` added for Slice 2.5).
   - Full deterministic suite (`typecheck`, `lint`, `test:schema`, `test:wav`, `test:audio-queue`, `test:experience`, `test:wp-012-6`, `test:compiled-playback`, `test:mascot-home`, `test:hero-interaction`, `test:wp-012-8`, `test:wp-012-8:create-studio`, `next build`, `git diff --check`) passed exit `0` after the final code edit.
   - Headless Chrome QA (`qa-wp-012-8-slice2-5.mjs` on `next start -p 3073`) passed across `320×640`, `360×800`, `1024×768` (`cardBottom: 761`), `1280×800` (`cardBottom: 793`), and `1440×900` (`cardBottom: 863`) with exact `0.5625` 9:16 aspect, verified `Wide`/`Focus`/`Visual` switching, `Tab` trap, `Escape` focus return, `Professor K` 3-host sync, `0ms` reduced-motion modal transition, and `0` console/page/hydration/request errors.
+
+---
+
+## 4. Slice 2.5B Addendum — Panoramic Same-Room Multi-Camera Stage & Auto-Directed Preview
+
+- **Added Modules & Updated Components:**
+  - [studio-room.ts](../../src/lib/experience/studio-room.ts): Shared `600×180` room coordinate model (`STUDIO_ROOM_CENTER_X = 300`, `STUDIO_ROOM_HORIZON_Y = 122`, `STUDIO_ROOM_DESK_Y = 148`), overlapping 2-host & 3-host `Wide` crops, `Focus` & `Visual` crops, 5 backdrop center-spanning landmark metadata entries, and pure `getAutoDirectorPreviewSequence`.
+  - [studio-panoramic-room.tsx](../../src/components/kuro/studio/studio-panoramic-room.tsx): Shared procedural SVG room sliced via per-seat `viewBox` crops for all 5 backdrops (`Classic Studio`, `Classroom`, `Forest`, `Noir Lounge`, `Observatory`) and unified art-style treatments.
+  - Updated [studio-portrait-stage.tsx](../../src/components/kuro/studio/studio-portrait-stage.tsx), [kuromate-preview.tsx](../../src/components/kuro/kuromate-preview.tsx), [studio-preview-modal.tsx](../../src/components/kuro/studio/studio-preview-modal.tsx), [kuromate-studio-panel.tsx](../../src/components/kuro/studio/kuromate-studio-panel.tsx), [creation-form.tsx](../../src/components/kuro/creation-form.tsx), [studio-style.ts](../../src/lib/experience/studio-style.ts), and [globals.css](../../src/app/globals.css) to enlarge Wide/Focus hosts cleanly onto the desk ledge, remove manual camera controls & visible `explainer`/`learner`/`skeptic` role suffixes, enforce single-owner auto-director timing (`2500ms` customization hold, hidden-tab & offscreen pause, reduced-motion `Wide` hold, shared inline/modal state), and show passive noninteractive modal status.
+- **Slice 2.5B Verification & Chrome QA:**
+  - `npm run test:wp-012-8:create-studio`: **`27` passed, `0` failed** (`Checks 22–27` added for Slice 2.5B).
+  - Full deterministic suite (`typecheck`, `lint`, `test:schema` 11/11, `test:wav` 21/21, `test:audio-queue` 69/69, `test:experience` 24/24, `test:wp-012-6` 50/50, `test:compiled-playback` 23/23, `test:mascot-home` 27/27, `test:hero-interaction` 29/29, `test:wp-012-8` 23/23, `test:wp-012-8:create-studio` 27/27, `next build`, `git diff --check`) passed exit `0` after the final code edit. (`test:generation` and `test:tts` intentionally skipped to preserve live provider quota; untouched `test:wp-012-7` Check #13 CRLF mismatch pre-existing on `kuro-mascot.tsx`).
+  - Headless Chrome CDP QA (`qa-wp-012-8-slice25b.mjs` on `next start -p 3074`) passed `ok: true` with `0` console/hydration/page/request errors across `320×640`, `360×800`, `390×844`, `430×932`, `768×1024`, `1024×768`, `1280×800`, `1440×900`, and `150%` zoom, verifying 2-host & 3-host sequences, all 5 backdrops, Risograph & Paper Cutout, customization/hidden/offscreen/modal-sync/reduced-motion lifecycle, zero visible role words or manual camera buttons, passive modal status (`statusHasButtons: 0`), and visual inspection of 14 captured PNGs.
+- **Known Limitations & Slice 3 Boundary:** Auto-director timing in Slice 2.5B is preview-only inside Create/Modal; real Portrait Player (`VideoPodcastStage`), Broadcast Preparation integration, and Mascot SVG parity remain **Slice 3**.

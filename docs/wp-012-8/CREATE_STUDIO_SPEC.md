@@ -55,4 +55,26 @@
   - **Desktop (`>= 1024px`):** Sticky left preview column (`lg:sticky lg:top-[76px]`) renders `StudioPortraitStage` bounded cleanly above the fold via `min(100%, calc((100dvh - 276px) * 9 / 16))` alongside a `44×44px` `Expand full studio preview` button (`data-kuro-preview-expand-desktop="true"`).
   - **Mobile / Tablet (`< 1024px`):** Preserves the compact above-fold preview rendered as one accessible `<button>` (`data-kuro-preview-expand-mobile="true"`, zero nested buttons) with a subtle `Full preview` corner hint pill; tapping opens the fullscreen 9:16 Studio Preview Modal.
 - **Fullscreen Portal Modal ([studio-preview-modal.tsx](../../src/components/kuro/studio/studio-preview-modal.tsx)):**
-  - Mounts via `createPortal(..., document.body)` at `z-[100]` (`role="dialog"`, `aria-modal="true"`, `aria-labelledby`), locks `document.body.style.overflow = "hidden"`, marks non-portal `document.body` direct children `inert` + `aria-hidden="true"`, traps `Tab`/`Shift+Tab`, supports `Escape`, backdrop click, and `44×44px` close button with guaranteed focus restoration to the opener button, plus bottom `Wide | Focus | Visual` and conditional `Focus` speaker pills (`Maya`, `Leo`, optional `Sam`).
+  - Mounts via `createPortal(..., document.body)` at `z-[100]` (`role="dialog"`, `aria-modal="true"`, `aria-labelledby`), locks `document.body.style.overflow = "hidden"`, marks non-portal `document.body` direct children `inert` + `aria-hidden="true"`, traps `Tab`/`Shift+Tab`, supports `Escape`, backdrop click, and `44×44px` close button with guaranteed focus restoration to the opener button, plus passive auto-director status.
+
+---
+
+## 5. Panoramic Same-Room Multi-Camera Stage & Auto-Directed Preview (Slice 2.5B)
+
+- **Shared `600×180` Procedural Room Model ([studio-room.ts](../../src/lib/experience/studio-room.ts), [studio-panoramic-room.tsx](../../src/components/kuro/studio/studio-panoramic-room.tsx)):**
+  - Every backdrop (`Classic Studio`, `Classroom`, `Forest`, `Noir Lounge`, `Observatory`) renders inside one shared `600×180` (`x = 300` central landmark, horizon `y = 122`, desk top `y = 148..180`) procedural SVG room rather than repeating per-feed centered rooms.
+  - Same-room continuity comes from shared horizon/desk elevation, lighting temperature, wall/floor palette, directional key light per seat (`left`/`center`/`right`), center-spanning architectural landmarks, and unified art-style treatment. Horizontal dividers represent broadcast cuts rather than literal seamless tiling.
+- **Seat-Specific Room Crops (`STUDIO_ROOM_WIDTH = 600`, `STUDIO_ROOM_HEIGHT = 180`):**
+  - **Two-Host Wide:** Left seat `x: 0, width: 320` / Right seat `x: 280, width: 320` (`40`-unit overlap around center `x = 300`).
+  - **Three-Host Wide:** Left `x: 0, width: 220` / Center `x: 190, width: 220` / Right `x: 380, width: 220`.
+  - **Focus:** `left` (`x: 40, width: 230`), `center` (`x: 185, width: 230`), `right` (`x: 330, width: 230`).
+  - **Visual:** Shared wide crop (`x: 40, width: 520`).
+- **Enlarged Host Scale, Mic/Desk Continuity & Role-Label Removal ([studio-portrait-stage.tsx](../../src/components/kuro/studio/studio-portrait-stage.tsx)):**
+  - Enlarged Kuromates in Wide (`row2` head `76×92px` / `82×98px`; `row3` head `56×68px` / `60×74px`; `solo` Focus head `116×140px` / `126×152px`), seated cleanly on the dark studio desk ledge with inward facing bias and restrained per-seat mic boom silhouettes below eye level.
+  - Visible `explainer`, `learner`, and `skeptic` role labels removed from Create caption, Portrait stage (`Wide`, `Focus`, `Visual`), and Studio name labels; internal `hosts[].role` contracts remain intact.
+- **Auto-Director Sequence & Single-Timer Lifecycle ([kuromate-preview.tsx](../../src/components/kuro/kuromate-preview.tsx), [studio-preview-modal.tsx](../../src/components/kuro/studio/studio-preview-modal.tsx)):**
+  - Manual `Camera Preview` (`Wide`, `Focus`, `Visual`) and modal focus-host buttons completely removed (`KuromateStudioPanel` + `StudioPreviewModal`).
+  - Pure `getAutoDirectorPreviewSequence` cycles deterministically: 2-host (`Wide 4000ms -> Focus 0 3000ms -> Focus 1 3000ms -> Visual 4000ms`), 3-host (`Wide 4000ms -> Focus 0 2800ms -> Focus 1 2800ms -> Focus 2 2800ms -> Visual 4000ms`).
+  - **Single Timer Owner:** Owned strictly by `KuromatePreview` and shared across Desktop inline, Mobile preview, and Fullscreen Modal (opening/closing modal preserves active step without restarting). Pauses for `2500ms` on customization edits while preserving the current step, resets to `Wide` on `2 <-> 3` host count change, pauses without accumulating steps when tab is hidden (`visibilitychange`) or preview is offscreen (`IntersectionObserver` unless modal open), and holds on `Wide` with zero timers under `prefers-reduced-motion: reduce`.
+  - **Passive Status:** Modal footer displays noninteractive `Auto-directed during playback` + `Wide · Host Focus · Visual` phase indicators (`0` buttons, `0` radio semantics, no per-step `aria-live` announcements).
+  - **Known Boundary / Slice 3:** Preview auto-director simulates camera movement on Create/Studio only; real Portrait Player (`VideoPodcastStage`) and Broadcast Preparation `StudioStyleConfig` integration remain reserved for **Slice 3**.

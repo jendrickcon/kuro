@@ -1,16 +1,19 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { getFixtureByHostCount } from "@/lib/episode/fixtures";
 import {
   resolvePreviewCameraInstruction,
   studioCameraToCssVars,
 } from "@/lib/experience/studio-camera";
 import {
+  AUTO_DIRECTOR_CUSTOMIZATION_PAUSE_MS,
+  getAutoDirectorPreviewSequence,
+  getVisualRoomCrop,
+} from "@/lib/experience/studio-room";
+import {
   DEFAULT_STUDIO_STYLE_CONFIG,
   resolveKuromateDisplayName,
-  type StudioBackdrop,
-  type StudioCameraPreview,
   type StudioCastStyle,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
@@ -18,6 +21,7 @@ import {
   KUROMATE_IDENTITY_PROFILE_IDS,
   type KuromateIdentityProfileId,
 } from "@/lib/tts/kuromate-identity-ids";
+import { StudioPanoramicRoom } from "@/components/kuro/studio/studio-panoramic-room";
 import { StudioPortraitStage } from "@/components/kuro/studio/studio-portrait-stage";
 import { StudioPreviewModal } from "@/components/kuro/studio/studio-preview-modal";
 
@@ -43,19 +47,6 @@ function hostVoiceFallback(voiceId: string): KuromateIdentityProfileId {
   return voiceId as KuromateIdentityProfileId;
 }
 
-const BACKDROP_GRADIENTS: Readonly<Record<StudioBackdrop, string>> = {
-  "classic-studio":
-    "radial-gradient(65% 70% at 50% 16%, oklch(0.42 0.06 50 / 0.34), oklch(0.16 0.015 48 / 0.94) 76%)",
-  classroom:
-    "radial-gradient(68% 72% at 50% 18%, oklch(0.36 0.05 155 / 0.34), oklch(0.17 0.02 155 / 0.94) 78%)",
-  forest:
-    "radial-gradient(66% 74% at 50% 14%, oklch(0.38 0.075 162 / 0.36), oklch(0.14 0.022 162 / 0.95) 78%)",
-  "noir-lounge":
-    "radial-gradient(64% 68% at 50% 20%, oklch(0.34 0.03 255 / 0.3), oklch(0.11 0.008 255 / 0.97) 75%)",
-  observatory:
-    "radial-gradient(68% 74% at 50% 16%, oklch(0.36 0.08 258 / 0.38), oklch(0.12 0.024 260 / 0.96) 78%)",
-};
-
 function ExpandGlyph({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <svg
@@ -70,74 +61,6 @@ function ExpandGlyph({ className = "h-4 w-4" }: { className?: string }) {
     >
       <path d="M11.25 3.25h3.5v3.5M14.75 3.25l-4.25 4.25M6.75 14.75h-3.5v-3.5M3.25 14.75l4.25-4.25" />
     </svg>
-  );
-}
-
-function BackdropMotif({ backdrop }: { backdrop: StudioBackdrop }) {
-  if (backdrop === "classroom") {
-    return (
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-6 top-3 h-14 rounded-lg border border-emerald-200/15 bg-emerald-950/35"
-      >
-        <div className="mx-3 mt-2.5 h-1.5 w-16 rounded-full bg-white/15" />
-        <div className="mx-3 mt-1.5 h-1.5 w-24 rounded-full bg-white/10" />
-      </div>
-    );
-  }
-  if (backdrop === "forest") {
-    return (
-      <svg
-        viewBox="0 0 280 90"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-2 h-24 w-full opacity-35"
-        fill="none"
-      >
-        <path d="M22 86L38 36L54 86H22Z" fill="#1F4D3F" />
-        <path d="M52 86L66 44L80 86H52Z" fill="#2A6351" />
-        <path d="M204 86L220 34L236 86H204Z" fill="#1F4D3F" />
-        <path d="M234 86L248 46L262 86H234Z" fill="#2A6351" />
-      </svg>
-    );
-  }
-  if (backdrop === "noir-lounge") {
-    return (
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-22"
-        style={{
-          backgroundImage:
-            "repeating-linear-gradient(12deg, transparent 0 12px, rgba(255, 224, 178, 0.14) 12px 14px)",
-        }}
-      />
-    );
-  }
-  if (backdrop === "observatory") {
-    return (
-      <svg
-        viewBox="0 0 280 100"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
-        fill="none"
-      >
-        <circle cx="48" cy="24" r="1.4" fill="#E0F2FE" />
-        <circle cx="96" cy="18" r="1.1" fill="#BAE6FD" />
-        <circle cx="152" cy="14" r="1.6" fill="#FDE68A" />
-        <circle cx="212" cy="26" r="1.2" fill="#E0F2FE" />
-        <circle cx="244" cy="40" r="1" fill="#BAE6FD" />
-        <path
-          d="M52 96C52 46 92 14 140 14C188 14 228 46 228 96"
-          stroke="rgba(186, 230, 253, 0.14)"
-          strokeWidth="1.5"
-        />
-      </svg>
-    );
-  }
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-[22%] top-3.5 h-11 rounded-lg border border-white/[0.07] bg-white/[0.02]"
-    />
   );
 }
 
@@ -198,48 +121,197 @@ function CastHeadAccessory({
 export interface KuromatePreviewProps {
   hostCount: 2 | 3;
   styleConfig?: StudioStyleConfig;
-  cameraPreview?: StudioCameraPreview;
-  activeHostIndex?: number;
   reducedMotion?: boolean;
-  onCameraPreviewChange?: (next: StudioCameraPreview) => void;
-  onActiveHostIndexChange?: (idx: number) => void;
   className?: string;
 }
 
 /**
- * Shared Live Studio Preview (`WP-012.8 Slice 2.5`).
- * - Desktop (`>= 1024px`): renders real 9:16 portrait broadcast stage (`StudioPortraitStage`) inline
- *   beside Create / Studio panels, plus a 44x44 expand button for fullscreen inspection.
- * - Mobile / Tablet (`< 1024px`): preserves the compact horizontal preview above Create / Studio
- *   wrapped in one semantic button (`Open full 9:16 studio preview`) with a subtle corner hint.
+ * Shared Live Studio Preview (`WP-012.8 Slice 2.5B`).
+ * Owns the single auto-director preview timer shared between Desktop 9:16 inline stage,
+ * Mobile compact stage, and Fullscreen Studio Preview Modal.
  * Preserves `test:wp-012-6` Checks 6a/6b/6c invariants on `kuromate-preview.tsx`.
  */
 export function KuromatePreview({
   hostCount,
   styleConfig = DEFAULT_STUDIO_STYLE_CONFIG,
-  cameraPreview = "wide",
-  activeHostIndex = 0,
   reducedMotion = false,
-  onCameraPreviewChange,
-  onActiveHostIndexChange,
   className = "",
 }: KuromatePreviewProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [directorState, setDirectorState] = useState<{ hostCount: 2 | 3; stepIndex: number }>({
+    hostCount,
+    stepIndex: 0,
+  });
+
+  const sectionRef = useRef<HTMLElement | null>(null);
   const desktopExpandRef = useRef<HTMLButtonElement | null>(null);
   const mobileExpandRef = useRef<HTMLButtonElement | null>(null);
   const activeTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const timerRef = useRef<number | null>(null);
+  const stepStartedAtRef = useRef<number>(0);
+  const scheduledDurationRef = useRef<number>(0);
+  const remainingMsRef = useRef<number | null>(null);
+  const isInViewRef = useRef<boolean>(true);
+  const isModalOpenRef = useRef<boolean>(isModalOpen);
+  const prevStepKeyRef = useRef<string>("");
+  const prevStyleSigRef = useRef<string>("");
+
+  const sequence = getAutoDirectorPreviewSequence(hostCount);
+  const rawStepIndex = directorState.hostCount === hostCount ? directorState.stepIndex : 0;
+  const activeStepIndex = reducedMotion ? 0 : rawStepIndex % sequence.length;
+  const currentStep = sequence[activeStepIndex] ?? sequence[0];
+
+  const styleSignature = `${styleConfig.artStyle}|${styleConfig.backdrop}|${styleConfig.castStyle}|${styleConfig.displayNames.maya ?? ""}|${styleConfig.displayNames.leo ?? ""}|${styleConfig.displayNames.sam ?? ""}`;
+  const stepKey = `${hostCount}:${activeStepIndex}`;
+
+  // Single timer owner orchestrating auto-director steps, reduced motion, offscreen,
+  // hidden-tab pausing, customization inspection pause, and modal synchronization.
+  useEffect(() => {
+    isModalOpenRef.current = isModalOpen;
+
+    const clearActiveTimer = (captureRemaining: boolean) => {
+      if (timerRef.current === null) return;
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+      if (captureRemaining && scheduledDurationRef.current > 0) {
+        const elapsed = Date.now() - stepStartedAtRef.current;
+        remainingMsRef.current = Math.max(250, scheduledDurationRef.current - elapsed);
+      }
+    };
+
+    const canAdvance = () =>
+      !reducedMotion && !document.hidden && (isInViewRef.current || isModalOpenRef.current);
+
+    const scheduleStep = (delayMs: number) => {
+      clearActiveTimer(false);
+      if (!canAdvance()) return;
+      stepStartedAtRef.current = Date.now();
+      scheduledDurationRef.current = delayMs;
+      remainingMsRef.current = null;
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        remainingMsRef.current = null;
+        setDirectorState((prev) => {
+          const prevIdx = prev.hostCount === hostCount ? prev.stepIndex : 0;
+          return {
+            hostCount,
+            stepIndex: (prevIdx + 1) % sequence.length,
+          };
+        });
+      }, delayMs);
+    };
+
+    if (reducedMotion) {
+      clearActiveTimer(false);
+      remainingMsRef.current = null;
+      prevStepKeyRef.current = stepKey;
+      prevStyleSigRef.current = styleSignature;
+      if (rawStepIndex !== 0) {
+        const rafId = window.requestAnimationFrame(() => {
+          setDirectorState({ hostCount, stepIndex: 0 });
+        });
+        return () => {
+          window.cancelAnimationFrame(rafId);
+          clearActiveTimer(false);
+        };
+      }
+      return () => clearActiveTimer(false);
+    }
+
+    const stepChanged = prevStepKeyRef.current !== stepKey;
+    const styleChanged =
+      prevStyleSigRef.current !== "" && prevStyleSigRef.current !== styleSignature;
+    prevStepKeyRef.current = stepKey;
+    prevStyleSigRef.current = styleSignature;
+
+    if (styleChanged) {
+      // Hold current camera phase for ~2.5s so user can inspect style/backdrop/name change.
+      if (canAdvance()) {
+        scheduleStep(AUTO_DIRECTOR_CUSTOMIZATION_PAUSE_MS);
+      } else {
+        clearActiveTimer(false);
+        remainingMsRef.current = AUTO_DIRECTOR_CUSTOMIZATION_PAUSE_MS;
+      }
+    } else if (stepChanged) {
+      remainingMsRef.current = currentStep.durationMs;
+      if (canAdvance()) {
+        scheduleStep(currentStep.durationMs);
+      } else {
+        clearActiveTimer(false);
+      }
+    } else if (canAdvance()) {
+      if (timerRef.current === null) {
+        scheduleStep(remainingMsRef.current ?? currentStep.durationMs);
+      }
+    } else {
+      clearActiveTimer(true);
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        clearActiveTimer(true);
+      } else if (canAdvance() && timerRef.current === null) {
+        scheduleStep(remainingMsRef.current ?? currentStep.durationMs);
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined" && sectionRef.current) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          const nextInView = Boolean(entry?.isIntersecting);
+          if (nextInView === isInViewRef.current) return;
+          isInViewRef.current = nextInView;
+          if (!canAdvance()) {
+            clearActiveTimer(true);
+          } else if (timerRef.current === null) {
+            scheduleStep(remainingMsRef.current ?? currentStep.durationMs);
+          }
+        },
+        { threshold: 0.15 },
+      );
+      observer.observe(sectionRef.current);
+    }
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      observer?.disconnect();
+    };
+  }, [
+    activeStepIndex,
+    currentStep.durationMs,
+    hostCount,
+    isModalOpen,
+    rawStepIndex,
+    reducedMotion,
+    sequence.length,
+    stepKey,
+    styleSignature,
+  ]);
+
+  // Clear timer strictly on unmount
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
 
   const { hosts } = getFixtureByHostCount(hostCount);
   const displayNames = hosts.map((host, idx) =>
     resolveKuromateDisplayName(host, styleConfig.displayNames, idx),
   );
-  const summaryText = hosts
-    .map((host, idx) => `${displayNames[idx]} (${host.role})`)
-    .join(" · ");
+  const summaryText = displayNames.join(" · ");
 
   const firstHost = hosts[0];
   const cameraInstruction = resolvePreviewCameraInstruction({
-    preview: cameraPreview,
+    preview: currentStep.mode,
     hostCount,
     artStyle: styleConfig.artStyle,
     focusHostId: firstHost?.id ?? null,
@@ -259,13 +331,16 @@ export function KuromatePreview({
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Live studio preview"
       data-kuro-slot="studio-preview"
       data-cast-count={hosts.length}
       data-art-style={styleConfig.artStyle}
       data-studio-backdrop={styleConfig.backdrop}
       data-cast-style={styleConfig.castStyle}
-      data-camera-preview={cameraPreview}
+      data-camera-preview={currentStep.mode}
+      data-auto-director-phase={currentStep.phase}
+      data-auto-director-step={activeStepIndex}
       className={`rounded-[var(--kuro-radius-xl)] border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-3.5 pt-3.5 pb-3 text-[var(--kuro-studio-ink)] sm:px-4 ${className}`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -302,8 +377,8 @@ export function KuromatePreview({
           <StudioPortraitStage
             hostCount={hostCount}
             styleConfig={styleConfig}
-            cameraPreview={cameraPreview}
-            activeHostIndex={activeHostIndex}
+            cameraPreview={currentStep.mode}
+            activeHostIndex={currentStep.activeHostIndex}
             reducedMotion={reducedMotion}
           />
         </div>
@@ -323,11 +398,12 @@ export function KuromatePreview({
           style={cameraVars}
           className={`kuro-studio-stage kuro-art-${styleConfig.artStyle} relative overflow-hidden rounded-[var(--kuro-radius-md)] border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] transition-colors group-hover:border-[var(--kuro-studio-border-strong)]`}
         >
-          <div
-            className="kuro-studio-camera-bg pointer-events-none absolute inset-0"
-            style={{ background: BACKDROP_GRADIENTS[styleConfig.backdrop] }}
-          >
-            <BackdropMotif backdrop={styleConfig.backdrop} />
+          <div className="kuro-studio-camera-bg pointer-events-none absolute inset-0">
+            <StudioPanoramicRoom
+              backdrop={styleConfig.backdrop}
+              artStyle={styleConfig.artStyle}
+              crop={getVisualRoomCrop()}
+            />
           </div>
 
           {styleConfig.artStyle === "risograph" ? (
@@ -338,7 +414,7 @@ export function KuromatePreview({
           ) : null}
 
           <div className="kuro-studio-camera-rig relative">
-            {cameraPreview === "visual" ? (
+            {currentStep.mode === "visual" ? (
               <div className="pointer-events-none absolute top-3 right-3 z-10 flex h-16 w-[38%] flex-col justify-between rounded-lg border border-dashed border-[var(--kuro-studio-cyan)]/45 bg-black/35 p-2">
                 <span className="block h-1.5 w-10 rounded-full bg-[var(--kuro-studio-cyan)]/60" />
                 <div className="flex items-end gap-1">
@@ -357,7 +433,7 @@ export function KuromatePreview({
                   <div
                     key={host.id}
                     className={`flex flex-col items-center ${elevated ? "-translate-y-1.5" : ""}`}
-                    title={`${displayNames[idx]} — ${host.role}`}
+                    title={displayNames[idx]}
                   >
                     {/* Head (`h-9 w-11` invariant preserved for WP-012.6 Check 6b) */}
                     <div
@@ -416,12 +492,11 @@ export function KuromatePreview({
         isOpen={isModalOpen}
         hostCount={hostCount}
         styleConfig={styleConfig}
-        cameraPreview={cameraPreview}
-        activeHostIndex={activeHostIndex}
+        cameraPreview={currentStep.mode}
+        activeHostIndex={currentStep.activeHostIndex}
+        activePhase={currentStep.phase}
         reducedMotion={reducedMotion}
         triggerRef={activeTriggerRef}
-        onCameraPreviewChange={onCameraPreviewChange}
-        onActiveHostIndexChange={onActiveHostIndexChange}
         onClose={() => setIsModalOpen(false)}
       />
     </section>

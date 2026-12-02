@@ -3,16 +3,21 @@
 import type { CSSProperties } from "react";
 import type { Host } from "@contracts/episode.schema";
 import { getFixtureByHostCount } from "@/lib/episode/fixtures";
-import { resolveStudioSeat } from "@/lib/experience/editorial-shot-selector";
+import { resolveStudioSeat, type StudioSeat } from "@/lib/experience/editorial-shot-selector";
 import {
   resolvePreviewCameraInstruction,
   studioCameraToCssVars,
 } from "@/lib/experience/studio-camera";
 import {
+  getFocusSeatCrop,
+  getVisualRoomCrop,
+  getWideSeatCrop,
+  resolveSeatForHostIndex,
+} from "@/lib/experience/studio-room";
+import {
   DEFAULT_STUDIO_STYLE_CONFIG,
   resolveKuromateDisplayName,
   type StudioArtStyle,
-  type StudioBackdrop,
   type StudioCameraPreview,
   type StudioCastStyle,
   type StudioStyleConfig,
@@ -21,6 +26,7 @@ import {
   KUROMATE_IDENTITY_PROFILE_IDS,
   type KuromateIdentityProfileId,
 } from "@/lib/tts/kuromate-identity-ids";
+import { StudioPanoramicRoom } from "@/components/kuro/studio/studio-panoramic-room";
 
 const IDENTITY_TINT: Readonly<Record<KuromateIdentityProfileId, { body: string; accent: string }>> = {
   kuromate_maya_v1: { body: "#1E4ED8", accent: "#38E8FF" },
@@ -39,178 +45,149 @@ function resolveHostTint(host: Host, index: number) {
   return IDENTITY_TINT[fallback];
 }
 
-const PORTRAIT_BACKDROP_GRADIENTS: Readonly<Record<StudioBackdrop, string>> = {
-  "classic-studio":
-    "radial-gradient(72% 68% at 50% 18%, oklch(0.42 0.065 50 / 0.4), oklch(0.15 0.015 48 / 0.96) 78%)",
-  classroom:
-    "radial-gradient(74% 70% at 50% 20%, oklch(0.36 0.055 155 / 0.38), oklch(0.16 0.02 155 / 0.96) 78%)",
-  forest:
-    "radial-gradient(72% 72% at 50% 16%, oklch(0.38 0.075 162 / 0.42), oklch(0.13 0.022 162 / 0.96) 78%)",
-  "noir-lounge":
-    "radial-gradient(68% 66% at 50% 22%, oklch(0.34 0.03 255 / 0.34), oklch(0.10 0.008 255 / 0.98) 76%)",
-  observatory:
-    "radial-gradient(72% 72% at 50% 18%, oklch(0.36 0.085 258 / 0.44), oklch(0.11 0.024 260 / 0.97) 78%)",
-};
-
-function ContinuousRoomLayer({
-  backdrop,
-  cropOffsetX = 0,
-  cropOffsetY = 0,
-}: {
-  backdrop: StudioBackdrop;
-  cropOffsetX?: number;
-  cropOffsetY?: number;
-}) {
-  const shiftStyle: CSSProperties = {
-    transform: `translate3d(${cropOffsetX}%, ${cropOffsetY}%, 0)`,
-  };
-
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden"
-      style={{ background: PORTRAIT_BACKDROP_GRADIENTS[backdrop] }}
-    >
-      <div className="absolute inset-0" style={shiftStyle}>
-        {backdrop === "classroom" ? (
-          <div className="mx-auto mt-3 h-[58%] w-[82%] rounded-lg border border-emerald-200/18 bg-emerald-950/38 p-2.5">
-            <div className="h-1.5 w-16 rounded-full bg-white/18" />
-            <div className="mt-2 h-1.5 w-28 rounded-full bg-white/12" />
-            <div className="mt-2 h-1.5 w-20 rounded-full bg-white/10" />
-          </div>
-        ) : backdrop === "forest" ? (
-          <svg
-            viewBox="0 0 280 140"
-            className="h-full w-full opacity-40"
-            preserveAspectRatio="none"
-            fill="none"
-          >
-            <path d="M8 135L32 48L56 135H8Z" fill="#1F4D3F" />
-            <path d="M44 135L68 58L92 135H44Z" fill="#2A6351" />
-            <path d="M188 135L214 44L240 135H188Z" fill="#1F4D3F" />
-            <path d="M226 135L248 60L270 135H226Z" fill="#2A6351" />
-          </svg>
-        ) : backdrop === "noir-lounge" ? (
-          <div
-            className="absolute inset-0 opacity-24"
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(12deg, transparent 0 12px, rgba(255, 224, 178, 0.16) 12px 14px)",
-            }}
-          />
-        ) : backdrop === "observatory" ? (
-          <svg viewBox="0 0 280 160" className="h-full w-full opacity-60" fill="none">
-            <circle cx="44" cy="28" r="1.6" fill="#E0F2FE" />
-            <circle cx="96" cy="20" r="1.2" fill="#BAE6FD" />
-            <circle cx="152" cy="18" r="1.8" fill="#FDE68A" />
-            <circle cx="210" cy="30" r="1.4" fill="#E0F2FE" />
-            <circle cx="246" cy="52" r="1.2" fill="#BAE6FD" />
-            <path
-              d="M36 154C36 72 84 22 140 22C196 22 244 72 244 154"
-              stroke="rgba(186, 230, 253, 0.18)"
-              strokeWidth="1.5"
-            />
-          </svg>
-        ) : (
-          <>
-            {/* Classic Studio continuous acoustic slat bays + warm lamp pool */}
-            <div className="mx-auto mt-3 flex h-[62%] w-[86%] items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2">
-              <div className="h-full w-1/3 rounded border border-white/[0.05] bg-black/20" />
-              <div className="h-full w-1/3 rounded border border-white/[0.05] bg-black/20" />
-              <div className="h-full w-1/3 rounded border border-white/[0.05] bg-black/20" />
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function CastAccessoryOverlay({
   castStyle,
   accent,
+  size = "md",
 }: {
   castStyle: StudioCastStyle;
   accent: string;
+  size?: "sm" | "md" | "lg";
 }) {
   if (castStyle === "cat") {
+    const earSize = size === "lg" ? "h-3.5 w-3.5" : size === "sm" ? "h-2.5 w-2.5" : "h-3 w-3";
     return (
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -top-2 inset-x-1.5 flex justify-between"
+        className="pointer-events-none absolute -top-2 inset-x-2 flex justify-between"
       >
-        <span className="h-2.5 w-2.5 rotate-45 rounded-tl-xs border-t border-l border-white/30 bg-inherit" />
-        <span className="h-2.5 w-2.5 rotate-45 rounded-tl-xs border-t border-l border-white/30 bg-inherit" />
+        <span className={`${earSize} rotate-45 rounded-tl-xs border-t border-l border-white/30 bg-inherit`} />
+        <span className={`${earSize} rotate-45 rounded-tl-xs border-t border-l border-white/30 bg-inherit`} />
       </span>
     );
   }
   if (castStyle === "dog") {
+    const earSize = size === "lg" ? "h-7 w-2.5" : size === "sm" ? "h-4.5 w-2" : "h-5.5 w-2";
     return (
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-2 -inset-x-1.5 flex justify-between"
+        className="pointer-events-none absolute top-3 -inset-x-2 flex justify-between"
       >
-        <span className="h-4.5 w-2 rounded-full border border-white/25 bg-black/35" />
-        <span className="h-4.5 w-2 rounded-full border border-white/25 bg-black/35" />
+        <span className={`${earSize} rounded-full border border-white/25 bg-black/40`} />
+        <span className={`${earSize} rounded-full border border-white/25 bg-black/40`} />
       </span>
     );
   }
   if (castStyle === "noir") {
+    const crown = size === "lg" ? "h-2.5 w-11" : "h-1.5 w-7";
+    const brim = size === "lg" ? "h-1.5 w-16" : "h-1 w-12";
     return (
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2"
       >
-        <span className="mx-auto block h-1.5 w-7 rounded-t-sm border-x border-t border-white/30 bg-neutral-900" />
-        <span className="block h-1 w-11 rounded-full border border-white/35 bg-neutral-950" />
+        <span className={`mx-auto block rounded-t-sm border-x border-t border-white/30 bg-neutral-900 ${crown}`} />
+        <span className={`block rounded-full border border-white/35 bg-neutral-950 ${brim}`} />
       </span>
     );
   }
   if (castStyle === "scholar") {
+    const lens = size === "lg" ? "h-5.5 w-5.5" : size === "sm" ? "h-3.5 w-3.5" : "h-4.5 w-4.5";
     return (
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex items-center justify-center gap-1.5"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2"
       >
-        <span className="h-3.5 w-3.5 rounded-full border" style={{ borderColor: accent }} />
-        <span className="h-3.5 w-3.5 rounded-full border" style={{ borderColor: accent }} />
+        <span className={`${lens} rounded-full border-2`} style={{ borderColor: accent }} />
+        <span className={`${lens} rounded-full border-2`} style={{ borderColor: accent }} />
       </span>
     );
   }
   return null;
 }
 
+function StudioMicBoom({ side }: { side: StudioSeat }) {
+  if (side === "center") {
+    return (
+      <div
+        aria-hidden="true"
+        data-studio-mic-boom="center"
+        className="pointer-events-none absolute bottom-1.5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center"
+      >
+        <div className="h-3.5 w-2 rounded-full border border-white/20 bg-neutral-900" />
+        <div className="h-2.5 w-0.5 bg-neutral-500/80" />
+      </div>
+    );
+  }
+
+  return (
+    <svg
+      aria-hidden="true"
+      data-studio-mic-boom={side}
+      viewBox="0 0 60 44"
+      className={`pointer-events-none absolute bottom-2 z-20 h-11 w-14 opacity-90 ${
+        side === "left" ? "left-2" : "right-2 -scale-x-100"
+      }`}
+      fill="none"
+    >
+      <path d="M6 42 L20 20 L34 14" stroke="#64748B" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="33" y="8" width="12" height="7" rx="3.5" transform="rotate(14 33 8)" fill="#0F172A" stroke="rgba(255,255,255,0.28)" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+type PortraitScaleClass = "row2" | "row3" | "solo" | "visual";
+
 function PortraitKuromateFigure({
   host,
   index,
   castStyle,
   artStyle,
-  scaleClass = "default",
+  scaleClass = "visual",
+  facingBias = "center",
 }: {
   host: Host;
   index: number;
   castStyle: StudioCastStyle;
   artStyle: StudioArtStyle;
-  scaleClass?: "row" | "solo" | "default";
+  scaleClass?: PortraitScaleClass;
+  facingBias?: "right" | "center" | "left";
 }) {
   const tint = resolveHostTint(host, index);
   const headClass =
     scaleClass === "solo"
-      ? "h-20 w-24 sm:h-24 sm:w-28"
-      : scaleClass === "row"
-        ? "h-12 w-14 sm:h-13 sm:w-16"
-        : "h-10 w-12";
+      ? "h-[116px] w-[140px] sm:h-[126px] sm:w-[152px]"
+      : scaleClass === "row2"
+        ? "h-[76px] w-[92px] sm:h-[82px] sm:w-[98px]"
+        : scaleClass === "row3"
+          ? "h-[56px] w-[68px] sm:h-[60px] sm:w-[74px]"
+          : "h-[50px] w-[60px]";
   const torsoClass =
     scaleClass === "solo"
-      ? "h-16 w-22 sm:h-20 sm:w-26"
-      : scaleClass === "row"
-        ? "h-9 w-13 sm:h-10 sm:w-14"
-        : "h-8 w-11";
-  const eyeClass = scaleClass === "solo" ? "h-3 w-3" : "h-2 w-2";
+      ? "h-[92px] w-[132px] sm:h-[100px] sm:w-[144px]"
+      : scaleClass === "row2"
+        ? "h-[56px] w-[84px] sm:h-[62px] sm:w-[90px]"
+        : scaleClass === "row3"
+          ? "h-[40px] w-[62px] sm:h-[44px] sm:w-[66px]"
+          : "h-[38px] w-[54px]";
+  const eyeClass =
+    scaleClass === "solo"
+      ? "h-3.5 w-3.5"
+      : scaleClass === "row2"
+        ? "h-2.5 w-2.5"
+        : "h-2 w-2";
+  const accessorySize = scaleClass === "solo" ? "lg" : scaleClass === "row2" ? "md" : "sm";
+  const eyeShift =
+    facingBias === "right"
+      ? "translate-x-1"
+      : facingBias === "left"
+        ? "-translate-x-1"
+        : "";
 
   return (
     <div className="flex flex-col items-center">
       <div
+        data-kuro-portrait-head="true"
         className={`kuro-studio-host-head relative flex items-center justify-center rounded-[42%] border-2 border-white/25 ${headClass} ${
           artStyle === "paper-cutout"
             ? "shadow-[0_6px_0_rgba(0,0,0,0.34),inset_0_-3px_6px_rgba(0,0,0,0.35)]"
@@ -218,8 +195,10 @@ function PortraitKuromateFigure({
         }`}
         style={{ backgroundColor: tint.body }}
       >
-        <CastAccessoryOverlay castStyle={castStyle} accent={tint.accent} />
-        <div className={scaleClass === "solo" ? "flex gap-3.5" : "flex gap-2"}>
+        <CastAccessoryOverlay castStyle={castStyle} accent={tint.accent} size={accessorySize} />
+        <div
+          className={`flex ${scaleClass === "solo" ? "gap-4" : scaleClass === "row2" ? "gap-3" : "gap-2"} ${eyeShift}`}
+        >
           <span
             className={`${eyeClass} rounded-full`}
             style={{ backgroundColor: tint.accent, boxShadow: `0 0 6px ${tint.accent}` }}
@@ -253,7 +232,7 @@ function VisualStudyChartPanel({ artStyle }: { artStyle: StudioArtStyle }) {
           ? "border-[#38E8FF]/35 bg-[#121622] shadow-[2px_-2px_0_rgba(56,232,255,0.35),-2px_2px_0_rgba(255,122,77,0.35)]"
           : isPaper
             ? "border-white/20 bg-[var(--kuro-studio-surface)] shadow-[0_8px_0_rgba(0,0,0,0.36)]"
-            : "border-white/15 bg-[var(--kuro-studio-surface)]/90"
+            : "border-white/15 bg-[var(--kuro-studio-surface)]/92"
       }`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -265,7 +244,6 @@ function VisualStudyChartPanel({ artStyle }: { artStyle: StudioArtStyle }) {
         </span>
       </div>
 
-      {/* Illustrative study comparison diagram styled per artStyle */}
       <div className="my-2 grid grid-cols-3 items-end gap-2 px-1">
         <div className="flex flex-col items-center gap-1">
           <div
@@ -324,8 +302,9 @@ export interface StudioPortraitStageProps {
 }
 
 /**
- * Shared pure CSS/SVG 9:16 portrait broadcast stage used by Desktop Inline Preview and the
- * Fullscreen Studio Preview Modal (`WP-012.8 Slice 2.5`).
+ * Shared pure CSS/SVG 9:16 portrait broadcast stage (`WP-012.8 Slice 2.5B`).
+ * Renders stacked seat-cropped camera feeds from one 600x180 shared procedural room per backdrop,
+ * enlarged readable Kuromates, studio desk & mic continuity, and display-name-only labels.
  */
 export function StudioPortraitStage({
   hostCount,
@@ -344,6 +323,8 @@ export function StudioPortraitStage({
   );
 
   const focusSeat = activeHost ? resolveStudioSeat(fixtureEpisode, activeHost.id) : "left";
+  const focusCrop = getFocusSeatCrop(focusSeat);
+  const visualCrop = getVisualRoomCrop();
 
   const cameraInstruction = resolvePreviewCameraInstruction({
     preview: cameraPreview,
@@ -381,74 +362,72 @@ export function StudioPortraitStage({
         >
           {hosts.map((host, idx) => {
             const name = displayNames[idx];
-            const angleShift =
-              hosts.length === 2
-                ? idx === 0
-                  ? -4
-                  : 4
-                : idx === 0
-                  ? -6
-                  : idx === 1
-                    ? 0
-                    : 6;
-            const seatOffset =
-              hosts.length === 2
-                ? idx === 0
-                  ? "-translate-x-2"
-                  : "translate-x-2"
-                : idx === 0
-                  ? "-translate-x-2.5"
-                  : idx === 2
-                    ? "translate-x-2.5"
-                    : "translate-x-0";
+            const seat = resolveSeatForHostIndex(hostCount, idx);
+            const crop = getWideSeatCrop(hostCount, seat);
+            const seatMarginStyle: CSSProperties = {
+              paddingLeft: seat === "right" ? "10%" : "0%",
+              paddingRight: seat === "left" ? "10%" : "0%",
+            };
 
             return (
               <div
                 key={host.id}
                 data-portrait-cam-row={idx}
+                data-room-seat={seat}
+                data-room-crop={`${crop.x},${crop.y},${crop.width},${crop.height}`}
                 className={`relative flex flex-col justify-end overflow-hidden ${
                   idx > 0 ? "kuro-portrait-cam-divider" : ""
                 }`}
               >
-                <ContinuousRoomLayer
+                <StudioPanoramicRoom
                   backdrop={styleConfig.backdrop}
-                  cropOffsetX={angleShift}
-                  cropOffsetY={(idx - 1) * 8}
+                  artStyle={styleConfig.artStyle}
+                  crop={crop}
                 />
 
-                {/* Angled key spotlight unifying left/center/right same-room seats */}
+                {/* Angled key spotlight matching seat perspective */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0"
                   style={{
                     background:
-                      idx % 2 === 0
-                        ? "linear-gradient(108deg, rgba(255,214,170,0.08) 0%, transparent 55%)"
-                        : "linear-gradient(252deg, rgba(56,232,255,0.06) 0%, transparent 55%)",
+                      crop.keyLightSide === "left"
+                        ? "linear-gradient(108deg, rgba(255,214,170,0.09) 0%, transparent 56%)"
+                        : crop.keyLightSide === "right"
+                          ? "linear-gradient(252deg, rgba(56,232,255,0.08) 0%, transparent 56%)"
+                          : "radial-gradient(65% 65% at 50% 15%, rgba(255,235,205,0.08), transparent 70%)",
                   }}
                 />
 
-                <div className={`relative z-10 flex flex-col items-center ${seatOffset}`}>
+                <div
+                  style={seatMarginStyle}
+                  className="relative z-10 flex flex-col items-center justify-end"
+                >
                   <PortraitKuromateFigure
                     host={host}
                     index={idx}
                     castStyle={styleConfig.castStyle}
                     artStyle={styleConfig.artStyle}
-                    scaleClass="row"
+                    scaleClass={hosts.length === 3 ? "row3" : "row2"}
+                    facingBias={crop.facingBias}
                   />
                 </div>
 
-                {/* Continuous desk line */}
-                <div className="relative z-10 h-2.5 w-full border-t border-white/15 bg-[var(--kuro-studio-surface-hi)]" />
+                <StudioMicBoom side={crop.micBoomSide} />
 
-                {/* Restrained lower-edge speaker caption */}
-                <div className="pointer-events-none absolute bottom-3 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/68 px-2 py-0.5 text-[11px] font-semibold text-white">
+                {/* Continuous desk ledge */}
+                <div
+                  data-studio-desk-ledge="true"
+                  className="relative z-10 h-3.5 w-full shrink-0 border-t border-white/15 bg-[var(--kuro-studio-surface-hi)]"
+                />
+
+                {/* Name-only caption pill */}
+                <div className="pointer-events-none absolute bottom-3 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/72 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                   <span
                     className="h-1.5 w-1.5 rounded-full"
                     style={{ backgroundColor: resolveHostTint(host, idx).accent }}
                   />
                   <span>{name}</span>
-                  <span className="text-[10px] font-normal text-white/70">{host.role}</span>
                 </div>
               </div>
             );
@@ -460,15 +439,21 @@ export function StudioPortraitStage({
       {cameraPreview === "focus" && activeHost ? (
         <div
           data-portrait-focus-solo="true"
+          data-room-seat={focusSeat}
+          data-room-crop={`${focusCrop.x},${focusCrop.y},${focusCrop.width},${focusCrop.height}`}
           className="relative flex h-full w-full flex-col justify-end overflow-hidden"
         >
           <div className="kuro-studio-camera-bg pointer-events-none absolute inset-0">
-            <ContinuousRoomLayer backdrop={styleConfig.backdrop} cropOffsetX={0} cropOffsetY={0} />
+            <StudioPanoramicRoom
+              backdrop={styleConfig.backdrop}
+              artStyle={styleConfig.artStyle}
+              crop={focusCrop}
+            />
           </div>
 
           <div
-            className="kuro-studio-camera-rig relative z-10 flex flex-1 flex-col items-center justify-center pb-12"
-            style={{ transformOrigin: "50% 58%" }}
+            className="kuro-studio-camera-rig relative z-10 flex flex-1 flex-col items-center justify-end pb-0"
+            style={{ transformOrigin: "50% 68%" }}
           >
             <div className="kuro-studio-camera-fg flex flex-col items-center">
               <PortraitKuromateFigure
@@ -477,25 +462,26 @@ export function StudioPortraitStage({
                 castStyle={styleConfig.castStyle}
                 artStyle={styleConfig.artStyle}
                 scaleClass="solo"
+                facingBias={focusCrop.facingBias}
               />
             </div>
           </div>
 
-          <div className="relative z-20 h-14 w-full shrink-0 border-t-2 border-white/15 bg-[var(--kuro-studio-surface-hi)]" />
+          <StudioMicBoom side={focusCrop.micBoomSide} />
 
-          {/* Lower-third solo speaker caption */}
-          <div className="pointer-events-none absolute inset-x-3 bottom-2.5 z-30 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/72 px-3 py-2 backdrop-blur-xs">
-            <span className="flex min-w-0 items-center gap-2">
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: resolveHostTint(activeHost, safeHostIdx).accent }}
-              />
-              <span className="truncate font-display text-sm font-bold text-white">
-                {displayNames[safeHostIdx]}
-              </span>
-            </span>
-            <span className="shrink-0 text-xs font-medium text-white/75 capitalize">
-              {activeHost.role}
+          <div
+            data-studio-desk-ledge="true"
+            className="relative z-20 h-14 w-full shrink-0 border-t-2 border-white/15 bg-[var(--kuro-studio-surface-hi)]"
+          />
+
+          {/* Lower-third solo speaker caption — display name only */}
+          <div className="pointer-events-none absolute inset-x-3 bottom-2.5 z-30 flex items-center gap-2 rounded-xl border border-white/15 bg-black/75 px-3 py-2 backdrop-blur-xs">
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: resolveHostTint(activeHost, safeHostIdx).accent }}
+            />
+            <span className="truncate font-display text-sm font-bold text-white">
+              {displayNames[safeHostIdx]}
             </span>
           </div>
         </div>
@@ -503,8 +489,15 @@ export function StudioPortraitStage({
 
       {/* 3. VISUAL: Editorial Visual-Explanation Split (Upper ~58% Visual + Lower ~42% Cast) */}
       {cameraPreview === "visual" ? (
-        <div className="relative flex h-full w-full flex-col justify-between overflow-hidden">
-          <ContinuousRoomLayer backdrop={styleConfig.backdrop} cropOffsetX={0} cropOffsetY={0} />
+        <div
+          data-room-crop={`${visualCrop.x},${visualCrop.y},${visualCrop.width},${visualCrop.height}`}
+          className="relative flex h-full w-full flex-col justify-between overflow-hidden"
+        >
+          <StudioPanoramicRoom
+            backdrop={styleConfig.backdrop}
+            artStyle={styleConfig.artStyle}
+            crop={visualCrop}
+          />
 
           <div className="relative z-10 flex h-[58%] flex-col justify-center p-3">
             <VisualStudyChartPanel artStyle={styleConfig.artStyle} />
@@ -522,12 +515,15 @@ export function StudioPortraitStage({
                     index={idx}
                     castStyle={styleConfig.castStyle}
                     artStyle={styleConfig.artStyle}
-                    scaleClass="default"
+                    scaleClass="visual"
                   />
                 </div>
               ))}
             </div>
-            <div className="relative flex h-8 items-center justify-center gap-2 border-t-2 border-white/15 bg-[var(--kuro-studio-surface-hi)] px-2.5">
+            <div
+              data-studio-desk-ledge="true"
+              className="relative flex h-8 items-center justify-center gap-2 border-t-2 border-white/15 bg-[var(--kuro-studio-surface-hi)] px-2.5"
+            >
               <p className="truncate text-[11px] font-semibold text-[var(--kuro-studio-ink)]">
                 {displayNames.join(" · ")}
               </p>

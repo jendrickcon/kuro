@@ -54,6 +54,7 @@ module.registerHooks({
 
 const studioStyleMod = await import("@/lib/experience/studio-style");
 const studioCameraMod = await import("@/lib/experience/studio-camera");
+const studioRoomMod = await import("@/lib/experience/studio-room");
 const { selectEditorialShot } = await import("@/lib/experience/editorial-shot-selector");
 const { createSessionEpisodeStore, MAX_SESSION_EPISODES } = await import(
   "@/lib/experience/session-episode-store"
@@ -73,11 +74,11 @@ check(
 );
 
 check(
-  "02. Exactly 3 art styles, 5 backdrops, 5 cast presets, 3 camera options (no Kurzgesagt / Playful / 3D Diorama)",
+  "02. Exactly 3 art styles, 5 backdrops, 5 cast presets, zero manual camera options (no Kurzgesagt / Playful / 3D Diorama)",
   studioStyleMod.STUDIO_ART_STYLE_OPTIONS.length === 3 &&
     studioStyleMod.STUDIO_BACKDROP_OPTIONS.length === 5 &&
     studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 5 &&
-    studioStyleMod.STUDIO_CAMERA_PREVIEW_OPTIONS.length === 3 &&
+    !("STUDIO_CAMERA_PREVIEW_OPTIONS" in studioStyleMod) &&
     !studioStyleMod.STUDIO_ART_STYLE_OPTIONS.some((o) => /kurzgesagt|diorama/i.test(o.label)),
 );
 
@@ -396,25 +397,30 @@ check(
 );
 
 // =========================================================================
-// 6. Slice 2.5 — 9:16 Portrait Stage & Fullscreen Modal Checks
+// 6. Slice 2.5 & 2.5B — 9:16 Panoramic Stage, Auto-Director & Modal Checks
 // =========================================================================
 const portraitStageSrc = read("src/components/kuro/studio/studio-portrait-stage.tsx");
+const panoramicRoomSrc = read("src/components/kuro/studio/studio-panoramic-room.tsx");
+const studioRoomSrc = read("src/lib/experience/studio-room.ts");
 const modalSrc = read("src/components/kuro/studio/studio-preview-modal.tsx");
 
 check(
-  "16. StudioPortraitStage exists and renders stacked Wide (2-row / 3-row), solo Focus, and upper/lower Visual split",
+  "16. StudioPortraitStage uses StudioPanoramicRoom with stacked Wide (2/3 rows), solo Focus, and upper/lower Visual split",
   portraitStageSrc.includes("export function StudioPortraitStage") &&
+    portraitStageSrc.includes("StudioPanoramicRoom") &&
     portraitStageSrc.includes("aspect-[9/16]") &&
     portraitStageSrc.includes('hosts.length === 3 ? "grid-rows-3" : "grid-rows-2"') &&
     portraitStageSrc.includes("kuro-portrait-cam-divider") &&
     portraitStageSrc.includes('data-portrait-focus-solo="true"') &&
     portraitStageSrc.includes('data-portrait-visual-display="true"') &&
     portraitStageSrc.includes('data-portrait-visual-cast="true"') &&
-    portraitStageSrc.includes("ContinuousRoomLayer"),
+    portraitStageSrc.includes('data-studio-desk-ledge="true"') &&
+    portraitStageSrc.includes("StudioMicBoom"),
 );
 
+const modalCode = modalSrc.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
 check(
-  "17. StudioPreviewModal mounts via createPortal, enforces dialog a11y, scroll lock, background inert, Tab trap & focus restore",
+  "17. StudioPreviewModal mounts via createPortal, enforces dialog a11y, scroll lock, background inert, Tab trap, focus restore & passive auto-director status",
   modalSrc.includes("export function StudioPreviewModal") &&
     modalSrc.includes("createPortal(") &&
     modalSrc.includes("document.body") &&
@@ -427,16 +433,28 @@ check(
     modalSrc.includes('event.key === "Escape"') &&
     modalSrc.includes('event.key === "Tab"') &&
     modalSrc.includes("triggerRef.current?.focus()") &&
-    modalSrc.includes('aria-label="Close full studio preview"'),
+    modalSrc.includes('aria-label="Close full studio preview"') &&
+    modalSrc.includes('data-kuro-auto-director-status="true"') &&
+    modalSrc.includes("Auto-directed during playback") &&
+    !/aria-pressed|aria-live|role="radio"|onCameraPreviewChange|onActiveHostIndexChange/.test(modalCode) &&
+    (modalCode.match(/<button\b/g) ?? []).length === 1 &&
+    !/<button\b/.test(modalCode.slice(modalCode.indexOf("data-kuro-auto-director-status"))),
 );
 
 const mobileTriggerMatch = previewSrc.match(
   /data-kuro-preview-expand-mobile="true"[\s\S]*?<\/button>/,
 );
 check(
-  "18. KuromatePreview renders desktop 9:16 inline + expand button, mobile single tappable preview button with Full preview hint & no nested buttons",
+  "18. KuromatePreview owns single auto-director timer, renders desktop 9:16 inline + expand button, mobile single tappable preview button with no nested buttons",
   previewSrc.includes("<StudioPortraitStage") &&
     previewSrc.includes("<StudioPreviewModal") &&
+    previewSrc.includes("getAutoDirectorPreviewSequence") &&
+    previewSrc.includes("AUTO_DIRECTOR_CUSTOMIZATION_PAUSE_MS") &&
+    previewSrc.includes("IntersectionObserver") &&
+    previewSrc.includes("visibilitychange") &&
+    (previewSrc.match(/window\.setTimeout\(/g) ?? []).length === 1 &&
+    !/window\.setInterval\(|window\.setTimeout\(/.test(modalSrc) &&
+    !/window\.setTimeout\(/.test(portraitStageSrc) &&
     previewSrc.includes('data-kuro-preview-expand-desktop="true"') &&
     previewSrc.includes('aria-label="Open full studio preview"') &&
     previewSrc.includes('aria-label="Open full 9:16 studio preview"') &&
@@ -447,10 +465,9 @@ check(
 );
 
 check(
-  "19. CreationForm anchors desktop sticky 9:16 left column and syncs activeHostIndex cleanly",
+  "19. CreationForm anchors desktop sticky 9:16 left column without manual camera state/props",
   formSrc.includes("lg:sticky lg:top-[76px] lg:self-start") &&
-    formSrc.includes("safeActiveHostIndex") &&
-    formSrc.includes("onActiveHostIndexChange={setActiveHostIndex}"),
+    !/setCameraPreview|onCameraPreviewChange|onActiveHostIndexChange|setActiveHostIndex/.test(formSrc),
 );
 
 check(
@@ -465,13 +482,98 @@ check(
 );
 
 check(
-  "21. Zero Canvas, Three.js, WebGL, storage APIs, dangerouslySetInnerHTML, or forbidden brands across Slice 2.5 files",
-  !/<canvas|from ["']three|WebGL|localStorage|sessionStorage|indexedDB|caches\.open|dangerouslySetInnerHTML|Kuro AI|KuroCast|Klaro|Kurzgesagt|playful/i.test(
-    portraitStageSrc + modalSrc + previewSrc,
+  "21. Zero Canvas, Three.js, WebGL, storage APIs, dangerouslySetInnerHTML, external URLs, or forbidden brands across Slice 2.5B files",
+  !/<canvas|from ["']three|WebGL|localStorage|sessionStorage|indexedDB|caches\.open|dangerouslySetInnerHTML|https?:\/\/|Kuro AI|KuroCast|Klaro|Kurzgesagt|playful/i.test(
+    portraitStageSrc + panoramicRoomSrc + studioRoomSrc + modalSrc + previewSrc,
   ),
 );
 
+// =========================================================================
+// 7. Slice 2.5B — Panoramic Room, Crops, Role-Label Removal & Auto-Director
+// =========================================================================
+const twoLeft = studioRoomMod.getWideSeatCrop(2, "left");
+const twoRight = studioRoomMod.getWideSeatCrop(2, "right");
+const threeLeft = studioRoomMod.getWideSeatCrop(3, "left");
+const threeCenter = studioRoomMod.getWideSeatCrop(3, "center");
+const threeRight = studioRoomMod.getWideSeatCrop(3, "right");
+const focusLeft = studioRoomMod.getFocusSeatCrop("left");
+const focusCenter = studioRoomMod.getFocusSeatCrop("center");
+const focusRight = studioRoomMod.getFocusSeatCrop("right");
+const visualCrop = studioRoomMod.getVisualRoomCrop();
+
+check(
+  "22. Panoramic studio room defines 600x180 coordinate system, desk/horizon lines, and overlapping 2-host & 3-host crops",
+  studioRoomMod.STUDIO_ROOM_WIDTH === 600 &&
+    studioRoomMod.STUDIO_ROOM_HEIGHT === 180 &&
+    studioRoomMod.STUDIO_ROOM_CENTER_X === 300 &&
+    twoLeft.x === 0 &&
+    twoLeft.width === 320 &&
+    twoRight.x === 280 &&
+    twoRight.width === 320 &&
+    twoLeft.x + twoLeft.width > 300 &&
+    twoRight.x < 300 &&
+    threeLeft.x === 0 &&
+    threeCenter.x === 190 &&
+    threeRight.x === 380 &&
+    focusLeft.width < visualCrop.width &&
+    focusCenter.width < visualCrop.width &&
+    focusRight.width < visualCrop.width &&
+    visualCrop.width >= 500,
+);
+
+check(
+  "23. All 5 backdrops define center-spanning landmarks & shared desk/horizon in StudioPanoramicRoom",
+  Object.keys(studioRoomMod.STUDIO_BACKDROP_LANDMARKS).length === 5 &&
+    Object.values(studioRoomMod.STUDIO_BACKDROP_LANDMARKS).every(
+      (m) => m.landmarkStartX < 300 && m.landmarkEndX > 300,
+    ) &&
+    panoramicRoomSrc.includes("STUDIO_ROOM_HORIZON_Y") &&
+    panoramicRoomSrc.includes("STUDIO_ROOM_DESK_Y") &&
+    panoramicRoomSrc.includes("classic-studio") &&
+    panoramicRoomSrc.includes("classroom") &&
+    panoramicRoomSrc.includes("forest") &&
+    panoramicRoomSrc.includes("noir-lounge") &&
+    panoramicRoomSrc.includes("observatory"),
+);
+
+check(
+  "24. Wide host sizes increased with head bounds readable and role suffixes (explainer/learner/skeptic) removed from preview & studio UI",
+  portraitStageSrc.includes("h-[76px] w-[92px]") &&
+    portraitStageSrc.includes("h-[56px] w-[68px]") &&
+    portraitStageSrc.includes("h-[116px] w-[140px]") &&
+    !/host\.role|explainer|learner|skeptic/i.test(
+      portraitStageSrc + studioPanelSrc + previewSrc + modalSrc,
+    ) &&
+    ep.hosts.every((h) => Boolean(h.role)),
+);
+
+check(
+  "25. Manual Camera Preview heading & buttons removed from KuromateStudioPanel",
+  !/Camera Preview|STUDIO_CAMERA_PREVIEW_OPTIONS|onCameraPreviewChange/.test(studioPanelSrc),
+);
+
+const seq2 = studioRoomMod.getAutoDirectorPreviewSequence(2);
+const seq3 = studioRoomMod.getAutoDirectorPreviewSequence(3);
+check(
+  "26. Pure auto-director sequence helper emits expected 2-host & 3-host sequences without timers or DOM",
+  seq2.length === 4 &&
+    seq2.map((s) => `${s.mode}:${s.activeHostIndex}:${s.durationMs}`).join("|") ===
+      "wide:0:4000|focus:0:3000|focus:1:3000|visual:0:4000" &&
+    seq3.length === 5 &&
+    seq3.map((s) => `${s.mode}:${s.activeHostIndex}:${s.durationMs}`).join("|") ===
+      "wide:0:4000|focus:0:2800|focus:1:2800|focus:2:2800|visual:0:4000" &&
+    seq2.every((s) => s.activeHostIndex >= 0 && s.activeHostIndex < 2) &&
+    seq3.every((s) => s.activeHostIndex >= 0 && s.activeHostIndex < 3) &&
+    !/setTimeout|setInterval|window\.|document\.|useEffect|useState/.test(studioRoomSrc),
+);
+
+check(
+  "27. Reduced motion holds strictly on Wide without advancing timer",
+  previewSrc.includes("if (reducedMotion)") &&
+    previewSrc.includes("const activeStepIndex = reducedMotion ? 0 :"),
+);
+
 console.log(
-  `\nWP-012.8 Slice 2 & 2.5 Create & Studio tests complete: ${passed} passed, ${failed} failed.`,
+  `\nWP-012.8 Slice 2, 2.5 & 2.5B Create & Studio tests complete: ${passed} passed, ${failed} failed.`,
 );
 if (failed > 0) process.exit(1);

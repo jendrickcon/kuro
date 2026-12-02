@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { getFixtureByHostCount } from "@/lib/episode/fixtures";
 import { StudioPortraitStage } from "@/components/kuro/studio/studio-portrait-stage";
 import {
-  resolveKuromateDisplayName,
+  AUTO_DIRECTOR_PHASE_ITEMS,
+  type AutoDirectorPhase,
+} from "@/lib/experience/studio-room";
+import {
   STUDIO_ART_STYLE_OPTIONS,
   STUDIO_BACKDROP_OPTIONS,
-  STUDIO_CAMERA_PREVIEW_OPTIONS,
   type StudioCameraPreview,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
@@ -19,10 +20,9 @@ export interface StudioPreviewModalProps {
   styleConfig: StudioStyleConfig;
   cameraPreview: StudioCameraPreview;
   activeHostIndex: number;
+  activePhase: AutoDirectorPhase;
   reducedMotion?: boolean;
   triggerRef: RefObject<HTMLButtonElement | null>;
-  onCameraPreviewChange?: (next: StudioCameraPreview) => void;
-  onActiveHostIndexChange?: (idx: number) => void;
   onClose: () => void;
 }
 
@@ -43,9 +43,10 @@ function CloseGlyph({ className = "h-4 w-4" }: { className?: string }) {
 }
 
 /**
- * Portal-mounted fullscreen 9:16 Live Studio Preview dialog (`WP-012.8 Slice 2.5`).
- * Manages body scroll lock, background `inert` / `aria-hidden` isolation on app siblings,
- * strict Tab focus trap, Escape/backdrop dismissal, and focus restoration to trigger.
+ * Portal-mounted fullscreen 9:16 Live Studio Preview dialog (`WP-012.8 Slice 2.5 / 2.5B`).
+ * Preserves body scroll lock, background `inert` / `aria-hidden`, strict Tab focus trap,
+ * Escape/backdrop dismissal, focus restoration, and replaces manual camera buttons with a
+ * passive, noninteractive auto-director phase indicator synchronized with inline preview.
  */
 export function StudioPreviewModal({
   isOpen,
@@ -53,10 +54,9 @@ export function StudioPreviewModal({
   styleConfig,
   cameraPreview,
   activeHostIndex,
+  activePhase,
   reducedMotion = false,
   triggerRef,
-  onCameraPreviewChange,
-  onActiveHostIndexChange,
   onClose,
 }: StudioPreviewModalProps) {
   const [mounted, setMounted] = useState(false);
@@ -110,7 +110,7 @@ export function StudioPreviewModal({
     };
   }, [isOpen, mounted]);
 
-  // Initial focus placement & focus restoration cleanly matching `TranscriptDrawer`
+  // Initial focus placement & focus restoration
   useEffect(() => {
     if (isOpen && mounted) {
       wasOpenRef.current = true;
@@ -165,15 +165,12 @@ export function StudioPreviewModal({
     return null;
   }
 
-  const { hosts } = getFixtureByHostCount(hostCount);
   const artLabel =
     STUDIO_ART_STYLE_OPTIONS.find((o) => o.value === styleConfig.artStyle)?.label ??
     "Editorial Vector";
   const backdropLabel =
     STUDIO_BACKDROP_OPTIONS.find((o) => o.value === styleConfig.backdrop)?.label ??
     "Classic Studio";
-
-  const verticalChromeAllowancePx = cameraPreview === "focus" ? 236 : 186;
 
   return createPortal(
     <div
@@ -224,7 +221,7 @@ export function StudioPreviewModal({
         <div className="flex w-full items-center justify-center">
           <div
             style={{
-              width: `min(100%, calc((100dvh - ${verticalChromeAllowancePx}px) * 9 / 16))`,
+              width: "min(100%, calc((100dvh - 186px) * 9 / 16))",
             }}
           >
             <StudioPortraitStage
@@ -237,56 +234,44 @@ export function StudioPreviewModal({
           </div>
         </div>
 
-        {/* Bottom Camera & Speaker Focus Strip */}
-        <div className="w-full space-y-2 border-t border-[var(--kuro-studio-border)] pt-2">
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Camera framing">
-            {STUDIO_CAMERA_PREVIEW_OPTIONS.map((option) => {
-              const active = cameraPreview === option.value;
+        {/* Passive noninteractive auto-director status */}
+        <div
+          data-kuro-auto-director-status="true"
+          className="flex w-full flex-col items-center gap-1 border-t border-[var(--kuro-studio-border)] pt-2 text-center"
+        >
+          <p className="text-[11px] font-medium text-[var(--kuro-studio-muted)]">
+            {reducedMotion
+              ? "Auto-directed during playback · Wide (reduced motion)"
+              : "Auto-directed during playback"}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs">
+            {AUTO_DIRECTOR_PHASE_ITEMS.map((item, idx) => {
+              const active = (reducedMotion ? "wide" : activePhase) === item.phase;
               return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onCameraPreviewChange?.(option.value)}
-                  className={`kuro-interactive min-h-10 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${
-                    active
-                      ? "border-[var(--kuro-studio-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
-                      : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-muted)] hover:text-[var(--kuro-studio-ink)]"
-                  } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]`}
-                >
-                  {option.label}
-                </button>
+                <span key={item.phase} className="inline-flex items-center gap-1.5">
+                  {idx > 0 ? (
+                    <span aria-hidden="true" className="text-[var(--kuro-studio-muted)]/60">
+                      ·
+                    </span>
+                  ) : null}
+                  <span
+                    data-phase-item={item.phase}
+                    data-phase-active={active}
+                    className={
+                      active
+                        ? "font-semibold text-[var(--kuro-studio-ink)]"
+                        : "font-normal text-[var(--kuro-studio-muted)]"
+                    }
+                  >
+                    {item.label}
+                  </span>
+                </span>
               );
             })}
           </div>
-
-          {cameraPreview === "focus" ? (
-            <div
-              className="flex flex-wrap items-center justify-center gap-1.5"
-              role="group"
-              aria-label="Focus Kuromate"
-            >
-              {hosts.map((host, idx) => {
-                const name = resolveKuromateDisplayName(host, styleConfig.displayNames, idx);
-                const selected = idx === Math.min(activeHostIndex, hosts.length - 1);
-                return (
-                  <button
-                    key={host.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => onActiveHostIndexChange?.(idx)}
-                    className={`kuro-interactive min-h-10 rounded-full border px-3 py-1 text-xs font-semibold ${
-                      selected
-                        ? "border-[var(--kuro-studio-cyan)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
-                        : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-muted)] hover:text-[var(--kuro-studio-ink)]"
-                    } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]`}
-                  >
-                    {name}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
+          <p className="sr-only">
+            The preview automatically demonstrates wide, host-focus, and visual camera direction.
+          </p>
         </div>
       </div>
     </div>,

@@ -114,25 +114,6 @@ export const STUDIO_CAST_STYLE_OPTIONS: readonly StudioOptionMeta<StudioCastStyl
   },
 ]);
 
-export const STUDIO_CAMERA_PREVIEW_OPTIONS: readonly StudioOptionMeta<StudioCameraPreview>[] =
-  Object.freeze([
-    {
-      value: "wide",
-      label: "Wide",
-      hint: "Full cast around the study desk",
-    },
-    {
-      value: "focus",
-      label: "Focus",
-      hint: "Close speaker framing",
-    },
-    {
-      value: "visual",
-      label: "Visual",
-      hint: "Side-docked host beside chart area",
-    },
-  ]);
-
 export const DEFAULT_STUDIO_STYLE_CONFIG: Readonly<StudioStyleConfig> = Object.freeze({
   artStyle: "editorial-vector",
   backdrop: "classic-studio",

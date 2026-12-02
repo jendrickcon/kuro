@@ -15,7 +15,6 @@ import { KuromateStudioPanel } from "@/components/kuro/studio/kuromate-studio-pa
 import {
   DEFAULT_STUDIO_STYLE_CONFIG,
   validateCreateDraftReadiness,
-  type StudioCameraPreview,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
 
@@ -114,10 +113,7 @@ export function CreationForm({
 }: CreationFormProps) {
   const [workspaceMode, setWorkspaceMode] = useState<CreateWorkspaceMode>("create");
   const [hasSwitchedMode, setHasSwitchedMode] = useState(false);
-  const [cameraPreview, setCameraPreview] = useState<StudioCameraPreview>("wide");
-  const [activeHostIndex, setActiveHostIndex] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const safeActiveHostIndex = activeHostIndex >= hostCount ? 0 : activeHostIndex;
 
   const createHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const studioHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -199,11 +195,7 @@ export function CreationForm({
           <KuromatePreview
             hostCount={hostCount}
             styleConfig={studioStyle}
-            cameraPreview={cameraPreview}
-            activeHostIndex={safeActiveHostIndex}
             reducedMotion={reducedMotion}
-            onCameraPreviewChange={setCameraPreview}
-            onActiveHostIndexChange={setActiveHostIndex}
           />
         </div>
 
@@ -452,11 +444,9 @@ export function CreationForm({
               <KuromateStudioPanel
                 hostCount={hostCount}
                 studioStyle={studioStyle}
-                cameraPreview={cameraPreview}
                 disabled={isSubmitting}
                 headingRef={studioHeadingRef}
                 onStyleChange={(next) => onStudioStyleChange?.(next)}
-                onCameraPreviewChange={setCameraPreview}
               />
             </div>
           </div>

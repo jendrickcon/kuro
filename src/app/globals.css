@@ -2167,7 +2167,8 @@
   border-radius: 9999px;
 }
 
-.kuro-studio-stage {
+.kuro-studio-stage,
+.kuro-portrait-stage {
   perspective: 920px;
 }
 

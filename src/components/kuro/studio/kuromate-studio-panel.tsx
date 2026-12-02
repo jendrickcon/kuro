@@ -8,36 +8,30 @@ import {
   resolveCanonicalKuromateKey,
   STUDIO_ART_STYLE_OPTIONS,
   STUDIO_BACKDROP_OPTIONS,
-  STUDIO_CAMERA_PREVIEW_OPTIONS,
   STUDIO_CAST_STYLE_OPTIONS,
   validateKuromateDisplayNames,
   type CanonicalKuromateKey,
-  type StudioCameraPreview,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
 
 export interface KuromateStudioPanelProps {
   hostCount: 2 | 3;
   studioStyle: StudioStyleConfig;
-  cameraPreview: StudioCameraPreview;
   disabled?: boolean;
   headingRef?: RefObject<HTMLHeadingElement | null>;
   onStyleChange: (next: StudioStyleConfig) => void;
-  onCameraPreviewChange: (next: StudioCameraPreview) => void;
 }
 
 /**
- * In-place Kuromate Studio workspace rendered inside Create's swappable panel (`Slice 2`).
+ * In-place Kuromate Studio workspace rendered inside Create's swappable panel (`Slice 2 / 2.5B`).
  * All selections are presentation-only, immediate, and strictly `type="button"` (never submits).
  */
 export function KuromateStudioPanel({
   hostCount,
   studioStyle,
-  cameraPreview,
   disabled = false,
   headingRef,
   onStyleChange,
-  onCameraPreviewChange,
 }: KuromateStudioPanelProps) {
   const { hosts } = getFixtureByHostCount(hostCount);
   const namesValidation = validateKuromateDisplayNames(studioStyle.displayNames, hostCount);
@@ -172,7 +166,7 @@ export function KuromateStudioPanel({
               <div key={host.id} className="min-w-0">
                 <div className="mb-1 flex items-center justify-between gap-2 text-xs">
                   <label htmlFor={inputId} className="font-semibold text-[var(--kuro-studio-ink)]">
-                    {fallbackName} <span className="font-normal text-[var(--kuro-studio-muted)]">({host.role})</span>
+                    {fallbackName}
                   </label>
                   {val.trim().length > 0 ? (
                     <span className="kuro-tabular font-mono-kuro text-[11px] text-[var(--kuro-studio-muted)]">
@@ -210,35 +204,6 @@ export function KuromateStudioPanel({
                   </p>
                 ) : null}
               </div>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      {/* 5. Camera Preview Toggle (Wide / Focus / Visual) */}
-      <fieldset className="min-w-0 space-y-1.5">
-        <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
-          Camera Preview
-        </legend>
-        <div className="grid grid-cols-3 gap-2">
-          {STUDIO_CAMERA_PREVIEW_OPTIONS.map((option) => {
-            const isSelected = cameraPreview === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                disabled={disabled}
-                aria-pressed={isSelected}
-                data-selected={isSelected}
-                onClick={() => onCameraPreviewChange(option.value)}
-                className={`kuro-interactive min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold ${
-                  isSelected
-                    ? "border-[var(--kuro-studio-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
-                    : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:text-[var(--kuro-studio-ink)]"
-                }`}
-              >
-                {option.label}
-              </button>
             );
           })}
         </div>
