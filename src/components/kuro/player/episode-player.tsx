@@ -8,7 +8,6 @@ import { useSampleSegmentClock } from "@/hooks/use-sample-segment-clock";
 import { AudioStatusBar } from "@/components/kuro/player/audio-status-bar";
 import { CaptionPanel } from "@/components/kuro/player/caption-panel";
 import { PlaybackControls } from "@/components/kuro/player/playback-controls";
-import { PlayerNotice } from "@/components/kuro/player/player-notice";
 import { PodcastStage } from "@/components/kuro/player/podcast-stage";
 import { TranscriptDownload } from "@/components/kuro/player/transcript-download";
 import { TranscriptDrawer } from "@/components/kuro/player/transcript-drawer";
@@ -57,9 +56,7 @@ export interface EpisodePlayerProps {
 export function EpisodePlayer({
   episode,
   source,
-  usedFallback,
   queue,
-  requestedOptions,
   studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
   getAudioWavBlob,
   onBack,
@@ -621,14 +618,6 @@ export function EpisodePlayer({
               <span className="font-bold text-[var(--kuro-studio-ink)]">Topic:</span> {episode.topic}
             </p>
           </div>
-
-          <PlayerNotice
-            source={source}
-            usedFallback={usedFallback}
-            episode={episode}
-            requestedOptions={requestedOptions}
-            snapshot={snapshot}
-          />
 
           <div className="kuro-console flex min-h-0 flex-1 flex-col p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
