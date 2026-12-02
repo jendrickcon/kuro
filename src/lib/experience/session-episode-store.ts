@@ -1,4 +1,8 @@
 import type { Episode, EpisodeLength, Tone } from "@contracts/episode.schema";
+import {
+  cloneStudioStyleConfig,
+  type StudioStyleConfig,
+} from "@/lib/experience/studio-style";
 import type {
   EpisodeBatchCompilerController,
   EpisodeBatchCompilerSnapshot,
@@ -21,6 +25,7 @@ export interface SessionEpisodeRecord {
   source: EpisodeSourceKind;
   usedFallback: boolean;
   requestedOptions?: SessionRequestedOptions;
+  studioStyle?: StudioStyleConfig;
   createdAtMs: number;
   lastPlayedAtMs: number | null;
   snapshot: EpisodeBatchCompilerSnapshot;
@@ -58,6 +63,7 @@ export interface SessionEpisodeStore {
     source: Exclude<EpisodeSourceKind, "sample">;
     usedFallback?: boolean;
     requestedOptions?: SessionRequestedOptions;
+    studioStyle?: StudioStyleConfig;
   }) => SessionEpisodeRecord;
   openSamplePreview: (sampleEpisode: Episode) => SessionEpisodeRecord;
   openEpisode: (entryId: string, opts?: { mode?: "continue" | "replay" }) => SessionEpisodeRecord | null;
@@ -92,6 +98,7 @@ export function createSessionEpisodeStore(options: {
       source: entry.source,
       usedFallback: entry.usedFallback,
       requestedOptions: entry.requestedOptions,
+      studioStyle: entry.studioStyle ? cloneStudioStyleConfig(entry.studioStyle) : undefined,
       createdAtMs: entry.createdAtMs,
       lastPlayedAtMs: entry.lastPlayedAtMs,
       snapshot: entry.snapshot,
@@ -145,6 +152,7 @@ export function createSessionEpisodeStore(options: {
     source: EpisodeSourceKind;
     usedFallback: boolean;
     requestedOptions?: SessionRequestedOptions;
+    studioStyle?: StudioStyleConfig;
   }): InternalEntry {
     sequence += 1;
     const entryId = `kuro_sess_${sequence}`;
@@ -157,6 +165,7 @@ export function createSessionEpisodeStore(options: {
       source: input.source,
       usedFallback: input.usedFallback,
       requestedOptions: input.requestedOptions,
+      studioStyle: input.studioStyle ? cloneStudioStyleConfig(input.studioStyle) : undefined,
       createdAtMs: now(),
       lastPlayedAtMs: null,
       snapshot: controller.getSnapshot(),
@@ -221,6 +230,7 @@ export function createSessionEpisodeStore(options: {
         source: input.source,
         usedFallback: Boolean(input.usedFallback),
         requestedOptions: input.requestedOptions,
+        studioStyle: input.studioStyle,
       });
 
       while (entries.length >= MAX_SESSION_EPISODES) {

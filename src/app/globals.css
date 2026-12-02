@@ -1976,13 +1976,23 @@
 
   .kuro-topic-chip-enter,
   .kuro-disclosure-tooltip,
-  .kuro-episode-menu {
+  .kuro-episode-menu,
+  .kuro-workspace-label--in,
+  .kuro-workspace-panel--enter-left,
+  .kuro-workspace-panel--enter-right {
     animation: none !important;
   }
 
   .kuro-topic-refresh-icon {
     transition: none !important;
     transform: none !important;
+  }
+
+  .kuro-workspace-bar,
+  .kuro-studio-camera-rig,
+  .kuro-studio-camera-bg,
+  .kuro-studio-camera-fg {
+    transition: none !important;
   }
 }
 
@@ -2070,5 +2080,131 @@
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* ============================================================================
+   WP-012.8 Slice 2 — Create & Kuromate Studio Morph, Transitions & Camera
+   ============================================================================ */
+.kuro-workspace-bar {
+  transition: grid-template-columns 270ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.kuro-workspace-bar--create {
+  grid-template-columns: minmax(0, 1fr) 48px;
+}
+
+.kuro-workspace-bar--studio {
+  grid-template-columns: 48px minmax(0, 1fr);
+}
+
+.kuro-workspace-label--in {
+  animation: kuro-topic-chip-fade 160ms 70ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.kuro-workspace-panel--enter-left {
+  animation: kuro-panel-enter-from-left 230ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.kuro-workspace-panel--enter-right {
+  animation: kuro-panel-enter-from-right 230ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.kuro-workspace-panel--exit-left {
+  transform: translateX(-18px);
+  opacity: 0;
+}
+
+.kuro-workspace-panel--exit-right {
+  transform: translateX(18px);
+  opacity: 0;
+}
+
+@keyframes kuro-panel-enter-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes kuro-panel-enter-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.kuro-studio-option-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.38 0.018 56 / 0.26) transparent;
+}
+
+.kuro-studio-option-strip::-webkit-scrollbar {
+  height: 3px;
+}
+
+.kuro-studio-option-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.kuro-studio-option-strip::-webkit-scrollbar-thumb {
+  background: oklch(0.38 0.018 56 / 0.26);
+  border-radius: 9999px;
+}
+
+.kuro-studio-stage {
+  perspective: 920px;
+}
+
+.kuro-studio-camera-rig {
+  transform: translate3d(var(--studio-camera-x, 0%), var(--studio-camera-y, 0%), 0)
+    scale(var(--studio-camera-zoom, 1))
+    rotateY(var(--studio-camera-room-rotate-y, 0deg));
+  transition-property: transform;
+  transition-duration: var(--studio-camera-duration, 260ms);
+  transition-timing-function: var(--studio-camera-easing, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.kuro-studio-camera-bg {
+  transform: translate3d(var(--studio-camera-bg-parallax, 0px), 0, 0);
+  transition-property: transform;
+  transition-duration: var(--studio-camera-duration, 260ms);
+  transition-timing-function: var(--studio-camera-easing, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.kuro-studio-camera-fg {
+  transform: translate3d(var(--studio-camera-fg-parallax, 0px), 0, 0);
+  transition-property: transform;
+  transition-duration: var(--studio-camera-duration, 260ms);
+  transition-timing-function: var(--studio-camera-easing, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.kuro-art-risograph-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 6px 6px;
+}
+
+.kuro-art-risograph .kuro-studio-host-head {
+  box-shadow:
+    2px -2px 0 rgba(56, 232, 255, 0.42),
+    -2px 2px 0 rgba(255, 122, 77, 0.42),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35);
+}
+
+.kuro-art-paper-cutout .kuro-studio-camera-bg {
+  filter: contrast(1.04) saturate(1.06);
 }
 

@@ -1,0 +1,397 @@
+// WP-012.8 Slice 2 verification: Create workspace + Kuromate Studio customizer,
+// StudioStyleConfig validation, renderer-independent studio-camera.ts, and invariants.
+import fs from "node:fs";
+import module from "node:module";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+let passed = 0;
+let failed = 0;
+
+function check(name, condition, detail = "") {
+  if (condition) {
+    passed += 1;
+    console.log(`PASS: ${name}`);
+  } else {
+    failed += 1;
+    console.error(`FAIL: ${name}${detail ? `\n      ${detail}` : ""}`);
+  }
+}
+
+function read(relPath) {
+  return fs.readFileSync(path.join(root, relPath), "utf8").replace(/\r\n/g, "\n");
+}
+
+function resolveAliasTarget(specifier) {
+  let rel = null;
+  if (specifier.startsWith("@/")) rel = path.join("src", specifier.slice(2));
+  else if (specifier.startsWith("@contracts/"))
+    rel = path.join("contracts", specifier.slice("@contracts/".length));
+  else if (specifier.startsWith("@fixtures/"))
+    rel = path.join("fixtures", specifier.slice("@fixtures/".length));
+  if (!rel) return null;
+  for (const candidate of [rel, `${rel}.ts`, `${rel}.tsx`, path.join(rel, "index.ts")]) {
+    const abs = path.join(root, candidate);
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return pathToFileURL(abs).href;
+  }
+  return null;
+}
+
+module.registerHooks({
+  resolve(specifier, context, nextResolve) {
+    const mapped = resolveAliasTarget(specifier);
+    if (mapped) return { url: mapped, shortCircuit: true };
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url.endsWith(".json")) {
+      return { format: "json", shortCircuit: true, source: fs.readFileSync(new URL(url), "utf8") };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const studioStyleMod = await import("@/lib/experience/studio-style");
+const studioCameraMod = await import("@/lib/experience/studio-camera");
+const { selectEditorialShot } = await import("@/lib/experience/editorial-shot-selector");
+const { createSessionEpisodeStore, MAX_SESSION_EPISODES } = await import(
+  "@/lib/experience/session-episode-store"
+);
+const { getFixtureByHostCount } = await import("@/lib/episode/fixtures");
+const { EpisodeSchema } = await import("@contracts/episode.schema");
+
+// =========================================================================
+// 1. StudioStyleConfig Defaults, Presets & Canonical Host Normalization
+// =========================================================================
+check(
+  "01. StudioStyleConfig defaults match editorial-vector, classic-studio, classic, empty names",
+  studioStyleMod.DEFAULT_STUDIO_STYLE_CONFIG.artStyle === "editorial-vector" &&
+    studioStyleMod.DEFAULT_STUDIO_STYLE_CONFIG.backdrop === "classic-studio" &&
+    studioStyleMod.DEFAULT_STUDIO_STYLE_CONFIG.castStyle === "classic" &&
+    Object.keys(studioStyleMod.DEFAULT_STUDIO_STYLE_CONFIG.displayNames).length === 0,
+);
+
+check(
+  "02. Exactly 3 art styles, 5 backdrops, 5 cast presets, 3 camera options (no Kurzgesagt / Playful / 3D Diorama)",
+  studioStyleMod.STUDIO_ART_STYLE_OPTIONS.length === 3 &&
+    studioStyleMod.STUDIO_BACKDROP_OPTIONS.length === 5 &&
+    studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 5 &&
+    studioStyleMod.STUDIO_CAMERA_PREVIEW_OPTIONS.length === 3 &&
+    !studioStyleMod.STUDIO_ART_STYLE_OPTIONS.some((o) => /kurzgesagt|diorama/i.test(o.label)),
+);
+
+const twoHosts = getFixtureByHostCount(2).hosts;
+const threeHosts = getFixtureByHostCount(3).hosts;
+check(
+  "03. Canonical host normalization maps host_maya/host_leo/host_sam reliably to maya/leo/sam",
+  studioStyleMod.resolveCanonicalKuromateKey(twoHosts[0]) === "maya" &&
+    studioStyleMod.resolveCanonicalKuromateKey(twoHosts[1]) === "leo" &&
+    studioStyleMod.resolveCanonicalKuromateKey(threeHosts[2]) === "sam" &&
+    studioStyleMod.resolveKuromateDisplayName(twoHosts[0], { maya: "Ari" }, 0) === "Ari" &&
+    studioStyleMod.resolveKuromateDisplayName(twoHosts[1], {}, 1) === "Leo",
+);
+
+// =========================================================================
+// 2. Display-Name Validation & Create Readiness Lock Rules
+// =========================================================================
+const validNames = studioStyleMod.validateKuromateDisplayNames(
+  { maya: "Professor K's Guide", leo: "  Sam-2  " },
+  2,
+);
+const overMaxName = studioStyleMod.validateKuromateDisplayNames(
+  { maya: "TwentyOneCharactersXX" },
+  2,
+);
+const badCharName = studioStyleMod.validateKuromateDisplayNames({ maya: "Maya@Studio!" }, 2);
+const dupCustomName = studioStyleMod.validateKuromateDisplayNames(
+  { maya: "alex", leo: "ALEX" },
+  2,
+);
+const dupAgainstCanonical = studioStyleMod.validateKuromateDisplayNames({ maya: "leo" }, 2);
+const inactiveSamCollisionAllowedInTwoHost = studioStyleMod.validateKuromateDisplayNames(
+  { maya: "Sam" },
+  2,
+);
+
+check(
+  "04. Display-name validation trims cleanly, enforces 1-20 chars, valid charset, and case-insensitive uniqueness",
+  validNames.valid &&
+    validNames.resolvedNames.leo === "Sam-2" &&
+    !overMaxName.valid &&
+    !badCharName.valid &&
+    !dupCustomName.valid &&
+    !dupAgainstCanonical.valid &&
+    inactiveSamCollisionAllowedInTwoHost.valid,
+);
+
+check(
+  "05. Draft readiness locks <10 chars, >2500 chars, or invalid names and unlocks cleanly when valid",
+  !studioStyleMod.validateCreateDraftReadiness({
+    input: "123456789",
+    tone: "casual",
+    hostCount: 2,
+    length: "quick",
+    displayNames: {},
+  }).canSubmit &&
+    !studioStyleMod.validateCreateDraftReadiness({
+      input: "x".repeat(2501),
+      tone: "casual",
+      hostCount: 2,
+      length: "quick",
+      displayNames: {},
+    }).canSubmit &&
+    !studioStyleMod.validateCreateDraftReadiness({
+      input: "Valid study topic over ten chars.",
+      tone: "casual",
+      hostCount: 2,
+      length: "quick",
+      displayNames: { maya: "leo" },
+    }).canSubmit &&
+    studioStyleMod.validateCreateDraftReadiness({
+      input: "Valid 10+!",
+      tone: "serious",
+      hostCount: 3,
+      length: "detailed",
+      displayNames: { maya: "Aria" },
+    }).canSubmit,
+);
+
+// =========================================================================
+// 3. Pure Renderer-Independent Camera Framing (`studio-camera.ts`)
+// =========================================================================
+const camWideEd = studioCameraMod.resolvePreviewCameraInstruction({
+  preview: "wide",
+  hostCount: 2,
+  artStyle: "editorial-vector",
+});
+const camFocusRiso = studioCameraMod.resolvePreviewCameraInstruction({
+  preview: "focus",
+  hostCount: 2,
+  artStyle: "risograph",
+  focusSeat: "left",
+});
+const camVisualPaper = studioCameraMod.resolvePreviewCameraInstruction({
+  preview: "visual",
+  hostCount: 3,
+  artStyle: "paper-cutout",
+});
+
+const ep = EpisodeSchema.parse(getFixtureByHostCount(2));
+const editorialDecision = selectEditorialShot({
+  episode: ep,
+  activeSegmentIndex: 0,
+  activeSegment: ep.segments[0],
+  previousSegment: null,
+  activeHost: ep.hosts[0],
+  previousHost: undefined,
+  isSpeaking: true,
+  isInPadding: false,
+  reactionHostId: null,
+  playbackStatus: "playing",
+  isBufferingAtBoundary: false,
+});
+const editorialCam = studioCameraMod.resolveEditorialCameraInstruction(
+  editorialDecision,
+  "editorial-vector",
+);
+const reducedCssVars = studioCameraMod.studioCameraToCssVars(camFocusRiso, true);
+
+check(
+  "06. studio-camera.ts emits deterministic preview & editorial coordinates + CSS custom properties (zero duration when reduced-motion)",
+  camWideEd.zoom === 1 &&
+    camFocusRiso.zoom > 1.15 &&
+    camFocusRiso.easing.startsWith("steps(") &&
+    camVisualPaper.visualSide === "right" &&
+    editorialCam.shot === "wide-shot" &&
+    reducedCssVars["--studio-camera-duration"] === "0ms" &&
+    Number(reducedCssVars["--studio-camera-zoom"]) > 1.15,
+);
+
+// =========================================================================
+// 4. Session Lifecycle Preservation (Max 5, Eviction, Remove, disposeAll)
+// =========================================================================
+{
+  let disposed = 0;
+  const store = createSessionEpisodeStore({
+    createCompiler: () => {
+      const snap = {
+        sessionId: 1,
+        episodeId: "ep_test",
+        source: "generated",
+        isSamplePreview: false,
+        compilationState: "complete",
+        playbackStatus: "idle",
+        isAutoplayBlocked: false,
+        hasStartedPodcast: false,
+        canPlay: true,
+        canScrub: true,
+        canDownloadAudio: true,
+        isConfigBlocked: false,
+        isBufferingAtBoundary: false,
+        bufferingTurnRange: null,
+        boundaryFailedBatchIndex: null,
+        providerFallbackActivated: false,
+        effectiveConcurrency: 4,
+        activeRequests: 0,
+        peakConcurrentRequests: 4,
+        ttsRequestCount: 0,
+        replayCount: 0,
+        activeBatchIndex: 0,
+        totalBatches: 1,
+        completedTurns: 2,
+        totalTurns: 2,
+        openingBatchReadyCount: 2,
+        openingBatchTotalCount: 2,
+        failedTurnIds: [],
+        failureMessage: null,
+        hasRetryableFailure: false,
+        hasBlockingFailure: false,
+        compiledDurationMs: 2000,
+        fullDurationMs: 2000,
+        elapsedMs: 0,
+        playableRangeMs: 2000,
+        activeSegmentIndex: 0,
+        activeSegment: undefined,
+        previousSegment: null,
+        activeSpeakerId: "host_maya",
+        activeHost: undefined,
+        previousHost: undefined,
+        isSpeaking: false,
+        isInPadding: false,
+        reactionHostId: null,
+        downloadFilename: "kuro.wav",
+        fullAudioUrl: "blob:fake",
+        turns: [],
+        batches: [],
+        timeline: [],
+        hostIdentities: {},
+        objectUrlCount: 1,
+      };
+      return {
+        subscribe(fn) {
+          fn(snap);
+          return () => {};
+        },
+        getSnapshot: () => snap,
+        startCompilation() {},
+        startPodcast() {},
+        pause() {},
+        resume() {},
+        replay() {},
+        seekTo() {},
+        retryFailedTurns() {},
+        syncClock() {},
+        getCompiledWavBlob: () => null,
+        cancel() {},
+        dispose() {
+          disposed += 1;
+        },
+      };
+    },
+  });
+
+  const styled = store.createSessionEpisode({
+    episode: getFixtureByHostCount(2),
+    source: "generated",
+    studioStyle: {
+      artStyle: "risograph",
+      backdrop: "observatory",
+      castStyle: "scholar",
+      displayNames: { maya: "Professor K" },
+    },
+  });
+  check(
+    "07. Session store clones presentation-only studioStyle cleanly without altering episode hosts[]",
+    styled.studioStyle?.artStyle === "risograph" &&
+      styled.studioStyle?.displayNames.maya === "Professor K" &&
+      styled.episode.hosts[0].name === "Maya" &&
+      MAX_SESSION_EPISODES === 5,
+  );
+  store.removeSessionEpisode(styled.entryId);
+  check("08. Removing episode revokes controller exactly once alongside its studioStyle", disposed === 1);
+  store.disposeAll();
+}
+
+// =========================================================================
+// 5. Static Component, CSS, Payload & Scope Isolation Audits
+// =========================================================================
+const formSrc = read("src/components/kuro/creation-form.tsx");
+const studioPanelSrc = read("src/components/kuro/studio/kuromate-studio-panel.tsx");
+const previewSrc = read("src/components/kuro/kuromate-preview.tsx");
+const topicsSrc = read("src/components/kuro/create/suggested-topics.tsx");
+const shellSrc = read("src/components/kuro/kuro-app-shell.tsx");
+const cssSrc = read("src/app/globals.css");
+const pkgJson = JSON.parse(read("package.json"));
+
+check(
+  "09. Create layout keeps Live Studio Preview outside swappable form, removes redundant Back to Home, and places morphing bar at top",
+  !/Back to Home/.test(formSrc) &&
+    formSrc.indexOf("<KuromatePreview") < formSrc.indexOf('data-kuro-workspace-bar="true"') &&
+    (formSrc.match(/type="submit"/g) ?? []).length === 1 &&
+    formSrc.includes('aria-label="Open Kuromate Studio"') &&
+    formSrc.includes('aria-label="Return to episode creation"') &&
+    formSrc.includes('disabled={!readiness.canSubmit || isSubmitting}') &&
+    formSrc.includes("LockGlyph"),
+);
+
+check(
+  "10. Inactive workspace panel is non-focusable (inert + aria-hidden) and rapid switches move focus safely",
+  formSrc.includes("inert={!isCreateMode}") &&
+    formSrc.includes("inert={isCreateMode}") &&
+    formSrc.includes("aria-hidden={!isCreateMode}") &&
+    formSrc.includes("aria-hidden={isCreateMode}") &&
+    formSrc.includes("createHeadingRef.current") &&
+    formSrc.includes("studioHeadingRef.current"),
+);
+
+check(
+  "11. Create tone options stay strictly Casual & Serious (zero Playful) and zero Kurzgesagt anywhere in Production UI",
+  formSrc.includes('"Casual"') &&
+    formSrc.includes('"Serious"') &&
+    !/playful/i.test(formSrc) &&
+    !/playful/i.test(studioPanelSrc) &&
+    !/kurzgesagt/i.test(formSrc + studioPanelSrc + previewSrc + read("src/lib/experience/studio-style.ts")),
+);
+
+check(
+  "12. Create SuggestedTopics reuses EPISODE_STARTER_TOPICS hydration-safely via rAF + circular refresh without duplicate pool",
+  topicsSrc.includes("EPISODE_STARTER_TOPICS") &&
+    topicsSrc.includes("getInitialStarterTopicBatch") &&
+    topicsSrc.includes("pickNextStarterTopicBatch") &&
+    !/Math\.random/.test(topicsSrc) &&
+    topicsSrc.includes('aria-label="Show different topic ideas"'),
+);
+
+check(
+  "13. API payload to /api/episodes never sends studioStyle or displayNames",
+  /fetch\("\/api\/episodes"[\s\S]*?body:\s*JSON\.stringify\(requestCheck\.data\)/.test(shellSrc) &&
+    !/displayNames|studioStyle/.test(read("src/app/api/episodes/route.ts")) &&
+    !/displayNames|studioStyle/.test(read("contracts/episode.schema.ts")),
+);
+
+check(
+  "14. Zero Canvas, Three.js, external URLs, storage APIs, or new dependencies introduced by Slice 2",
+  !/<canvas|from ["']three|WebGL|localStorage|sessionStorage|indexedDB|caches\.open|https?:\/\//i.test(
+    formSrc +
+      studioPanelSrc +
+      previewSrc +
+      read("src/lib/experience/studio-style.ts") +
+      read("src/lib/experience/studio-camera.ts"),
+  ) &&
+    Object.keys(pkgJson.dependencies).length === 6 &&
+    Object.keys(pkgJson.devDependencies).length === 9 &&
+    pkgJson.scripts["test:wp-012-8:create-studio"] === "node scripts/test-wp-012-8-create-studio.mjs",
+);
+
+check(
+  "15. Globals CSS defines morphing grid tracks, directional transitions, camera CSS variables, and reduced-motion disabling",
+  cssSrc.includes(".kuro-workspace-bar--create") &&
+    cssSrc.includes(".kuro-workspace-bar--studio") &&
+    cssSrc.includes("--studio-camera-zoom") &&
+    cssSrc.includes(".kuro-art-risograph") &&
+    /prefers-reduced-motion:\s*reduce[\s\S]*\.kuro-studio-camera-rig/.test(cssSrc),
+);
+
+console.log(`\nWP-012.8 Slice 2 Create & Studio tests complete: ${passed} passed, ${failed} failed.`);
+if (failed > 0) process.exit(1);

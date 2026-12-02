@@ -32,6 +32,12 @@ import {
   type KuroNavDestination,
   type KuroScreen,
 } from "@/lib/experience/navigation";
+import {
+  cloneStudioStyleConfig,
+  DEFAULT_STUDIO_STYLE_CONFIG,
+  validateKuromateDisplayNames,
+  type StudioStyleConfig,
+} from "@/lib/experience/studio-style";
 
 export interface KuroAppShellProps {
   ttsRequestIntervalMs?: number;
@@ -54,6 +60,9 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   const [tone, setTone] = useState<Tone>("casual");
   const [length, setLength] = useState<EpisodeLength>("quick");
   const [hostCount, setHostCount] = useState<2 | 3>(2);
+  const [studioStyle, setStudioStyle] = useState<StudioStyleConfig>(() =>
+    cloneStudioStyleConfig(DEFAULT_STUDIO_STYLE_CONFIG),
+  );
   const [scriptPhase, setScriptPhase] = useState<ScriptLoadingPhase>("idle");
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<{ message: string; retryable: boolean } | null>(
@@ -211,6 +220,13 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       return;
     }
 
+    const nameCheck = validateKuromateDisplayNames(studioStyle.displayNames, hostCount);
+    if (!nameCheck.valid) {
+      setFieldError(nameCheck.firstError ?? "Fix invalid Kuromate display names in Studio.");
+      setRequestError(null);
+      return;
+    }
+
     const controller = new AbortController();
     scriptAbortRef.current = controller;
     isSubmittingRef.current = true;
@@ -309,6 +325,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
         source,
         usedFallback: source === "generated" ? usedFallback : false,
         requestedOptions: { tone, length, hostCount },
+        studioStyle: cloneStudioStyleConfig(studioStyle),
       });
       setPreparingEntryId(created.entryId);
       setScriptPhase("idle");
@@ -440,6 +457,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               tone={tone}
               length={length}
               hostCount={hostCount}
+              studioStyle={studioStyle}
               isSubmitting={scriptPhase !== "idle"}
               fieldError={fieldError}
               textareaRef={textareaRef}
@@ -447,9 +465,9 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               onToneChange={setTone}
               onLengthChange={setLength}
               onHostCountChange={setHostCount}
+              onStudioStyleChange={setStudioStyle}
               onSubmit={handleSubmit}
               onTrySample={handleTrySample}
-              onBackHome={() => navigateToScreen("home")}
             />
           </div>
         ) : null}

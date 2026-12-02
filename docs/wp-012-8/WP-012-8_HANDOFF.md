@@ -1,30 +1,31 @@
-# WP-012.8 — Slice 1 Handoff: Your Kuro Episodes Media Library Redesign
+# WP-012.8 — Cumulative Handoff: UI/UX Foundations (Slice 1 + Slice 2)
 
-- **Status:** Complete (Slice 1 — Episodes screen only; Draft PR targeting `main`)
-- **Work Package:** `WP-012.8` — UI/UX Foundations, Structure, and Dark-Studio Skin *(Slice 1 of WP-012.8)*
-- **Branch:** `feat/wp-012-8-ui-ux-foundations-skin`
+- **Status:** Slice 1 (Episodes) + Slice 2 (Create & Kuromate Studio) Complete · **Slice 3** (Player/Preparation style integration & Home/Splash SVG parity) Not Yet Started
+- **Work Package:** `WP-012.8` — UI/UX Foundations, Structure, and Dark-Studio Skin *(Owner-Led: Jendrick)*
+- **Branch:** `feat/wp-012-8-ui-ux-foundations-skin` · **Draft PR:** [#14](https://github.com/jendrickcon/kuro/pull/14)
 - **Base (`origin/main`):** `6ecb8fb87973f3abe18b0f0768a8e1d8c2b1ce97` (`PR #13` WP-012.7 merged)
-- **Prior Branch Commit:** `dd75561` (`feat(wp-012.8): redesign episodes media library`) preserved intact
 
 ---
 
-## 1. Slice Boundaries & Scope Preservation
+## 1. Slice Summary & Boundaries
 
-- **Implemented in Slice 1:** Episodes media library hierarchy, unified `EpisodePoster` (`data-kuro-slot="episode-poster"`) featured preview button, `?` temporary-session tooltip, single Create CTA, hydration-safe randomized 3-tag starter-topic row + pinned animated circular refresh button, newest-first Recent episodes, empty/populated placement rules, `scripts/test-wp-012-8-episodes.mjs`, and `docs/wp-012-8/` docs.
-- **Not Yet Started (Deferred Within WP-012.8):** Home, Create, Preparation, Player, and Splash SVG parity refinements remain untouched for subsequent WP-012.8 slices.
-- **Preserved Invariants & Boundaries:** Zero changes to `contracts/**`, `src/app/api/**`, `src/lib/tts/**`, `src/lib/episode/**`, player/compiler engines, `session-episode-store.ts` beyond prior branch state, `kuro-app-shell.tsx` beyond prior branch state, WP-012.7 3D mascot files, WP-013/WP-016 scopes, or `package.json` dependencies (`6` runtime, `9` dev). Zero `localStorage`, `sessionStorage`, `IndexedDB`, or `Cache Storage`.
+- **Slice 1 (`49e8fc2`) — Your Kuro Episodes:** Unified `EpisodePoster` (`data-kuro-slot="episode-poster"`) featured preview button, `?` temporary-session tooltip (`44×44px`, `pointerType === "mouse"` hover guard, `Escape` focus return, `evictedCount > 0` note), hydration-safe randomized 3-tag `EPISODE_STARTER_TOPICS` + pinned `44×44px` refresh (`+360deg`), newest-first Recent episodes, and `360×800` above-fold alignment (`Recent episodes` at `597px` vs. bottom nav at `742px`). See [EPISODES_SPEC.md](./EPISODES_SPEC.md).
+- **Slice 2 — Create Experience & Kuromate Studio:**
+  - Evolved [kuromate-preview.tsx](../../src/components/kuro/kuromate-preview.tsx) in-place (`data-kuro-slot="studio-preview"`) anchored above / sticky-left across mode transitions, preserving `WP-012.6` Checks 6a/6b/6c.
+  - Added pure [studio-style.ts](../../src/lib/experience/studio-style.ts) (`Editorial Vector`, `Risograph`, `Paper Cutout`; `Classic Studio`, `Classroom`, `Forest`, `Noir Lounge`, `Observatory`; `Classic`, `Cat`, `Dog`, `Noir`, `Scholar`; canonical `host_maya`/`host_leo`/`host_sam` name validation) and [studio-camera.ts](../../src/lib/experience/studio-camera.ts) (`--studio-camera-*` CSS framing + post-WP-016 Three.js coordinate contract).
+  - Refactored [creation-form.tsx](../../src/components/kuro/creation-form.tsx) with morphing top bar, locked Create validation + Lock icon, `KuromateStudioPanel`, `inert`/`aria-hidden` inactive-panel exclusion, and [suggested-topics.tsx](../../src/components/kuro/create/suggested-topics.tsx) sharing Slice 1's `EPISODE_STARTER_TOPICS` pool cleanly via client `requestAnimationFrame`.
+  - Preserved strict `Casual` / `Serious` tones (`Playful` deferred to `WP-014`), sample preview zero-call retention, `/api/episodes` payload isolation, and in-memory lifecycle via [session-episode-store.ts](../../src/lib/experience/session-episode-store.ts) + [kuro-app-shell.tsx](../../src/components/kuro/kuro-app-shell.tsx).
+  - See [CREATE_STUDIO_SPEC.md](./CREATE_STUDIO_SPEC.md).
 
 ---
 
-## 2. Verification & Scans Summary
+## 2. Verification & QA Evidence (Zero Live Quota Spent)
 
 - **Focused Suites:**
   - `npm run test:wp-012-8`: **`23` passed, `0` failed**
+  - `npm run test:wp-012-8:create-studio`: **`15` passed, `0` failed**
+  - `npm run test:wp-012-6`: **`50` passed, `0` failed** (`Checks 1–47` inclusive)
   - `npm run test:experience`: **`24` passed, `0` failed**
-  - `npm run test:wp-012-7`: **`18` passed, `1` failed** (pre-existing Windows CRLF `\n` check mismatch #13 on untouched `src/components/kuro/mascot/kuro-mascot.tsx`; confirmed `git diff origin/main -- src/components/kuro/mascot/kuro-mascot.tsx` is empty)
-- **Full Deterministic Chain (`npm run typecheck && npm run lint && test:schema && test:wav && test:audio-queue && test:experience && test:wp-012-6 && test:compiled-playback && test:mascot-home && test:hero-interaction && test:wp-012-8 && npm run build && git diff --check`):** All exited **`0`**. *(Live-quota `test:generation` and `test:tts` intentionally skipped to preserve provider quota on this UI-only slice.)*
-- **Static Scans:** `0` secrets, `0` Deepgram/Gemini model strings in `.next/static/`, `0` storage APIs, `0` `Math.random()` calls inside `SessionEpisodesScreen`, `0` external URLs, `0` tracked files in `public/`.
-- **No-Quota Chrome Browser QA Matrix (`C:\Users\Jendrick\Documents\Kuro-Team\Scratch\wp-012-8-qa\qa-wp-012-8.mjs` via CDP `Fetch.enable` mocks):**
-  - Empty AND populated (`1`, `3`, `5` episodes) states verified across `320×640`, `360×800`, `390×844`, `430×932`, `768×1024`, `1280×800`, `1440×900`, and `150%` zoom (`0` horizontal overflow, `0` console/page/hydration errors, `0` failed local requests).
-  - `360×800` fold verified: `Recent episodes` top at `597px`, mobile bottom nav top at `742px` (`145px` above fold).
-  - Verified `?` mouse hover, touch toggle, `320px` tooltip bounds (`16..304px`, `0px` layout shift), `Escape` focus return, cumulative refresh rotation (`360deg` → `1440deg`), reduced-motion instant swap, horizontal strip scroll with pinned `44×44` refresh, starter-chip prefill into `#create` (`0` auto-submits), `lastPlayedAtMs` featured promotion, enabled `Download WAV`, `5 of 5` cap + eviction tooltip count, and `Remove from session` (`4 of 5`).
+  - `npm run test:wp-012-7`: **`18` passed, `1` failed** (pre-existing Windows CRLF `\n` check mismatch #13 on untouched `src/components/kuro/mascot/kuro-mascot.tsx`; confirmed `git diff origin/main -- src/components/kuro/mascot/kuro-mascot.tsx` empty)
+- **Full Deterministic Chain (`npm run typecheck && npm run lint && test:schema && test:wav && test:audio-queue && test:experience && test:wp-012-6 && test:compiled-playback && test:mascot-home && test:hero-interaction && test:wp-012-8 && test:wp-012-8:create-studio && npm run build && git diff --check`):** All exited **`0`**. *(Live-quota `test:generation` and `test:tts` intentionally skipped to preserve Gemini/Deepgram quota.)*
+- **No-Quota Chrome QA (`qa-wp-012-8-slice2.mjs` under external `Scratch/wp-012-8-slice-2-qa/`):** Verified locked/unlocked Create (`<10`, `10`, `2501` chars), topic chip apply & refresh, 3-Kuromate swap, all Studio presets + duplicate name lock + custom `"Professor K"` preservation across Sample Preview and `/api/episodes` mock payload check (`["hostCount", "input", "length", "tone"]`), `0ms` reduced-motion framing, `360×800` fold (`barBottomY: 482` above `bottomNavTopY: 742`), and `0` horizontal overflow across `320×640`, `360×800`, `390×844`, `430×932`, `768×1024`, `1280×800`, `1440×900`, and `150%` zoom (`0` console/page/hydration errors).

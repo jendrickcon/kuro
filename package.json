@@ -22,7 +22,8 @@
     "test:mascot-home": "node scripts/test-mascot-home.mjs",
     "test:hero-interaction": "node scripts/test-hero-interaction.mjs",
     "test:wp-012-7": "node scripts/test-wp-012-7.mjs",
-    "test:wp-012-8": "node scripts/test-wp-012-8-episodes.mjs"
+    "test:wp-012-8": "node scripts/test-wp-012-8-episodes.mjs",
+    "test:wp-012-8:create-studio": "node scripts/test-wp-012-8-create-studio.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
