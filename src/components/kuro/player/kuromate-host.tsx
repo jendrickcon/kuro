@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import type { Host } from "@contracts/episode.schema";
+import { CastAccessoryOverlay } from "@/components/kuro/studio/studio-portrait-stage";
 import type { CameraAnchor, StudioSeat } from "@/lib/experience/editorial-shot-selector";
+import type { StudioArtStyle, StudioCastStyle } from "@/lib/experience/studio-style";
 
 export type KuromateHostState =
   | "idle"
@@ -12,6 +14,8 @@ export type KuromateHostState =
   | "complete";
 
 export type KuromateSizeVariant = "closeup" | "standard" | "compact" | "docked";
+export type KuromateLayoutMode = "stage" | "cell";
+export type KuromateCellVariant = "solo" | "split-2" | "split-3" | "stacked-2" | "stacked-3";
 
 export interface KuromateHostProps {
   host: Host;
@@ -21,13 +25,20 @@ export interface KuromateHostProps {
   cameraAnchor: CameraAnchor;
   hostCount: 2 | 3;
   sizeVariant?: KuromateSizeVariant;
+  layoutMode?: KuromateLayoutMode;
+  cellVariant?: KuromateCellVariant;
   isAudioOwner?: boolean;
+  isOffCamera?: boolean;
+  castStyle?: StudioCastStyle;
+  artStyle?: StudioArtStyle;
+  displayName?: string;
 }
 
 /**
- * Refined provisional 2.5D/3D Kuromate character renderer driven dynamically by `episode.hosts[]`.
- * Exposes `data-kuro-slot="kuromate-renderer"` (WP-013 seam) with independent stable studio seat
- * (`data-studio-seat`) and camera framing (`data-camera-anchor`) plus floating names-only label.
+ * 2.5D/3D Kuromate character renderer driven dynamically by `episode.hosts[]` + `StudioStyleConfig`.
+ * Exposes `data-kuro-slot="kuromate-renderer"` with stable studio seat (`data-studio-seat`),
+ * camera framing (`data-camera-anchor`), selected cast accessories, audio-energy motion hooks,
+ * and floating names-only labels.
  */
 export function KuromateHost({
   host,
@@ -37,10 +48,23 @@ export function KuromateHost({
   cameraAnchor,
   hostCount,
   sizeVariant = hostCount === 3 ? "compact" : "standard",
+  layoutMode = "stage",
+  cellVariant,
   isAudioOwner = state === "speaking",
+  isOffCamera = false,
+  castStyle = "classic",
+  artStyle = "editorial-vector",
+  displayName,
 }: KuromateHostProps) {
   const accentStyle = { "--kuromate-accent": host.accentColor } as CSSProperties;
   const isActivelyTalking = isAudioOwner && (state === "speaking" || state === "captioning");
+  const resolvedLabel = (displayName ?? host.name).trim() || host.name;
+  const accessorySize =
+    sizeVariant === "closeup"
+      ? "lg"
+      : sizeVariant === "compact" || sizeVariant === "docked"
+        ? "sm"
+        : "md";
 
   return (
     <div
@@ -55,7 +79,12 @@ export function KuromateHost({
       data-state={state}
       data-host-count={hostCount}
       data-size-variant={sizeVariant}
+      data-layout-mode={layoutMode}
+      data-cell-variant={cellVariant}
       data-audio-owner={isAudioOwner ? "true" : "false"}
+      data-off-camera={isOffCamera ? "true" : "false"}
+      aria-hidden={isOffCamera ? "true" : undefined}
+      data-cast-style={castStyle}
       className="kuromate-seat"
       style={accentStyle}
     >
@@ -64,30 +93,61 @@ export function KuromateHost({
         <div aria-hidden="true" className="kuromate-desk-shadow" />
 
         <div aria-hidden="true" className="kuromate-body">
-          <div className="kuromate-crest">
+          <div className={`kuromate-crest ${castStyle !== "classic" ? "opacity-0" : ""}`}>
             <span className="kuromate-crest-a" />
             <span className="kuromate-crest-b" />
           </div>
 
-          <div className="kuromate-head">
-            <span className="kuromate-head-highlight" />
-            <span className="kuromate-rim-sheen" />
-            <div className="kuromate-eyes">
-              <span className="kuromate-eye kuromate-eye--left" />
-              <span className="kuromate-eye kuromate-eye--right" />
+          <div className="relative z-[3] flex flex-col items-center">
+            <div
+              className={`kuromate-head ${
+                artStyle === "risograph"
+                  ? "kuro-studio-host-head"
+                  : artStyle === "paper-cutout"
+                    ? "shadow-[0_5px_0_rgba(0,0,0,0.34),inset_-4px_-5px_10px_rgba(15,23,42,0.25)]"
+                    : ""
+              }`}
+            >
+              <span className="kuromate-head-highlight" />
+              <span className="kuromate-rim-sheen" />
+              <div className="kuromate-eyes">
+                <span className="kuromate-eye kuromate-eye--left" />
+                <span className="kuromate-eye kuromate-eye--right" />
+              </div>
+              <div className="kuromate-mouth">
+                <span className="kuromate-wave-bar" />
+                <span className="kuromate-wave-bar" />
+                <span className="kuromate-wave-bar" />
+              </div>
             </div>
-            <div className="kuromate-mouth">
-              <span className="kuromate-wave-bar" />
-              <span className="kuromate-wave-bar" />
-              <span className="kuromate-wave-bar" />
-            </div>
+
+            {castStyle !== "classic" ? (
+              <div
+                className={`pointer-events-none absolute inset-0 z-10 ${
+                  castStyle === "scholar" ? "-translate-y-1" : ""
+                }`}
+              >
+                <CastAccessoryOverlay
+                  castStyle={castStyle}
+                  accent={host.accentColor}
+                  earColor={host.accentColor}
+                  size={accessorySize}
+                />
+              </div>
+            ) : null}
           </div>
 
           <div className="kuromate-torso-wrap">
             <span className="kuromate-arm kuromate-arm--left">
               <span className="kuromate-hand" />
             </span>
-            <div className="kuromate-torso">
+            <div
+              className={`kuromate-torso ${
+                artStyle === "paper-cutout"
+                  ? "shadow-[0_4px_0_rgba(0,0,0,0.28)]"
+                  : ""
+              }`}
+            >
               <span className="kuromate-collar" />
               <span className="kuromate-badge" />
             </div>
@@ -121,7 +181,7 @@ export function KuromateHost({
             isActivelyTalking ? "kuromate-label-dot--speaking" : ""
           }`}
         />
-        <span className="truncate">{host.name}</span>
+        <span className="truncate">{resolvedLabel}</span>
       </div>
     </div>
   );

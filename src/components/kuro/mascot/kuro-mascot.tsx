@@ -43,6 +43,24 @@ export interface KuroMascotProps {
 }
 
 /**
+ * In-memory module-scope capability cache for the current browser session.
+ * Prevents a split-second SVG fallback flash when navigating back to `#home`
+ * after WebGL 3D has already been verified ready, while preserving identical
+ * SSR + initial hydration SVG output on first visit.
+ */
+const session3DCache: {
+  verified: boolean;
+  maxDpr: number;
+  permanentlyDowngraded: boolean;
+  downgradeReason: MascotFallbackReason | null;
+} = {
+  verified: false,
+  maxDpr: KURO_MASCOT_PERF_THRESHOLDS.maxDprNormal,
+  permanentlyDowngraded: false,
+  downgradeReason: null,
+};
+
+/**
  * Kuro studio-guide mascot boundary (`WP-012.7`).
  *
  * Renders `KuroMascotIdent` cleanly on SSR and initial hydration, evaluates WebGL,
@@ -67,11 +85,31 @@ export function KuroMascot({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const onRendererStatusRef = useRef(onRendererStatus);
 
-  const [shouldEnable3D, setShouldEnable3D] = useState(false);
-  const [maxDpr, setMaxDpr] = useState<number>(KURO_MASCOT_PERF_THRESHOLDS.maxDprNormal);
+  const canResumeVerified3D =
+    typeof window !== "undefined" &&
+    enable3D &&
+    isHomeRoute &&
+    session3DCache.verified &&
+    !session3DCache.permanentlyDowngraded &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+    !readBrowserSaveData();
+
+  const [shouldEnable3D, setShouldEnable3D] = useState(canResumeVerified3D);
+  const [maxDpr, setMaxDpr] = useState<number>(
+    canResumeVerified3D ? session3DCache.maxDpr : KURO_MASCOT_PERF_THRESHOLDS.maxDprNormal,
+  );
   const [threeReady, setThreeReady] = useState(false);
-  const [permanentlyDowngraded, setPermanentlyDowngraded] = useState(false);
-  const [fallbackReason, setFallbackReason] = useState<MascotFallbackReason | null>("ssr");
+  const [permanentlyDowngraded, setPermanentlyDowngraded] = useState(
+    session3DCache.permanentlyDowngraded,
+  );
+  const [fallbackReason, setFallbackReason] = useState<MascotFallbackReason | null>(
+    session3DCache.permanentlyDowngraded
+      ? session3DCache.downgradeReason
+      : canResumeVerified3D
+        ? "loading"
+        : "ssr",
+  );
+  const [resumedVerified3D] = useState(canResumeVerified3D);
 
   useEffect(() => {
     onRendererStatusRef.current = onRendererStatus;
@@ -133,6 +171,9 @@ export function KuroMascot({
   }, [enable3D, isHomeRoute, permanentlyDowngraded]);
 
   const handle3DFallback = (reason: MascotFallbackReason) => {
+    session3DCache.verified = false;
+    session3DCache.permanentlyDowngraded = true;
+    session3DCache.downgradeReason = reason;
     setPermanentlyDowngraded(true);
     setShouldEnable3D(false);
     setThreeReady(false);
@@ -142,6 +183,8 @@ export function KuroMascot({
 
   const handle3DReady = () => {
     if (permanentlyDowngraded) return;
+    session3DCache.verified = true;
+    session3DCache.maxDpr = maxDpr;
     setThreeReady(true);
     setFallbackReason(null);
     onRendererStatusRef.current?.("three", null);
@@ -163,6 +206,8 @@ export function KuroMascot({
 
   const mountThreeLoader = enable3D && shouldEnable3D && !permanentlyDowngraded;
   const showThree = mountThreeLoader && threeReady;
+  const suppressSvgDuringVerifiedReload = mountThreeLoader && !threeReady && resumedVerified3D;
+  const showSvgFallback = !showThree && !suppressSvgDuringVerifiedReload;
 
   const body = (
     <div
@@ -175,7 +220,7 @@ export function KuroMascot({
       style={style}
       className={`kuro-mascot-gaze-stage relative aspect-[320/290] touch-pan-y ${className}`}
     >
-      {!showThree ? <KuroMascotIdent mode="static" className="h-full w-full" /> : null}
+      {showSvgFallback ? <KuroMascotIdent mode="static" className="h-full w-full" /> : null}
 
       {mountThreeLoader ? (
         <div

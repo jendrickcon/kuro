@@ -18,7 +18,7 @@ export interface PlaybackControlsProps {
   onTogglePlayPause: () => void;
   onPrevious: () => void;
   onNext: () => void;
-  onRestart: () => void;
+  onRestart?: () => void;
   onSeekToMs: (targetMs: number) => void;
 }
 
@@ -30,7 +30,7 @@ function formatClockMs(rawMs: number): string {
 }
 
 /**
- * Compact dark-glass bottom HUD timeline scrubber and one-hand four-button transport bar.
+ * Compact dark-glass bottom HUD timeline scrubber and one-hand three-button transport bar.
  */
 export function PlaybackControls({
   status,
@@ -48,7 +48,6 @@ export function PlaybackControls({
   onTogglePlayPause,
   onPrevious,
   onNext,
-  onRestart,
   onSeekToMs,
 }: PlaybackControlsProps) {
   const isPlaying = status === "playing";
@@ -113,13 +112,13 @@ export function PlaybackControls({
         />
       </div>
 
-      <div className="grid grid-cols-4 gap-1 min-[320px]:gap-1.5">
+      <div className="grid grid-cols-3 gap-1.5">
         <button
           type="button"
           disabled={!canPrev}
           onClick={onPrevious}
           aria-label="Previous turn"
-          className="kuro-interactive min-h-11 rounded-xl border border-white/18 bg-white/10 px-1 py-2 text-[11px] font-bold text-white hover:bg-white/18 disabled:cursor-not-allowed disabled:opacity-40 min-[340px]:px-2 min-[340px]:text-xs"
+          className="kuro-interactive min-h-11 rounded-xl border border-white/18 bg-white/10 px-2 py-2 text-xs font-bold text-white hover:bg-white/18 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Prev
         </button>
@@ -129,19 +128,50 @@ export function PlaybackControls({
           disabled={!canPlay}
           onClick={onTogglePlayPause}
           aria-label={primaryAriaLabel}
-          className="kuro-interactive inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-[var(--kuro-accent)] px-1 py-2 text-[11px] font-extrabold text-white shadow-sm hover:bg-[var(--kuro-accent-hover)] disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/55 min-[340px]:px-2.5 min-[340px]:text-xs"
+          className="kuro-interactive inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--kuro-accent)] px-2.5 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[var(--kuro-accent-hover)] disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/55"
         >
-          {!isPlaying && !isBufferingAtBoundary ? (
-            <svg
-              width="11"
-              height="12"
-              viewBox="0 0 11 12"
-              fill="currentColor"
-              aria-hidden="true"
-              className="translate-x-[0.5px]"
-            >
-              <path d="M1.5 1.2L9.8 6L1.5 10.8V1.2Z" />
-            </svg>
+          {!isBufferingAtBoundary ? (
+            isPlaying ? (
+              <svg
+                data-transport-icon="pause"
+                width="11"
+                height="12"
+                viewBox="0 0 11 12"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <rect x="1.5" y="1.2" width="2.8" height="9.6" rx="0.8" />
+                <rect x="6.7" y="1.2" width="2.8" height="9.6" rx="0.8" />
+              </svg>
+            ) : isComplete ? (
+              <svg
+                data-transport-icon="replay"
+                width="12"
+                height="12"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3.4 6.2A5.1 5.1 0 1 1 3 10.1" />
+                <path d="M3.2 3.1V6.4H6.5" />
+              </svg>
+            ) : (
+              <svg
+                data-transport-icon="play"
+                width="11"
+                height="12"
+                viewBox="0 0 11 12"
+                fill="currentColor"
+                aria-hidden="true"
+                className="translate-x-[0.5px]"
+              >
+                <path d="M1.5 1.2L9.8 6L1.5 10.8V1.2Z" />
+              </svg>
+            )
           ) : null}
           <span>{primaryLabel}</span>
         </button>
@@ -151,19 +181,9 @@ export function PlaybackControls({
           disabled={!canNext}
           onClick={onNext}
           aria-label="Next turn"
-          className="kuro-interactive min-h-11 rounded-xl border border-white/18 bg-white/10 px-1 py-2 text-[11px] font-bold text-white hover:bg-white/18 disabled:cursor-not-allowed disabled:opacity-40 min-[340px]:px-2 min-[340px]:text-xs"
+          className="kuro-interactive min-h-11 rounded-xl border border-white/18 bg-white/10 px-2 py-2 text-xs font-bold text-white hover:bg-white/18 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Next
-        </button>
-
-        <button
-          type="button"
-          disabled={!canPlay && !isSamplePreview}
-          onClick={onRestart}
-          aria-label="Restart episode from turn 1"
-          className="kuro-interactive min-h-11 rounded-xl border border-white/18 bg-white/10 px-1 py-2 text-[11px] font-bold text-white hover:bg-white/18 disabled:cursor-not-allowed disabled:opacity-40 min-[340px]:px-2 min-[340px]:text-xs"
-        >
-          Restart
         </button>
       </div>
     </section>

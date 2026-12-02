@@ -20,7 +20,7 @@ function check(name, condition, detail = "") {
 }
 
 function read(relPath) {
-  return fs.readFileSync(path.join(root, relPath), "utf8");
+  return fs.readFileSync(path.join(root, relPath), "utf8").replace(/\r\n/g, "\n");
 }
 
 function resolveAliasTarget(specifier) {

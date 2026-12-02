@@ -1,4 +1,8 @@
 import type { Episode, EpisodeLength, Tone } from "@contracts/episode.schema";
+import {
+  cloneStudioStyleConfig,
+  type StudioStyleConfig,
+} from "@/lib/experience/studio-style";
 import type {
   EpisodeBatchCompilerController,
   EpisodeBatchCompilerSnapshot,
@@ -21,7 +25,9 @@ export interface SessionEpisodeRecord {
   source: EpisodeSourceKind;
   usedFallback: boolean;
   requestedOptions?: SessionRequestedOptions;
+  studioStyle?: StudioStyleConfig;
   createdAtMs: number;
+  lastPlayedAtMs: number | null;
   snapshot: EpisodeBatchCompilerSnapshot;
   controller: EpisodeBatchCompilerController;
 }
@@ -57,8 +63,9 @@ export interface SessionEpisodeStore {
     source: Exclude<EpisodeSourceKind, "sample">;
     usedFallback?: boolean;
     requestedOptions?: SessionRequestedOptions;
+    studioStyle?: StudioStyleConfig;
   }) => SessionEpisodeRecord;
-  openSamplePreview: (sampleEpisode: Episode) => SessionEpisodeRecord;
+  openSamplePreview: (sampleEpisode: Episode, studioStyle?: StudioStyleConfig) => SessionEpisodeRecord;
   openEpisode: (entryId: string, opts?: { mode?: "continue" | "replay" }) => SessionEpisodeRecord | null;
   pauseActivePlayback: () => void;
   cancelActiveUnstartedEpisode: (entryId: string) => void;
@@ -91,7 +98,9 @@ export function createSessionEpisodeStore(options: {
       source: entry.source,
       usedFallback: entry.usedFallback,
       requestedOptions: entry.requestedOptions,
+      studioStyle: entry.studioStyle ? cloneStudioStyleConfig(entry.studioStyle) : undefined,
       createdAtMs: entry.createdAtMs,
+      lastPlayedAtMs: entry.lastPlayedAtMs,
       snapshot: entry.snapshot,
       controller: entry.controller,
     };
@@ -143,6 +152,7 @@ export function createSessionEpisodeStore(options: {
     source: EpisodeSourceKind;
     usedFallback: boolean;
     requestedOptions?: SessionRequestedOptions;
+    studioStyle?: StudioStyleConfig;
   }): InternalEntry {
     sequence += 1;
     const entryId = `kuro_sess_${sequence}`;
@@ -155,7 +165,9 @@ export function createSessionEpisodeStore(options: {
       source: input.source,
       usedFallback: input.usedFallback,
       requestedOptions: input.requestedOptions,
+      studioStyle: input.studioStyle ? cloneStudioStyleConfig(input.studioStyle) : undefined,
       createdAtMs: now(),
+      lastPlayedAtMs: null,
       snapshot: controller.getSnapshot(),
       controller,
       unsubscribe: () => {},
@@ -163,7 +175,14 @@ export function createSessionEpisodeStore(options: {
     };
 
     record.unsubscribe = controller.subscribe((nextSnap) => {
+      const prevSnap = record.snapshot;
       record.snapshot = nextSnap;
+      const beganPlayback =
+        (!prevSnap.hasStartedPodcast && nextSnap.hasStartedPodcast) ||
+        (prevSnap.playbackStatus !== "playing" && nextSnap.playbackStatus === "playing");
+      if (beganPlayback) {
+        record.lastPlayedAtMs = now();
+      }
       if (initialized) {
         notify();
       }
@@ -211,6 +230,7 @@ export function createSessionEpisodeStore(options: {
         source: input.source,
         usedFallback: Boolean(input.usedFallback),
         requestedOptions: input.requestedOptions,
+        studioStyle: input.studioStyle,
       });
 
       while (entries.length >= MAX_SESSION_EPISODES) {
@@ -228,7 +248,7 @@ export function createSessionEpisodeStore(options: {
       notify();
       return toPublicRecord(record);
     },
-    openSamplePreview(sampleEpisode) {
+    openSamplePreview(sampleEpisode, studioStyle) {
       pauseAllExcept(null);
       if (sampleEntry) {
         disposeEntryOnce(sampleEntry);
@@ -238,6 +258,7 @@ export function createSessionEpisodeStore(options: {
         episode: sampleEpisode,
         source: "sample",
         usedFallback: false,
+        studioStyle,
       });
       sampleEntry = record;
       activeEntryId = record.entryId;
@@ -250,6 +271,7 @@ export function createSessionEpisodeStore(options: {
       if (!target || target.disposed) return null;
       pauseAllExcept(target.entryId);
       activeEntryId = target.entryId;
+      target.lastPlayedAtMs = now();
       const mode = opts?.mode ?? "continue";
       if (mode === "replay") {
         target.controller.replay();

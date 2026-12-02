@@ -65,8 +65,9 @@ export function HomeScreen({
   const [motionEnabled, setMotionEnabled] = useState(false);
   const [eyesOnly, setEyesOnly] = useState(false);
 
-  const heroRef = useRef<HTMLDivElement | null>(null);
+  const heroRef = useRef<HTMLElement | null>(null);
   const fieldSurfaceRef = useRef<HTMLDivElement | null>(null);
+  const dwellLayerRef = useRef<HTMLDivElement | null>(null);
   const pointerFieldRef = useRef<HeroPointerChannel>({
     x: 0,
     y: 0,
@@ -113,6 +114,7 @@ export function HomeScreen({
   useEffect(() => {
     const hero = heroRef.current;
     const surface = fieldSurfaceRef.current;
+    const dwellLayer = dwellLayerRef.current;
     if (!hero || !surface) return;
 
     if (!motionEnabled && !eyesOnly) {
@@ -122,16 +124,51 @@ export function HomeScreen({
       return;
     }
 
+    const dwellCleanupTimers = new Set<number>();
+
+    const spawnDwellWave = ({ x, y }: { x: number; y: number }) => {
+      if (!dwellLayer || !motionEnabled || prefersReducedMotion) return;
+      while (dwellLayer.childElementCount >= 3) {
+        dwellLayer.firstElementChild?.remove();
+      }
+
+      const pulse = document.createElement("span");
+      pulse.className = "kuro-dwell-pulse";
+      pulse.setAttribute("data-kuro-dwell-pulse", "true");
+      pulse.style.left = `${Math.round(x)}px`;
+      pulse.style.top = `${Math.round(y)}px`;
+
+      for (const ringClass of ["", " kuro-dwell-ring--cyan", " kuro-dwell-ring--outer"]) {
+        const ring = document.createElement("span");
+        ring.className = `kuro-dwell-ring${ringClass}`;
+        pulse.appendChild(ring);
+      }
+
+      dwellLayer.appendChild(pulse);
+      const timerId = window.setTimeout(() => {
+        dwellCleanupTimers.delete(timerId);
+        pulse.remove();
+      }, 1750);
+      dwellCleanupTimers.add(timerId);
+    };
+
     const handle: HeroInteractionHandle = attachHeroInteraction({
       field: hero,
       surface,
       hasFinePointer: window.matchMedia("(pointer: fine)").matches,
       eyesOnly: !motionEnabled && eyesOnly,
       fieldRef: pointerFieldRef,
+      dwellMs: 300,
+      onPointerDwell: motionEnabled && !prefersReducedMotion ? spawnDwellWave : undefined,
     });
 
-    return () => handle.dispose();
-  }, [motionEnabled, eyesOnly]);
+    return () => {
+      handle.dispose();
+      dwellCleanupTimers.forEach((id) => window.clearTimeout(id));
+      dwellCleanupTimers.clear();
+      if (dwellLayer) dwellLayer.replaceChildren();
+    };
+  }, [motionEnabled, eyesOnly, prefersReducedMotion]);
 
   // Automatic silent speech-bubble rotation; starts on mount when visible, pauses when hidden.
   useEffect(() => {
@@ -182,40 +219,49 @@ export function HomeScreen({
       aria-label="Home"
       data-kuro-hero="home"
       data-hero-motion={motionEnabled ? "on" : "off"}
-      className="kuro-hero relative flex min-h-[calc(100dvh-3.5rem)] flex-col justify-center overflow-hidden bg-[var(--kuro-studio-bg)] px-4 pt-8 pb-12 text-[var(--kuro-studio-ink)] sm:px-8 sm:pt-10 lg:px-10 lg:pt-14 lg:pb-16"
+      className="kuro-hero relative flex min-h-[calc(100dvh-3.625rem)] flex-col justify-center overflow-hidden bg-[var(--kuro-studio-bg)] px-4 pt-3 pb-[5.25rem] text-[var(--kuro-studio-ink)] sm:px-8 sm:pt-6 md:pb-6 lg:h-[calc(100dvh-3.625rem)] lg:max-h-[calc(100dvh-3.625rem)] lg:px-10 lg:py-6"
     >
       {/* Decorative broadcast studio backdrop & subtle acoustic slats (never intercepts input). */}
       <div aria-hidden="true" className="kuro-acoustic-slats pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="kuro-hero-light pointer-events-none absolute inset-0" />
+      <div
+        ref={dwellLayerRef}
+        aria-hidden="true"
+        className="kuro-hero-dwell-layer pointer-events-none absolute inset-0 overflow-hidden"
+      />
       <div aria-hidden="true" className="kuro-hero-floor pointer-events-none absolute inset-x-0 bottom-0" />
 
       <div
         ref={fieldSurfaceRef}
-        className="kuro-hero-field relative z-10 mx-auto grid w-full max-w-[1060px] items-center gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.15fr)] lg:gap-2"
+        className="kuro-hero-field relative z-10 mx-auto grid w-full max-w-[1140px] items-center gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.95fr)] lg:gap-4"
       >
         {/* Copy + actions (desktop: left; mobile: below mascot) */}
-        <div className="order-2 min-w-0 lg:order-1 lg:pr-6">
+        <div className="order-2 min-w-0 lg:order-1 lg:pr-1">
           <p className="text-[11px] font-bold tracking-[0.18em] text-[var(--kuro-studio-accent)] uppercase">
             More voices. Clearer ideas.
           </p>
 
           <h1
             tabIndex={-1}
-            className="mt-3 font-display text-[2rem] leading-[1.08] font-extrabold tracking-tight text-[var(--kuro-studio-ink)] outline-none sm:text-5xl lg:text-[3.4rem]"
+            className="mt-2 font-display text-[1.75rem] leading-[1.08] font-extrabold tracking-tight text-[var(--kuro-studio-ink)] outline-none sm:mt-3 sm:text-5xl lg:text-[3.35rem]"
           >
-            Welcome to Kuro
+            Hear any topic click.
           </h1>
 
-          <p className="text-pretty-kuro mt-3 max-w-[46ch] text-sm leading-relaxed text-[var(--kuro-studio-muted)] sm:mt-4 sm:text-base">
-            Turn a difficult topic or a chunk of your reading into a short conversation with
-            distinct Kuromate voices, synchronized captions, and downloadable audio.
+          <p className="text-pretty-kuro mt-2 max-w-[46ch] text-[13px] leading-snug text-[var(--kuro-studio-muted)] sm:mt-3.5 sm:text-base sm:leading-relaxed">
+            Drop in a topic or study notes. Your Kuromates turn it into a voiced multi-host
+            podcast—with synced captions and downloadable audio.
           </p>
 
-          <div className="mt-6 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:items-center sm:gap-3">
+          <div
+            data-kuro-home-cta-row="true"
+            className="mt-4 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 lg:flex-nowrap"
+          >
             <button
               type="button"
               onClick={onCreateNew}
-              className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--kuro-studio-accent)] px-6 py-3.5 text-[15px] font-bold text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)]"
+              data-kuro-home-primary-cta="true"
+              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--kuro-studio-accent)] px-5 py-2.5 text-[15px] font-bold whitespace-nowrap text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)] sm:min-h-12 sm:py-3"
             >
               Create a new episode
               <span aria-hidden="true">→</span>
@@ -224,7 +270,8 @@ export function HomeScreen({
             <button
               type="button"
               onClick={onOpenEpisodes}
-              className="kuro-interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-studio-border)] bg-transparent px-5 py-3 text-sm font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+              data-kuro-home-episodes-cta="true"
+              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-studio-border)] bg-transparent px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:min-h-12 sm:py-3"
             >
               Episodes from this session
               <span className="font-mono-kuro rounded-full bg-[var(--kuro-studio-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-studio-muted)]">
@@ -237,7 +284,7 @@ export function HomeScreen({
             <button
               type="button"
               onClick={() => onContinueListening(continueEntry.entryId)}
-              className="kuro-interactive mt-4 flex w-full max-w-sm items-center justify-between gap-3 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 px-4 py-3 text-left hover:border-[var(--kuro-studio-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+              className="kuro-interactive mt-3 flex w-full max-w-sm items-center justify-between gap-3 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 px-4 py-2.5 text-left hover:border-[var(--kuro-studio-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:mt-4 sm:py-3"
             >
               <span className="min-w-0">
                 <span className="block text-[10px] font-bold tracking-[0.12em] text-[var(--kuro-studio-accent)] uppercase">
@@ -262,9 +309,9 @@ export function HomeScreen({
               announce={bubble.announce}
               reducedMotion={prefersReducedMotion}
               tone="studio"
-              className="kuro-speech-bubble mb-1 w-full max-w-[300px] sm:max-w-[340px] lg:-translate-x-6"
+              className="kuro-speech-bubble mb-1 w-full max-w-[265px] sm:max-w-[330px] lg:-translate-x-6"
             />
-            <div className="w-full max-w-[330px] sm:max-w-[400px] lg:max-w-[520px]">
+            <div className="w-full max-w-[min(220px,28dvh)] sm:max-w-[300px] lg:max-w-[min(450px,56dvh)] xl:max-w-[min(490px,60dvh)]">
               <KuroMascot
                 state={bubble.message.state}
                 motionEnabled={motionEnabled}

@@ -32,6 +32,12 @@ import {
   type KuroNavDestination,
   type KuroScreen,
 } from "@/lib/experience/navigation";
+import {
+  cloneStudioStyleConfig,
+  DEFAULT_STUDIO_STYLE_CONFIG,
+  validateKuromateDisplayNames,
+  type StudioStyleConfig,
+} from "@/lib/experience/studio-style";
 
 export interface KuroAppShellProps {
   ttsRequestIntervalMs?: number;
@@ -54,6 +60,9 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   const [tone, setTone] = useState<Tone>("casual");
   const [length, setLength] = useState<EpisodeLength>("quick");
   const [hostCount, setHostCount] = useState<2 | 3>(2);
+  const [studioStyle, setStudioStyle] = useState<StudioStyleConfig>(() =>
+    cloneStudioStyleConfig(DEFAULT_STUDIO_STYLE_CONFIG),
+  );
   const [scriptPhase, setScriptPhase] = useState<ScriptLoadingPhase>("idle");
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<{ message: string; retryable: boolean } | null>(
@@ -211,6 +220,13 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       return;
     }
 
+    const nameCheck = validateKuromateDisplayNames(studioStyle.displayNames, hostCount);
+    if (!nameCheck.valid) {
+      setFieldError(nameCheck.firstError ?? "Fix invalid Kuromate display names in Studio.");
+      setRequestError(null);
+      return;
+    }
+
     const controller = new AbortController();
     scriptAbortRef.current = controller;
     isSubmittingRef.current = true;
@@ -309,6 +325,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
         source,
         usedFallback: source === "generated" ? usedFallback : false,
         requestedOptions: { tone, length, hostCount },
+        studioStyle: cloneStudioStyleConfig(studioStyle),
       });
       setPreparingEntryId(created.entryId);
       setScriptPhase("idle");
@@ -344,7 +361,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       setPreparingEntryId(null);
     }
     const sample = EpisodeSchema.parse(getSampleEpisode());
-    store.openSamplePreview(sample);
+    store.openSamplePreview(sample, cloneStudioStyleConfig(studioStyle));
     navigateToScreen("player");
   }
 
@@ -367,6 +384,14 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
     navigateToScreen(opened.snapshot.hasStartedPodcast ? "player" : "prepare");
   }
 
+  function handleSelectStarterTopic(prompt: string) {
+    setInput(prompt);
+    setFieldError(null);
+    setRequestError(null);
+    navigateToScreen("create");
+    focusTextarea();
+  }
+
   function handleNavClick(dest: KuroNavDestination) {
     navigateToScreen(dest);
   }
@@ -375,33 +400,46 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   const isImmersivePlayer = screen === "player";
   // Every screen now sits on the brown Kuro environment; `tone` controls nav contrast only.
   const isStudioScreen = screen === "home" || screen === "episodes";
+  const showAmbientBackdrop = screen === "create" || screen === "episodes" || screen === "prepare";
   const navTone: "default" | "studio" = "studio";
 
   return (
     <div
-      className="min-h-screen bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
+      className="relative isolate min-h-dvh bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
     >
+      {showAmbientBackdrop ? (
+        <div
+          aria-hidden="true"
+          data-kuro-ambient-backdrop="true"
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+        >
+          <div className="kuro-ambient-studio-grid absolute inset-0" />
+          <div className="kuro-ambient-studio-wash absolute inset-0" />
+        </div>
+      ) : null}
+
       {showSplash ? <SplashScreen onFinish={() => setShowSplash(false)} /> : null}
 
-      <AppNavigation
-        currentScreen={screen}
-        sessionCount={state.entries.length}
-        hasActivePreparation={screen === "prepare"}
-        onNavigate={handleNavClick}
-        tone={navTone}
-      />
+      <div className="relative z-10">
+        <AppNavigation
+          currentScreen={screen}
+          sessionCount={state.entries.length}
+          hasActivePreparation={screen === "prepare"}
+          onNavigate={handleNavClick}
+          tone={navTone}
+        />
 
-      <main
-        className={
-          isImmersivePlayer
-            ? "mx-auto w-full p-0 md:max-w-[1160px] md:px-6 md:pt-5 md:pb-8"
-            : isStudioScreen
-              ? `w-full ${showMobileNavPadding ? "pb-24 md:pb-0" : "pb-0"}`
-              : `mx-auto w-full max-w-[1160px] px-3 pt-4 sm:px-6 sm:pt-6 ${
-                  showMobileNavPadding ? "pb-24 md:pb-10" : "pb-8"
-                }`
-        }
-      >
+        <main
+          className={
+            isImmersivePlayer
+              ? "relative z-10 mx-auto w-full p-0 md:max-w-[1160px] md:px-6 md:pt-5 md:pb-8"
+              : isStudioScreen
+                ? `relative z-10 w-full ${screen === "episodes" && showMobileNavPadding ? "pb-24 md:pb-0" : "pb-0"}`
+                : `relative z-10 mx-auto w-full max-w-[1160px] px-3 pt-4 sm:px-6 sm:pt-6 ${
+                    showMobileNavPadding ? "pb-24 md:pb-10" : "pb-8"
+                  }`
+          }
+        >
         {screen === "home" ? (
           <HomeScreen
             sessionCount={state.entries.length}
@@ -432,6 +470,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               tone={tone}
               length={length}
               hostCount={hostCount}
+              studioStyle={studioStyle}
               isSubmitting={scriptPhase !== "idle"}
               fieldError={fieldError}
               textareaRef={textareaRef}
@@ -439,9 +478,9 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               onToneChange={setTone}
               onLengthChange={setLength}
               onHostCountChange={setHostCount}
+              onStudioStyleChange={setStudioStyle}
               onSubmit={handleSubmit}
               onTrySample={handleTrySample}
-              onBackHome={() => navigateToScreen("home")}
             />
           </div>
         ) : null}
@@ -451,6 +490,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             view={loadingView}
             episode={preparingEntry?.episode ?? null}
             topicPreview={input}
+            studioStyle={preparingEntry?.studioStyle ?? studioStyle}
             onStartPodcast={() => {
               if (!preparingEntry) return;
               preparingEntry.controller.startPodcast();
@@ -475,6 +515,11 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             usedFallback={activeEntry.usedFallback}
             queue={activeQueue}
             requestedOptions={activeEntry.requestedOptions}
+            studioStyle={activeEntry.studioStyle ?? studioStyle}
+            getAudioWavBlob={(batchIndex) =>
+              activeEntry.controller.getFullWavBlob() ??
+              activeEntry.controller.getBatchWavBlob(batchIndex)
+            }
             onBack={() => {
               store.pauseActivePlayback();
               navigateToScreen(activeEntry.source === "sample" ? "home" : "episodes");
@@ -492,10 +537,12 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             onPlayEpisode={handleOpenSessionEpisode}
             onRemoveEpisode={(entryId) => store.removeSessionEpisode(entryId)}
             onCreateAnother={() => navigateToScreen("create")}
+            onSelectStarterTopic={handleSelectStarterTopic}
             onTrySample={handleTrySample}
           />
         ) : null}
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

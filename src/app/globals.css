@@ -85,9 +85,10 @@
 }
 
 @layer base {
+  html,
   body {
-    background-color: var(--kuro-bg);
-    color: var(--kuro-ink);
+    background-color: var(--kuro-studio-bg);
+    color: var(--kuro-studio-ink);
     font-family: var(--font-sans);
     line-height: 1.5;
     text-rendering: optimizeLegibility;
@@ -263,14 +264,15 @@
   position: absolute;
   top: -12%;
   left: 50%;
+  z-index: 0;
   width: 92%;
   height: 78%;
   border-radius: 999px;
   transform: translate3d(-50%, 0, -40px);
   background: radial-gradient(
     ellipse at 50% 24%,
-    color-mix(in srgb, var(--active-host-accent, #c2552b) 28%, transparent) 0%,
-    oklch(0.74 0.08 55 / 0.14) 44%,
+    color-mix(in srgb, var(--active-host-accent, #c2552b) 11%, transparent) 0%,
+    oklch(0.74 0.08 55 / 0.06) 44%,
     transparent 74%
   );
   transition-property: transform, opacity;
@@ -429,10 +431,21 @@
       var(--anchor-z)
     )
     rotateY(var(--anchor-ry));
-  transition-property: transform, opacity;
-  transition-duration: 360ms;
-  transition-timing-function: var(--kuro-ease-out);
-  animation: kuro-host-fade-in 160ms var(--kuro-ease-out) 1 both;
+  transition-property: left, transform, opacity;
+  transition-duration: 360ms, 360ms, 260ms;
+  transition-timing-function: var(--kuro-ease-out), var(--kuro-ease-out), ease;
+}
+
+.kuromate-seat[data-off-camera="true"] {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(
+      calc(-50% + var(--anchor-x)),
+      calc(var(--anchor-y) + 10px),
+      var(--anchor-z)
+    )
+    rotateY(var(--anchor-ry))
+    scale(0.92);
 }
 
 .kuromate-figure {
@@ -548,27 +561,27 @@
 }
 
 .kuromate-seat[data-camera-anchor="visual-left"] {
-  --anchor-x: -24cqw;
+  --anchor-x: -23.5cqw;
   --anchor-y: 0px;
-  --anchor-z: 12px;
-  --anchor-ry: 6deg;
-  --figure-scale: 1.24;
+  --anchor-z: 6px;
+  --anchor-ry: 5deg;
+  --figure-scale: 1.52;
 }
 
 .kuromate-seat[data-camera-anchor="visual-center"] {
   --anchor-x: 0cqw;
   --anchor-y: 0px;
-  --anchor-z: 14px;
+  --anchor-z: 10px;
   --anchor-ry: 0deg;
-  --figure-scale: 1.24;
+  --figure-scale: 1.52;
 }
 
 .kuromate-seat[data-camera-anchor="visual-right"] {
-  --anchor-x: 24cqw;
+  --anchor-x: 23.5cqw;
   --anchor-y: 0px;
-  --anchor-z: 12px;
-  --anchor-ry: -6deg;
-  --figure-scale: 1.24;
+  --anchor-z: 6px;
+  --anchor-ry: -5deg;
+  --figure-scale: 1.52;
 }
 
 /* Container height safety clamps to guarantee >=14px clearance below visual cards & top HUD */
@@ -581,14 +594,11 @@
   .kuromate-seat[data-camera-anchor="two-shot-left"],
   .kuromate-seat[data-camera-anchor="two-shot-right"],
   .kuromate-seat[data-camera-anchor="wide-left"][data-host-count="2"],
-  .kuromate-seat[data-camera-anchor="wide-right"][data-host-count="2"] {
-    --figure-scale: 1.32;
-  }
-
+  .kuromate-seat[data-camera-anchor="wide-right"][data-host-count="2"],
   .kuromate-seat[data-camera-anchor="visual-left"],
   .kuromate-seat[data-camera-anchor="visual-center"],
   .kuromate-seat[data-camera-anchor="visual-right"] {
-    --figure-scale: 1.04;
+    --figure-scale: 1.32;
   }
 }
 
@@ -601,7 +611,10 @@
   .kuromate-seat[data-camera-anchor="two-shot-left"],
   .kuromate-seat[data-camera-anchor="two-shot-right"],
   .kuromate-seat[data-camera-anchor="wide-left"][data-host-count="2"],
-  .kuromate-seat[data-camera-anchor="wide-right"][data-host-count="2"] {
+  .kuromate-seat[data-camera-anchor="wide-right"][data-host-count="2"],
+  .kuromate-seat[data-camera-anchor="visual-left"],
+  .kuromate-seat[data-camera-anchor="visual-center"],
+  .kuromate-seat[data-camera-anchor="visual-right"] {
     --figure-scale: 1.1;
   }
 
@@ -609,12 +622,6 @@
   .kuromate-seat[data-camera-anchor="wide-center"],
   .kuromate-seat[data-camera-anchor="wide-right"][data-host-count="3"] {
     --figure-scale: 0.9;
-  }
-
-  .kuromate-seat[data-camera-anchor="visual-left"],
-  .kuromate-seat[data-camera-anchor="visual-center"],
-  .kuromate-seat[data-camera-anchor="visual-right"] {
-    --figure-scale: 0.88;
   }
 }
 
@@ -627,7 +634,10 @@
   .kuromate-seat[data-camera-anchor="two-shot-left"],
   .kuromate-seat[data-camera-anchor="two-shot-right"],
   .kuromate-seat[data-camera-anchor="wide-left"][data-host-count="2"],
-  .kuromate-seat[data-camera-anchor="wide-right"][data-host-count="2"] {
+  .kuromate-seat[data-camera-anchor="wide-right"][data-host-count="2"],
+  .kuromate-seat[data-camera-anchor="visual-left"],
+  .kuromate-seat[data-camera-anchor="visual-center"],
+  .kuromate-seat[data-camera-anchor="visual-right"] {
     --figure-scale: 0.92;
   }
 
@@ -635,12 +645,6 @@
   .kuromate-seat[data-camera-anchor="wide-center"],
   .kuromate-seat[data-camera-anchor="wide-right"][data-host-count="3"] {
     --figure-scale: 0.78;
-  }
-
-  .kuromate-seat[data-camera-anchor="visual-left"],
-  .kuromate-seat[data-camera-anchor="visual-center"],
-  .kuromate-seat[data-camera-anchor="visual-right"] {
-    --figure-scale: 0.62;
   }
 }
 
@@ -683,7 +687,7 @@
   .kuromate-seat[data-camera-anchor="visual-left"],
   .kuromate-seat[data-camera-anchor="visual-center"],
   .kuromate-seat[data-camera-anchor="visual-right"] {
-    --figure-scale: 1.06;
+    --figure-scale: 1.32;
   }
 }
 
@@ -725,7 +729,7 @@
   .kuromate-seat[data-camera-anchor="visual-left"],
   .kuromate-seat[data-camera-anchor="visual-center"],
   .kuromate-seat[data-camera-anchor="visual-right"] {
-    --figure-scale: 0.86;
+    --figure-scale: 1.06;
   }
 }
 
@@ -753,22 +757,23 @@
 
 .kuromate-stage-light {
   position: absolute;
-  top: -12px;
+  top: -48px;
   left: 50%;
   transform: translateX(-50%);
-  width: 124%;
-  height: 112%;
+  transform-origin: 50% 60%;
+  width: 180%;
+  height: 165%;
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    ellipse at 50% 24%,
-    color-mix(in srgb, var(--kuromate-accent) 40%, transparent) 0%,
-    rgba(255, 255, 255, 0.08) 44%,
-    transparent 74%
+    ellipse at 50% 42%,
+    color-mix(in srgb, var(--kuromate-accent) 42%, transparent) 0%,
+    rgba(255, 255, 255, 0.08) 34%,
+    transparent 62%
   );
-  transition-property: opacity;
-  transition-duration: var(--kuro-duration-base);
-  transition-timing-function: var(--kuro-ease-out);
+  transition-property: opacity, transform;
+  transition-duration: var(--kuro-duration-base), 120ms;
+  transition-timing-function: var(--kuro-ease-out), ease-out;
 }
 
 .kuromate-seat[data-state="speaking"] .kuromate-stage-light {
@@ -855,7 +860,7 @@
 
 .kuromate-seat[data-state="speaking"] .kuromate-body,
 .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-body {
-  animation: kuromate-talk-lean 540ms ease-in-out infinite alternate;
+  animation: none;
 }
 
 .kuromate-seat[data-state="listening"] .kuromate-body {
@@ -1346,15 +1351,6 @@
   }
 }
 
-@keyframes kuro-host-fade-in {
-  0% {
-    opacity: 0.92;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
 @keyframes kuro-visual-glide-in {
   0% {
     opacity: 0.85;
@@ -1407,15 +1403,6 @@
   }
   50% {
     transform: translateY(-2px);
-  }
-}
-
-@keyframes kuromate-talk-lean {
-  0% {
-    transform: translateY(0);
-  }
-  100% {
-    transform: translateY(-3.5px);
   }
 }
 
@@ -1696,7 +1683,67 @@
   );
 }
 
+@keyframes kuro-dwell-ring {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.24);
+  }
+  18% {
+    opacity: 0.56;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.9);
+  }
+}
+
+.kuro-dwell-pulse {
+  position: absolute;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+}
+
+.kuro-dwell-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 112px;
+  height: 112px;
+  border-radius: 9999px;
+  border: 1.75px solid var(--kuro-studio-accent);
+  box-shadow: 0 0 14px -4px oklch(0.75 0.15 45 / 0.36);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: kuro-dwell-ring 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kuro-dwell-ring--cyan {
+  width: 138px;
+  height: 138px;
+  border-color: oklch(0.84 0.13 205 / 0.72);
+  box-shadow: 0 0 16px -4px oklch(0.84 0.13 205 / 0.28);
+  animation-delay: 140ms;
+  animation-duration: 1280ms;
+}
+
+.kuro-dwell-ring--outer {
+  width: 164px;
+  height: 164px;
+  border-color: oklch(0.76 0.14 42 / 0.44);
+  box-shadow: none;
+  animation-delay: 280ms;
+  animation-duration: 1400ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .kuro-hero-dwell-layer,
+  .kuro-dwell-pulse,
+  .kuro-dwell-ring {
+    display: none;
+    animation: none;
+  }
+
   .kuro-hero-field .kuro-mascot-mic,
   .kuro-hero-field .kuro-mascot-eyes,
   .kuro-hero-field .kuro-mascot-face,
@@ -1973,4 +2020,762 @@
   .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-wave-bar {
     transform: scaleY(1.65);
   }
+
+  .kuro-topic-chip-enter,
+  .kuro-disclosure-tooltip,
+  .kuro-episode-menu,
+  .kuro-workspace-label--in,
+  .kuro-workspace-panel--enter-left,
+  .kuro-workspace-panel--enter-right,
+  .kuro-studio-modal-backdrop,
+  .kuro-studio-modal-panel {
+    animation: none !important;
+  }
+
+  .kuro-topic-refresh-icon {
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .kuro-workspace-bar,
+  .kuro-studio-camera-rig,
+  .kuro-studio-camera-bg,
+  .kuro-studio-camera-fg {
+    transition: none !important;
+  }
 }
+
+/* ============================================================================
+   WP-012.8 — Episodes Media Library Surfaces & Precision Details
+   ============================================================================ */
+.kuro-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.kuro-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.kuro-media-cover-outline {
+  outline: 1px solid oklch(1 0 0 / 0.1);
+  outline-offset: -1px;
+}
+
+.kuro-topic-strip {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.38 0.018 56 / 0.26) transparent;
+}
+
+.kuro-topic-strip::-webkit-scrollbar {
+  height: 3px;
+}
+
+.kuro-topic-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.kuro-topic-strip::-webkit-scrollbar-thumb {
+  background: oklch(0.38 0.018 56 / 0.26);
+  border-radius: 9999px;
+}
+
+.kuro-topic-chip {
+  flex: 0 0 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kuro-topic-chip-enter {
+  animation: kuro-topic-chip-fade 150ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes kuro-topic-chip-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.kuro-topic-refresh-icon {
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.kuro-disclosure-tooltip,
+.kuro-episode-menu {
+  animation: kuro-episode-menu-enter 140ms var(--kuro-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
+@keyframes kuro-episode-menu-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================================================
+   WP-012.8 Slice 2 — Create & Kuromate Studio Morph, Transitions & Camera
+   ============================================================================ */
+.kuro-workspace-bar {
+  transition: grid-template-columns 270ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.kuro-workspace-bar--create {
+  grid-template-columns: minmax(0, 1fr) 48px;
+}
+
+.kuro-workspace-bar--studio {
+  grid-template-columns: 48px minmax(0, 1fr);
+}
+
+.kuro-workspace-label--in {
+  animation: kuro-topic-chip-fade 160ms 70ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.kuro-workspace-panel--enter-left {
+  animation: kuro-panel-enter-from-left 230ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.kuro-workspace-panel--enter-right {
+  animation: kuro-panel-enter-from-right 230ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.kuro-workspace-panel--exit-left {
+  transform: translateX(-18px);
+  opacity: 0;
+}
+
+.kuro-workspace-panel--exit-right {
+  transform: translateX(18px);
+  opacity: 0;
+}
+
+@keyframes kuro-panel-enter-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes kuro-panel-enter-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.kuro-studio-option-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.38 0.018 56 / 0.26) transparent;
+}
+
+.kuro-studio-option-strip::-webkit-scrollbar {
+  height: 3px;
+}
+
+.kuro-studio-option-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.kuro-studio-option-strip::-webkit-scrollbar-thumb {
+  background: oklch(0.38 0.018 56 / 0.26);
+  border-radius: 9999px;
+}
+
+.kuro-studio-stage,
+.kuro-portrait-stage {
+  perspective: 920px;
+}
+
+.kuro-studio-camera-rig {
+  transform: translate3d(var(--studio-camera-x, 0%), var(--studio-camera-y, 0%), 0)
+    scale(var(--studio-camera-zoom, 1))
+    rotateY(var(--studio-camera-room-rotate-y, 0deg));
+  transition-property: transform;
+  transition-duration: var(--studio-camera-duration, 360ms);
+  transition-timing-function: var(--studio-camera-easing, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.kuro-studio-camera-bg {
+  transform: translate3d(var(--studio-camera-bg-parallax, 0px), 0, 0);
+  transition-property: transform;
+  transition-duration: var(--studio-camera-duration, 360ms);
+  transition-timing-function: var(--studio-camera-easing, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.kuro-studio-camera-fg {
+  transform: translate3d(var(--studio-camera-fg-parallax, 0px), 0, 0);
+  transition-property: transform;
+  transition-duration: var(--studio-camera-duration, 360ms);
+  transition-timing-function: var(--studio-camera-easing, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.kuro-art-risograph-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 6px 6px;
+}
+
+.kuro-art-risograph .kuro-studio-host-head {
+  box-shadow:
+    2px -2px 0 rgba(56, 232, 255, 0.42),
+    -2px 2px 0 rgba(255, 122, 77, 0.42),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35);
+}
+
+.kuro-art-paper-cutout .kuro-studio-camera-bg {
+  filter: contrast(1.04) saturate(1.06);
+}
+
+/* ============================================================================
+   WP-012.8 Slice 2.5 — 9:16 Portrait Multi-Cam Stage & Fullscreen Modal
+   ============================================================================ */
+.kuro-portrait-cam-divider {
+  border-top: 1.5px solid oklch(0.08 0.01 45 / 0.9);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08);
+}
+
+.kuro-studio-modal-backdrop {
+  animation: kuro-topic-chip-fade 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.kuro-studio-modal-panel {
+  animation: kuro-studio-modal-enter 190ms var(--kuro-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes kuro-studio-modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* ============================================================================
+   WP-012.8 Slice 3 — Shared Ambient Backdrop, Warm-Up Prep, Frosted HUD & Audio Energy
+   ============================================================================ */
+.kuro-ambient-studio-grid {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(244, 231, 206, 0.022) 0px,
+    rgba(244, 231, 206, 0.022) 1px,
+    transparent 1px,
+    transparent 34px
+  );
+  mask-image: radial-gradient(80% 70% at 50% 35%, rgba(0, 0, 0, 0.65) 0%, transparent 100%);
+  -webkit-mask-image: radial-gradient(80% 70% at 50% 35%, rgba(0, 0, 0, 0.65) 0%, transparent 100%);
+}
+
+.kuro-ambient-studio-wash {
+  background:
+    radial-gradient(
+      64% 52% at 62% 18%,
+      oklch(0.46 0.075 62 / 0.19) 0%,
+      oklch(0.32 0.05 58 / 0.09) 46%,
+      transparent 75%
+    ),
+    radial-gradient(
+      46% 38% at 24% 82%,
+      oklch(0.42 0.06 225 / 0.08) 0%,
+      transparent 72%
+    );
+}
+
+/* Semi-transparent frosted broadcast HUD visuals so Panoramic Studio stays alive behind visuals */
+.kuro-visual-hud {
+  background-color: oklch(0.14 0.02 50 / 0.54);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+@keyframes kuro-hud-fade-enter {
+  0% {
+    opacity: 0;
+    transform: perspective(760px) translate3d(0, -6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(760px) translate3d(0, 0, 14px);
+  }
+}
+
+.kuro-visual-hud-enter {
+  animation: kuro-hud-fade-enter 240ms var(--kuro-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) 1 both;
+}
+
+.kuro-visual-hud--editorial-vector {
+  border-color: rgba(56, 232, 255, 0.28);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+.kuro-visual-hud--risograph {
+  border-color: rgba(56, 232, 255, 0.36);
+  box-shadow:
+    2px -2px 0 rgba(56, 232, 255, 0.28),
+    -2px 2px 0 rgba(255, 122, 77, 0.28);
+}
+
+.kuro-visual-hud--paper-cutout {
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.34);
+}
+
+/* Studio Warm-Up seat off-screen arrival & live mic-check meter bars */
+.kuro-warmup-host {
+  transition-property: opacity, transform;
+  transition-duration: 720ms, 420ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease-out;
+}
+
+.kuro-warmup-host[data-arrived="false"][data-arrival-side="left"] {
+  opacity: 0;
+  transform: translate3d(-160%, 0, 0);
+}
+
+.kuro-warmup-host[data-arrived="false"][data-arrival-side="right"] {
+  opacity: 0;
+  transform: translate3d(160%, 0, 0);
+}
+
+.kuro-warmup-host[data-arrived="false"][data-arrival-side="bottom"] {
+  opacity: 0;
+  transform: translate3d(0, 115%, 0);
+}
+
+.kuro-warmup-host[data-arrived="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.kuro-warmup-stage[data-intro-skipped="true"] .kuro-warmup-host,
+.kuro-warmup-stage[data-intro-skipped="true"] .kuro-warmup-meter-bar,
+.kuro-warmup-stage[data-intro-skipped="true"] svg * {
+  animation: none !important;
+  transition: none !important;
+}
+
+@keyframes kuro-warmup-meter-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 0.95;
+  }
+}
+
+.kuro-warmup-meter-bar {
+  transform-origin: bottom center;
+}
+
+.kuro-warmup-meter-bar--active {
+  animation: kuro-warmup-meter-pulse 900ms ease-in-out infinite;
+}
+
+/* Real PCM WAV / sample audio-energy motion driven via --kuro-audio-energy (0..1) */
+.kuromate-seat[data-state="speaking"] .kuromate-body,
+.kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-body {
+  transform: translate3d(
+      0,
+      calc(var(--kuro-audio-energy, 0) * -4px),
+      0
+    )
+    scale(calc(1 + var(--kuro-audio-energy, 0) * 0.025));
+  transition-property: transform;
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
+}
+
+.kuromate-seat[data-state="speaking"] .kuromate-stage-light,
+.kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-stage-light {
+  opacity: calc(0.32 + var(--kuro-audio-energy, 0) * 0.44);
+  transform: translateX(-50%) scale(calc(1 + var(--kuro-audio-energy, 0) * 0.12));
+}
+
+.kuromate-seat[data-state="speaking"] .kuromate-wave-bar:nth-child(1),
+.kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-wave-bar:nth-child(1) {
+  transform: scaleY(calc(0.9 + var(--kuro-audio-energy, 0.35) * 1.15));
+}
+
+.kuromate-seat[data-state="speaking"] .kuromate-wave-bar:nth-child(2),
+.kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-wave-bar:nth-child(2) {
+  transform: scaleY(calc(1.05 + var(--kuro-audio-energy, 0.35) * 1.55));
+}
+
+.kuromate-seat[data-state="speaking"] .kuromate-wave-bar:nth-child(3),
+.kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-wave-bar:nth-child(3) {
+  transform: scaleY(calc(0.85 + var(--kuro-audio-energy, 0.35) * 1.05));
+}
+
+.kuromate-seat[data-state="reacting"] .kuromate-body {
+  transform: translate3d(0, calc(var(--kuro-audio-energy, 0) * -1.8px), 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kuro-warmup-host,
+  .kuro-warmup-meter-bar,
+  .kuro-warmup-meter-bar--active,
+  .kuro-visual-hud-enter,
+  svg[data-animate-warmup="true"] * {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .kuromate-seat[data-state="speaking"] .kuromate-body,
+  .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-body {
+    transform: translateY(-2.5px) !important;
+  }
+
+  .kuromate-seat[data-state="speaking"] .kuromate-stage-light,
+  .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-stage-light {
+    transform: translateX(-50%) !important;
+  }
+
+  .kuromate-seat[data-state="speaking"] .kuromate-wave-bar,
+  .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-wave-bar {
+    transform: scaleY(1.65) !important;
+  }
+
+  .kuromate-seat[data-state="reacting"] .kuromate-body {
+    transform: none !important;
+  }
+}
+
+/* ============================================================================
+   WP-012.8 Slice 4 — Multi-Cam Cell Framing, Backdrop Warm-Up & Dark Scrollbars
+   ============================================================================ */
+.kuro-player-cam-divider-v {
+  border-left: 1.5px solid oklch(0.08 0.01 45 / 0.92);
+  box-shadow: inset 1px 0 0 oklch(1 0 0 / 0.08);
+}
+
+.kuromate-seat[data-layout-mode="cell"] {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  z-index: 6;
+  animation: none;
+}
+
+.kuromate-seat[data-layout-mode="cell"] .kuromate-floating-label {
+  max-width: 128px;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="solo"] {
+  --figure-scale: 2.02;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="solo"] .kuromate-floating-label {
+  bottom: 16px;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-2"] {
+  --figure-scale: 1.48;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-3"] {
+  --figure-scale: 1.04;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-2"] {
+  --figure-scale: 1.32;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-3"] {
+  --figure-scale: 0.94;
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-audio-owner="true"] {
+  --speaking-boost: 1.05;
+  z-index: 8;
+}
+
+@media (max-width: 400px) {
+  .kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-2"] {
+    --figure-scale: 1.28;
+  }
+
+  .kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-3"] {
+    --figure-scale: 0.9;
+  }
+}
+
+@media (max-height: 700px) {
+  .kuromate-seat[data-layout-mode="cell"][data-cell-variant="solo"] {
+    --figure-scale: 1.68;
+  }
+
+  .kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-2"] {
+    --figure-scale: 1.08;
+  }
+
+  .kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-3"] {
+    --figure-scale: 0.78;
+  }
+}
+
+/* Custom dark-studio scrollbars */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.38 0.02 52 / 0.65) oklch(0.14 0.014 48);
+}
+
+.kuro-studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.42 0.025 52 / 0.72) oklch(0.15 0.015 48 / 0.65);
+}
+
+.kuro-studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.kuro-studio-scroll::-webkit-scrollbar-track {
+  background: oklch(0.15 0.015 48 / 0.65);
+  border-radius: 999px;
+}
+
+.kuro-studio-scroll::-webkit-scrollbar-thumb {
+  background: oklch(0.42 0.025 52 / 0.72);
+  border-radius: 999px;
+  border: 1px solid oklch(0.2 0.016 50 / 0.5);
+}
+
+.kuro-studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.54 0.032 54 / 0.85);
+}
+
+/* Living animated Studio Preparation backdrop SVG layers */
+@keyframes kuro-prep-part-left {
+  0% {
+    transform: translateX(0);
+    opacity: 0.76;
+  }
+  100% {
+    transform: translateX(-68px);
+    opacity: 0;
+  }
+}
+
+@keyframes kuro-prep-part-right {
+  0% {
+    transform: translateX(0);
+    opacity: 0.76;
+  }
+  100% {
+    transform: translateX(68px);
+    opacity: 0;
+  }
+}
+
+@keyframes kuro-prep-clock-tick {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kuro-prep-plant-gentle {
+  0%,
+  100% {
+    transform: rotate(-1.8deg);
+  }
+  50% {
+    transform: rotate(2.2deg);
+  }
+}
+
+@keyframes kuro-prep-lamp-warm {
+  0%,
+  100% {
+    opacity: 0.52;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
+@keyframes kuro-prep-eraser-sweep {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(198px);
+  }
+}
+
+@keyframes kuro-prep-chalk-reveal {
+  0% {
+    stroke-dashoffset: 320;
+    opacity: 0.45;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.92;
+  }
+}
+
+@keyframes kuro-prep-sunbeam-drift {
+  0%,
+  100% {
+    opacity: 0.14;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 0.34;
+    transform: translateX(-8px);
+  }
+}
+
+@keyframes kuro-prep-pine-wind {
+  0%,
+  100% {
+    transform: skewX(-1.2deg);
+  }
+  50% {
+    transform: skewX(1.4deg);
+  }
+}
+
+@keyframes kuro-prep-mote-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(6px, -8px, 0);
+    opacity: 0.95;
+  }
+}
+
+@keyframes kuro-prep-blinds-warm {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.48;
+  }
+}
+
+@keyframes kuro-prep-twinkle {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes kuro-prep-planet-glide {
+  0%,
+  100% {
+    transform: translate3d(-4px, 1px, 0);
+  }
+  50% {
+    transform: translate3d(4px, -2px, 0);
+  }
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-blinds-left,
+svg[data-animate-warmup="true"] .kuro-prep-dome-shutter-left {
+  animation: kuro-prep-part-left 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-blinds-right,
+svg[data-animate-warmup="true"] .kuro-prep-dome-shutter-right {
+  animation: kuro-prep-part-right 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-clock-hand {
+  transform-origin: 152px 50px;
+  animation: kuro-prep-clock-tick 12s linear infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-plant-sway {
+  transform-origin: 507px 96px;
+  animation: kuro-prep-plant-gentle 4.2s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-lamp-glow {
+  animation: kuro-prep-lamp-warm 2.6s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-chalk-eraser {
+  animation: kuro-prep-eraser-sweep 3.2s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-chalk-draw {
+  stroke-dasharray: 320;
+  animation: kuro-prep-chalk-reveal 2.8s ease-out infinite alternate;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-sunbeam {
+  animation: kuro-prep-sunbeam-drift 4.4s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-pine-sway {
+  transform-origin: center 146px;
+  animation: kuro-prep-pine-wind 4.6s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-firefly {
+  animation: kuro-prep-mote-float 3.4s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-noir-blinds {
+  animation: kuro-prep-blinds-warm 3.2s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-city-twinkle,
+svg[data-animate-warmup="true"] .kuro-prep-star-twinkle {
+  animation: kuro-prep-twinkle 2.8s ease-in-out infinite;
+}
+
+svg[data-animate-warmup="true"] .kuro-prep-planet-drift {
+  animation: kuro-prep-planet-glide 6s ease-in-out infinite;
+}
+

@@ -8,12 +8,23 @@ import { useSampleSegmentClock } from "@/hooks/use-sample-segment-clock";
 import { AudioStatusBar } from "@/components/kuro/player/audio-status-bar";
 import { CaptionPanel } from "@/components/kuro/player/caption-panel";
 import { PlaybackControls } from "@/components/kuro/player/playback-controls";
-import { PlayerNotice } from "@/components/kuro/player/player-notice";
 import { PodcastStage } from "@/components/kuro/player/podcast-stage";
 import { TranscriptDownload } from "@/components/kuro/player/transcript-download";
 import { TranscriptDrawer } from "@/components/kuro/player/transcript-drawer";
 import { downloadEpisodeTranscriptFile } from "@/lib/experience/downloads";
+import {
+  EMPTY_AUDIO_ENVELOPE,
+  computeSampleCadenceEnergy,
+  computeWavAmplitudeEnvelope,
+  sampleAudioEnvelopeAtMs,
+  type AudioEnvelope,
+} from "@/lib/experience/audio-envelope";
 import { selectEditorialShot } from "@/lib/experience/editorial-shot-selector";
+import {
+  DEFAULT_STUDIO_STYLE_CONFIG,
+  resolveKuromateDisplayName,
+  type StudioStyleConfig,
+} from "@/lib/experience/studio-style";
 import {
   buildSubtitleCues,
   resolveActiveSubtitleCue,
@@ -30,6 +41,8 @@ export interface EpisodePlayerProps {
     length: EpisodeLength;
     hostCount: 2 | 3;
   };
+  studioStyle?: StudioStyleConfig;
+  getAudioWavBlob?: (batchIndex: number) => Blob | null;
   onBack: () => void;
   onOpenEpisodes?: () => void;
   onCreateAnother?: () => void;
@@ -43,9 +56,9 @@ export interface EpisodePlayerProps {
 export function EpisodePlayer({
   episode,
   source,
-  usedFallback,
   queue,
-  requestedOptions,
+  studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
+  getAudioWavBlob,
   onBack,
   onOpenEpisodes,
   onCreateAnother,
@@ -56,11 +69,36 @@ export function EpisodePlayer({
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
   const [sampleResetNonce, setSampleResetNonce] = useState(0);
   const [actionStatusMessage, setActionStatusMessage] = useState<string | null>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
+  const stageRef = useRef<HTMLElement | null>(null);
+  const smoothedEnergyRef = useRef(0);
+  const envelopeRef = useRef<{ key: string; startOffsetMs: number; envelope: AudioEnvelope }>({
+    key: "",
+    startOffsetMs: 0,
+    envelope: EMPTY_AUDIO_ENVELOPE,
+  });
+  const playbackAnchorRef = useRef<{
+    anchorTimeMs: number;
+    baseElapsedMs: number;
+    baseSampleIntraMs: number;
+  }>({
+    anchorTimeMs: 0,
+    baseElapsedMs: 0,
+    baseSampleIntraMs: 0,
+  });
   const transcriptTriggerRef = useRef<HTMLButtonElement | null>(null);
   const actionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const exportCleanupsRef = useRef<Array<() => void>>([]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setPrefersReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -84,11 +122,6 @@ export function EpisodePlayer({
   const handleNext = useCallback(() => {
     setSampleResetNonce((n) => n + 1);
     queue.next();
-  }, [queue]);
-
-  const handleRestart = useCallback(() => {
-    setSampleResetNonce((n) => n + 1);
-    queue.restart();
   }, [queue]);
 
   const handleReplay = useCallback(() => {
@@ -205,10 +238,130 @@ export function EpisodePlayer({
     [cues, timingWindow.intraElapsedMs],
   );
 
-  const hostMap = useMemo(
-    () => new Map(episode.hosts.map((host) => [host.id, host])),
-    [episode.hosts],
+  const resolvedHostMap = useMemo(
+    () =>
+      new Map(
+        episode.hosts.map((host, idx) => [
+          host.id,
+          {
+            ...host,
+            name: resolveKuromateDisplayName(host, studioStyle.displayNames, idx),
+          },
+        ]),
+      ),
+    [episode.hosts, studioStyle.displayNames],
   );
+
+  const resolvedActiveHost = useMemo(() => {
+    const targetId = snapshot?.activeHost?.id ?? currentSegment?.speakerId;
+    if (!targetId) return snapshot?.activeHost;
+    return resolvedHostMap.get(targetId) ?? snapshot?.activeHost;
+  }, [currentSegment?.speakerId, resolvedHostMap, snapshot?.activeHost]);
+
+  const activeBatchIndex = snapshot?.activeBatchIndex ?? 0;
+  const activeBatchStartMs = snapshot?.canDownloadAudio
+    ? 0
+    : (snapshot?.batches[activeBatchIndex]?.startMs ?? 0);
+  const activeWavBlob = snapshot?.isSamplePreview ? null : (getAudioWavBlob?.(activeBatchIndex) ?? null);
+  const wavCacheKey = activeWavBlob
+    ? `${episode.id}:${snapshot?.canDownloadAudio ? "full" : activeBatchIndex}:${activeWavBlob.size}`
+    : "";
+
+  // Extract PCM WAV loudness envelope once per compiled blob without blocking UI.
+  useEffect(() => {
+    if (!activeWavBlob || !wavCacheKey) {
+      envelopeRef.current = { key: "", startOffsetMs: 0, envelope: EMPTY_AUDIO_ENVELOPE };
+      return;
+    }
+    if (envelopeRef.current.key === wavCacheKey) {
+      envelopeRef.current.startOffsetMs = activeBatchStartMs;
+      return;
+    }
+
+    let cancelled = false;
+    activeWavBlob
+      .arrayBuffer()
+      .then((buf) => {
+        if (cancelled) return;
+        envelopeRef.current = {
+          key: wavCacheKey,
+          startOffsetMs: activeBatchStartMs,
+          envelope: computeWavAmplitudeEnvelope(buf, 40),
+        };
+      })
+      .catch(() => {
+        if (!cancelled) {
+          envelopeRef.current = { key: wavCacheKey, startOffsetMs: 0, envelope: EMPTY_AUDIO_ENVELOPE };
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeBatchStartMs, activeWavBlob, wavCacheKey]);
+
+  const snapshotElapsedMs = snapshot?.elapsedMs ?? 0;
+  useEffect(() => {
+    playbackAnchorRef.current = {
+      anchorTimeMs: typeof performance !== "undefined" ? performance.now() : Date.now(),
+      baseElapsedMs: snapshotElapsedMs,
+      baseSampleIntraMs: sampleIntraElapsedMs,
+    };
+  }, [sampleIntraElapsedMs, snapshotElapsedMs]);
+
+  const shouldDriveAudioEnergy =
+    Boolean(snapshot?.hasStartedPodcast) &&
+    snapshot?.playbackStatus === "playing" &&
+    !prefersReducedMotion &&
+    !snapshot?.isBufferingAtBoundary;
+  const isSampleMode = Boolean(snapshot?.isSamplePreview);
+  const isAudioSpeaking = Boolean(snapshot?.isSpeaking) && !Boolean(snapshot?.isInPadding);
+
+  // Zero-re-render rAF loop writing smoothed CSS `--kuro-audio-energy` directly on the stage node.
+  useEffect(() => {
+    const stageEl = stageRef.current;
+    if (!shouldDriveAudioEnergy) {
+      smoothedEnergyRef.current = 0;
+      stageEl?.style.setProperty("--kuro-audio-energy", "0");
+      return;
+    }
+
+    let rafId = 0;
+    const tick = () => {
+      const targetEl = stageRef.current;
+      if (targetEl) {
+        const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+        const deltaMs = Math.max(0, nowMs - playbackAnchorRef.current.anchorTimeMs);
+        let targetEnergy = 0;
+
+        if (!isAudioSpeaking) {
+          targetEnergy = 0;
+        } else if (isSampleMode || envelopeRef.current.envelope.samples.length === 0) {
+          const liveSampleMs = playbackAnchorRef.current.baseSampleIntraMs + deltaMs;
+          targetEnergy = computeSampleCadenceEnergy(liveSampleMs, true);
+        } else {
+          const liveElapsedMs = playbackAnchorRef.current.baseElapsedMs + deltaMs;
+          targetEnergy = sampleAudioEnvelopeAtMs(
+            envelopeRef.current.envelope,
+            Math.max(0, liveElapsedMs - envelopeRef.current.startOffsetMs),
+          );
+        }
+
+        const nextSmoothed =
+          smoothedEnergyRef.current + (targetEnergy - smoothedEnergyRef.current) * 0.22;
+        smoothedEnergyRef.current = nextSmoothed < 0.004 ? 0 : nextSmoothed;
+        targetEl.style.setProperty("--kuro-audio-energy", smoothedEnergyRef.current.toFixed(3));
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      smoothedEnergyRef.current = 0;
+      stageEl?.style.setProperty("--kuro-audio-energy", "0");
+    };
+  }, [isAudioSpeaking, isSampleMode, shouldDriveAudioEnergy]);
 
   const shotDecision = useMemo(() => {
     return selectEditorialShot({
@@ -216,7 +369,7 @@ export function EpisodePlayer({
       activeSegmentIndex: snapshot?.activeSegmentIndex ?? 0,
       activeSegment: currentSegment,
       previousSegment: snapshot?.previousSegment ?? null,
-      activeHost: snapshot?.activeHost ?? hostMap.get(currentSegment?.speakerId ?? ""),
+      activeHost: resolvedActiveHost ?? snapshot?.activeHost ?? resolvedHostMap.get(currentSegment?.speakerId ?? ""),
       previousHost: snapshot?.previousHost,
       isSpeaking: snapshot?.isSpeaking ?? false,
       isInPadding: snapshot?.isInPadding ?? false,
@@ -224,7 +377,7 @@ export function EpisodePlayer({
       playbackStatus: snapshot?.playbackStatus ?? "idle",
       isBufferingAtBoundary: snapshot?.isBufferingAtBoundary ?? false,
     });
-  }, [currentSegment, episode, hostMap, snapshot]);
+  }, [currentSegment, episode, resolvedActiveHost, resolvedHostMap, snapshot]);
 
   if (!snapshot || !snapshot.hasStartedPodcast || !currentSegment) {
     return null;
@@ -268,7 +421,7 @@ export function EpisodePlayer({
 
   return (
     <article aria-label={episode.title} className="mx-auto w-full md:max-w-[1120px]">
-      <div className="grid grid-cols-1 items-start lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:gap-5">
+      <div className="grid grid-cols-1 items-start lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:items-stretch lg:gap-5">
         {/* 9:16 Immersive Portrait Broadcast Frame */}
         <div className="kuro-portrait-frame relative flex flex-col">
           {/* Depth Plane 4 Top Overlay HUD */}
@@ -335,7 +488,7 @@ export function EpisodePlayer({
                     role="menuitem"
                     disabled={!snapshot.canDownloadAudio}
                     onClick={handleDownloadWavFromMenu}
-                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     Download Audio (.wav)
                   </button>
@@ -343,7 +496,7 @@ export function EpisodePlayer({
                     type="button"
                     role="menuitem"
                     onClick={handleDownloadTranscriptFromMenu}
-                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
                   >
                     Download transcript (.txt)
                   </button>
@@ -355,7 +508,7 @@ export function EpisodePlayer({
                         setIsActionsMenuOpen(false);
                         onOpenEpisodes();
                       }}
-                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
                     >
                       Session episodes
                     </button>
@@ -368,7 +521,7 @@ export function EpisodePlayer({
                         setIsActionsMenuOpen(false);
                         onCreateAnother();
                       }}
-                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
                     >
                       Create another episode
                     </button>
@@ -384,7 +537,7 @@ export function EpisodePlayer({
             </p>
           ) : null}
 
-          {/* Depth Planes 1–3: 3D Broadcast Studio Stage */}
+          {/* Depth Planes 1–3: Directed Broadcast Studio Stage */}
           <PodcastStage
             episode={episode}
             currentSegment={currentSegment}
@@ -393,6 +546,9 @@ export function EpisodePlayer({
             isSilentFallback={snapshot.isSamplePreview}
             isInPadding={snapshot.isInPadding}
             isPreparingAudio={snapshot.isBufferingAtBoundary}
+            studioStyle={studioStyle}
+            reducedMotion={prefersReducedMotion}
+            stageRef={stageRef}
           />
 
           {/* Depth Plane 4: Conditional Recovery + 1–2 Line Subtitles + Compact Scrubber/Controls */}
@@ -405,7 +561,7 @@ export function EpisodePlayer({
             />
 
             <CaptionPanel
-              activeHost={snapshot.activeHost}
+              activeHost={resolvedActiveHost}
               currentSegment={currentSegment}
               activeCue={activeCue}
               status={snapshot.playbackStatus}
@@ -428,16 +584,15 @@ export function EpisodePlayer({
               onTogglePlayPause={handleTogglePlayPause}
               onPrevious={handlePrevious}
               onNext={handleNext}
-              onRestart={handleRestart}
               onSeekToMs={queue.seekToMs}
             />
           </div>
         </div>
 
-        {/* Desktop Theater Companion Rail (Transcript & Exports stay here on lg+, never duplicated below video) */}
+        {/* Desktop Theater Companion Rail (Transcript & Exports flush with 9:16 portrait height on lg+) */}
         <aside
           aria-label="Episode overview and turns"
-          className="hidden min-w-0 space-y-3 lg:flex lg:flex-col"
+          className="hidden min-w-0 lg:flex lg:h-[min(86dvh,780px)] lg:min-h-[460px] lg:flex-col lg:gap-3"
         >
           <div className="kuro-console p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -449,7 +604,7 @@ export function EpisodePlayer({
                 <button
                   type="button"
                   onClick={onOpenEpisodes}
-                  className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3 py-1.5 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                  className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3 py-1.5 text-xs font-bold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)]"
                 >
                   Session episodes
                 </button>
@@ -464,15 +619,7 @@ export function EpisodePlayer({
             </p>
           </div>
 
-          <PlayerNotice
-            source={source}
-            usedFallback={usedFallback}
-            episode={episode}
-            requestedOptions={requestedOptions}
-            snapshot={snapshot}
-          />
-
-          <div className="kuro-console p-4">
+          <div className="kuro-console flex min-h-0 flex-1 flex-col p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-sm font-extrabold text-[var(--kuro-studio-ink)]">
                 Turn transcript
@@ -482,9 +629,9 @@ export function EpisodePlayer({
               </span>
             </div>
 
-            <ol className="mt-2.5 max-h-[300px] space-y-1.5 overflow-y-auto pr-1">
+            <ol className="kuro-studio-scroll mt-2.5 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1.5">
               {episode.segments.map((segment, index) => {
-                const host = hostMap.get(segment.speakerId);
+                const host = resolvedHostMap.get(segment.speakerId);
                 const isActive = index === snapshot.activeSegmentIndex;
                 const compiledSeg = snapshot.timeline[index];
                 const canJumpToTurn =
@@ -502,7 +649,7 @@ export function EpisodePlayer({
                         className={`kuro-interactive min-h-11 w-full rounded-xl border px-3 py-2 text-left text-xs ${
                           isActive
                             ? "border-[var(--kuro-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
-                            : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                            : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)]"
                         }`}
                       >
                         <span className="font-mono-kuro mr-1.5 font-bold text-[var(--kuro-studio-accent-ink)]">
@@ -533,7 +680,7 @@ export function EpisodePlayer({
               })}
             </ol>
 
-            <div className="mt-3 space-y-2 border-t border-[var(--kuro-studio-border)] pt-3">
+            <div className="mt-3 shrink-0 space-y-2 border-t border-[var(--kuro-studio-border)] pt-3">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
@@ -551,7 +698,7 @@ export function EpisodePlayer({
                         ? "Download Audio disabled in Sample Preview"
                         : "Download Audio available after full episode compilation"
                   }
-                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-accent)]/50 bg-[var(--kuro-studio-accent-soft)] px-3 py-2 text-xs font-extrabold text-[var(--kuro-studio-accent-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:border-[var(--kuro-studio-border)] disabled:bg-[var(--kuro-studio-surface)] disabled:text-[var(--kuro-studio-muted)]"
+                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)]/60 hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:border-[var(--kuro-studio-border)] disabled:bg-[var(--kuro-studio-surface)] disabled:text-[var(--kuro-studio-muted)] disabled:opacity-55"
                 >
                   Download Audio (.wav)
                 </button>
@@ -562,7 +709,7 @@ export function EpisodePlayer({
                 <button
                   type="button"
                   onClick={onCreateAnother}
-                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)]"
                 >
                   Create another episode
                 </button>
@@ -575,7 +722,7 @@ export function EpisodePlayer({
       <TranscriptDrawer
         isOpen={isTranscriptOpen}
         episode={episode}
-        hostMap={hostMap}
+        hostMap={resolvedHostMap}
         activeSegmentIndex={snapshot.activeSegmentIndex}
         isSamplePreview={snapshot.isSamplePreview}
         canScrub={snapshot.canScrub}

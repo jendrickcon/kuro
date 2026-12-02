@@ -140,26 +140,107 @@ function createRoundedRectShape(width: number, height: number, radius: number): 
 
 function createCatPointShape(): THREE.Shape {
   const s = new THREE.Shape();
-  s.moveTo(-0.18, 0);
-  s.quadraticCurveTo(-0.14, 0.17, -0.02, 0.27);
-  s.quadraticCurveTo(0.02, 0.3, 0.06, 0.26);
-  s.quadraticCurveTo(0.16, 0.14, 0.19, 0);
+  // Curve the base slightly downward toward the center and upward at the outer corners
+  // so it conforms cleanly to the elliptical headband curvature with zero underside poke-through.
+  s.moveTo(-0.142, 0.032);
+  s.quadraticCurveTo(-0.115, 0.165, -0.02, 0.25);
+  s.quadraticCurveTo(0.0, 0.272, 0.02, 0.25);
+  s.quadraticCurveTo(0.115, 0.165, 0.142, 0.032);
+  s.quadraticCurveTo(0.0, 0.012, -0.142, 0.032);
   s.closePath();
   return s;
 }
 
+type SmileCubicSegment = readonly [
+  readonly [number, number],
+  readonly [number, number],
+  readonly [number, number],
+  readonly [number, number],
+];
+
+const APPROVED_SVG_SMILE_SEGMENTS: readonly SmileCubicSegment[] = [
+  [
+    [132, 157.5],
+    [134.5, 162.5],
+    [136, 165],
+    [138.5, 164.5],
+  ],
+  [
+    [138.5, 164.5],
+    [141, 164],
+    [142, 159],
+    [144.5, 159.5],
+  ],
+  [
+    [144.5, 159.5],
+    [147.5, 160],
+    [148.5, 169.5],
+    [152, 169.5],
+  ],
+  [
+    [152, 169.5],
+    [155.5, 169.5],
+    [157, 162.5],
+    [160, 162.5],
+  ],
+  [
+    [160, 162.5],
+    [163, 162.5],
+    [164.5, 169.5],
+    [168, 169.5],
+  ],
+  [
+    [168, 169.5],
+    [171.5, 169.5],
+    [172.5, 160],
+    [175.5, 159.5],
+  ],
+  [
+    [175.5, 159.5],
+    [178, 159],
+    [179, 164],
+    [181.5, 164.5],
+  ],
+  [
+    [181.5, 164.5],
+    [184, 165],
+    [185.5, 162.5],
+    [188, 157.5],
+  ],
+];
+
+function evalCubicBezierPoint(seg: SmileCubicSegment, t: number): readonly [number, number] {
+  const mt = 1 - t;
+  const mt2 = mt * mt;
+  const t2 = t * t;
+  const w0 = mt2 * mt;
+  const w1 = 3 * mt2 * t;
+  const w2 = 3 * mt * t2;
+  const w3 = t2 * t;
+  const [p0, c1, c2, p3] = seg;
+  return [
+    w0 * p0[0] + w1 * c1[0] + w2 * c2[0] + w3 * p3[0],
+    w0 * p0[1] + w1 * c1[1] + w2 * c2[1] + w3 * p3[1],
+  ];
+}
+
 function buildSmileCurvePoints(amplitudeScale = 1, smileLift = 1): THREE.Vector3[] {
-  const count = 17;
+  const subdivisions = 6;
   const out: THREE.Vector3[] = [];
-  for (let i = 0; i < count; i++) {
-    const u = i / (count - 1);
-    const t = u * 2 - 1;
-    const x = t * 0.275;
-    const parabola = (t * t - 0.55) * 0.088 * smileLift;
-    const envelope = Math.sin(u * Math.PI);
-    const wave = Math.sin(t * Math.PI * 2.5) * 0.024 * amplitudeScale * envelope;
-    const zCurve = (1 - t * t) * 0.026;
-    out.push(new THREE.Vector3(x, parabola + wave, zCurve));
+  for (let sIdx = 0; sIdx < APPROVED_SVG_SMILE_SEGMENTS.length; sIdx++) {
+    const seg = APPROVED_SVG_SMILE_SEGMENTS[sIdx];
+    const startStep = sIdx === 0 ? 0 : 1;
+    for (let step = startStep; step <= subdivisions; step++) {
+      const t = step / subdivisions;
+      const [svgX, svgY] = evalCubicBezierPoint(seg, t);
+      const nx = (svgX - 160) / 28;
+      const x = nx * 0.275;
+      const rawY = (163.5 - svgY) * (0.55 / 56);
+      const baseY = (nx * nx - 0.52) * 0.068;
+      const y = baseY * smileLift + (rawY - baseY) * amplitudeScale;
+      const zCurve = (1 - nx * nx) * 0.026;
+      out.push(new THREE.Vector3(x, y, zCurve));
+    }
   }
   return out;
 }
@@ -343,7 +424,7 @@ export function buildKuroMascot3DRig(maxAnisotropy: number): KuroMascot3DRig {
   digitalDisplay.add(smileGroup);
 
   const smileCurve = new THREE.CatmullRomCurve3(buildSmileCurvePoints(1, 1));
-  const smileTubeGeo = registry.trackGeometry(new THREE.TubeGeometry(smileCurve, 24, 0.0185, 6, false));
+  const smileTubeGeo = registry.trackGeometry(new THREE.TubeGeometry(smileCurve, 56, 0.0158, 8, false));
   const smileTubeMesh = new THREE.Mesh(smileTubeGeo, materials.smileMaterial);
   smileGroup.add(smileTubeMesh);
 
@@ -427,16 +508,20 @@ export function buildKuroMascot3DRig(maxAnisotropy: number): KuroMascot3DRig {
   headsetGroup.name = "KuroHeadsetGroup";
   micPivot.add(headsetGroup);
 
+  const bandRadiusX = 0.885;
+  const bandRadiusY = 0.845;
+  const bandCenterY = 0.13;
+  const bandTubeRadius = 0.072;
   const bandPoints: THREE.Vector3[] = [];
-  const bandSegments = 18;
+  const bandSegments = 22;
   for (let i = 0; i <= bandSegments; i++) {
     const a = -Math.PI * 0.06 + (i / bandSegments) * Math.PI * 1.12;
-    const x = Math.cos(a) * 0.915;
-    const y = 0.14 + Math.sin(a) * 0.915;
+    const x = Math.cos(a) * bandRadiusX;
+    const y = bandCenterY + Math.sin(a) * bandRadiusY;
     bandPoints.push(new THREE.Vector3(x, y, -0.02));
   }
   const bandCurve = new THREE.CatmullRomCurve3(bandPoints);
-  const bandGeo = registry.trackGeometry(new THREE.TubeGeometry(bandCurve, 26, 0.074, 8, false));
+  const bandGeo = registry.trackGeometry(new THREE.TubeGeometry(bandCurve, 28, bandTubeRadius, 8, false));
   bandGeo.scale(1.0, 1.0, 1.85);
   const bandMesh = new THREE.Mesh(bandGeo, materials.navyBand);
   headsetGroup.add(bandMesh);
@@ -444,42 +529,78 @@ export function buildKuroMascot3DRig(maxAnisotropy: number): KuroMascot3DRig {
   const catOuterShape = createCatPointShape();
   const catEarGeo = registry.trackGeometry(
     new THREE.ExtrudeGeometry(catOuterShape, {
-      depth: 0.11,
+      depth: 0.09,
       bevelEnabled: true,
-      bevelThickness: 0.036,
-      bevelSize: 0.026,
+      bevelThickness: 0.028,
+      bevelSize: 0.022,
       bevelSegments: 2,
       curveSegments: 6,
     }),
   );
-  catEarGeo.center();
+  // Center X and Z only, and anchor min.y at 0 so the base sits strictly inside the outer
+  // half of the headband tube and never protrudes beneath the headband underside.
+  catEarGeo.computeBoundingBox();
+  if (catEarGeo.boundingBox) {
+    catEarGeo.translate(
+      -(catEarGeo.boundingBox.min.x + catEarGeo.boundingBox.max.x) / 2,
+      -catEarGeo.boundingBox.min.y,
+      -(catEarGeo.boundingBox.min.z + catEarGeo.boundingBox.max.z) / 2,
+    );
+  }
 
   const catInnerShape = createCatPointShape();
   const catInnerGeo = registry.trackGeometry(
     new THREE.ExtrudeGeometry(catInnerShape, {
-      depth: 0.03,
+      depth: 0.026,
       bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.008,
+      bevelThickness: 0.01,
+      bevelSize: 0.007,
       bevelSegments: 1,
       curveSegments: 5,
     }),
   );
-  catInnerGeo.center();
-  catInnerGeo.scale(0.56, 0.56, 1.0);
+  catInnerGeo.scale(0.54, 0.54, 1.0);
+  catInnerGeo.computeBoundingBox();
+  if (catInnerGeo.boundingBox) {
+    catInnerGeo.translate(
+      -(catInnerGeo.boundingBox.min.x + catInnerGeo.boundingBox.max.x) / 2,
+      -catInnerGeo.boundingBox.min.y,
+      -(catInnerGeo.boundingBox.min.z + catInnerGeo.boundingBox.max.z) / 2,
+    );
+  }
 
   const catOuterEars = new THREE.InstancedMesh(catEarGeo, materials.navyBand, 2);
   const catInnerEars = new THREE.InstancedMesh(catInnerGeo, materials.darkRecess, 2);
 
+  const earTheta = Math.PI * 0.305;
+  const earBaseX = Math.cos(earTheta) * bandRadiusX;
+  const earBaseY = bandCenterY + Math.sin(earTheta) * bandRadiusY;
+  const rawNormalX = bandRadiusY * Math.cos(earTheta);
+  const rawNormalY = bandRadiusX * Math.sin(earTheta);
+  const normalLen = Math.hypot(rawNormalX, rawNormalY) || 1;
+  const earNx = rawNormalX / normalLen;
+  const earNy = rawNormalY / normalLen;
+  const earTiltZ = Math.atan2(earNx, earNy);
+
   ([-1, 1] as const).forEach((side, i) => {
-    dummy.position.set(side * 0.465, 0.995, -0.02);
-    dummy.rotation.set(0, side * 0.08, -side * 0.44);
+    const outerSeat = 0.012;
+    dummy.position.set(
+      side * (earBaseX + earNx * outerSeat),
+      earBaseY + earNy * outerSeat,
+      -0.02,
+    );
+    dummy.rotation.set(0, side * 0.06, -side * earTiltZ);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     catOuterEars.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(side * 0.465, 0.985, 0.048);
-    dummy.rotation.set(0, side * 0.08, -side * 0.44);
+    const innerSeat = 0.056;
+    dummy.position.set(
+      side * (earBaseX + earNx * innerSeat),
+      earBaseY + earNy * innerSeat,
+      0.044,
+    );
+    dummy.rotation.set(0, side * 0.06, -side * earTiltZ);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     catInnerEars.setMatrixAt(i, dummy.matrix);
