@@ -35,7 +35,7 @@ export function buildEpisodeSystemInstruction(): string {
     "  - For 3 hosts: Maya (id: host_maya, role: explainer), Leo (id: host_leo, role: learner), and Sam (id: host_sam, role: skeptic, storyteller, specialist, or moderator).",
     "- Use host IDs matching ^[a-zA-Z0-9_-]+$ (`host_maya`, `host_leo`, and `host_sam` for 3 hosts) and segment IDs (seg_01, seg_02...).",
     "- Order segments contiguously starting at order = 0.",
-    "- Include 0 to 3 meaningful visualCue objects total across the episode; NEVER put meaningful cues on consecutive turns.",
+    "- Include 0 to 3 meaningful visualCue objects for quick/detailed episodes, or 0 to 4 for deep episodes; NEVER put meaningful cues on consecutive turns.",
     "- Use visualCue { type: 'none' } for all other turns.",
     "- Match visualCue fields strictly to type: none ({type}); comparison ({type,title,left,right}); timeline ({type,title,points}); process ({type,title,steps}); fact-card ({type,title,value,explanation}).",
     "- Return ONLY valid JSON matching the requested schema.",
@@ -44,7 +44,16 @@ export function buildEpisodeSystemInstruction(): string {
 
 /** User prompt scoped strictly by requested hostCount, length, tone, and topic input. */
 export function buildEpisodeUserPrompt(request: CreateEpisodeRequest): string {
-  const turnRange = request.length === "quick" ? "8 to 10" : "12 to 15";
+  const turnRange =
+    request.length === "quick"
+      ? "8 to 10"
+      : request.length === "detailed"
+        ? "12 to 15"
+        : "16 to 20";
+  const visualLimitNote =
+    request.length === "deep"
+      ? "Include up to 4 non-consecutive meaningful visualCue objects where they clarify concepts."
+      : "Include up to 3 non-consecutive meaningful visualCue objects where they clarify concepts.";
   const hostGuidance =
     request.hostCount === 2
       ? "Use exactly 2 canonical hosts: Maya (id: 'host_maya', role: 'explainer') and Leo (id: 'host_leo', role: 'learner')."
@@ -64,6 +73,7 @@ export function buildEpisodeUserPrompt(request: CreateEpisodeRequest): string {
     `Create a ${request.length} (${turnRange} dialogue segments) conversation with ${request.hostCount} Kuromates.`,
     hostGuidance,
     toneGuidance,
+    visualLimitNote,
     "Every host in hosts[] must speak at least once.",
     "Respect strict character limits:",
     "- title: <= 80 chars",

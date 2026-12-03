@@ -22,7 +22,7 @@ Kuro is not merely an AI podcast generator. Information becomes easier to unders
 **Inputs**
 - Topic or pasted text (language inferred automatically from input)
 - Tone: `casual` (default) or `serious`
-- Length: `quick` (~8–10 dialogue turns, default) or `detailed` (~12–15 turns, only if reliable; no uncontrolled length)
+- Length: `quick` (~1 min, 8–10 turns, default), `detailed` (~2–3 min, 12–15 turns), or `deep` (~3–4 min, 16–20 turns)
 - Host count: `2` (default) or `3` hosts via `hosts[]`
 
 **Outputs**
@@ -46,9 +46,11 @@ Do not implement unless the Project Owner explicitly approves a later work packa
 
 > **Narrow Procedural Mascot Exception (`WP-012.7`):** Asset-free procedural Three.js/WebGL rendering using only `three` and `@types/three` is permitted exclusively for Kuro’s non-speaking Home studio-guide mascot. The renderer must use conditional dynamic client-only loading, contain zero external GLB/GLTF/HDRI/image downloads, preserve `KuroMascotIdent` as the mandatory reduced-motion/WebGL-unavailable/low-power/error fallback, render zero frames while hidden or offscreen, and automatically fall back after sustained unacceptable performance. Canvas/WebGL remains excluded from the portrait podcast player, Kuromate host avatars, contextual visuals, forms, navigation, captions, controls, error states, and media export unless approved in a future work package.
 
+> **Narrow Offline Library & Media-Export Exception (`WP-016.5`):** Browser-local IndexedDB storage (`kuro_offline_episodes_v1`, scoped strictly to `src/lib/experience/offline-episode-db.ts`, capped at 10 episodes, never storing Sample Preview) is permitted for keeping created episode metadata across tab closes and caching user-saved offline WAV audio for zero-Wi-Fi playback. Offscreen `9:16` Canvas video export is reserved exclusively for explicit on-demand download (Slice 2; not enabled in Slice 1).
+
 ## 5. Core User Flow
 
-1. **Create screen:** Enter a topic or pasted study text; select tone (`casual`/`serious`), length (`quick`/`detailed`), and hosts (`2`/`3`).
+1. **Create screen:** Enter a topic or pasted study text; select tone (`casual`/`serious`), length (`quick`/`detailed`/`deep`), and hosts (`2`/`3`).
 2. **Generate state:** Display clear progress and a recoverable error state on failure.
 3. **Multi-host player:** Play dialogue sequentially with active-speaker highlight, lightweight React/CSS avatar states, synchronized captions, progress display, and contextual visual slot.
 4. **Download & replay:** Replay the episode, download combined audio (when verified), or download the transcript.
@@ -75,7 +77,7 @@ type DialogueSegment = {
 };
 
 type Episode = {
-  id: string; title: string; topic: string; tone: "casual" | "serious"; length: "quick" | "detailed";
+  id: string; title: string; topic: string; tone: "casual" | "serious"; length: "quick" | "detailed" | "deep";
   status: "mock" | "generating" | "ready" | "failed"; hosts: Host[]; segments: DialogueSegment[];
   combinedAudioUrl?: string; createdAt: string;
 };
@@ -83,7 +85,7 @@ type Episode = {
 
 **Contract invariants:**
 - `hosts` holds 2 or 3 items; every `segment.speakerId` must match a `host.id`; `order` is deterministic.
-- `quick` targets 8–10 segments; `detailed` targets 12–15 segments.
+- `quick` targets 8–10 segments (max 3 visuals); `detailed` targets 12–15 segments (max 3 visuals); `deep` targets 16–20 segments (max 4 non-consecutive visuals).
 - Generated media fields (`audioUrl`, `durationMs`, `combinedAudioUrl`) remain optional so mock episodes work before live APIs.
 - **WP-003 mandatory refinement:** Replace loose `VisualCue.payload` with a strict discriminated union (`ComparisonVisualCue | TimelineVisualCue | ProcessVisualCue | FactCardVisualCue | NoVisualCue`) defining exact required fields, array bounds, max text lengths, Zod validation, valid/invalid fixtures, and frontend-safe fallback behavior before UI or Gemini integration begins.
 

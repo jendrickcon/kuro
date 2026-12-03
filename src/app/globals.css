@@ -2779,3 +2779,8 @@ svg[data-animate-warmup="true"] .kuro-prep-planet-drift {
   animation: kuro-prep-planet-glide 6s ease-in-out infinite;
 }
 
+.kuro-episode-offline-unavailable {
+  opacity: 0.45;
+  filter: grayscale(0.65);
+}
+

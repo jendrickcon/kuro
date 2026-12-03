@@ -378,15 +378,16 @@ const cssSrc = read("src/app/globals.css");
 const pkgJson = JSON.parse(read("package.json"));
 
 check(
-  "11. Header identity shows 'Your Kuro Episodes', subtitle, and exact quiet disclosure line",
+  "11. Header identity shows 'Your Kuro Episodes', subtitle, and updated offline disclosure line",
   episodesSrc.includes("Your Kuro Episodes") &&
     episodesSrc.includes("Your latest conversations, ready to continue or replay.") &&
-    library.QUIET_SESSION_DISCLOSURE === "Episodes stay available until this tab closes.",
+    library.QUIET_SESSION_DISCLOSURE ===
+      "Episodes stay saved in this browser. Tap Save offline to watch without Wi-Fi.",
 );
 
 check(
   "12. Accessible ? tooltip uses >=44px trigger, mouse-only hover, focus/Escape/outside close, and mobile-safe non-interactive panel",
-  episodesSrc.includes('aria-label="Temporary session storage details"') &&
+  episodesSrc.includes('aria-label="Local episode storage details"') &&
     episodesSrc.includes('role="tooltip"') &&
     episodesSrc.includes('id="kuro-session-disclosure-tooltip"') &&
     episodesSrc.includes("aria-expanded={isDisclosureOpen}") &&

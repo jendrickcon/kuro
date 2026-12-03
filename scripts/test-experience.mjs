@@ -640,11 +640,14 @@ function makeCompilerHarness({ allowNoKeyError = false } = {}) {
   const clientFiles = srcFiles.filter((f) =>
     /[\\/](?:components|hooks)[\\/]|[\\/]lib[\\/]experience[\\/]/i.test(f),
   );
-  const badPersistence = srcFiles.filter((f) =>
-    /localstorage\.setitem|sessionstorage\.setitem|indexeddb|caches\.open/i.test(
+  const allowedOfflineDbScopeRe = /\/src\/lib\/experience\/offline-episode-db\.ts$/i;
+  const badPersistence = srcFiles.filter((f) => {
+    const normalized = f.replace(/\\/g, "/");
+    if (allowedOfflineDbScopeRe.test(normalized)) return false;
+    return /localstorage\.setitem|sessionstorage\.setitem|indexeddb|caches\.open/i.test(
       fs.readFileSync(f, "utf8"),
-    ),
-  );
+    );
+  });
   const allowedThreeScopeRe =
     /\/src\/(?:components\/kuro\/mascot|lib\/experience\/mascot-3d|lib\/experience\/webgl)\//i;
   const badCanvasOrThree = srcFiles.filter((f) => {

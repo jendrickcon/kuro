@@ -47,6 +47,10 @@ export interface EpisodePlayerProps {
     hostCount: 2 | 3;
   };
   studioStyle?: StudioStyleConfig;
+  savedOffline?: boolean;
+  isSavingOffline?: boolean;
+  onSaveOffline?: () => Promise<{ ok: boolean; error?: string }> | void;
+  onRemoveOfflineCopy?: () => Promise<{ ok: boolean; error?: string }> | void;
   getAudioWavBlob?: (batchIndex: number) => Blob | null;
   onBack: () => void;
   onOpenEpisodes?: () => void;
@@ -63,6 +67,10 @@ export function EpisodePlayer({
   source,
   queue,
   studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
+  savedOffline = false,
+  isSavingOffline = false,
+  onSaveOffline,
+  onRemoveOfflineCopy,
   getAudioWavBlob,
   onBack,
   onOpenEpisodes,
@@ -484,6 +492,26 @@ export function EpisodePlayer({
     setIsActionsMenuOpen(false);
   }
 
+  async function handleToggleOfflineSave() {
+    if (snapshot?.isSamplePreview || source === "sample" || isSavingOffline) return;
+    if (savedOffline) {
+      const res = await onRemoveOfflineCopy?.();
+      if (!res || res.ok) {
+        setActionStatusMessage("Removed offline download.");
+      } else if (res.error) {
+        setActionStatusMessage(res.error);
+      }
+    } else {
+      const res = await onSaveOffline?.();
+      if (!res || res.ok) {
+        setActionStatusMessage("Saved offline for no-Wi-Fi listening.");
+      } else if (res.error) {
+        setActionStatusMessage(res.error);
+      }
+    }
+    setIsActionsMenuOpen(false);
+  }
+
   return (
     <article aria-label={episode.title} className="mx-auto w-full md:max-w-[1120px]">
       <div className="grid grid-cols-1 items-start lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:items-stretch lg:gap-5">
@@ -565,6 +593,21 @@ export function EpisodePlayer({
                   >
                     Download transcript (.txt)
                   </button>
+                  {!snapshot.isSamplePreview && source !== "sample" && onSaveOffline ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={(!savedOffline && !snapshot.canDownloadAudio) || isSavingOffline}
+                      onClick={() => void handleToggleOfflineSave()}
+                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {isSavingOffline
+                        ? "Saving offline..."
+                        : savedOffline
+                          ? "Saved offline ✓ (remove)"
+                          : "Save offline"}
+                    </button>
+                  ) : null}
                   {onOpenEpisodes ? (
                     <button
                       type="button"
@@ -769,6 +812,27 @@ export function EpisodePlayer({
                 </button>
                 <TranscriptDownload episode={episode} />
               </div>
+
+              {!snapshot.isSamplePreview && source !== "sample" && onSaveOffline ? (
+                <button
+                  type="button"
+                  data-kuro-player-save-offline="true"
+                  disabled={(!savedOffline && !snapshot.canDownloadAudio) || isSavingOffline}
+                  onClick={() => void handleToggleOfflineSave()}
+                  aria-pressed={savedOffline}
+                  className={`kuro-interactive min-h-11 w-full rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                    savedOffline
+                      ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/22"
+                      : "border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)]/60 hover:bg-[var(--kuro-studio-surface-hi)]"
+                  } disabled:cursor-not-allowed disabled:opacity-50`}
+                >
+                  {isSavingOffline
+                    ? "Saving offline..."
+                    : savedOffline
+                      ? "Saved offline ✓"
+                      : "Save offline"}
+                </button>
+              ) : null}
 
               {onCreateAnother ? (
                 <button

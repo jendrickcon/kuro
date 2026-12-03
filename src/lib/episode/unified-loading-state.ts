@@ -387,7 +387,7 @@ export interface BatchLoadingView {
   canSkipIntroMotion: boolean;
 }
 
-/** WP-012 unified loading view enforcing strict Quick (100%) and Detailed (4-turn Batch 1) audio gates. */
+/** WP-012 unified loading view enforcing strict Quick (100%) and Detailed/Deep Dive (4-turn Batch 1) audio gates. */
 export function deriveBatchUnifiedLoadingView(input: {
   scriptPhase: ScriptLoadingPhase;
   episode: Episode | null;

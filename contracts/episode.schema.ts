@@ -14,7 +14,7 @@ export type Emotion = z.infer<typeof EmotionSchema>;
 export const ToneSchema = z.enum(["casual", "serious"]);
 export type Tone = z.infer<typeof ToneSchema>;
 
-export const EpisodeLengthSchema = z.enum(["quick", "detailed"]);
+export const EpisodeLengthSchema = z.enum(["quick", "detailed", "deep"]);
 export type EpisodeLength = z.infer<typeof EpisodeLengthSchema>;
 
 export const EpisodeStatusSchema = z.enum(["mock", "generating", "ready", "failed"]);
@@ -116,7 +116,7 @@ export const EpisodeSchema = z.object({
   length: EpisodeLengthSchema,
   status: EpisodeStatusSchema,
   hosts: z.array(HostSchema).min(2).max(3),
-  segments: z.array(DialogueSegmentSchema).min(8).max(15),
+  segments: z.array(DialogueSegmentSchema).min(8).max(20),
   combinedAudioUrl: nonEmptyTrimmed(512).optional(),
   combinedAudio: CombinedAudioMetadataSchema.optional(),
   transcriptUrl: nonEmptyTrimmed(512).optional(),
@@ -128,8 +128,9 @@ export const EpisodeSchema = z.object({
     hostIds.add(h.id);
   });
 
-  const minSegs = ep.length === "quick" ? 8 : 12;
-  const maxSegs = ep.length === "quick" ? 10 : 15;
+  const minSegs = ep.length === "quick" ? 8 : ep.length === "detailed" ? 12 : 16;
+  const maxSegs = ep.length === "quick" ? 10 : ep.length === "detailed" ? 15 : 20;
+  const maxVisuals = ep.length === "deep" ? 4 : 3;
   if (ep.segments.length < minSegs || ep.segments.length > maxSegs) {
     ctx.addIssue({ code: "custom", path: ["segments"], message: `${ep.length} episodes require ${minSegs}-${maxSegs} segments (got ${ep.segments.length})` });
   }
@@ -158,8 +159,8 @@ export const EpisodeSchema = z.object({
     }
   });
 
-  if (meaningfulVisuals > 3) {
-    ctx.addIssue({ code: "custom", path: ["segments"], message: `At most 3 meaningful visual cues allowed (got ${meaningfulVisuals})` });
+  if (meaningfulVisuals > maxVisuals) {
+    ctx.addIssue({ code: "custom", path: ["segments"], message: `At most ${maxVisuals} meaningful visual cues allowed for ${ep.length} episodes (got ${meaningfulVisuals})` });
   }
 
   ep.hosts.forEach((h, i) => {

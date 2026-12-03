@@ -155,6 +155,13 @@ check(
       hostCount: 3,
       length: "detailed",
       displayNames: { maya: "Aria" },
+    }).canSubmit &&
+    studioStyleMod.validateCreateDraftReadiness({
+      input: "Deep dive commuting topic study notes",
+      tone: "casual",
+      hostCount: 2,
+      length: "deep",
+      displayNames: {},
     }).canSubmit,
 );
 

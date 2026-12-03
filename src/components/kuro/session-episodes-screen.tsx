@@ -22,8 +22,8 @@ import {
   type StarterTopic,
 } from "@/lib/experience/episodes-library";
 import {
+  MAX_LOCAL_EPISODES,
   MAX_SESSION_EPISODES,
-  SESSION_NON_PERSISTENCE_DISCLOSURE,
   type SessionEpisodeRecord,
 } from "@/lib/experience/session-episode-store";
 import {
@@ -35,7 +35,11 @@ export interface SessionEpisodesScreenProps {
   entries: SessionEpisodeRecord[];
   activeEntryId: string | null;
   evictedCount: number;
+  isOnline?: boolean;
+  savingOfflineIds?: Readonly<Record<string, boolean>>;
   onPlayEpisode: (entryId: string, mode: "continue" | "replay") => void;
+  onSaveOffline?: (entryId: string) => Promise<{ ok: boolean; error?: string }> | void;
+  onRemoveOfflineCopy?: (entryId: string) => Promise<{ ok: boolean; error?: string }> | void;
   onRemoveEpisode: (entryId: string) => void;
   onCreateAnother: () => void;
   onSelectStarterTopic: (prompt: string) => void;
@@ -241,6 +245,11 @@ interface EpisodeOverflowMenuProps {
   title: string;
   wavReady: boolean;
   transcriptReady: boolean;
+  savedOffline: boolean;
+  canSaveOffline: boolean;
+  isSavingOffline: boolean;
+  onSaveOffline?: () => void;
+  onRemoveOfflineCopy?: () => void;
   onDownloadWav: () => void;
   onDownloadTranscript: () => void;
   onRemove: () => void;
@@ -254,6 +263,11 @@ function EpisodeOverflowMenu({
   title,
   wavReady,
   transcriptReady,
+  savedOffline,
+  canSaveOffline,
+  isSavingOffline,
+  onSaveOffline,
+  onRemoveOfflineCopy,
   onDownloadWav,
   onDownloadTranscript,
   onRemove,
@@ -298,6 +312,43 @@ function EpisodeOverflowMenu({
           aria-label={`Actions for ${title}`}
           className="kuro-episode-menu absolute right-0 bottom-full z-30 mb-2 w-56 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface-hi)] p-1.5 shadow-[0_14px_34px_-12px_oklch(0.06_0.01_45/0.85)]"
         >
+          {savedOffline && onRemoveOfflineCopy ? (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={isSavingOffline}
+              onClick={() => {
+                onRemoveOfflineCopy();
+                onToggleMenu(null);
+              }}
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--kuro-studio-ink)] transition-colors hover:bg-[var(--kuro-studio-bg)]/70 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <DownloadGlyph className="h-4 w-4 shrink-0 text-emerald-300" />
+              <span>Remove offline download</span>
+            </button>
+          ) : onSaveOffline ? (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!canSaveOffline || isSavingOffline}
+              onClick={() => {
+                onSaveOffline();
+                onToggleMenu(null);
+              }}
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--kuro-studio-ink)] transition-colors hover:bg-[var(--kuro-studio-bg)]/70 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <DownloadGlyph className="h-4 w-4 shrink-0 text-[var(--kuro-studio-muted)]" />
+              <span className="min-w-0 flex-1">
+                <span className="block">{isSavingOffline ? "Saving offline..." : "Save offline"}</span>
+                {!canSaveOffline ? (
+                  <span className="block text-[10.5px] text-[var(--kuro-studio-muted)]">
+                    Available after audio finishes
+                  </span>
+                ) : null}
+              </span>
+            </button>
+          ) : null}
+
           <button
             type="button"
             role="menuitem"
@@ -550,7 +601,11 @@ export function SessionEpisodesScreen({
   entries,
   activeEntryId,
   evictedCount,
+  isOnline = true,
+  savingOfflineIds = {},
   onPlayEpisode,
+  onSaveOffline,
+  onRemoveOfflineCopy,
   onRemoveEpisode,
   onCreateAnother,
   onSelectStarterTopic,
@@ -690,7 +745,39 @@ export function SessionEpisodesScreen({
   const featuredTranscriptReady = featuredEntry
     ? canDownloadEpisodeTranscript(featuredEntry.episode)
     : false;
+  const featuredIsOfflineUnavailable = Boolean(
+    featuredEntry && !isOnline && !featuredEntry.savedOffline && !featuredEntry.hasInMemoryAudio,
+  );
+  const featuredCanOpen = Boolean(
+    featuredEntry &&
+      featuredMeta &&
+      !featuredIsOfflineUnavailable &&
+      (featuredMeta.canOpen || featuredEntry.needsAudioHydration),
+  );
+  const featuredIsSavingOffline = Boolean(
+    featuredEntry && savingOfflineIds[featuredEntry.entryId],
+  );
   const hasSessionEpisodes = entries.length > 0;
+
+  async function triggerSaveOffline(entryId: string) {
+    if (!onSaveOffline) return;
+    const res = await onSaveOffline(entryId);
+    if (!res || res.ok) {
+      setDownloadFeedback("Saved offline for no-Wi-Fi listening.");
+    } else if (res.error) {
+      setDownloadFeedback(res.error);
+    }
+  }
+
+  async function triggerRemoveOfflineCopy(entryId: string) {
+    if (!onRemoveOfflineCopy) return;
+    const res = await onRemoveOfflineCopy(entryId);
+    if (!res || res.ok) {
+      setDownloadFeedback("Removed offline audio download.");
+    } else if (res.error) {
+      setDownloadFeedback(res.error);
+    }
+  }
 
   return (
     <section
@@ -714,7 +801,7 @@ export function SessionEpisodesScreen({
             <button
               ref={disclosureTriggerRef}
               type="button"
-              aria-label="Temporary session storage details"
+              aria-label="Local episode storage details"
               aria-expanded={isDisclosureOpen}
               aria-controls="kuro-session-disclosure-tooltip"
               aria-describedby={isDisclosureOpen ? "kuro-session-disclosure-tooltip" : undefined}
@@ -776,19 +863,32 @@ export function SessionEpisodesScreen({
               className="kuro-disclosure-tooltip absolute top-full left-0 right-0 z-40 mt-1.5 w-full max-w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface-hi)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--kuro-studio-ink)] shadow-[0_14px_34px_-12px_oklch(0.06_0.01_45/0.88)] sm:right-auto sm:w-[360px] sm:max-w-[360px]"
             >
               <p>
-                {SESSION_NON_PERSISTENCE_DISCLOSURE} Keep up to {MAX_SESSION_EPISODES} episodes per
-                session, or download WAV and transcript files from an episode menu to save them
-                offline.
+                Kuro keeps your {MAX_LOCAL_EPISODES} most recent episodes in this browser so they
+                stay listed after closing the tab. Tap &ldquo;Save offline&rdquo; on any compiled
+                episode to store its audio locally for zero-Wi-Fi playback, or delete it anytime.
               </p>
               {evictedCount > 0 ? (
                 <p className="mt-1.5 text-[var(--kuro-studio-muted)]">
                   {evictedCount} older episode{evictedCount === 1 ? " was" : "s were"} cleared after
-                  reaching the {MAX_SESSION_EPISODES}-episode session limit.
+                  reaching the {MAX_SESSION_EPISODES}-controller active limit.
                 </p>
               ) : null}
             </div>
           ) : null}
         </header>
+
+        {!isOnline ? (
+          <div
+            role="status"
+            data-kuro-offline-banner="true"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-500/12 px-3.5 py-2.5 text-xs text-amber-100"
+          >
+            <span className="font-semibold">
+              You&apos;re offline — Saved episodes play with zero Wi-Fi. Unsaved episodes are
+              greyed out until you reconnect.
+            </span>
+          </div>
+        ) : null}
 
         {downloadFeedback ? (
           <p
@@ -803,16 +903,29 @@ export function SessionEpisodesScreen({
         {/* B. Unified Featured Podcast Preview (Single Interactive Preview Button + Slim Footer) */}
         <section aria-label="Featured episode" data-kuro-episodes-featured="true">
           {featuredEntry && featuredMeta ? (
-            <article className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] p-2 sm:p-3">
+            <article
+              data-saved-offline={featuredEntry.savedOffline ? "true" : undefined}
+              data-offline-unavailable={featuredIsOfflineUnavailable ? "true" : undefined}
+              className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] p-2 sm:p-3"
+            >
               <button
                 type="button"
-                disabled={!featuredMeta.canOpen}
+                disabled={!featuredCanOpen}
+                aria-disabled={!featuredCanOpen}
                 onClick={() => onPlayEpisode(featuredEntry.entryId, featuredMeta.ctaMode)}
-                aria-label={buildFeaturedPlayAriaLabel(
-                  featuredMeta.ctaLabel,
-                  featuredEntry.episode.title,
-                )}
-                className="kuro-interactive group block w-full rounded-xl text-left transition-transform duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+                aria-label={
+                  featuredIsOfflineUnavailable
+                    ? `${featuredEntry.episode.title} not downloaded for offline playback`
+                    : buildFeaturedPlayAriaLabel(
+                        featuredMeta.ctaLabel,
+                        featuredEntry.episode.title,
+                      )
+                }
+                className={`kuro-interactive group block w-full rounded-xl text-left transition-transform duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed ${
+                  featuredIsOfflineUnavailable
+                    ? "kuro-episode-offline-unavailable"
+                    : "disabled:opacity-60"
+                }`}
               >
                 <EpisodePoster
                   hosts={featuredEntry.episode.hosts}
@@ -825,10 +938,36 @@ export function SessionEpisodesScreen({
                 />
               </button>
 
-              <div className="mt-1.5 flex min-h-9 items-center justify-between gap-2 px-1 text-xs text-[var(--kuro-studio-muted)] sm:mt-2 sm:text-[13px]">
-                <HostDots hosts={featuredEntry.episode.hosts} />
+              <div className="mt-1.5 flex min-h-11 flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--kuro-studio-muted)] sm:mt-2 sm:text-[13px]">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <HostDots hosts={featuredEntry.episode.hosts} />
+                  {featuredEntry.savedOffline ? (
+                    <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-200">
+                      Saved offline ✓
+                    </span>
+                  ) : featuredIsOfflineUnavailable ? (
+                    <span className="rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--kuro-studio-muted)]">
+                      Not downloaded · Connect to Wi-Fi
+                    </span>
+                  ) : featuredEntry.needsAudioHydration && !featuredEntry.hasInMemoryAudio ? (
+                    <span className="rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--kuro-studio-muted)]">
+                      Audio not saved
+                    </span>
+                  ) : null}
+                </div>
 
                 <div className="flex shrink-0 items-center gap-2">
+                  {!featuredEntry.savedOffline && featuredWavReady && onSaveOffline ? (
+                    <button
+                      type="button"
+                      data-kuro-save-offline="true"
+                      disabled={featuredIsSavingOffline}
+                      onClick={() => void triggerSaveOffline(featuredEntry.entryId)}
+                      className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)] disabled:opacity-50"
+                    >
+                      {featuredIsSavingOffline ? "Saving..." : "Save offline"}
+                    </button>
+                  ) : null}
                   <span>{formatEpisodeLengthLabel(featuredEntry.episode.length)}</span>
                   {featuredMeta.isInProgress ? (
                     <>
@@ -845,6 +984,11 @@ export function SessionEpisodesScreen({
                     title={featuredEntry.episode.title}
                     wavReady={featuredWavReady}
                     transcriptReady={featuredTranscriptReady}
+                    savedOffline={featuredEntry.savedOffline}
+                    canSaveOffline={featuredWavReady}
+                    isSavingOffline={featuredIsSavingOffline}
+                    onSaveOffline={() => void triggerSaveOffline(featuredEntry.entryId)}
+                    onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(featuredEntry.entryId)}
                     onDownloadWav={() => {
                       const res = downloadCompiledEpisodeWav(featuredEntry.controller);
                       if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
@@ -965,7 +1109,7 @@ export function SessionEpisodesScreen({
             </h2>
             {hasSessionEpisodes ? (
               <span className="kuro-tabular font-mono-kuro text-xs text-[var(--kuro-studio-muted)]">
-                {entries.length} of {MAX_SESSION_EPISODES}
+                {entries.length} of {MAX_LOCAL_EPISODES}
               </span>
             ) : null}
           </div>
@@ -987,20 +1131,37 @@ export function SessionEpisodesScreen({
                 const meta = deriveEpisodePlaybackMeta(entry.snapshot);
                 const wavReady = canDownloadEpisodeWav(entry.snapshot);
                 const transcriptReady = canDownloadEpisodeTranscript(entry.episode);
+                const isOfflineUnavailable =
+                  !isOnline && !entry.savedOffline && !entry.hasInMemoryAudio;
+                const canOpenCard = isOfflineUnavailable
+                  ? false
+                  : meta.canOpen || entry.needsAudioHydration;
+                const isSavingOffline = Boolean(savingOfflineIds[entry.entryId]);
 
                 return (
                   <li
                     key={entry.entryId}
+                    data-saved-offline={entry.savedOffline ? "true" : undefined}
+                    data-offline-unavailable={isOfflineUnavailable ? "true" : undefined}
                     className="rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] p-2.5 transition-colors hover:border-[var(--kuro-studio-border-strong)] sm:flex sm:flex-col sm:p-3"
                   >
                     {/* Mobile compact horizontal row (< 640px) */}
                     <div className="flex items-center gap-3 sm:hidden">
                       <button
                         type="button"
-                        disabled={!meta.canOpen}
+                        disabled={!canOpenCard}
+                        aria-disabled={!canOpenCard}
                         onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
-                        aria-label={buildFeaturedPlayAriaLabel(meta.ctaLabel, entry.episode.title)}
-                        className="kuro-interactive group flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-55"
+                        aria-label={
+                          isOfflineUnavailable
+                            ? `${entry.episode.title} not downloaded for offline playback`
+                            : buildFeaturedPlayAriaLabel(meta.ctaLabel, entry.episode.title)
+                        }
+                        className={`kuro-interactive group flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed ${
+                          isOfflineUnavailable
+                            ? "kuro-episode-offline-unavailable"
+                            : "disabled:opacity-55"
+                        }`}
                       >
                         <div className="shrink-0">
                           <EpisodePoster
@@ -1028,8 +1189,17 @@ export function SessionEpisodesScreen({
                               </>
                             ) : null}
                           </p>
-                          <div className="text-[11.5px] text-[var(--kuro-studio-muted)]">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--kuro-studio-muted)]">
                             <HostDots hosts={entry.episode.hosts} compact />
+                            {entry.savedOffline ? (
+                              <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
+                                Saved offline ✓
+                              </span>
+                            ) : isOfflineUnavailable ? (
+                              <span className="text-[10px] font-semibold text-[var(--kuro-studio-muted)]">
+                                · Not downloaded · Connect to Wi-Fi
+                              </span>
+                            ) : null}
                           </div>
                         </div>
                       </button>
@@ -1037,7 +1207,8 @@ export function SessionEpisodesScreen({
                       <div className="flex shrink-0 items-center gap-1">
                         <button
                           type="button"
-                          disabled={!meta.canOpen}
+                          disabled={!canOpenCard}
+                          aria-disabled={!canOpenCard}
                           onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
                           aria-label={buildFeaturedPlayAriaLabel(meta.ctaLabel, entry.episode.title)}
                           className="kuro-interactive inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-[var(--kuro-studio-ink)] text-[var(--kuro-studio-bg)] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-45"
@@ -1056,6 +1227,11 @@ export function SessionEpisodesScreen({
                           title={entry.episode.title}
                           wavReady={wavReady}
                           transcriptReady={transcriptReady}
+                          savedOffline={entry.savedOffline}
+                          canSaveOffline={wavReady}
+                          isSavingOffline={isSavingOffline}
+                          onSaveOffline={() => void triggerSaveOffline(entry.entryId)}
+                          onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(entry.entryId)}
                           onDownloadWav={() => {
                             const res = downloadCompiledEpisodeWav(entry.controller);
                             if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
@@ -1071,12 +1247,21 @@ export function SessionEpisodesScreen({
 
                     {/* Tablet / Desktop media card (>= 640px) */}
                     <div className="hidden sm:flex sm:flex-1 sm:flex-col sm:justify-between sm:gap-3">
-                      <div className="space-y-2.5">
+                      <div
+                        className={`space-y-2.5 ${
+                          isOfflineUnavailable ? "kuro-episode-offline-unavailable" : ""
+                        }`}
+                      >
                         <button
                           type="button"
-                          disabled={!meta.canOpen}
+                          disabled={!canOpenCard}
+                          aria-disabled={!canOpenCard}
                           onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
-                          aria-label={buildFeaturedPlayAriaLabel(meta.ctaLabel, entry.episode.title)}
+                          aria-label={
+                            isOfflineUnavailable
+                              ? `${entry.episode.title} not downloaded for offline playback`
+                              : buildFeaturedPlayAriaLabel(meta.ctaLabel, entry.episode.title)
+                          }
                           className="kuro-interactive group block w-full rounded-xl text-left transition-transform duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-55"
                         >
                           <EpisodePoster
@@ -1104,23 +1289,51 @@ export function SessionEpisodesScreen({
                               </>
                             ) : null}
                           </div>
+                          {entry.savedOffline ? (
+                            <p className="pt-0.5 text-[11px] font-semibold text-emerald-200">
+                              Saved offline ✓
+                            </p>
+                          ) : isOfflineUnavailable ? (
+                            <p className="pt-0.5 text-[11px] font-medium text-[var(--kuro-studio-muted)]">
+                              Not downloaded · Connect to Wi-Fi to load audio
+                            </p>
+                          ) : entry.needsAudioHydration && !entry.hasInMemoryAudio ? (
+                            <p className="pt-0.5 text-[11px] font-medium text-[var(--kuro-studio-muted)]">
+                              Audio not saved
+                            </p>
+                          ) : null}
                         </div>
                       </div>
 
                       <div className="flex items-center justify-between gap-2 pt-1">
-                        <button
-                          type="button"
-                          disabled={!meta.canOpen}
-                          onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
-                          className="kuro-interactive inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--kuro-studio-ink)] px-3.5 py-2 text-xs font-semibold text-[var(--kuro-studio-bg)] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          {meta.ctaMode === "replay" ? (
-                            <ReplayGlyph className="h-3.5 w-3.5" />
-                          ) : (
-                            <PlayGlyph className="h-3 w-3" />
-                          )}
-                          <span>{meta.ctaLabel}</span>
-                        </button>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={!canOpenCard}
+                            aria-disabled={!canOpenCard}
+                            onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
+                            className="kuro-interactive inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--kuro-studio-ink)] px-3.5 py-2 text-xs font-semibold text-[var(--kuro-studio-bg)] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            {meta.ctaMode === "replay" ? (
+                              <ReplayGlyph className="h-3.5 w-3.5" />
+                            ) : (
+                              <PlayGlyph className="h-3 w-3" />
+                            )}
+                            <span>{isOfflineUnavailable ? "Connect to Wi-Fi" : meta.ctaLabel}</span>
+                          </button>
+
+                          {!entry.savedOffline && wavReady && onSaveOffline ? (
+                            <button
+                              type="button"
+                              data-kuro-save-offline="true"
+                              disabled={isSavingOffline}
+                              onClick={() => void triggerSaveOffline(entry.entryId)}
+                              className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-2.5 py-2 text-xs font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] disabled:opacity-50"
+                            >
+                              {isSavingOffline ? "Saving..." : "Save offline"}
+                            </button>
+                          ) : null}
+                        </div>
 
                         <EpisodeOverflowMenu
                           menuId={`recent-grid-${entry.entryId}`}
@@ -1129,6 +1342,11 @@ export function SessionEpisodesScreen({
                           title={entry.episode.title}
                           wavReady={wavReady}
                           transcriptReady={transcriptReady}
+                          savedOffline={entry.savedOffline}
+                          canSaveOffline={wavReady}
+                          isSavingOffline={isSavingOffline}
+                          onSaveOffline={() => void triggerSaveOffline(entry.entryId)}
+                          onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(entry.entryId)}
                           onDownloadWav={() => {
                             const res = downloadCompiledEpisodeWav(entry.controller);
                             if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
