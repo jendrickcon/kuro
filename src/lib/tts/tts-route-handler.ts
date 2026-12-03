@@ -1,8 +1,17 @@
-import { randomUUID } from "node:crypto";
 import {
   generateSegmentTts,
   type GenerateSegmentTtsOptions,
 } from "@/lib/tts/gemini-tts-service";
+import {
+  createSlidingWindowRateLimiter,
+  extractClientIp,
+  readBoundedRequestBody,
+  resolveRequestId,
+  type SlidingWindowRateLimiter,
+  TTS_MAX_BODY_BYTES_CAP,
+  TTS_RATE_LIMIT_MAX,
+  TTS_RATE_LIMIT_WINDOW_MS,
+} from "@/lib/security/rate-limit";
 import { sanitizeRetryAfterSeconds } from "@/lib/tts/retry-after";
 import {
   GenerateTtsFailureSchema,
@@ -10,12 +19,33 @@ import {
   TTS_MAX_REQUEST_BODY_BYTES,
 } from "@/lib/tts/tts-contract";
 
-function resolveCorrelationId(request: Request): string {
-  const raw = request.headers.get("x-request-id")?.trim();
-  if (raw && /^[a-zA-Z0-9._-]{1,64}$/.test(raw)) {
-    return raw;
-  }
-  return randomUUID();
+export interface HandleTtsPostOptions extends GenerateSegmentTtsOptions {
+  rateLimiter?: SlidingWindowRateLimiter;
+}
+
+const defaultTtsRateLimiter = createSlidingWindowRateLimiter({
+  maxRequests: TTS_RATE_LIMIT_MAX,
+  windowMs: TTS_RATE_LIMIT_WINDOW_MS,
+});
+
+const EFFECTIVE_TTS_MAX_BODY_BYTES = Math.min(
+  TTS_MAX_REQUEST_BODY_BYTES,
+  TTS_MAX_BODY_BYTES_CAP,
+);
+
+function buildBaseFailureHeaders(
+  requestId: string,
+  extra: Record<string, string> = {},
+): Record<string, string> {
+  return {
+    "Cache-Control": "no-store",
+    "X-Kuro-Request-Id": requestId,
+    "X-Kuro-TTS-Fallback-Used": "false",
+    "X-Kuro-TTS-Retry-Used": "false",
+    "X-Kuro-TTS-Quota-Class": "none",
+    "X-Kuro-TTS-Hosted-State": "hosted_unavailable",
+    ...extra,
+  };
 }
 
 function invalidTtsInputResponse(message: string, requestId: string): Response {
@@ -30,50 +60,76 @@ function invalidTtsInputResponse(message: string, requestId: string): Response {
   });
   return Response.json(payload, {
     status: 400,
-    headers: {
-      "Cache-Control": "no-store",
-      "X-Kuro-Request-Id": requestId,
-      "X-Kuro-TTS-Fallback-Used": "false",
-      "X-Kuro-TTS-Retry-Used": "false",
-      "X-Kuro-TTS-Quota-Class": "none",
-      "X-Kuro-TTS-Hosted-State": "hosted_unavailable",
-    },
+    headers: buildBaseFailureHeaders(requestId),
   });
 }
 
-/** Handles single-segment Kuromate TTS synthesis with strict request validation and safe response metadata. */
+function rateLimitedTtsResponse(
+  requestId: string,
+  limit: number,
+  retryAfterSeconds: number,
+): Response {
+  const payload = GenerateTtsFailureSchema.parse({
+    ok: false,
+    error: {
+      code: "TTS_RATE_LIMITED",
+      message: `Too many speech synthesis requests. Please wait ${retryAfterSeconds} seconds and try again.`,
+      retryable: true,
+      quotaClass: "short_cooldown",
+      hostedState: "hosted_unavailable",
+    },
+  });
+  return Response.json(payload, {
+    status: 429,
+    headers: buildBaseFailureHeaders(requestId, {
+      "X-Kuro-TTS-Quota-Class": "short_cooldown",
+      "X-Kuro-TTS-Retry-After": String(retryAfterSeconds),
+      "Retry-After": String(retryAfterSeconds),
+      "X-RateLimit-Limit": String(limit),
+      "X-RateLimit-Remaining": "0",
+    }),
+  });
+}
+
+/** Handles single-segment Kuromate TTS synthesis with rate limiting, strict request validation, and safe response metadata. */
 export async function handleTtsPost(
   request: Request,
-  options: GenerateSegmentTtsOptions = {},
+  options: HandleTtsPostOptions = {},
 ): Promise<Response> {
-  const requestId = options.requestId?.trim() || resolveCorrelationId(request);
+  const requestId = resolveRequestId(request, options.requestId);
+  const clientIp = extractClientIp(request);
+  const limiter = options.rateLimiter ?? defaultTtsRateLimiter;
+
+  const rate = limiter.check(clientIp);
+  if (!rate.allowed) {
+    console.warn(
+      "[kuro/tts]",
+      JSON.stringify({
+        requestId,
+        httpStatus: 429,
+        code: "TTS_RATE_LIMITED",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      }),
+    );
+    return rateLimitedTtsResponse(requestId, rate.limit, rate.retryAfterSeconds);
+  }
+
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.includes("application/json")) {
     return invalidTtsInputResponse("Request Content-Type must be application/json.", requestId);
   }
 
-  const rawContentLength = request.headers.get("content-length");
-  if (rawContentLength !== null) {
-    const declaredBytes = Number.parseInt(rawContentLength, 10);
-    if (Number.isFinite(declaredBytes) && declaredBytes > TTS_MAX_REQUEST_BODY_BYTES) {
+  const boundedBody = await readBoundedRequestBody(request, EFFECTIVE_TTS_MAX_BODY_BYTES);
+  if (!boundedBody.ok) {
+    if (boundedBody.reason === "too_large") {
       return invalidTtsInputResponse("Request payload exceeds maximum allowed size.", requestId);
     }
-  }
-
-  let rawBody: string;
-  try {
-    rawBody = await request.text();
-  } catch {
     return invalidTtsInputResponse("Unable to read request body.", requestId);
-  }
-
-  if (Buffer.byteLength(rawBody, "utf8") > TTS_MAX_REQUEST_BODY_BYTES) {
-    return invalidTtsInputResponse("Request payload exceeds maximum allowed size.", requestId);
   }
 
   let body: unknown;
   try {
-    body = JSON.parse(rawBody);
+    body = JSON.parse(boundedBody.text);
   } catch {
     return invalidTtsInputResponse("Request body must be valid JSON.", requestId);
   }
@@ -86,16 +142,44 @@ export async function handleTtsPost(
     );
   }
 
-  const result = await generateSegmentTts(parsed.data, {
-    ...options,
-    requestId,
-    signal: options.signal ?? request.signal,
-  });
+  let result: Awaited<ReturnType<typeof generateSegmentTts>>;
+  try {
+    result = await generateSegmentTts(parsed.data, {
+      ...options,
+      requestId,
+      signal: options.signal ?? request.signal,
+    });
+  } catch (error) {
+    const errorType = error instanceof Error ? error.name : "UnexpectedError";
+    console.error(
+      "[kuro/tts]",
+      JSON.stringify({
+        requestId,
+        httpStatus: 500,
+        code: "INTERNAL_ERROR",
+        errorType,
+      }),
+    );
+    const payload = GenerateTtsFailureSchema.parse({
+      ok: false,
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Speech synthesis encountered an unexpected error. Please retry.",
+        retryable: true,
+        hostedState: "hosted_unavailable",
+      },
+    });
+    return Response.json(payload, {
+      status: 500,
+      headers: buildBaseFailureHeaders(requestId),
+    });
+  }
 
   // Log only sanitized, non-secret telemetry to server runtime logs.
   console.info(
     "[kuro/tts]",
     JSON.stringify({
+      requestId,
       httpStatus: result.httpStatus,
       ...result.meta,
     }),

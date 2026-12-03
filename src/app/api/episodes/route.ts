@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import {
   CreateEpisodeRequestSchema,
   CreateEpisodeResponseSchema,
@@ -8,61 +7,209 @@ import {
   resolveGenerationMode,
 } from "@/lib/episode/gemini-service";
 import { createMockEpisode } from "@/lib/episode/mock-service";
+import {
+  createSlidingWindowRateLimiter,
+  EPISODES_MAX_BODY_BYTES,
+  EPISODES_RATE_LIMIT_MAX,
+  EPISODES_RATE_LIMIT_WINDOW_MS,
+  extractClientIp,
+  readBoundedRequestBody,
+  resolveRequestId,
+} from "@/lib/security/rate-limit";
 
-function invalidInputResponse(message: string) {
-  return NextResponse.json(
+export const runtime = "nodejs";
+export const maxDuration = 30;
+
+const episodesRateLimiter = createSlidingWindowRateLimiter({
+  maxRequests: EPISODES_RATE_LIMIT_MAX,
+  windowMs: EPISODES_RATE_LIMIT_WINDOW_MS,
+});
+
+function buildHeaders(
+  requestId: string,
+  extra: Record<string, string> = {},
+): Record<string, string> {
+  return {
+    "Cache-Control": "no-store",
+    "X-Kuro-Request-Id": requestId,
+    ...extra,
+  };
+}
+
+function errorResponse(
+  status: number,
+  code: "INVALID_INPUT" | "RATE_LIMITED" | "INTERNAL_ERROR",
+  message: string,
+  retryable: boolean,
+  requestId: string,
+  extraHeaders: Record<string, string> = {},
+) {
+  return Response.json(
     CreateEpisodeResponseSchema.parse({
       ok: false,
       error: {
-        code: "INVALID_INPUT",
+        code,
         message,
-        retryable: false,
+        retryable,
       },
     }),
-    { status: 400 },
+    {
+      status,
+      headers: buildHeaders(requestId, extraHeaders),
+    },
   );
 }
 
+/** Handles episode script generation with per-IP rate limiting, bounded payload reading, and safe logging. */
 export async function POST(request: Request) {
+  const requestId = resolveRequestId(request);
+  const clientIp = extractClientIp(request);
+
+  const rate = episodesRateLimiter.check(clientIp);
+  if (!rate.allowed) {
+    console.warn(
+      "[kuro/episodes]",
+      JSON.stringify({
+        requestId,
+        httpStatus: 429,
+        code: "RATE_LIMITED",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      }),
+    );
+    return errorResponse(
+      429,
+      "RATE_LIMITED",
+      `Too many episode generation requests. Please wait ${rate.retryAfterSeconds} seconds and try again.`,
+      true,
+      requestId,
+      {
+        "Retry-After": String(rate.retryAfterSeconds),
+        "X-RateLimit-Limit": String(rate.limit),
+        "X-RateLimit-Remaining": "0",
+      },
+    );
+  }
+
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  if (contentType && !contentType.includes("application/json")) {
+    return errorResponse(
+      400,
+      "INVALID_INPUT",
+      "Request Content-Type must be application/json.",
+      false,
+      requestId,
+    );
+  }
+
+  const bodyResult = await readBoundedRequestBody(request, EPISODES_MAX_BODY_BYTES);
+  if (!bodyResult.ok) {
+    if (bodyResult.reason === "too_large") {
+      return errorResponse(
+        413,
+        "INVALID_INPUT",
+        "Request payload exceeds maximum allowed size.",
+        false,
+        requestId,
+      );
+    }
+    return errorResponse(
+      400,
+      "INVALID_INPUT",
+      "Request body could not be read.",
+      false,
+      requestId,
+    );
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(bodyResult.text);
   } catch {
-    return invalidInputResponse("Request body must be valid JSON.");
+    return errorResponse(
+      400,
+      "INVALID_INPUT",
+      "Request body must be valid JSON.",
+      false,
+      requestId,
+    );
   }
 
   const parsed = CreateEpisodeRequestSchema.safeParse(body);
   if (!parsed.success) {
-    return invalidInputResponse(
+    return errorResponse(
+      400,
+      "INVALID_INPUT",
       "Enter 10 to 2,500 characters and choose a valid tone, length, and host count (2 or 3).",
+      false,
+      requestId,
     );
   }
 
-  if (resolveGenerationMode(process.env) === "mock") {
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    const episode = createMockEpisode(parsed.data);
-    return NextResponse.json(
-      CreateEpisodeResponseSchema.parse({
-        ok: true,
-        episode,
+  try {
+    if (resolveGenerationMode(process.env) === "mock") {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      const episode = createMockEpisode(parsed.data);
+      console.info(
+        "[kuro/episodes]",
+        JSON.stringify({
+          requestId,
+          httpStatus: 200,
+          mode: "mock",
+          hostCount: episode.hosts.length,
+          segmentCount: episode.segments.length,
+        }),
+      );
+      return Response.json(
+        CreateEpisodeResponseSchema.parse({
+          ok: true,
+          episode,
+        }),
+        {
+          status: 200,
+          headers: buildHeaders(requestId, {
+            "X-Kuro-Fallback-Used": "true",
+            "X-RateLimit-Limit": String(rate.limit),
+            "X-RateLimit-Remaining": String(rate.remaining),
+          }),
+        },
+      );
+    }
+
+    const result = await generateGeminiEpisode(parsed.data);
+    console.info(
+      "[kuro/episodes]",
+      JSON.stringify({
+        requestId,
+        httpStatus: result.httpStatus,
+        ...result.meta,
       }),
-      { status: 200 },
+    );
+
+    return Response.json(result.response, {
+      status: result.httpStatus,
+      headers: buildHeaders(requestId, {
+        "X-Kuro-Fallback-Used": result.meta.fallbackUsed ? "true" : "false",
+        "X-RateLimit-Limit": String(rate.limit),
+        "X-RateLimit-Remaining": String(rate.remaining),
+      }),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.name : "UnexpectedError";
+    console.error(
+      "[kuro/episodes]",
+      JSON.stringify({
+        requestId,
+        httpStatus: 500,
+        code: "INTERNAL_ERROR",
+        errorType: message,
+      }),
+    );
+    return errorResponse(
+      500,
+      "INTERNAL_ERROR",
+      "Episode generation encountered an unexpected error. Please retry.",
+      true,
+      requestId,
     );
   }
-
-  const result = await generateGeminiEpisode(parsed.data);
-  console.info(
-    "[kuro/episodes]",
-    JSON.stringify({
-      httpStatus: result.httpStatus,
-      ...result.meta,
-    }),
-  );
-
-  return NextResponse.json(result.response, {
-    status: result.httpStatus,
-    headers: {
-      "X-Kuro-Fallback-Used": result.meta.fallbackUsed ? "true" : "false",
-    },
-  });
 }
