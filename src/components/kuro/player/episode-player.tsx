@@ -21,6 +21,11 @@ import {
 } from "@/lib/experience/audio-envelope";
 import { selectEditorialShot } from "@/lib/experience/editorial-shot-selector";
 import {
+  buildCompiledEpisodeManifest,
+  resolveCompiledPlaybackFrame,
+  resolveCompiledSubtitleCue,
+} from "@/lib/experience/compiled-playback";
+import {
   DEFAULT_STUDIO_STYLE_CONFIG,
   resolveKuromateDisplayName,
   type StudioStyleConfig,
@@ -203,9 +208,48 @@ export function EpisodePlayer({
     snapshot,
   ]);
 
-  const currentSegment = snapshot?.activeSegment ?? episode.segments[0];
+  const episodeSegmentLookup = useMemo(() => {
+    const segmentById = new Map(episode.segments.map((seg) => [seg.id, seg]));
+    const indexById = new Map(episode.segments.map((seg, index) => [seg.id, index]));
+    return { segmentById, indexById };
+  }, [episode.segments]);
+
+  const compiledManifest = useMemo(() => {
+    if (!snapshot || snapshot.isSamplePreview || snapshot.timeline.length === 0) {
+      return null;
+    }
+    return buildCompiledEpisodeManifest({
+      episode,
+      batches: snapshot.batches,
+      timeline: snapshot.timeline,
+      totalBatches: snapshot.totalBatches,
+    });
+  }, [episode, snapshot]);
+
+  const compiledFrame = useMemo(() => {
+    if (!snapshot || snapshot.isSamplePreview || !compiledManifest) {
+      return null;
+    }
+    return resolveCompiledPlaybackFrame(compiledManifest, snapshot.elapsedMs);
+  }, [compiledManifest, snapshot]);
+
+  const resolvedActiveSegmentIndex = useMemo(() => {
+    if (compiledFrame) {
+      return (
+        episodeSegmentLookup.indexById.get(compiledFrame.segmentId) ??
+        snapshot?.activeSegmentIndex ??
+        0
+      );
+    }
+    return snapshot?.activeSegmentIndex ?? 0;
+  }, [compiledFrame, episodeSegmentLookup.indexById, snapshot?.activeSegmentIndex]);
+
+  const currentSegment =
+    (compiledFrame ? episodeSegmentLookup.segmentById.get(compiledFrame.segmentId) : undefined) ??
+    snapshot?.activeSegment ??
+    episode.segments[0];
   const sampleSegmentDurationMs = currentSegment ? getSegmentDurationMs(currentSegment) : 3000;
-  const sampleSegmentKey = `${episode.id}:${snapshot?.activeSegmentIndex ?? 0}:${sampleResetNonce}`;
+  const sampleSegmentKey = `${episode.id}:${resolvedActiveSegmentIndex}:${sampleResetNonce}`;
 
   const sampleIntraElapsedMs = useSampleSegmentClock({
     enabled: Boolean(snapshot?.hasStartedPodcast && snapshot?.isSamplePreview),
@@ -220,23 +264,25 @@ export function EpisodePlayer({
     }
     return resolveSegmentTimingWindow({
       segment: currentSegment,
-      activeSegmentIndex: snapshot.activeSegmentIndex,
+      activeSegmentIndex: resolvedActiveSegmentIndex,
       isSamplePreview: snapshot.isSamplePreview,
       elapsedMs: snapshot.elapsedMs,
       timeline: snapshot.timeline,
       sampleIntraElapsedMs,
     });
-  }, [currentSegment, sampleIntraElapsedMs, snapshot]);
+  }, [currentSegment, resolvedActiveSegmentIndex, sampleIntraElapsedMs, snapshot]);
 
   const cues = useMemo(() => {
-    if (!currentSegment) return [];
+    if (!currentSegment || compiledFrame) return [];
     return buildSubtitleCues(currentSegment.text, timingWindow.durationMs);
-  }, [currentSegment, timingWindow.durationMs]);
+  }, [compiledFrame, currentSegment, timingWindow.durationMs]);
 
-  const activeCue = useMemo(
-    () => resolveActiveSubtitleCue(cues, timingWindow.intraElapsedMs),
-    [cues, timingWindow.intraElapsedMs],
-  );
+  const activeCue = useMemo(() => {
+    if (compiledManifest && compiledFrame) {
+      return resolveCompiledSubtitleCue(compiledManifest, compiledFrame);
+    }
+    return resolveActiveSubtitleCue(cues, timingWindow.intraElapsedMs);
+  }, [compiledFrame, compiledManifest, cues, timingWindow.intraElapsedMs]);
 
   const resolvedHostMap = useMemo(
     () =>
@@ -315,7 +361,16 @@ export function EpisodePlayer({
     !prefersReducedMotion &&
     !snapshot?.isBufferingAtBoundary;
   const isSampleMode = Boolean(snapshot?.isSamplePreview);
-  const isAudioSpeaking = Boolean(snapshot?.isSpeaking) && !Boolean(snapshot?.isInPadding);
+  const isCompiledPlaying = !isSampleMode && snapshot?.playbackStatus === "playing";
+  const effectiveIsSpeaking =
+    !isSampleMode && compiledFrame
+      ? isCompiledPlaying && compiledFrame.isSpeaking
+      : Boolean(snapshot?.isSpeaking);
+  const effectiveIsInPadding =
+    !isSampleMode && compiledFrame
+      ? isCompiledPlaying && compiledFrame.isInPadding
+      : Boolean(snapshot?.isInPadding);
+  const isAudioSpeaking = effectiveIsSpeaking && !effectiveIsInPadding;
 
   // Zero-re-render rAF loop writing smoothed CSS `--kuro-audio-energy` directly on the stage node.
   useEffect(() => {
@@ -366,42 +421,52 @@ export function EpisodePlayer({
   const shotDecision = useMemo(() => {
     return selectEditorialShot({
       episode,
-      activeSegmentIndex: snapshot?.activeSegmentIndex ?? 0,
+      activeSegmentIndex: resolvedActiveSegmentIndex,
       activeSegment: currentSegment,
       previousSegment: snapshot?.previousSegment ?? null,
       activeHost: resolvedActiveHost ?? snapshot?.activeHost ?? resolvedHostMap.get(currentSegment?.speakerId ?? ""),
       previousHost: snapshot?.previousHost,
-      isSpeaking: snapshot?.isSpeaking ?? false,
-      isInPadding: snapshot?.isInPadding ?? false,
-      reactionHostId: snapshot?.reactionHostId ?? null,
+      isSpeaking: effectiveIsSpeaking,
+      isInPadding: effectiveIsInPadding,
+      reactionHostId: compiledFrame?.reactionHostId ?? snapshot?.reactionHostId ?? null,
       playbackStatus: snapshot?.playbackStatus ?? "idle",
       isBufferingAtBoundary: snapshot?.isBufferingAtBoundary ?? false,
     });
-  }, [currentSegment, episode, resolvedActiveHost, resolvedHostMap, snapshot]);
+  }, [
+    compiledFrame?.reactionHostId,
+    currentSegment,
+    effectiveIsInPadding,
+    effectiveIsSpeaking,
+    episode,
+    resolvedActiveHost,
+    resolvedActiveSegmentIndex,
+    resolvedHostMap,
+    snapshot,
+  ]);
 
   if (!snapshot || !snapshot.hasStartedPodcast || !currentSegment) {
     return null;
   }
 
   const canPrev = snapshot.isSamplePreview
-    ? snapshot.activeSegmentIndex > 0
-    : snapshot.canScrub && snapshot.activeSegmentIndex > 0;
+    ? resolvedActiveSegmentIndex > 0
+    : snapshot.canScrub && resolvedActiveSegmentIndex > 0;
   const maxSeekableIndex = snapshot.isSamplePreview
     ? snapshot.totalTurns - 1
     : snapshot.timeline.length - 1;
   const canNext = snapshot.isSamplePreview
-    ? snapshot.activeSegmentIndex < snapshot.totalTurns - 1
-    : snapshot.canScrub && snapshot.activeSegmentIndex < maxSeekableIndex;
+    ? resolvedActiveSegmentIndex < snapshot.totalTurns - 1
+    : snapshot.canScrub && resolvedActiveSegmentIndex < maxSeekableIndex;
 
   const displayElapsedMs = snapshot.isSamplePreview
     ? Math.min(
         snapshot.compiledDurationMs,
-        (snapshot.timeline[snapshot.activeSegmentIndex]?.startMs ?? snapshot.elapsedMs) +
+        (snapshot.timeline[resolvedActiveSegmentIndex]?.startMs ?? snapshot.elapsedMs) +
           timingWindow.intraElapsedMs,
       )
     : snapshot.elapsedMs;
 
-  const paddedTurn = String(snapshot.activeSegmentIndex + 1).padStart(2, "0");
+  const paddedTurn = String(resolvedActiveSegmentIndex + 1).padStart(2, "0");
   const paddedTotal = String(snapshot.totalTurns).padStart(2, "0");
 
   function handleDownloadWavFromMenu() {
@@ -544,7 +609,7 @@ export function EpisodePlayer({
             status={snapshot.playbackStatus}
             shotDecision={shotDecision}
             isSilentFallback={snapshot.isSamplePreview}
-            isInPadding={snapshot.isInPadding}
+            isInPadding={effectiveIsInPadding}
             isPreparingAudio={snapshot.isBufferingAtBoundary}
             studioStyle={studioStyle}
             reducedMotion={prefersReducedMotion}
@@ -577,7 +642,7 @@ export function EpisodePlayer({
               elapsedMs={displayElapsedMs}
               compiledDurationMs={snapshot.compiledDurationMs}
               fullDurationMs={snapshot.fullDurationMs}
-              currentSegmentIndex={snapshot.activeSegmentIndex}
+              currentSegmentIndex={resolvedActiveSegmentIndex}
               totalSegments={snapshot.totalTurns}
               canPrev={canPrev}
               canNext={canNext}
@@ -632,7 +697,7 @@ export function EpisodePlayer({
             <ol className="kuro-studio-scroll mt-2.5 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1.5">
               {episode.segments.map((segment, index) => {
                 const host = resolvedHostMap.get(segment.speakerId);
-                const isActive = index === snapshot.activeSegmentIndex;
+                const isActive = index === resolvedActiveSegmentIndex;
                 const compiledSeg = snapshot.timeline[index];
                 const canJumpToTurn =
                   !snapshot.isSamplePreview &&

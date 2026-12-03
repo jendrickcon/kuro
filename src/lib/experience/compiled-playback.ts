@@ -406,6 +406,23 @@ export function isSameCompiledPlaybackFrame(
   );
 }
 
+export interface CompiledBatchDescriptor {
+  batchIndex: number;
+  turnStartNumber: number;
+  turnEndNumber: number;
+  status: string;
+}
+
+export interface BuildCompiledEpisodeManifestInput {
+  episode: Episode;
+  batches: readonly CompiledBatchDescriptor[];
+  timeline: readonly CompiledTimelineSegment[];
+  totalBatches: number;
+}
+
+const MAX_MANIFEST_CACHE_ENTRIES = 6;
+const compiledManifestCache = new Map<string, CompiledEpisodePlayback>();
+
 /** Resolves the studio seat occupied by a host in a compiled batch. */
 export function resolveCompiledSeat(
   batch: CompiledSceneBatch,
@@ -413,6 +430,116 @@ export function resolveCompiledSeat(
 ): StudioSeat | null {
   const segment = batch.segments.find((item) => item.speakerId === hostId);
   return segment ? segment.shot.studioSeat : null;
+}
+
+/**
+ * Builds a complete or partially ready compiled playback manifest from compiler batch snapshots
+ * and the stitched absolute episode timeline, caching immutable manifests across ticks.
+ */
+export function buildCompiledEpisodeManifest(
+  input: BuildCompiledEpisodeManifestInput,
+): CompiledEpisodePlayback | null {
+  const { episode, batches, timeline, totalBatches } = input;
+  if (batches.length === 0 || timeline.length === 0) {
+    return null;
+  }
+
+  const orderedBatches = [...batches].sort((a, b) => a.batchIndex - b.batchIndex);
+  const readyBatches: CompiledBatchDescriptor[] = [];
+  for (const batch of orderedBatches) {
+    if (batch.status !== "ready") break;
+    const startIdx = batch.turnStartNumber - 1;
+    const endIdx = batch.turnEndNumber;
+    if (startIdx < 0 || endIdx <= startIdx || endIdx > timeline.length) {
+      break;
+    }
+    readyBatches.push(batch);
+  }
+
+  if (readyBatches.length === 0) {
+    return null;
+  }
+
+  const lastCoveredTurnEnd = readyBatches[readyBatches.length - 1]?.turnEndNumber ?? 0;
+  const lastRow = timeline[lastCoveredTurnEnd - 1];
+  const cacheKey = `${episode.id}:${readyBatches.length}:${totalBatches}:${lastCoveredTurnEnd}:${lastRow?.endMs ?? 0}`;
+  const cached = compiledManifestCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  let manifest = createCompiledPlayback(episode.id);
+  for (const batch of readyBatches) {
+    const startIdx = batch.turnStartNumber - 1;
+    const batchTimeline = timeline.slice(startIdx, batch.turnEndNumber);
+    if (batchTimeline.length === 0) {
+      break;
+    }
+    const sceneBatch = buildCompiledSceneBatch({
+      episode,
+      batchIndex: batch.batchIndex,
+      timeline: batchTimeline,
+      timelineOffsetMs: 0,
+      episodeSegmentIndexOffset: startIdx,
+    });
+    manifest = appendCompiledSceneBatch(manifest, sceneBatch);
+  }
+
+  if (manifest.batches.length === 0) {
+    return null;
+  }
+
+  const finalized = finalizeCompiledPlayback(manifest, Math.max(1, totalBatches));
+  if (compiledManifestCache.size >= MAX_MANIFEST_CACHE_ENTRIES) {
+    const oldestKey = compiledManifestCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      compiledManifestCache.delete(oldestKey);
+    }
+  }
+  compiledManifestCache.set(cacheKey, finalized);
+  return finalized;
+}
+
+/**
+ * Resolves the active `SubtitleCue` from a compiled manifest and playback frame.
+ * Falls back cleanly to the last spoken cue during short inter-turn padding to avoid flicker.
+ */
+export function resolveCompiledSubtitleCue(
+  manifest: CompiledEpisodePlayback | null,
+  frame: CompiledPlaybackFrame | null,
+): SubtitleCue | null {
+  if (!manifest || !frame) {
+    return null;
+  }
+  const batch = manifest.batches.find((candidate) => candidate.batchIndex === frame.batchIndex);
+  const segment = batch?.segments[frame.segmentIndex];
+  if (!segment || segment.subtitleCues.length === 0) {
+    return null;
+  }
+
+  const selected =
+    frame.cueIndex >= 0
+      ? segment.subtitleCues[frame.cueIndex]
+      : frame.isInPadding
+        ? segment.subtitleCues[segment.subtitleCues.length - 1]
+        : undefined;
+  if (!selected) {
+    return null;
+  }
+
+  const normalizedLines: [string] | [string, string] =
+    selected.lines.length >= 2
+      ? [selected.lines[0] ?? "", selected.lines[1] ?? ""]
+      : [selected.lines[0] ?? selected.text];
+
+  return {
+    index: selected.index,
+    text: selected.text,
+    lines: normalizedLines,
+    wordCount: selected.wordCount,
+    startMs: Math.max(0, selected.startMs - segment.speechStartMs),
+    endMs: Math.max(0, selected.endMs - segment.speechStartMs),
+  };
 }
 
 export { resolveStudioSeat };
