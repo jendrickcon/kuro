@@ -7,7 +7,7 @@
 ## Current Milestone Status
 
 - **Completed on `main` (`Verified` — `5eff41c`, PR #14 merged):** `WP-001`–`WP-012.8` live at [kuro-two-sigma.vercel.app](https://kuro-two-sigma.vercel.app) (Next.js App Router, Gemini script generation, Deepgram Aura-2 primary TTS + Gemini Flash-Lite fallback, server-locked Maya/Leo/Sam identities, hybrid batch compilation with `NO AUDIO, NO ADVANCE`, in-browser `.wav` & `.txt` downloads, zero-key `Sample Preview`, procedural 3D/SVG Home guide mascot, **Your Kuro Episodes**, **Create & Kuromate Studio** with `9:16` panoramic multi-cam preview, animated **Studio Warm-Up**, and voice-reactive directed **Portrait Player**).
-- **Open Self-Serve Packages (`WP-012.9`–`WP-020`):** Teammates do **not** need to wait for Project Owner assignment to begin. Pick any `OPEN TO CLAIM` package in [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md) or the shared Google Doc Control Center, claim it (or open an early Draft PR), build freely on your own branch, and open a PR for owner review. (`PR #12` Draft Phase 1 is open for `WP-016`.)
+- **Open Self-Serve Packages (`WP-012.9`, `WP-013`, `WP-014`, `WP-016`, `WP-015`):** Teammates do **not** need to wait for Project Owner assignment to begin. Pick any `OPEN TO CLAIM` package in [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md) or the shared Google Doc Control Center, claim it (or open an early Draft PR), build freely on your own branch, and open a PR for owner review. (`PR #12` Draft Phase 1 is open for `WP-016`.)
 
 ## Required First Instructions for Contributor AIs
 

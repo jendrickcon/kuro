@@ -7,7 +7,7 @@
 - **Boundary:** Must not build a competing frontend or overwrite UI components outside your claimed package unless coordinated cleanly.
 
 ## Self-Serve Creative Freedom
-JR does **not** need to wait for Project Owner assignment to begin. Pick any `OPEN TO CLAIM` backend/reliability package in [ROADMAP_BRIEF.md](./ROADMAP_BRIEF.md) (such as **`WP-016`** Phase 2 rebased onto `5eff41c`+, **`WP-014`** Playful Tone & Custom Names in Scripts, or **`WP-017`** Safeguards), claim it in the shared Control Center doc or via an early Draft PR, and build freely on your own branch from latest `main`.
+JR does **not** need to wait for Project Owner assignment to begin. Pick any `OPEN TO CLAIM` backend/reliability package in [ROADMAP_BRIEF.md](./ROADMAP_BRIEF.md) (such as **`WP-016`** Phase 2 rebased onto `5eff41c`+ or **`WP-014`** Script Quality, Playful Tone & Custom Spoken Names), claim it in the shared Control Center doc or via an early Draft PR, and build freely on your own branch from latest `main`.
 
 ## Testing-First Completion Requirement
 > **Implementation is not complete until the relevant test matrix passes or blocked/skipped tests are explicitly documented.**

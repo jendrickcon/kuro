@@ -13,7 +13,7 @@ Kuro (*Kuro: Adaptive Conversations for Better Understanding*) transforms a topi
 ## Current Status & Open Self-Serve Roadmap
 
 - **Completed (`WP-001`–`WP-012.8`):** Verified live on `main` (`5eff41c`, PR #14 merged): Gemini structured scripts (`WP-009`), Deepgram Aura-2 primary TTS + Gemini Flash-Lite fallback (`WP-010`–`WP-011.5`), locked canonical Maya/Leo/Sam voices, hybrid batch compilation (`NO AUDIO, NO ADVANCE`), in-browser `.wav` stitching, procedural 3D/SVG Home guide mascot (`WP-012.7`), and the full dark-studio UI/UX system — **Your Kuro Episodes**, **Create & Kuromate Studio** (`9:16` panoramic multi-cam preview), animated **Studio Warm-Up**, and voice-reactive directed **Portrait Player** (`WP-012.8`).
-- **Open Self-Serve Packages (`WP-012.9`–`WP-020`):** Contributors have full creative freedom to claim any open package directly from [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md) without waiting for assignment, work on a dedicated branch, and open a PR for owner review (`PR #12` Draft open for `WP-016` Phase 1).
+- **Open Self-Serve Packages (`WP-012.9`, `WP-013`, `WP-014`, `WP-016`, `WP-015`):** Contributors have full creative freedom to claim any open package directly from [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md) without waiting for assignment, work on a dedicated branch, and open a PR for owner review (`PR #12` Draft open for `WP-016` Phase 1).
 
 ## Core MVP
 

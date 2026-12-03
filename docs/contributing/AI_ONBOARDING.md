@@ -26,7 +26,7 @@ Report briefly from observed files/commands:
 - Tech stack (`Next.js`, `React`, `TypeScript`, `Tailwind CSS`, `Zod`, Three.js on Home, `Node.js 24.x` + `npm`)
 - Available npm scripts (`dev`, `build`, `start`, `lint`, `typecheck`, `test:schema`, `test:wp-012-8*`)
 - Major directories (`src/`, `contracts/`, `fixtures/`, `docs/`, `scripts/`)
-- Current project status (`WP-001`–`WP-012.8` verified live on `main` `5eff41c` and Production `https://kuro-two-sigma.vercel.app`; open self-serve packages `WP-012.9`–`WP-020` tracked in `ROADMAP_BRIEF.md`)
+- Current project status (`WP-001`–`WP-012.8` verified live on `main` `5eff41c` and Production `https://kuro-two-sigma.vercel.app`; compressed open self-serve packages `WP-012.9`, `WP-013`, `WP-014`, `WP-016`, and `WP-015` tracked in `ROADMAP_BRIEF.md`)
 - Current exclusions (`SPEC.md` Section 4)
 - Missing local prerequisites (e.g., `node`, `npm`, `git`, `node_modules`)
 
