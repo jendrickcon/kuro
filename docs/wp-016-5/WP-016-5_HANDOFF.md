@@ -91,3 +91,47 @@
   - Decoded `<video>` dimensions & duration: `540×960`, `6.37s`
 - **Mid-Export Cancel & `#episodes` Menu:** Cancel immediately aborted encoding and restored idle UI (`cancelledCleanly: true`); mobile `360×800` `#player` and `#episodes` had zero horizontal overflow; `#episodes` overflow menu exposed enabled `"Download video"`.
 - **Runtime Hygiene:** `0` console errors, `0` page errors, and `0` video-export / `#player` / `#episodes` CSP violations (only the pre-existing WP-016 Zod v4 `Function("")` JIT probe caught safely on `#create`).
+
+
+---
+
+## Slice 2B: Seekable Finalized MP4 Export, Live-Player Visual Parity, Static SVG-First Visuals, and Reusable Vector Symbols
+
+### Root Cause Forensics (Previous MediaRecorder `.mp4`)
+- Inspected baseline export `baseline-old-export.mp4` (`445,346` bytes, `video/mp4;codecs=avc1.420020,mp4a.40.2`):
+  - Top-level boxes: `ftyp (0, 36B) -> moov (36, 1211B) -> moof (1247, 2228B) -> mdat (3475, 233277B) -> moof (236752, 1844B) -> mdat (238596, 206750B)`
+  - Box counts: `ftyp: 1, moov: 1, moof: 2, mdat: 2, mvex: 1, mvhd: 1, tkhd: 2, mdhd: 2, stss: 0, trun: 4`
+  - **Root cause:** Chrome `MediaRecorder` produced a live-fragmented fMP4 (`mvex`, 2 `moof` fragments, `0` `stss` sync-sample table) with `mvhd.duration = 0` (`durationSec: 0`) and unfinalized initial fragment track durations (`tkhd: 3465 / 3349`, `mdhd: 0.116s / 0.07s`), causing scrubbars, duration readouts, and native MP4 players to fail seeking cleanly.
+
+### Architecture & Key Changes
+1. **Finalized Progressive MP4 Pipeline (`src/lib/experience/video-exporter.ts`, `mediabunny@1.66.5`):**
+   - Audited `mediabunny@1.66.5`: `MPL-2.0`, zero install scripts, transitive deps restricted to type-only packages (`@types/dom-webcodecs`, `@types/dom-mediacapture-transform`); runtime dependencies updated from `6` to `7` (`devDependencies` kept at `9`).
+   - Primary export uses WebCodecs `VideoEncoder` (H.264 profiles `avc1.42001f` → `4d001f` → `64001f` → `42E01E`, `2_000_000` bps, `KEYFRAME_INTERVAL_FRAMES = 45` plus shot-cut keyframes) + `AudioEncoder` (AAC-LC `mp4a.40.2`, `128_000` bps, probing 24 kHz then resampling 24 kHz → 48 kHz via `OfflineAudioContext`) muxed with `mediabunny` (`Output`, `Mp4OutputFormat({ fastStart: "in-memory" })`, `BufferTarget`, `EncodedVideoPacketSource("avc")`, `EncodedAudioPacketSource("aac")`, `EncodedPacket.fromEncodedChunk`).
+   - Strict memory/queue hygiene (`VideoFrame.close()`, `AudioData.close()`, encoder `.close()`, bounded encode queue backpressure) and instant abort responsiveness.
+   - Kept `MediaRecorder` solely as an honest compatibility fallback (`Exporting compatibility MP4 video…` / `Exporting WebM compatibility video…`) and added filename stem sanitization (`sanitizeEpisodeFilenameStem`, `buildEpisodeVideoFilename`) preventing double extensions (`.mp4.mp4`).
+2. **21-Symbol Reusable Vector Library & Shared Presentation Contract (`src/lib/experience/visual-icons.ts`, `src/lib/experience/visual-presentation.ts`):**
+   - Added `visual-icons.ts` with 21 domain-neutral geometric `24×24` SVG/`Path2D` symbols, `resolveVisualSymbol`, and `renderVisualSymbolToCanvas` so live SVG visuals and offscreen Canvas export share identical vector geometry.
+   - Added `visual-presentation.ts` centralizing `STUDIO_BACKDROP_PALETTES`, `STUDIO_CLASSIC_SLAT_XS`, `condensePhrase`, and `normalizeVisualCue` with strict card budgets (`process` ≤ 4 steps, `timeline` ≤ 3 milestones, `comparison` ≤ 3 compact bullets per column, concise `fact-card`), wired into `studio-panoramic-room.tsx` and all visual components.
+3. **Static SVG-First Live Visuals & Non-Scrolling HUD (`src/app/globals.css`, `src/components/kuro/player/contextual-monitor.tsx`, `src/components/kuro/visuals/*.tsx`):**
+   - Removed `.kuro-visual-scroll` from `globals.css`; `contextual-monitor.tsx` renders static bounded diagrams (`data-visual-static="true"`, `data-kuro-visual-surface="static"`, `overflow-hidden`).
+   - Rebuilt `process-visual.tsx`, `comparison-visual.tsx`, `timeline-visual.tsx`, and `fact-card-visual.tsx` as static bounded SVG-first diagrams with vector symbols and ellipsis clamping.
+4. **Live-Player Visual Parity Canvas Renderer (`src/lib/experience/video-canvas-renderer.ts`):**
+   - Renders full same-room backdrop landmarks across all 5 studio themes (`classic`, `classroom`, `forest`, `noir`, `observatory`), glossy shaded Kuromate bodies with collars, chest badges, articulated arms/hands, mic LEDs, speaking halos, bright name-only pills, vector-symbol diagram HUDs, dedicated `CAPTION_SAFE_ZONE` (`topMin: 730`, `top: 744`, `maxBottom: 836`, `controlReserveTop: 840`) with `#FAF7F2` `20px` 1–2 line captions, and restrained footer (`FOOTER_REGION` at `y = 840`).
+
+### Slice 2B Verification Evidence
+- **Static & Unit / Regression Suite (all exit code `0`):**
+  - `npm run typecheck`, `npm run lint`, `npm run build` (`next build`), `git diff --check`
+  - `npm run test:wp-016-5:video` (`7/7`), `npm run test:wp-016-5:offline` (`6/6`), `npm run test:wp-016` (`8/8`), `npm run test:schema`, `npm run test:wav`, `npm run test:audio-queue`, `npm run test:compiled-playback` (`23/23`), `npm run test:experience` (`24/24`)
+  - `npm run test:wp-012-6` (`50/50`), `npm run test:wp-012-7`, `npm run test:wp-012-8` (`23/23`), `npm run test:wp-012-8:create-studio` (`29/29`), `npm run test:wp-012-8:mascot-parity` (`50/50`), `npm run test:wp-012-8:slice3`, `npm run test:mascot-home` (`27/27`), `npm run test:hero-interaction` (`29/29`)
+- **Headless Chrome + Binary MP4 + Seeking + Parity Audit (`localhost:3083` production server):**
+  - Short `6.549s` `.mp4` (`opportunity-cost-on-a-commute-kuro-video.mp4`, `video/mp4`, `605,872` bytes): exported in `3,620 ms` (`1.81×` realtime); top-level boxes `ftyp (0, 28) -> moov (28, 3388) -> mdat (3416, 602456)` (`moof: 0`, `mvex: 0`, `trun: 0`, `stss: 1` with `9` sync keyframes, `moovBeforeMdat: true`, `mvhd: 6.549s`, audio `mdhd: 6.549s` @ `48000 Hz`).
+  - Browser `<video>` seek & URL reopen check (`540×960`, `pass1Duration === pass2Duration === 6.549333s`): seeks at `0s`, `1.637s`, `3.275s`, `4.912s`, `6.049s`, and backward `1.31s` all returned `errorSec: 0`, `nonBlank: true`, `hasMediaError: false`.
+  - Long `32.619s` Deep-Dive `.mp4` (`opportunity-cost-studying-transit-and-work-kuro-video.mp4`, `6,006,513` bytes): exported in `13,451 ms` (`2.43×` realtime).
+  - Cancel latency: `103 ms`; `0` console errors, `0` page errors, `0` export CSP violations; sample preview kept `Download Video` disabled (`sampleDisabled: true`).
+  - Static live visual non-scroll (`process`, `comparison`, `timeline`, `fact-card`): `scrollHeight === clientHeight` (`noVerticalScroll: true`, `overflowY: "hidden"`, `headingNotClipped: true`, `svgVisible: true`, `symbolVisible: true`, `pageOverflow: false`) across both `1280×800` and `390×844`; desktop stage/rail aligned flush (`bottomDiffPx: 0`).
+  - **Remaining visual differences:** Software H.264 chroma subsampling at non-mod-8 `540px` width leaves a faint 1px dark-green edge at `x=539` during `<video>` frame decode; live Player displays interactive transport controls/drawers while exported `.mp4` displays a subtle bottom timeline bar and `Kuro` watermark footer (`y=840`).
+
+### Owner Manual Playback QA Checklist (Pending External Devices)
+- [ ] Export a compiled episode `.mp4` and scrub forward/backward in **Windows Media Player / Movies & TV / VLC** (verify instant seek, non-zero duration, A/V sync).
+- [ ] Verify exported `.mp4` plays and scrubs cleanly in **macOS QuickTime Player / Finder Preview** and **iOS Safari / Files** + **Android Chrome / Files**.
+- [ ] Confirm audio stays synchronized with speaker halos and captions through end-of-episode across both 2-host (`Quick`) and 3-host (`Deep Dive`) episodes.

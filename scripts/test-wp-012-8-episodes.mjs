@@ -481,7 +481,8 @@ check(
     ) &&
     !/Three|CanvasTexture|webgl/i.test(episodesSrc) &&
     pkgJson.scripts["test:wp-012-8"] === "node scripts/test-wp-012-8-episodes.mjs" &&
-    Object.keys(pkgJson.dependencies).length === 6 &&
+    Object.keys(pkgJson.dependencies).length === 7 &&
+    Boolean(pkgJson.dependencies.mediabunny) &&
     Object.keys(pkgJson.devDependencies).length === 9,
 );
 

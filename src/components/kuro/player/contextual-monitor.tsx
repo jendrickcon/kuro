@@ -8,6 +8,7 @@ import { ProcessVisual } from "@/components/kuro/visuals/process-visual";
 import { TimelineVisual } from "@/components/kuro/visuals/timeline-visual";
 import type { CameraAnchor } from "@/lib/experience/editorial-shot-selector";
 import type { StudioArtStyle } from "@/lib/experience/studio-style";
+import { normalizeVisualCue } from "@/lib/experience/visual-presentation";
 
 const CUE_LABELS: Record<Exclude<VisualCue["type"], "none">, string> = {
   comparison: "Comparison",
@@ -26,8 +27,8 @@ export interface ContextualMonitorProps {
 
 /**
  * Top safe-zone contextual display in Depth Plane 2 (`data-kuro-slot="contextual-visual"`).
- * Renders atmospheric equalizer silhouette when `visualCue.type === "none"` and semi-transparent
- * frosted broadcast HUD cards styled to match the active `artStyle` so the panoramic room stays visible.
+ * Renders atmospheric equalizer silhouette when `visualCue.type === "none"` and static,
+ * non-scrolling SVG-first frosted broadcast HUD diagrams matched to active `artStyle`.
  */
 export function ContextualMonitor({
   visualCue,
@@ -39,6 +40,7 @@ export function ContextualMonitor({
   const warnedRef = useRef(false);
   const parsed = VisualCueSchema.safeParse(visualCue);
   const safeCue: VisualCue = parsed.success ? parsed.data : { type: "none" };
+  const model = normalizeVisualCue(safeCue);
 
   useEffect(() => {
     if (!parsed.success && !warnedRef.current && process.env.NODE_ENV === "development") {
@@ -54,7 +56,7 @@ export function ContextualMonitor({
         ? "left"
         : "center";
 
-  if (safeCue.type === "none") {
+  if (safeCue.type === "none" || model.kind === "none") {
     return (
       <div
         aria-hidden="true"
@@ -84,10 +86,11 @@ export function ContextualMonitor({
       data-cue-type={safeCue.type}
       data-visual-priority={priority}
       data-visual-side={visualSide}
+      data-visual-static="true"
       data-art-style={artStyle}
       className={`kuro-visual-card-3d kuro-visual-hud kuro-visual-hud--${artStyle} kuro-visual-hud-enter pointer-events-auto w-full rounded-[var(--kuro-radius-lg)] border p-2 shadow-lg`}
     >
-      <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
+      <div className="mb-1 flex items-center justify-between gap-2 px-0.5">
         <span className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-wide text-[var(--kuro-studio-ink)]">
           <span
             aria-hidden="true"
@@ -97,11 +100,14 @@ export function ContextualMonitor({
         </span>
       </div>
 
-      <div className="kuro-visual-scroll max-h-[clamp(96px,22dvh,204px)] min-w-0 overflow-y-auto rounded-[var(--kuro-radius-md)] border border-white/10 bg-[oklch(0.11_0.016_48/0.46)] p-2 text-[var(--kuro-studio-ink)]">
-        {safeCue.type === "comparison" ? <ComparisonVisual cue={safeCue} /> : null}
-        {safeCue.type === "timeline" ? <TimelineVisual cue={safeCue} /> : null}
-        {safeCue.type === "process" ? <ProcessVisual cue={safeCue} /> : null}
-        {safeCue.type === "fact-card" ? <FactCardVisual cue={safeCue} /> : null}
+      <div
+        data-kuro-visual-surface="static"
+        className="min-w-0 overflow-hidden rounded-[var(--kuro-radius-md)] border border-white/10 bg-[oklch(0.11_0.016_48/0.46)] p-2 text-[var(--kuro-studio-ink)]"
+      >
+        {model.kind === "comparison" ? <ComparisonVisual model={model} /> : null}
+        {model.kind === "timeline" ? <TimelineVisual model={model} /> : null}
+        {model.kind === "process" ? <ProcessVisual model={model} /> : null}
+        {model.kind === "fact-card" ? <FactCardVisual model={model} /> : null}
       </div>
     </aside>
   );

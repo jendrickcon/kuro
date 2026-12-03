@@ -667,6 +667,7 @@ export function SessionEpisodesScreen({
     entryId: string;
     title: string;
     percent: number;
+    statusLabel: string;
   } | null>(null);
   const [isDisclosureOpen, setIsDisclosureOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -870,6 +871,7 @@ export function SessionEpisodesScreen({
       entryId: entry.entryId,
       title: entry.episode.title,
       percent: 0,
+      statusLabel: "Exporting MP4 video…",
     });
     setDownloadFeedback(null);
 
@@ -885,11 +887,16 @@ export function SessionEpisodesScreen({
             prev && prev.entryId === entry.entryId ? { ...prev, percent } : prev,
           );
         },
+        onStatus: (statusLabel) => {
+          setExportingVideoState((prev) =>
+            prev && prev.entryId === entry.entryId ? { ...prev, statusLabel } : prev,
+          );
+        },
       });
       if (controller.signal.aborted) return;
       const dl = downloadEpisodeVideoFile(result.blob, result.filename);
       videoExportCleanupsRef.current.push(dl.dispose);
-      setDownloadFeedback(`Downloaded 9:16 video (${result.filename})`);
+      setDownloadFeedback(`Video saved (${result.filename})`);
     } catch (err) {
       if (
         (err instanceof DOMException && err.name === "AbortError") ||
@@ -1030,7 +1037,7 @@ export function SessionEpisodesScreen({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 truncate font-medium">
-                Exporting 9:16 video — {exportingVideoState.title} ({exportingVideoState.percent}%)
+                {exportingVideoState.statusLabel} — {exportingVideoState.title} ({exportingVideoState.percent}%)
               </span>
               <button
                 type="button"

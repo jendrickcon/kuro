@@ -347,7 +347,8 @@ await runCheck("SPEC.md < 180 lines and package.json adds 0 new npm dependencies
   assert.ok(specLines < 180, `SPEC.md must stay < 180 lines (got ${specLines})`);
 
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-  assert.equal(Object.keys(pkg.dependencies).length, 6);
+  assert.equal(Object.keys(pkg.dependencies).length, 7);
+  assert.ok(pkg.dependencies.mediabunny);
   assert.equal(Object.keys(pkg.devDependencies).length, 9);
   assert.equal(pkg.scripts["test:wp-016-5:offline"], "node scripts/test-wp-016-5-offline.mjs");
 });

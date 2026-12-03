@@ -90,6 +90,7 @@ export function EpisodePlayer({
     "idle" | "exporting" | "saved" | "error"
   >("idle");
   const [videoExportPercent, setVideoExportPercent] = useState(0);
+  const [videoExportLabel, setVideoExportLabel] = useState("Exporting MP4 video…");
   const [videoExportError, setVideoExportError] = useState<string | null>(null);
 
   const stageRef = useRef<HTMLElement | null>(null);
@@ -572,8 +573,9 @@ export function EpisodePlayer({
     videoExportAbortRef.current = controller;
     setVideoExportStatus("exporting");
     setVideoExportPercent(0);
+    setVideoExportLabel("Exporting MP4 video…");
     setVideoExportError(null);
-    setActionStatusMessage("Exporting 9:16 video.");
+    setActionStatusMessage("Exporting MP4 video…");
 
     try {
       const result = await exportEpisodeVideo({
@@ -583,6 +585,10 @@ export function EpisodePlayer({
         wavBlob,
         signal: controller.signal,
         onProgress: (pct) => setVideoExportPercent(pct),
+        onStatus: (label) => {
+          setVideoExportLabel(label);
+          setActionStatusMessage(label);
+        },
       });
       if (controller.signal.aborted) return;
       const dl = downloadEpisodeVideoFile(result.blob, result.filename);
@@ -936,7 +942,7 @@ export function EpisodePlayer({
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--kuro-studio-ink)]">
-                      <span>Exporting 9:16 video…</span>
+                      <span>{videoExportLabel}</span>
                       <span className="kuro-tabular font-mono-kuro">{videoExportPercent}%</span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">

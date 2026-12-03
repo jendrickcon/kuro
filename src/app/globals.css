@@ -734,10 +734,6 @@
 }
 
 @media (max-height: 600px) {
-  .kuro-visual-scroll {
-    max-height: 68px;
-  }
-
   .kuro-stage-visual-zone {
     padding-top: calc(max(0.45rem, env(safe-area-inset-top)) + 3.5rem);
   }

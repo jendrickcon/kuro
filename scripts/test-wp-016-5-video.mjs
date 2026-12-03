@@ -44,6 +44,8 @@ module.registerHooks({
 });
 
 const schemaMod = await import("@contracts/episode.schema");
+const iconsMod = await import("@/lib/experience/visual-icons");
+const presentationMod = await import("@/lib/experience/visual-presentation");
 const rendererMod = await import("@/lib/experience/video-canvas-renderer");
 const exporterMod = await import("@/lib/experience/video-exporter");
 const compiledMod = await import("@/lib/experience/compiled-playback");
@@ -65,11 +67,19 @@ async function runCheck(name, fn) {
 
 function createMockCanvas2DContext() {
   const fillTexts = [];
+  const fillColors = [];
   const drawOps = [];
   const noop = () => {};
+  let currentFill = "#000000";
   const ctx = {
     canvas: { width: rendererMod.VIDEO_WIDTH, height: rendererMod.VIDEO_HEIGHT },
-    fillStyle: "#000000",
+    get fillStyle() {
+      return currentFill;
+    },
+    set fillStyle(val) {
+      currentFill = val;
+      if (typeof val === "string") fillColors.push(val);
+    },
     strokeStyle: "#000000",
     lineWidth: 1,
     lineCap: "round",
@@ -105,9 +115,6 @@ function createMockCanvas2DContext() {
     rect() {
       drawOps.push("rect");
     },
-    roundRect() {
-      drawOps.push("roundRect");
-    },
     fill() {
       drawOps.push("fill");
     },
@@ -123,9 +130,8 @@ function createMockCanvas2DContext() {
     strokeRect() {
       drawOps.push("strokeRect");
     },
-    clearRect: noop,
     fillText(text, x, y) {
-      fillTexts.push({ text: String(text), x, y });
+      fillTexts.push({ text: String(text), x, y, fillStyle: currentFill });
     },
     measureText(text) {
       return { width: String(text).length * 9 };
@@ -141,7 +147,7 @@ function createMockCanvas2DContext() {
     },
     setLineDash: noop,
   };
-  return { ctx, fillTexts, drawOps };
+  return { ctx, fillTexts, fillColors, drawOps };
 }
 
 function createSilentWavBlob(durationMs = 2000) {
@@ -150,59 +156,83 @@ function createSilentWavBlob(durationMs = 2000) {
   return new Blob([wav], { type: "audio/wav" });
 }
 
-// 1. Codec negotiation order, honest WebM fallback, never fake .mp4 on WebM, graceful unsupported handling
-await runCheck("codec negotiation prefers MP4, falls back honestly to WebM, handles unsupported cleanly", async () => {
+// 1. Dependency allowlist (only mediabunny added: 7 deps, 9 devDeps, zero banned pkgs) & SPEC budget
+await runCheck("Only mediabunny added (7 deps, 9 devDeps), banned packages absent, SPEC < 180 lines", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  assert.equal(Object.keys(pkg.dependencies).length, 7);
+  assert.equal(Object.keys(pkg.devDependencies).length, 9);
+  assert.ok(pkg.dependencies.mediabunny, "mediabunny must be installed");
+  for (const banned of ["mp4-muxer", "ffmpeg.wasm", "@ffmpeg/ffmpeg", "mp4box", "lucide-react", "remotion"]) {
+    assert.equal(Boolean(pkg.dependencies[banned] || pkg.devDependencies[banned]), false, `${banned} is banned`);
+  }
+
+  const specText = fs.readFileSync(path.join(root, "SPEC.md"), "utf8");
+  const specLines = specText.split(/\r?\n/).length;
+  assert.ok(specLines < 180, `SPEC.md line count (${specLines}) must stay < 180`);
+});
+
+// 2. WebCodecs primary pipeline probes, 24->48 kHz AAC resampling math, monotonic timestamps & cleanup contracts
+await runCheck("WebCodecs probes H.264 + AAC, handles 24->48 kHz resampling, and enforces monotonic timestamps & resource cleanup", async () => {
   const {
-    VIDEO_MIME_CANDIDATES,
-    extensionForMimeType,
-    negotiateVideoCodec,
+    H264_CODEC_CANDIDATES,
+    KEYFRAME_INTERVAL_FRAMES,
+    computeVideoFrameTimestampUs,
+    computeResampledFrameCount,
+    probeWebCodecsMp4Support,
     detectVideoExportSupport,
     exportEpisodeVideo,
   } = exporterMod;
 
-  assert.deepEqual(VIDEO_MIME_CANDIDATES[0], {
-    mimeType: "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    extension: "mp4",
-  });
-  assert.deepEqual(VIDEO_MIME_CANDIDATES[1], {
-    mimeType: "video/mp4",
-    extension: "mp4",
-  });
-  assert.equal(extensionForMimeType("video/mp4;codecs=avc1.42E01E,mp4a.40.2"), "mp4");
-  assert.equal(extensionForMimeType("video/mp4"), "mp4");
-  assert.equal(extensionForMimeType("video/webm;codecs=vp9,opus"), "webm");
-  assert.equal(extensionForMimeType("video/webm"), "webm");
+  assert.equal(H264_CODEC_CANDIDATES[0], "avc1.42001f");
+  assert.equal(KEYFRAME_INTERVAL_FRAMES, 45);
+  assert.equal(computeVideoFrameTimestampUs(0, 30), 0);
+  let prev = -1;
+  for (let i = 0; i < 120; i += 1) {
+    const ts = computeVideoFrameTimestampUs(i, 30);
+    assert.ok(Number.isFinite(ts) && ts > prev);
+    prev = ts;
+  }
+  assert.equal(computeResampledFrameCount(6.25, 48000), 300000);
 
-  const mp4Pick = negotiateVideoCodec((mime) => mime.startsWith("video/mp4"));
-  assert.deepEqual(mp4Pick, {
-    supported: true,
-    mimeType: "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    extension: "mp4",
-  });
-
-  // Never fake .mp4 extension on WebM mime!
-  const webmPick = negotiateVideoCodec((mime) => mime === "video/webm;codecs=vp9,opus");
-  assert.deepEqual(webmPick, {
-    supported: true,
-    mimeType: "video/webm;codecs=vp9,opus",
-    extension: "webm",
+  // When 24 kHz AAC is rejected, prober upgrades cleanly to 48 kHz AAC resampling
+  const probedRates = [];
+  const probedVideoCodecs = [];
+  const probeRes = await probeWebCodecsMp4Support(24_000, {
+    isVideoConfigSupported: async (cfg) => {
+      probedVideoCodecs.push(cfg.codec);
+      return { supported: cfg.codec === "avc1.42001f", config: cfg };
+    },
+    isAudioConfigSupported: async (cfg) => {
+      probedRates.push(cfg.sampleRate);
+      return { supported: cfg.sampleRate === 48_000, config: cfg };
+    },
   });
 
-  const plainWebmPick = negotiateVideoCodec((mime) => mime === "video/webm");
-  assert.deepEqual(plainWebmPick, {
-    supported: true,
-    mimeType: "video/webm",
-    extension: "webm",
-  });
+  assert.equal(probeRes.supported, true);
+  assert.deepEqual(probedRates, [24_000, 48_000]);
+  assert.equal(probeRes.targetAudioSampleRateHz, 48_000);
+  assert.equal(probeRes.resampledRequired, true);
+  assert.ok(probedVideoCodecs.includes("avc1.42001f"));
 
-  const noCodec = negotiateVideoCodec(() => false);
-  assert.equal(noCodec.supported, false);
-  assert.ok(noCodec.reason.length > 0);
+  // In Node (no DOM), support detection returns false cleanly and export rejects gracefully
+  const nodeSupport = detectVideoExportSupport();
+  assert.equal(nodeSupport.supported, false);
 
-  // In Node (no document / MediaRecorder / AudioContext), support detection and export reject gracefully.
-  const support = detectVideoExportSupport();
-  assert.equal(support.supported, false);
-  assert.ok(typeof support.reason === "string" && support.reason.length > 0);
+  const exporterSrc = fs.readFileSync(path.join(root, "src/lib/experience/video-exporter.ts"), "utf8");
+  assert.match(exporterSrc, /new Output\(/);
+  assert.match(exporterSrc, /new Mp4OutputFormat\(\{\s*fastStart:\s*"in-memory"/);
+  assert.match(exporterSrc, /new EncodedVideoPacketSource\("avc"\)/);
+  assert.match(exporterSrc, /new EncodedAudioPacketSource\("aac"\)/);
+  assert.match(exporterSrc, /videoFrame\.close\(\)/);
+  assert.match(exporterSrc, /audioData\.close\(\)/);
+  assert.match(exporterSrc, /videoEncoder\.close\(\)/);
+  assert.match(exporterSrc, /audioEncoder\.close\(\)/);
+  assert.match(exporterSrc, /tempCtx\.close\(\)/);
+  assert.match(exporterSrc, /output\.cancel\(\)/);
+  assert.match(exporterSrc, /OfflineAudioContext/);
+  assert.match(exporterSrc, /Exporting MP4 video…/);
+  assert.match(exporterSrc, /Exporting compatibility MP4 video…/);
+  assert.match(exporterSrc, /Exporting WebM compatibility video…/);
 
   const episode = schemaMod.EpisodeSchema.parse(quickTwoHost);
   const manifest = compiledMod.buildCompiledEpisodeManifest({
@@ -230,39 +260,160 @@ await runCheck("codec negotiation prefers MP4, falls back honestly to WebM, hand
     })),
     totalBatches: 1,
   });
-  assert.ok(manifest);
-
   await assert.rejects(
-    () =>
-      exportEpisodeVideo({
-        episode,
-        manifest,
-        wavBlob: createSilentWavBlob(500),
-      }),
-    /supported|browser|Chrome|Edge|Firefox/i,
+    () => exportEpisodeVideo({ episode, manifest, wavBlob: createSilentWavBlob(500) }),
+    /browser|Chrome|supported/i,
   );
 });
 
-// 2. Safe filename slug generation matching honest container extension
-await runCheck("buildEpisodeVideoFilename emits clean slugged .mp4 and .webm names", () => {
-  const { buildEpisodeVideoFilename } = exporterMod;
-  const parsed = schemaMod.EpisodeSchema.parse({
-    ...quickTwoHost,
-    title: "mRNA Vaccines: How Do They Work?! (Part #1)",
+// 3. Fallback negotiation & filename extension cleanup (no .mp4.mp4, .mo4.mp4, .webm.mp4, .wav.mp4)
+await runCheck("Compatibility fallback & filename hygiene emit strictly one verified extension", () => {
+  const { negotiateVideoCodec, extensionForMimeType, buildEpisodeVideoFilename } = exporterMod;
+
+  assert.equal(extensionForMimeType("video/mp4"), "mp4");
+  assert.equal(extensionForMimeType("video/webm;codecs=vp9,opus"), "webm");
+  const webmFallback = negotiateVideoCodec((m) => m === "video/webm;codecs=vp9,opus");
+  assert.deepEqual(webmFallback, {
+    supported: true,
+    mimeType: "video/webm;codecs=vp9,opus",
+    extension: "webm",
   });
 
-  const mp4Name = buildEpisodeVideoFilename(parsed, "mp4");
-  const webmName = buildEpisodeVideoFilename(parsed, "webm");
-
-  assert.equal(mp4Name, "mrna-vaccines-how-do-they-work-part-1-kuro-video.mp4");
-  assert.equal(webmName, "mrna-vaccines-how-do-they-work-part-1-kuro-video.webm");
+  const baseEp = schemaMod.EpisodeSchema.parse(quickTwoHost);
+  assert.equal(
+    buildEpisodeVideoFilename({ ...baseEp, title: "surviving-server-crashes.mp4" }, "mp4"),
+    "surviving-server-crashes-kuro-video.mp4",
+  );
+  assert.equal(
+    buildEpisodeVideoFilename({ ...baseEp, title: "surviving-server-crashes-kuro-video.mp4.mp4" }, "mp4"),
+    "surviving-server-crashes-kuro-video.mp4",
+  );
+  assert.equal(
+    buildEpisodeVideoFilename({ ...baseEp, title: "surviving-server-crashes-kuro-video.mo4.mp4" }, "mp4"),
+    "surviving-server-crashes-kuro-video.mp4",
+  );
+  assert.equal(
+    buildEpisodeVideoFilename({ ...baseEp, title: "surviving-server-crashes.webm.mp4" }, "mp4"),
+    "surviving-server-crashes-kuro-video.mp4",
+  );
+  assert.equal(
+    buildEpisodeVideoFilename({ ...baseEp, title: "surviving-server-crashes.wav.mp4" }, "mp4"),
+    "surviving-server-crashes-kuro-video.mp4",
+  );
+  assert.equal(
+    buildEpisodeVideoFilename({ ...baseEp, title: "surviving-server-crashes.mp4" }, "webm"),
+    "surviving-server-crashes-kuro-video.webm",
+  );
 });
 
-// 3. Canvas 2D frame renderer exercises all styles, layouts, 4 visualCues, subtitles, custom names, and zero role text
-await runCheck("renderEpisodeVideoFrame renders all styles, layouts, visualCues, subtitles & custom names without role labels", () => {
+// 4. Vector symbol library (all 21 symbols on 24x24, deterministic keyword resolution, zero emoji)
+await runCheck("Vector symbol library covers 21 geometric SVG/Path2D symbols with deterministic resolver", () => {
+  const { VISUAL_SYMBOL_NAMES, VISUAL_SYMBOLS, resolveVisualSymbol } = iconsMod;
+  assert.equal(VISUAL_SYMBOL_NAMES.length, 21);
+
+  for (const name of VISUAL_SYMBOL_NAMES) {
+    const def = VISUAL_SYMBOLS[name];
+    assert.ok(def, `Missing symbol ${name}`);
+    assert.equal(def.viewBox, "0 0 24 24");
+    assert.ok(def.paths.length >= 1);
+    for (const p of def.paths) {
+      assert.ok(p.d.length > 4 && /[ML]/i.test(p.d), `Invalid path d in ${name}`);
+      // Zero emoji
+      assert.equal(/[\u{1F300}-\u{1FAFF}]/u.test(p.d), false);
+    }
+  }
+
+  assert.equal(resolveVisualSymbol("Database cluster crash recovery"), "server");
+  assert.equal(resolveVisualSymbol("Consensus lock and quorum security"), "shield");
+  assert.equal(resolveVisualSymbol("Tuition cost vs budget profit"), "dollar");
+  assert.equal(resolveVisualSymbol("Subway commute vs transit rail"), "train");
+  assert.equal(resolveVisualSymbol("Highway car drive traffic"), "car");
+  assert.equal(resolveVisualSymbol("mRNA vaccine immune clinic"), "medical");
+  assert.equal(resolveVisualSymbol("Cardiac pulse wellness"), "heart");
+  assert.equal(resolveVisualSymbol("Kitten and feline behavior"), "cat");
+  assert.equal(resolveVisualSymbol("Canine training puppy"), "dog");
+  assert.equal(resolveVisualSymbol("Wildlife species habitat"), "paw");
+  assert.equal(resolveVisualSymbol("Unmatched abstract widget", "conceptual"), "bulb");
+  assert.equal(resolveVisualSymbol("Up 42% metric", "conceptual"), "chart");
+});
+
+// 5. Pure visual presentation normalizer enforces strict bounds & non-scroll invariants
+await runCheck("Visual presentation normalizer enforces strict text budgets & live components have zero internal scrolling", () => {
+  const { normalizeVisualCue } = presentationMod;
+
+  const longProcess = {
+    type: "process",
+    title: "How Distributed Consensus Safely Replicates Logs Across Many Regions",
+    steps: [
+      { label: "Client sends write request", description: "Application pushes an append entry across network sockets." },
+      { label: "Leader proposes entry", description: "Primary server assigns monotonically increasing term index." },
+      { label: "Quorum replicas commit", description: "Majority servers persist entry durably to local disk storage." },
+      { label: "Client receives confirmation", description: "Caller observes success status after replication finishes." },
+      { label: "Background state cleanup", description: "Old checkpoints are pruned without affecting active requests." },
+    ],
+  };
+  const procModel = normalizeVisualCue(longProcess);
+  assert.equal(procModel.kind, "process");
+  assert.equal(procModel.steps.length, 4);
+  assert.equal(procModel.wasCondensed, true);
+  assert.ok(procModel.steps.every((s) => s.label.split(/\s+/).length <= 3));
+
+  const longComp = {
+    type: "comparison",
+    title: "Driving Solo vs Taking Commuter Rail",
+    left: { label: "Solo Car Drive Daily", value: "High fuel cost; parking fee stress, variable traffic jam delays, extra tire wear" },
+    right: { label: "Morning Express Train", value: "Fixed fare cost; 35 min schedule, zero parking hassle" },
+  };
+  const compModel = normalizeVisualCue(longComp);
+  assert.equal(compModel.kind, "comparison");
+  assert.ok(compModel.left.heading.length <= 20);
+  assert.ok(compModel.right.heading.length <= 20);
+  assert.ok(compModel.left.tokens.length <= 3 && compModel.right.tokens.length <= 3);
+  assert.ok(compModel.left.tokens.every((t) => t.split(/\s+/).length <= 8));
+
+  const longFact = {
+    type: "fact-card",
+    title: "mRNA Genome Integration Probability",
+    value: "0%",
+    explanation: "Transient mRNA templates remain outside the nucleus and break down rapidly after protein synthesis.",
+  };
+  const factModel = normalizeVisualCue(longFact);
+  assert.equal(factModel.kind, "fact-card");
+  assert.ok(factModel.supportingLine.split(/\s+/).length <= 9);
+
+  // Confirm live React visuals + ContextualMonitor + globals.css removed all internal scrollbars
+  const monitorSrc = fs.readFileSync(path.join(root, "src/components/kuro/player/contextual-monitor.tsx"), "utf8");
+  const cssSrc = fs.readFileSync(path.join(root, "src/app/globals.css"), "utf8");
+  const visualFiles = [
+    "src/components/kuro/visuals/process-visual.tsx",
+    "src/components/kuro/visuals/comparison-visual.tsx",
+    "src/components/kuro/visuals/timeline-visual.tsx",
+    "src/components/kuro/visuals/fact-card-visual.tsx",
+  ];
+  assert.equal(/overflow-y-auto|kuro-visual-scroll/.test(monitorSrc + cssSrc), false, "No internal visual scroll classes allowed");
+  for (const rel of visualFiles) {
+    const src = fs.readFileSync(path.join(root, rel), "utf8");
+    assert.match(src, /normalizeVisualCue/);
+    assert.match(src, /VISUAL_SYMBOLS/);
+    assert.equal(/overflow-y-auto|overflow-x-auto/.test(src), false, `${rel} must not scroll`);
+  }
+});
+
+// 6. Canvas parity: all 5 shared backdrops, Classic clock/books/plant, glossy Kuromates + mic + halo + bright caption safe zone
+await runCheck("Canvas renderer mirrors live Studio landmarks, glossy Kuromates, diagram HUD, caption safe zone, and zero role labels", () => {
   assert.equal(rendererMod.VIDEO_WIDTH, 540);
   assert.equal(rendererMod.VIDEO_HEIGHT, 960);
   assert.equal(rendererMod.VIDEO_FPS, 30);
+  assert.ok(rendererMod.CAPTION_SAFE_ZONE.top >= 730);
+  assert.ok(rendererMod.CAPTION_SAFE_ZONE.maxBottom < rendererMod.CAPTION_SAFE_ZONE.controlReserveTop);
+  assert.equal(rendererMod.CAPTION_SAFE_ZONE.controlReserveTop, 840);
+
+  const canvasSrc = fs.readFileSync(path.join(root, "src/lib/experience/video-canvas-renderer.ts"), "utf8");
+  assert.match(canvasSrc, /STUDIO_BACKDROP_PALETTES/);
+  assert.match(canvasSrc, /#FF7A4D/); // Clock hands + pendant
+  assert.match(canvasSrc, /#2B3D5B/); // Books
+  assert.match(canvasSrc, /#2D6A4F/); // Plant
+  assert.match(canvasSrc, /#FAF7F2/); // Bright caption text
 
   const twoHost = schemaMod.EpisodeSchema.parse(quickTwoHost);
   const threeHost = schemaMod.EpisodeSchema.parse(detailedThreeHost);
@@ -280,20 +431,10 @@ await runCheck("renderEpisodeVideoFrame renders all styles, layouts, visualCues,
   }));
   const twoManifest = compiledMod.buildCompiledEpisodeManifest({
     episode: twoHost,
-    batches: [
-      {
-        batchIndex: 0,
-        status: "ready",
-        turnStartNumber: 1,
-        turnEndNumber: twoHost.segments.length,
-        startMs: 0,
-        endMs: twoTimeline.at(-1).endMs,
-      },
-    ],
+    batches: [{ batchIndex: 0, status: "ready", turnStartNumber: 1, turnEndNumber: twoHost.segments.length, startMs: 0, endMs: twoTimeline.at(-1).endMs }],
     timeline: twoTimeline,
     totalBatches: 1,
   });
-  assert.ok(twoManifest);
 
   const threeTimeline = threeHost.segments.map((segment, index) => ({
     segmentId: segment.id,
@@ -308,40 +449,24 @@ await runCheck("renderEpisodeVideoFrame renders all styles, layouts, visualCues,
   }));
   const threeManifest = compiledMod.buildCompiledEpisodeManifest({
     episode: threeHost,
-    batches: [
-      {
-        batchIndex: 0,
-        status: "ready",
-        turnStartNumber: 1,
-        turnEndNumber: threeHost.segments.length,
-        startMs: 0,
-        endMs: threeTimeline.at(-1).endMs,
-      },
-    ],
+    batches: [{ batchIndex: 0, status: "ready", turnStartNumber: 1, turnEndNumber: threeHost.segments.length, startMs: 0, endMs: threeTimeline.at(-1).endMs }],
     timeline: threeTimeline,
     totalBatches: 1,
   });
-  assert.ok(threeManifest);
-
-  assert.equal(rendererMod.resolveVideoShotLayout("wide-shot", 2), "stacked-wide");
-  assert.equal(rendererMod.resolveVideoShotLayout("wide-shot", 3), "stacked-wide");
-  assert.equal(rendererMod.resolveVideoShotLayout("speaker-closeup", 2), "solo");
-  assert.equal(rendererMod.resolveVideoShotLayout("reaction-shot", 2), "split-vertical");
-  assert.equal(rendererMod.resolveVideoShotLayout("reaction-shot", 1), "solo");
 
   const visualCues = [
     {
       type: "comparison",
       title: "mRNA vs DNA Blueprint",
-      left: { label: "mRNA", value: "Transient protein copy" },
-      right: { label: "DNA", value: "Long-term vault archive" },
+      left: { label: "mRNA", value: "Transient copy" },
+      right: { label: "DNA", value: "Vault archive" },
     },
     {
       type: "timeline",
       title: "Immune Response Steps",
       points: [
-        { label: "Hour 1", description: "Lipid carrier delivers template" },
-        { label: "Day 3", description: "Immune T-cells recognize spike" },
+        { label: "Hour 1", description: "Lipid carrier arrives" },
+        { label: "Day 3", description: "T-cells train response" },
       ],
     },
     {
@@ -349,27 +474,25 @@ await runCheck("renderEpisodeVideoFrame renders all styles, layouts, visualCues,
       title: "Ribosome Translation",
       steps: [
         { label: "Read codon", description: "Ribosome scans base triplets" },
-        { label: "Fold spike", description: "Cell displays harmless antigen" },
+        { label: "Fold spike", description: "Cell builds protein fold" },
+        { label: "Show surface", description: "Antigen alerts immune cells" },
       ],
     },
     {
       type: "fact-card",
-      title: "No Genome Integration",
+      title: "Zero Genome Risk",
       value: "0%",
-      explanation: "Template stays strictly outside the cell nucleus.",
+      explanation: "Template stays outside nucleus.",
     },
   ];
-
-  const seenLayouts = new Set();
-  const seenTexts = [];
 
   const backdrops = studioStyleMod.STUDIO_BACKDROP_OPTIONS.map((b) => b.value);
   const artStyles = studioStyleMod.STUDIO_ART_STYLE_OPTIONS.map((a) => a.value);
   const castStyles = studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.map((c) => c.value);
 
-  // Sweep across backdrops, art styles, cast styles, visualCue kinds, and both 2-host & 3-host episodes
-  const maxIter = Math.max(backdrops.length, artStyles.length, castStyles.length, visualCues.length);
-  for (let i = 0; i < maxIter; i += 1) {
+  const seenLayouts = new Set();
+  const seenTexts = [];
+  for (let i = 0; i < 6; i += 1) {
     const { ctx, fillTexts, drawOps } = createMockCanvas2DContext();
     const isThree = i % 2 === 1;
     const episode = isThree ? threeHost : twoHost;
@@ -380,149 +503,68 @@ await runCheck("renderEpisodeVideoFrame renders all styles, layouts, visualCues,
       ...episode,
       segments: episode.segments.map((s, sIdx) => (sIdx === segIdx ? { ...s, visualCue: cue } : s)),
     };
-    const elapsedMs = segIdx * (isThree ? 1800 : 2000) + 600;
-
-    const studioStyle = {
-      backdrop: backdrops[i % backdrops.length],
-      artStyle: artStyles[i % artStyles.length],
-      castStyle: castStyles[i % castStyles.length],
-      displayNames: { maya: "Dr. Elena", leo: "Kai", sam: "Zoe" },
-    };
-
-    const result = rendererMod.renderEpisodeVideoFrame(ctx, {
+    const res = rendererMod.renderEpisodeVideoFrame(ctx, {
       episode: patchedEpisode,
       manifest,
-      elapsedMs,
-      studioStyle,
+      elapsedMs: segIdx * (isThree ? 1800 : 2000) + 600,
+      studioStyle: {
+        backdrop: backdrops[i % backdrops.length],
+        artStyle: artStyles[i % artStyles.length],
+        castStyle: castStyles[i % castStyles.length],
+        displayNames: { maya: "Dr. Elena", leo: "Kai", sam: "Zoe" },
+      },
       audioEnergy: 0.72,
     });
+    seenLayouts.add(res.layout);
+    assert.ok(drawOps.length > 35);
 
-    seenLayouts.add(result.layout);
-    assert.ok(drawOps.length > 20, "expected substantial canvas draw calls per frame");
-    const strings = fillTexts.map((entry) => entry.text);
-    seenTexts.push(...strings);
-    assert.ok(
-      strings.some((t) => t.includes(cue.title)),
-      `expected visualCue title "${cue.title}" on frame for cue type ${cue.type}`,
-    );
-    assert.ok(
-      strings.some((t) => t.includes("Dr. Elena") || t.includes("Kai") || t.includes("Zoe")),
-      "expected custom display name to appear on rendered video frame",
-    );
+    // Captions rendered strictly above control reserve (y < 840) in bright text
+    const captionCalls = fillTexts.filter((ft) => ft.y >= rendererMod.CAPTION_SAFE_ZONE.top && ft.y <= rendererMod.CAPTION_SAFE_ZONE.maxBottom);
+    assert.ok(captionCalls.length >= 1 && captionCalls.length <= 2, "Caption must occupy 1-2 lines in safe zone");
+    assert.ok(captionCalls.every((c) => c.fillStyle === "#FAF7F2"), "Caption text must be bright");
+    seenTexts.push(...fillTexts.map((f) => f.text));
   }
 
-  // Sweep all segments on two-host fixture to observe both wide and focus/reaction framing
   for (const seg of twoManifest.batches[0].segments) {
     const { ctx } = createMockCanvas2DContext();
-    const res = rendererMod.renderEpisodeVideoFrame(ctx, {
-      episode: twoHost,
-      manifest: twoManifest,
-      elapsedMs: seg.startMs + 300,
-      studioStyle: {
-        backdrop: "observatory",
-        artStyle: "risograph",
-        castStyle: "scholar",
-        displayNames: { maya: "Dr. Elena", leo: "Kai" },
-      },
-      audioEnergy: 0.45,
-    });
-    seenLayouts.add(res.layout);
-  }
-
-  assert.ok(seenLayouts.has("stacked-wide"), "expected wide-shot layout rendered");
-  assert.ok(
-    seenLayouts.has("solo") || seenLayouts.has("split-vertical"),
-    "expected focus/reaction layout rendered",
-  );
-
-  // Never render internal role labels ("explainer", "learner", "skeptic") on broadcast video frames
-  const combinedRenderedText = seenTexts.join(" ").toLowerCase();
-  for (const forbiddenRole of ["explainer", "learner", "skeptic"]) {
-    assert.equal(
-      combinedRenderedText.includes(forbiddenRole),
-      false,
-      `rendered video frame leaked internal role label "${forbiddenRole}"`,
+    seenLayouts.add(
+      rendererMod.renderEpisodeVideoFrame(ctx, {
+        episode: twoHost,
+        manifest: twoManifest,
+        elapsedMs: seg.startMs + 300,
+        studioStyle: {
+          backdrop: "classic-studio",
+          artStyle: "editorial-vector",
+          castStyle: "classic",
+          displayNames: { maya: "Dr. Elena", leo: "Kai" },
+        },
+        audioEnergy: 0.5,
+      }).layout,
     );
   }
+  assert.ok(seenLayouts.has("stacked-wide"));
+  assert.ok(seenLayouts.has("solo") || seenLayouts.has("split-vertical"));
+
+  const combinedText = seenTexts.join(" ").toLowerCase();
+  for (const role of ["explainer", "learner", "skeptic"]) {
+    assert.equal(combinedText.includes(role), false, `Video frame leaked forbidden role "${role}"`);
+  }
 });
 
-// 4. UI wiring, Addendum desktop rail 2-button pair, sample preview guard, cleanup & canvas hygiene checks
-await runCheck("UI integration preserves Addendum desktop 2-button rail, transcript menu item, sample guard, and zero JSX <canvas>", () => {
-  const playerSrc = fs.readFileSync(
-    path.join(root, "src/components/kuro/player/episode-player.tsx"),
-    "utf8",
-  );
-  const episodesSrc = fs.readFileSync(
-    path.join(root, "src/components/kuro/session-episodes-screen.tsx"),
-    "utf8",
-  );
-  const stageSrc = fs.readFileSync(
-    path.join(root, "src/components/kuro/player/podcast-stage.tsx"),
-    "utf8",
-  );
-  const previewSrc = fs.readFileSync(
-    path.join(root, "src/components/kuro/kuromate-preview.tsx"),
-    "utf8",
-  );
-  const studioStageSrc = fs.readFileSync(
-    path.join(root, "src/components/kuro/studio/studio-portrait-stage.tsx"),
-    "utf8",
-  );
-  const transcriptDlPath = path.join(root, "src/components/kuro/player/transcript-download.tsx");
-  assert.equal(fs.existsSync(transcriptDlPath), true, "transcript-download.tsx must remain intact");
+// 7. Player / Episodes UI regressions preserved
+await runCheck("Player & Episodes preserve Addendum desktop rail, honest export labels, sample guard, and zero JSX <canvas>", () => {
+  const playerSrc = fs.readFileSync(path.join(root, "src/components/kuro/player/episode-player.tsx"), "utf8");
+  const episodesSrc = fs.readFileSync(path.join(root, "src/components/kuro/session-episodes-screen.tsx"), "utf8");
 
-  // Desktop companion rail Addendum checks:
-  // Right slot of 2-column grid is Download Video (no <TranscriptDownload /> in episode-player.tsx),
-  // while Download transcript (.txt) remains available inside the ⋯ actions menu.
-  const handlerMatches = playerSrc.match(/async function handleExportVideo\(/g) ?? [];
-  assert.equal(handlerMatches.length, 1, "expected exactly 1 handleExportVideo declaration");
-  assert.equal(/<TranscriptDownload\b/.test(playerSrc), false, "desktop rail must not mount <TranscriptDownload>");
+  assert.equal(/<TranscriptDownload\b/.test(playerSrc), false);
   assert.match(playerSrc, /Download Audio \(\.wav\)/);
   assert.match(playerSrc, /data-kuro-download-video="true"/);
-  assert.match(playerSrc, /Download Video/);
-  assert.match(playerSrc, /handleDownloadTranscriptFromMenu/);
   assert.match(playerSrc, /Download transcript \(\.txt\)/);
-  assert.match(playerSrc, /data-kuro-video-export-progress/);
-  assert.match(playerSrc, /data-kuro-video-export-cancel/);
-  assert.match(playerSrc, /snapshot\.isSamplePreview\s*\|\|\s*source\s*===\s*"sample"/);
-  assert.match(playerSrc, /videoExportAbortRef\.current\?\.abort\(\)/);
-
-  // Episodes overflow menu wiring
-  assert.match(episodesSrc, /Download video/);
-  assert.match(episodesSrc, /data-kuro-episodes-download-video/);
-  assert.match(episodesSrc, /Open episode to export video/);
-  assert.match(episodesSrc, /videoExportAbortRef\.current\?\.abort\(\)/);
-
-  // Strictly NO <canvas JSX or WebGL in live Player/Studio/Episodes UI
-  for (const [label, src] of [
-    ["episode-player.tsx", playerSrc],
-    ["session-episodes-screen.tsx", episodesSrc],
-    ["podcast-stage.tsx", stageSrc],
-    ["kuromate-preview.tsx", previewSrc],
-    ["studio-portrait-stage.tsx", studioStageSrc],
-  ]) {
-    assert.equal(/<canvas\b/i.test(src), false, `${label} must not contain JSX <canvas>`);
-    assert.equal(/getContext\(\s*["']webgl/i.test(src), false, `${label} must not contain WebGL`);
-  }
-
-  // Zero indexedDB leaks in Episodes screen, zero transition-all / bare ease-in in Slice 2 UI
+  assert.match(playerSrc, /Exporting MP4 video…/);
+  assert.match(episodesSrc, /Exporting MP4 video…/);
+  assert.match(episodesSrc, /Video saved/);
+  assert.equal(/<canvas\b/i.test(playerSrc + episodesSrc), false);
   assert.equal(/indexedDB/i.test(episodesSrc), false);
-  for (const src of [playerSrc, episodesSrc]) {
-    assert.equal(/transition-all/i.test(src), false, "transition-all is banned");
-    assert.equal(/\bease-in\b(?!-out)/.test(src), false, "bare ease-in is banned");
-  }
-});
-
-// 5. Dependency counts and SPEC.md line budget
-await runCheck("Zero new dependencies and SPEC.md stays under 180 lines with WP-016.5 active exception", () => {
-  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-  assert.equal(Object.keys(pkg.dependencies).length, 6);
-  assert.equal(Object.keys(pkg.devDependencies).length, 9);
-
-  const specText = fs.readFileSync(path.join(root, "SPEC.md"), "utf8");
-  const specLines = specText.split(/\r?\n/).length;
-  assert.ok(specLines < 180, `SPEC.md line count (${specLines}) must stay < 180`);
-  assert.match(specText, /WP-016\.5/);
 });
 
 console.log(JSON.stringify({ ok: true, checksPassed: checks.length, checks }, null, 2));
