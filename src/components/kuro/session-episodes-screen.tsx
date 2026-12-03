@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Host } from "@contracts/episode.schema";
 import { getSampleEpisode } from "@/lib/episode/fixtures";
+import { buildCompiledEpisodeManifest } from "@/lib/experience/compiled-playback";
 import {
   canDownloadEpisodeTranscript,
   canDownloadEpisodeWav,
   downloadCompiledEpisodeWav,
   downloadEpisodeTranscriptFile,
+  downloadEpisodeVideoFile,
 } from "@/lib/experience/downloads";
+import { exportEpisodeVideo } from "@/lib/experience/video-exporter";
 import {
   buildFeaturedPlayAriaLabel,
   deriveEpisodePlaybackMeta,
@@ -185,6 +188,24 @@ function DownloadGlyph({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
+function VideoExportGlyph({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 18 18"
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="4.5" y="2.25" width="9" height="13.5" rx="2" />
+      <path d="m7.75 6.8 3.25 2.2-3.25 2.2V6.8Z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 function TranscriptGlyph({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <svg
@@ -248,9 +269,12 @@ interface EpisodeOverflowMenuProps {
   savedOffline: boolean;
   canSaveOffline: boolean;
   isSavingOffline: boolean;
+  isExportingThisVideo: boolean;
+  isAnyVideoExporting: boolean;
   onSaveOffline?: () => void;
   onRemoveOfflineCopy?: () => void;
   onDownloadWav: () => void;
+  onDownloadVideo: () => void;
   onDownloadTranscript: () => void;
   onRemove: () => void;
   compactButton?: boolean;
@@ -266,9 +290,12 @@ function EpisodeOverflowMenu({
   savedOffline,
   canSaveOffline,
   isSavingOffline,
+  isExportingThisVideo,
+  isAnyVideoExporting,
   onSaveOffline,
   onRemoveOfflineCopy,
   onDownloadWav,
+  onDownloadVideo,
   onDownloadTranscript,
   onRemove,
   compactButton = false,
@@ -365,6 +392,30 @@ function EpisodeOverflowMenu({
               {!wavReady ? (
                 <span className="block text-[10.5px] text-[var(--kuro-studio-muted)]">
                   Ready when audio finishes
+                </span>
+              ) : null}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            data-kuro-episodes-download-video="true"
+            disabled={!wavReady || isAnyVideoExporting}
+            onClick={() => {
+              onDownloadVideo();
+              onToggleMenu(null);
+            }}
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--kuro-studio-ink)] transition-colors hover:bg-[var(--kuro-studio-bg)]/70 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <VideoExportGlyph className="h-4 w-4 shrink-0 text-[var(--kuro-studio-muted)]" />
+            <span className="min-w-0 flex-1">
+              <span className="block">
+                {isExportingThisVideo ? "Exporting 9:16 video..." : "Download video"}
+              </span>
+              {!wavReady ? (
+                <span className="block text-[10.5px] text-[var(--kuro-studio-muted)]">
+                  {savedOffline ? "Open episode to export video" : "Ready when audio finishes"}
                 </span>
               ) : null}
             </span>
@@ -612,6 +663,11 @@ export function SessionEpisodesScreen({
   onTrySample,
 }: SessionEpisodesScreenProps) {
   const [downloadFeedback, setDownloadFeedback] = useState<string | null>(null);
+  const [exportingVideoState, setExportingVideoState] = useState<{
+    entryId: string;
+    title: string;
+    percent: number;
+  } | null>(null);
   const [isDisclosureOpen, setIsDisclosureOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [topicBatch, setTopicBatch] = useState<readonly StarterTopic[]>(() =>
@@ -627,6 +683,8 @@ export function SessionEpisodesScreen({
   const suppressNextFocusOpenRef = useRef(false);
   const nonMousePointerRef = useRef(false);
   const announceRafRef = useRef<number | null>(null);
+  const videoExportAbortRef = useRef<AbortController | null>(null);
+  const videoExportCleanupsRef = useRef<Array<() => void>>([]);
 
   const sampleEpisode = useMemo(() => getSampleEpisode(), []);
   const featuredEntry = useMemo(
@@ -651,6 +709,12 @@ export function SessionEpisodesScreen({
       if (disclosureCloseTimerRef.current !== null) {
         window.clearTimeout(disclosureCloseTimerRef.current);
       }
+      videoExportAbortRef.current?.abort();
+      videoExportAbortRef.current = null;
+      for (const dispose of videoExportCleanupsRef.current) {
+        dispose();
+      }
+      videoExportCleanupsRef.current = [];
     };
   }, []);
 
@@ -779,6 +843,73 @@ export function SessionEpisodesScreen({
     }
   }
 
+  function handleCancelVideoExport() {
+    videoExportAbortRef.current?.abort();
+    videoExportAbortRef.current = null;
+    setExportingVideoState(null);
+    setDownloadFeedback("Video export cancelled.");
+  }
+
+  async function triggerDownloadVideo(entry: SessionEpisodeRecord) {
+    const snap = entry.controller.getSnapshot();
+    const wavBlob = entry.controller.getFullWavBlob();
+    if (!canDownloadEpisodeWav(snap) || !wavBlob || exportingVideoState) {
+      return;
+    }
+
+    const manifest = buildCompiledEpisodeManifest({
+      episode: entry.episode,
+      batches: snap.batches,
+      timeline: snap.timeline,
+      totalBatches: snap.totalBatches,
+    });
+
+    const controller = new AbortController();
+    videoExportAbortRef.current = controller;
+    setExportingVideoState({
+      entryId: entry.entryId,
+      title: entry.episode.title,
+      percent: 0,
+    });
+    setDownloadFeedback(null);
+
+    try {
+      const result = await exportEpisodeVideo({
+        episode: entry.episode,
+        manifest,
+        studioStyle: entry.studioStyle,
+        wavBlob,
+        signal: controller.signal,
+        onProgress: (percent) => {
+          setExportingVideoState((prev) =>
+            prev && prev.entryId === entry.entryId ? { ...prev, percent } : prev,
+          );
+        },
+      });
+      if (controller.signal.aborted) return;
+      const dl = downloadEpisodeVideoFile(result.blob, result.filename);
+      videoExportCleanupsRef.current.push(dl.dispose);
+      setDownloadFeedback(`Downloaded 9:16 video (${result.filename})`);
+    } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === "AbortError") ||
+        (err instanceof Error && err.name === "AbortError") ||
+        controller.signal.aborted
+      ) {
+        setDownloadFeedback("Video export cancelled.");
+        return;
+      }
+      setDownloadFeedback(
+        err instanceof Error ? err.message : "Could not export 9:16 video in this browser.",
+      );
+    } finally {
+      if (videoExportAbortRef.current === controller) {
+        videoExportAbortRef.current = null;
+        setExportingVideoState(null);
+      }
+    }
+  }
+
   return (
     <section
       aria-label="Your Kuro Episodes"
@@ -890,6 +1021,35 @@ export function SessionEpisodesScreen({
           </div>
         ) : null}
 
+        {exportingVideoState ? (
+          <div
+            role="status"
+            aria-live="polite"
+            data-kuro-video-export-progress="true"
+            className="space-y-2 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3.5 py-2.5 text-xs text-[var(--kuro-studio-ink)]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="min-w-0 flex-1 truncate font-medium">
+                Exporting 9:16 video — {exportingVideoState.title} ({exportingVideoState.percent}%)
+              </span>
+              <button
+                type="button"
+                data-kuro-video-export-cancel="true"
+                onClick={handleCancelVideoExport}
+                className="kuro-interactive min-h-8 shrink-0 rounded-lg border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)]"
+              >
+                Cancel
+              </button>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full bg-[var(--kuro-studio-accent)] transition-[width] duration-150"
+                style={{ width: `${Math.min(100, Math.max(0, exportingVideoState.percent))}%` }}
+              />
+            </div>
+          </div>
+        ) : null}
+
         {downloadFeedback ? (
           <p
             role="status"
@@ -987,12 +1147,15 @@ export function SessionEpisodesScreen({
                     savedOffline={featuredEntry.savedOffline}
                     canSaveOffline={featuredWavReady}
                     isSavingOffline={featuredIsSavingOffline}
+                    isExportingThisVideo={exportingVideoState?.entryId === featuredEntry.entryId}
+                    isAnyVideoExporting={Boolean(exportingVideoState)}
                     onSaveOffline={() => void triggerSaveOffline(featuredEntry.entryId)}
                     onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(featuredEntry.entryId)}
                     onDownloadWav={() => {
                       const res = downloadCompiledEpisodeWav(featuredEntry.controller);
                       if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
                     }}
+                    onDownloadVideo={() => void triggerDownloadVideo(featuredEntry)}
                     onDownloadTranscript={() => {
                       const res = downloadEpisodeTranscriptFile(featuredEntry.episode);
                       setDownloadFeedback(`Downloaded transcript (${res.filename})`);
@@ -1230,12 +1393,15 @@ export function SessionEpisodesScreen({
                           savedOffline={entry.savedOffline}
                           canSaveOffline={wavReady}
                           isSavingOffline={isSavingOffline}
+                          isExportingThisVideo={exportingVideoState?.entryId === entry.entryId}
+                          isAnyVideoExporting={Boolean(exportingVideoState)}
                           onSaveOffline={() => void triggerSaveOffline(entry.entryId)}
                           onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(entry.entryId)}
                           onDownloadWav={() => {
                             const res = downloadCompiledEpisodeWav(entry.controller);
                             if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
                           }}
+                          onDownloadVideo={() => void triggerDownloadVideo(entry)}
                           onDownloadTranscript={() => {
                             const res = downloadEpisodeTranscriptFile(entry.episode);
                             setDownloadFeedback(`Downloaded transcript (${res.filename})`);
@@ -1345,12 +1511,15 @@ export function SessionEpisodesScreen({
                           savedOffline={entry.savedOffline}
                           canSaveOffline={wavReady}
                           isSavingOffline={isSavingOffline}
+                          isExportingThisVideo={exportingVideoState?.entryId === entry.entryId}
+                          isAnyVideoExporting={Boolean(exportingVideoState)}
                           onSaveOffline={() => void triggerSaveOffline(entry.entryId)}
                           onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(entry.entryId)}
                           onDownloadWav={() => {
                             const res = downloadCompiledEpisodeWav(entry.controller);
                             if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
                           }}
+                          onDownloadVideo={() => void triggerDownloadVideo(entry)}
                           onDownloadTranscript={() => {
                             const res = downloadEpisodeTranscriptFile(entry.episode);
                             setDownloadFeedback(`Downloaded transcript (${res.filename})`);

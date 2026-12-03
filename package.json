@@ -27,7 +27,8 @@
     "test:wp-012-8:mascot-parity": "node scripts/test-wp-012-8-mascot-parity.mjs",
     "test:wp-012-8:slice3": "node scripts/test-wp-012-8-player-prepare.mjs",
     "test:wp-016": "node scripts/test-wp-016.mjs",
-    "test:wp-016-5:offline": "node scripts/test-wp-016-5-offline.mjs"
+    "test:wp-016-5:offline": "node scripts/test-wp-016-5-offline.mjs",
+    "test:wp-016-5:video": "node scripts/test-wp-016-5-video.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

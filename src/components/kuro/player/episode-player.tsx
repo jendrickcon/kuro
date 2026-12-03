@@ -9,9 +9,12 @@ import { AudioStatusBar } from "@/components/kuro/player/audio-status-bar";
 import { CaptionPanel } from "@/components/kuro/player/caption-panel";
 import { PlaybackControls } from "@/components/kuro/player/playback-controls";
 import { PodcastStage } from "@/components/kuro/player/podcast-stage";
-import { TranscriptDownload } from "@/components/kuro/player/transcript-download";
 import { TranscriptDrawer } from "@/components/kuro/player/transcript-drawer";
-import { downloadEpisodeTranscriptFile } from "@/lib/experience/downloads";
+import {
+  downloadEpisodeTranscriptFile,
+  downloadEpisodeVideoFile,
+} from "@/lib/experience/downloads";
+import { exportEpisodeVideo } from "@/lib/experience/video-exporter";
 import {
   EMPTY_AUDIO_ENVELOPE,
   computeSampleCadenceEnergy,
@@ -83,6 +86,11 @@ export function EpisodePlayer({
   const [sampleResetNonce, setSampleResetNonce] = useState(0);
   const [actionStatusMessage, setActionStatusMessage] = useState<string | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [videoExportStatus, setVideoExportStatus] = useState<
+    "idle" | "exporting" | "saved" | "error"
+  >("idle");
+  const [videoExportPercent, setVideoExportPercent] = useState(0);
+  const [videoExportError, setVideoExportError] = useState<string | null>(null);
 
   const stageRef = useRef<HTMLElement | null>(null);
   const smoothedEnergyRef = useRef(0);
@@ -104,6 +112,8 @@ export function EpisodePlayer({
   const actionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const exportCleanupsRef = useRef<Array<() => void>>([]);
+  const videoExportAbortRef = useRef<AbortController | null>(null);
+  const videoExportSavedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -115,6 +125,12 @@ export function EpisodePlayer({
 
   useEffect(() => {
     return () => {
+      if (videoExportSavedTimerRef.current !== null) {
+        window.clearTimeout(videoExportSavedTimerRef.current);
+        videoExportSavedTimerRef.current = null;
+      }
+      videoExportAbortRef.current?.abort();
+      videoExportAbortRef.current = null;
       exportCleanupsRef.current.forEach((cleanup) => cleanup());
       exportCleanupsRef.current = [];
     };
@@ -512,6 +528,94 @@ export function EpisodePlayer({
     setIsActionsMenuOpen(false);
   }
 
+  function handleCancelVideoExport() {
+    if (videoExportSavedTimerRef.current !== null) {
+      window.clearTimeout(videoExportSavedTimerRef.current);
+      videoExportSavedTimerRef.current = null;
+    }
+    videoExportAbortRef.current?.abort();
+    videoExportAbortRef.current = null;
+    setVideoExportStatus("idle");
+    setVideoExportPercent(0);
+    setActionStatusMessage("Video export cancelled.");
+  }
+
+  async function handleExportVideo() {
+    if (
+      !snapshot ||
+      snapshot.isSamplePreview ||
+      source === "sample" ||
+      !snapshot.canDownloadAudio ||
+      videoExportStatus === "exporting"
+    ) {
+      return;
+    }
+
+    const wavBlob = getAudioWavBlob?.(0) ?? null;
+    if (!wavBlob) {
+      setVideoExportStatus("error");
+      setVideoExportError("Audio is still finishing compilation. Try again in a moment.");
+      return;
+    }
+
+    setIsActionsMenuOpen(false);
+    if (snapshot.playbackStatus === "playing") {
+      queue.pause();
+    }
+
+    if (videoExportSavedTimerRef.current !== null) {
+      window.clearTimeout(videoExportSavedTimerRef.current);
+      videoExportSavedTimerRef.current = null;
+    }
+
+    const controller = new AbortController();
+    videoExportAbortRef.current = controller;
+    setVideoExportStatus("exporting");
+    setVideoExportPercent(0);
+    setVideoExportError(null);
+    setActionStatusMessage("Exporting 9:16 video.");
+
+    try {
+      const result = await exportEpisodeVideo({
+        episode,
+        manifest: compiledManifest,
+        studioStyle,
+        wavBlob,
+        signal: controller.signal,
+        onProgress: (pct) => setVideoExportPercent(pct),
+      });
+      if (controller.signal.aborted) return;
+      const dl = downloadEpisodeVideoFile(result.blob, result.filename);
+      exportCleanupsRef.current.push(dl.dispose);
+      setVideoExportStatus("saved");
+      setVideoExportPercent(100);
+      setActionStatusMessage(`Video saved (${result.filename})`);
+      videoExportSavedTimerRef.current = window.setTimeout(() => {
+        videoExportSavedTimerRef.current = null;
+        setVideoExportStatus((current) => (current === "saved" ? "idle" : current));
+      }, 2400);
+    } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === "AbortError") ||
+        (err instanceof Error && err.name === "AbortError") ||
+        controller.signal.aborted
+      ) {
+        setVideoExportStatus("idle");
+        setVideoExportPercent(0);
+        setActionStatusMessage("Video export cancelled.");
+        return;
+      }
+      setVideoExportStatus("error");
+      setVideoExportError(
+        err instanceof Error ? err.message : "Could not export 9:16 video in this browser.",
+      );
+    } finally {
+      if (videoExportAbortRef.current === controller) {
+        videoExportAbortRef.current = null;
+      }
+    }
+  }
+
   return (
     <article aria-label={episode.title} className="mx-auto w-full md:max-w-[1120px]">
       <div className="grid grid-cols-1 items-start lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:items-stretch lg:gap-5">
@@ -593,6 +697,24 @@ export function EpisodePlayer({
                   >
                     Download transcript (.txt)
                   </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={
+                      snapshot.isSamplePreview ||
+                      source === "sample" ||
+                      !snapshot.canDownloadAudio ||
+                      videoExportStatus === "exporting"
+                    }
+                    onClick={() => void handleExportVideo()}
+                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {videoExportStatus === "exporting"
+                      ? `Exporting video (${videoExportPercent}%)`
+                      : videoExportStatus === "saved"
+                        ? "Download Video (Saved ✓)"
+                        : "Download Video"}
+                  </button>
                   {!snapshot.isSamplePreview && source !== "sample" && onSaveOffline ? (
                     <button
                       type="button"
@@ -661,6 +783,24 @@ export function EpisodePlayer({
 
           {/* Depth Plane 4: Conditional Recovery + 1–2 Line Subtitles + Compact Scrubber/Controls */}
           <div className="kuro-player-bottom-dock relative z-25 shrink-0 pt-2 pb-[max(0.55rem,env(safe-area-inset-bottom))]">
+            {videoExportStatus === "exporting" ? (
+              <div
+                data-kuro-video-export-progress="mobile"
+                className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/75 px-3 py-1.5 text-xs text-white backdrop-blur-xs lg:hidden"
+              >
+                <span className="kuro-tabular font-mono-kuro truncate">
+                  Exporting 9:16 video… {videoExportPercent}%
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCancelVideoExport}
+                  className="kuro-interactive inline-flex min-h-11 shrink-0 items-center rounded-lg border border-white/20 px-2.5 text-xs font-bold text-white hover:bg-white/15"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : null}
+
             <AudioStatusBar
               snapshot={snapshot}
               onResumeAutoplay={queue.play}
@@ -789,6 +929,41 @@ export function EpisodePlayer({
             </ol>
 
             <div className="mt-3 shrink-0 space-y-2 border-t border-[var(--kuro-studio-border)] pt-3">
+              {videoExportStatus === "exporting" ? (
+                <div
+                  data-kuro-video-export-progress="true"
+                  className="flex items-center gap-2 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-bg)] px-3 py-1.5"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--kuro-studio-ink)]">
+                      <span>Exporting 9:16 video…</span>
+                      <span className="kuro-tabular font-mono-kuro">{videoExportPercent}%</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full bg-[var(--kuro-studio-accent)] transition-[width] duration-150"
+                        style={{ width: `${Math.max(4, videoExportPercent)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-kuro-video-export-cancel="true"
+                    onClick={handleCancelVideoExport}
+                    className="kuro-interactive min-h-11 shrink-0 rounded-lg border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3 text-xs font-bold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : videoExportError ? (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-[var(--kuro-studio-danger-border)] bg-[var(--kuro-studio-danger-bg)] px-3 py-2 text-xs text-[var(--kuro-studio-danger-ink)]"
+                >
+                  {videoExportError}
+                </p>
+              ) : null}
+
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
@@ -810,7 +985,32 @@ export function EpisodePlayer({
                 >
                   Download Audio (.wav)
                 </button>
-                <TranscriptDownload episode={episode} />
+
+                <button
+                  type="button"
+                  data-kuro-download-video="true"
+                  disabled={
+                    snapshot.isSamplePreview ||
+                    source === "sample" ||
+                    !snapshot.canDownloadAudio ||
+                    videoExportStatus === "exporting"
+                  }
+                  onClick={() => void handleExportVideo()}
+                  aria-label={
+                    snapshot.isSamplePreview || source === "sample"
+                      ? "Download Video disabled in Sample Preview"
+                      : !snapshot.canDownloadAudio
+                        ? "Download Video available after full episode compilation"
+                        : "Download Video"
+                  }
+                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)]/60 hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:border-[var(--kuro-studio-border)] disabled:bg-[var(--kuro-studio-surface)] disabled:text-[var(--kuro-studio-muted)] disabled:opacity-55"
+                >
+                  {videoExportStatus === "exporting"
+                    ? `Exporting ${videoExportPercent}%`
+                    : videoExportStatus === "saved"
+                      ? "Saved ✓"
+                      : "Download Video"}
+                </button>
               </div>
 
               {!snapshot.isSamplePreview && source !== "sample" && onSaveOffline ? (
