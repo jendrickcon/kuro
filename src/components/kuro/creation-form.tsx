@@ -394,6 +394,7 @@ export function CreationForm({
                   options={[
                     { value: "casual", label: "Casual" },
                     { value: "serious", label: "Serious" },
+                    { value: "playful", label: "Playful" },
                   ]}
                   selected={tone}
                   disabled={isSubmitting}

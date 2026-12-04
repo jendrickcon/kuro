@@ -354,10 +354,10 @@ check(
 );
 
 check(
-  "11. Create tone options stay strictly Casual & Serious (zero Playful) and zero Kurzgesagt anywhere in Production UI",
+  "11. Create tone options include Casual, Serious, and Playful with zero Kurzgesagt anywhere in Production UI",
   formSrc.includes('"Casual"') &&
     formSrc.includes('"Serious"') &&
-    !/playful/i.test(formSrc) &&
+    /Playful/.test(formSrc) &&
     !/playful/i.test(studioPanelSrc) &&
     !/kurzgesagt/i.test(formSrc + studioPanelSrc + previewSrc + read("src/lib/experience/studio-style.ts")),
 );

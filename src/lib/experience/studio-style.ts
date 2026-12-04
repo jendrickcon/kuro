@@ -285,7 +285,7 @@ export function validateCreateDraftReadiness(
       namesValidation,
     };
   }
-  if (draft.tone !== "casual" && draft.tone !== "serious") {
+  if (draft.tone !== "casual" && draft.tone !== "serious" && draft.tone !== "playful") {
     return {
       canSubmit: false,
       reason: "Choose a valid tone.",

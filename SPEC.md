@@ -50,7 +50,7 @@ Do not implement unless the Project Owner explicitly approves a later work packa
 
 ## 5. Core User Flow
 
-1. **Create screen:** Enter a topic or pasted study text; select tone (`casual`/`serious`), length (`quick`/`detailed`/`deep`), and hosts (`2`/`3`).
+1. **Create screen:** Enter a topic or pasted study text; select tone (`casual`/`serious`/`playful`), length (`quick`/`detailed`/`deep`), and hosts (`2`/`3`).
 2. **Generate state:** Display clear progress and a recoverable error state on failure.
 3. **Multi-host player:** Play dialogue sequentially with active-speaker highlight, lightweight React/CSS avatar states, synchronized captions, progress display, and contextual visual slot.
 4. **Download & replay:** Replay the episode, download combined audio (when verified), or download the transcript.
@@ -77,7 +77,7 @@ type DialogueSegment = {
 };
 
 type Episode = {
-  id: string; title: string; topic: string; tone: "casual" | "serious"; length: "quick" | "detailed" | "deep";
+  id: string; title: string; topic: string; tone: "casual" | "serious" | "playful"; length: "quick" | "detailed" | "deep";
   status: "mock" | "generating" | "ready" | "failed"; hosts: Host[]; segments: DialogueSegment[];
   combinedAudioUrl?: string; createdAt: string;
 };

@@ -46,7 +46,7 @@ const hostDisplayNameSchema = z
   .trim()
   .min(1)
   .max(20)
-  .regex(/^[a-zA-Z0-9 .'-]+$/);
+  .regex(/^[\p{L}\p{N} '\u2019-]+$/u);
 
 export const KuromateProfileIdSchema = z.enum(KUROMATE_PROFILE_IDS);
 export const KuromateIdentityProfileIdSchema = z.enum(KUROMATE_IDENTITY_PROFILE_IDS);

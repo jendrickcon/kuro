@@ -197,9 +197,9 @@ await runCheck("readBoundedRequestBody rejects oversized streamed and declared p
 });
 
 // 5. /api/episodes route hardening + 413 + 429
-await runCheck("/api/episodes exports nodejs/maxDuration=30, validates bounds, and rate limits", async () => {
+await runCheck("/api/episodes exports nodejs/maxDuration=60, validates bounds, and rate limits", async () => {
   assert.equal(episodesRouteModule.runtime, "nodejs");
-  assert.equal(episodesRouteModule.maxDuration, 30);
+  assert.equal(episodesRouteModule.maxDuration, 60);
 
   const prevMode = process.env.KURO_GENERATION_MODE;
   process.env.KURO_GENERATION_MODE = "mock";
@@ -263,7 +263,7 @@ await runCheck("/api/episodes exports nodejs/maxDuration=30, validates bounds, a
 // 6. /api/tts route hardening + 429 + safe 500
 await runCheck("/api/tts enforces rate limit, retains 400 oversize contract, and catches unexpected errors", async () => {
   assert.equal(ttsRouteModule.runtime, "nodejs");
-  assert.equal(ttsRouteModule.maxDuration, 30);
+  assert.equal(ttsRouteModule.maxDuration, 60);
 
   const localLimiter = rateLimitModule.createSlidingWindowRateLimiter({
     maxRequests: 1,

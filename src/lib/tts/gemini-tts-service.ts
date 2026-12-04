@@ -126,7 +126,11 @@ export interface GenerateSegmentTtsOptions {
   deepgramTransport?: DeepgramTtsTransport;
   /** Injectable abort-aware backoff timer for deterministic unit tests. */
   sleepFn?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  deadlineAtMs?: number;
+  now?: () => number;
 }
+
+export const TTS_MIN_ATTEMPT_BUDGET_MS = 5_000;
 
 export function isAllowedGeminiTtsModel(value: string): value is AllowedGeminiTtsModel {
   return (ALLOWED_GEMINI_TTS_MODELS as readonly string[]).includes(value);
@@ -404,6 +408,7 @@ export async function generateSegmentTts(
   const routePreference: TtsRoutePreference = request.routePreference ?? "primary";
   const timeoutMs = options.timeoutMs ?? GEMINI_TTS_TIMEOUT_MS;
   const maxAudioBytes = options.maxAudioBytes ?? TTS_MAX_AUDIO_BYTES;
+  const remainingBudget = () => options.deadlineAtMs === undefined ? Number.POSITIVE_INFINITY : options.deadlineAtMs - (options.now?.() ?? Date.now());
 
   const profile = resolveKuromateSynthesisProfile({
     voiceIdentityId: request.voiceIdentityId,
@@ -605,10 +610,13 @@ export async function generateSegmentTts(
 
       let inspectErrReason: AudioInspectionFailureReason | undefined;
       try {
+        if (options.signal?.aborted) throw new GeminiTtsError("client_aborted", "Voice preview request was cancelled.", false);
+        const remaining = remainingBudget();
+        if (remaining < TTS_MIN_ATTEMPT_BUDGET_MS) throw new GeminiTtsError("timeout", "Kuromate voice generation took too long. Captions remain active—please try again.", true);
         const rawAudio = await deepgramTransport({
           voice: deepgramVoice,
           text: request.text,
-          timeoutMs: options.timeoutMs ?? DEEPGRAM_TTS_TIMEOUT_MS,
+          timeoutMs: Math.min(14_000, remaining, options.timeoutMs ?? DEEPGRAM_TTS_TIMEOUT_MS),
           signal: options.signal,
         });
 
@@ -756,12 +764,15 @@ export async function generateSegmentTts(
       activeModel === requestedModel ? profile.voice : profile.fallbackVoice;
 
     try {
+      if (options.signal?.aborted) throw new GeminiTtsError("client_aborted", "Voice preview request was cancelled.", false);
+      const remaining = remainingBudget();
+      if (remaining < TTS_MIN_ATTEMPT_BUDGET_MS) throw new GeminiTtsError("timeout", "Kuromate voice generation took too long. Captions remain active—please try again.", true);
       const rawAudio = await geminiTransport({
         model: activeModel,
         text: request.text,
         voice: voiceForAttempt,
         styleInstruction: profile.styleInstruction,
-        timeoutMs,
+        timeoutMs: Math.min(22_000, remaining, timeoutMs),
         signal: options.signal,
       });
 

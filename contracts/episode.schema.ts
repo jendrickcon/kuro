@@ -11,7 +11,7 @@ export type HostRole = z.infer<typeof HostRoleSchema>;
 export const EmotionSchema = z.enum(["neutral", "curious", "explaining", "reacting"]);
 export type Emotion = z.infer<typeof EmotionSchema>;
 
-export const ToneSchema = z.enum(["casual", "serious"]);
+export const ToneSchema = z.enum(["casual", "serious", "playful"]);
 export type Tone = z.infer<typeof ToneSchema>;
 
 export const EpisodeLengthSchema = z.enum(["quick", "detailed", "deep"]);
@@ -169,18 +169,61 @@ export const EpisodeSchema = z.object({
 });
 export type Episode = z.infer<typeof EpisodeSchema>;
 
+export const HostNamesInputSchema = z.object({
+  maya: z.string().trim().max(20).optional(),
+  leo: z.string().trim().max(20).optional(),
+  sam: z.string().trim().max(20).optional(),
+}).strict();
+export type HostNamesInput = z.infer<typeof HostNamesInputSchema>;
+
+const HOST_NAME_PATTERN = /^[\p{L}\p{N} '\u2019-]+$/u;
+const DEFAULT_HOST_NAMES = { maya: "Maya", leo: "Leo", sam: "Sam" } as const;
+
+export function resolveActiveHostNames(hostNames: HostNamesInput | undefined, hostCount: 2 | 3) {
+  const keys = hostCount === 3 ? (["maya", "leo", "sam"] as const) : (["maya", "leo"] as const);
+  const resolved = {
+    maya: hostNames?.maya?.trim() || DEFAULT_HOST_NAMES.maya,
+    leo: hostNames?.leo?.trim() || DEFAULT_HOST_NAMES.leo,
+    sam: hostNames?.sam?.trim() || DEFAULT_HOST_NAMES.sam,
+  };
+  const names = keys.map((key) => resolved[key]);
+  if (names.some((name) => name.length < 1 || name.length > 20 || !HOST_NAME_PATTERN.test(name))) {
+    throw new Error("Use 1 to 20 letters, numbers, spaces, hyphens, or apostrophes for each Kuromate name.");
+  }
+  if (new Set(names.map((name) => name.toLocaleLowerCase("en-US"))).size !== names.length) {
+    throw new Error("Each Kuromate needs a distinct spoken name.");
+  }
+  return resolved;
+}
+
 export const CreateEpisodeRequestSchema = z.object({
   input: z.string().trim().min(INPUT_MIN_CHARS).max(INPUT_MAX_CHARS),
   tone: ToneSchema.default("casual"),
   length: EpisodeLengthSchema.default("quick"),
   hostCount: z.union([z.literal(2), z.literal(3)]).default(2),
-}).strict();
+  hostNames: HostNamesInputSchema.optional(),
+}).strict().superRefine((request, ctx) => {
+  const names = request.hostNames ?? {};
+  for (const [key, raw] of Object.entries(names)) {
+    const value = raw?.trim();
+    if (value && !HOST_NAME_PATTERN.test(value)) {
+      ctx.addIssue({ code: "custom", path: ["hostNames", key], message: "Use letters, numbers, spaces, hyphens, or apostrophes." });
+    }
+  }
+  try {
+    resolveActiveHostNames(request.hostNames, request.hostCount);
+  } catch (error) {
+    ctx.addIssue({ code: "custom", path: ["hostNames"], message: error instanceof Error ? error.message : "Invalid Kuromate names." });
+  }
+});
+export const EpisodeRequestSchema = CreateEpisodeRequestSchema;
 export type CreateEpisodeRequest = z.infer<typeof CreateEpisodeRequestSchema>;
 
 export const ErrorCodeSchema = z.enum([
   "INVALID_INPUT",
   "SCRIPT_GENERATION_FAILED",
   "SCRIPT_VALIDATION_FAILED",
+  "INVALID_OUTPUT",
   "TTS_PARTIAL_FAILURE",
   "TTS_FAILED",
   "RATE_LIMITED",

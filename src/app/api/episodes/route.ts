@@ -3,6 +3,7 @@ import {
   CreateEpisodeResponseSchema,
 } from "@contracts/episode.schema";
 import {
+  EPISODE_ROUTE_BUDGET_MS,
   generateGeminiEpisode,
   resolveGenerationMode,
 } from "@/lib/episode/gemini-service";
@@ -18,7 +19,7 @@ import {
 } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const episodesRateLimiter = createSlidingWindowRateLimiter({
   maxRequests: EPISODES_RATE_LIMIT_MAX,
@@ -175,7 +176,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await generateGeminiEpisode(parsed.data);
+    const result = await generateGeminiEpisode(parsed.data, {
+      signal: request.signal,
+      deadlineAtMs: Date.now() + EPISODE_ROUTE_BUDGET_MS,
+    });
     console.info(
       "[kuro/episodes]",
       JSON.stringify({

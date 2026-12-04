@@ -25,6 +25,7 @@ export type GeminiProviderErrorKind =
   | "auth_error"
   | "safety_blocked"
   | "timeout"
+  | "cancelled"
   | "rate_limited"
   | "service_unavailable"
   | "unavailable"
@@ -54,6 +55,7 @@ export interface GeminiTextRequest {
   userPrompt: string;
   jsonSchema: Record<string, unknown>;
   timeoutMs: number;
+  signal?: AbortSignal;
 }
 
 export type GeminiTextTransport = (request: GeminiTextRequest) => Promise<string>;
@@ -182,8 +184,17 @@ export function createGeminiTransport(apiKey: string): GeminiTextTransport {
   const ai = new GoogleGenAI({ apiKey: trimmedKey });
 
   return async (request: GeminiTextRequest): Promise<string> => {
+    if (request.signal?.aborted) throw new GeminiProviderError("cancelled", "Request was cancelled.", false);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), request.timeoutMs);
+    let timedOut = false;
+    let callerAborted = false;
+    const onCallerAbort = () => { callerAborted = true; controller.abort(); };
+    request.signal?.addEventListener("abort", onCallerAbort, { once: true });
+    if (request.signal?.aborted) {
+      request.signal.removeEventListener("abort", onCallerAbort);
+      throw new GeminiProviderError("cancelled", "Request was cancelled.", false);
+    }
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, request.timeoutMs);
 
     try {
       const interaction = await ai.interactions.create(
@@ -236,7 +247,8 @@ export function createGeminiTransport(apiKey: string): GeminiTextTransport {
 
       return text;
     } catch (error) {
-      if (controller.signal.aborted) {
+      if (callerAborted) throw new GeminiProviderError("cancelled", "Request was cancelled.", false);
+      if (timedOut) {
         throw new GeminiProviderError(
           "timeout",
           "Gemini took too long to generate the conversation. Please try again.",
@@ -246,6 +258,7 @@ export function createGeminiTransport(apiKey: string): GeminiTextTransport {
       throw classifyGeminiError(error);
     } finally {
       clearTimeout(timer);
+      request.signal?.removeEventListener("abort", onCallerAbort);
     }
   };
 }
