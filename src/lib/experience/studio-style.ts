@@ -299,10 +299,10 @@ export function validateCreateDraftReadiness(
       namesValidation,
     };
   }
-  if (draft.length !== "quick" && draft.length !== "detailed") {
+  if (draft.length !== "quick" && draft.length !== "detailed" && draft.length !== "deep") {
     return {
       canSubmit: false,
-      reason: "Choose Quick or Detailed length.",
+      reason: "Choose Quick, Detailed, or Deep Dive length.",
       namesValidation,
     };
   }

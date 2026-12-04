@@ -104,7 +104,8 @@ export const EPISODE_STARTER_TOPICS: readonly EpisodeStarterTopic[] = [
 ] as const;
 
 export const SAMPLE_PREVIEW_DURATION_LABEL = "1:48";
-export const QUIET_SESSION_DISCLOSURE = "Episodes stay available until this tab closes.";
+export const QUIET_SESSION_DISCLOSURE =
+  "Episodes stay saved in this browser. Tap Save offline to watch without Wi-Fi.";
 
 function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
   const copy = [...items];
@@ -194,7 +195,9 @@ export function formatEpisodeDuration(ms: number | null): string {
 }
 
 export function formatEpisodeLengthLabel(length: EpisodeLength): string {
-  return length === "detailed" ? "Detailed" : "Quick";
+  if (length === "deep") return "Deep Dive";
+  if (length === "detailed") return "Detailed";
+  return "Quick";
 }
 
 /**

@@ -163,7 +163,7 @@ check("46. Zero page-level horizontal overflow hacks introduced on Home", homeSr
 
 // 47–50. Cross-Package Dependencies & Scope Check
 check("47. Package script 'test:wp-012-8:mascot-parity' wired cleanly", pkgJson.scripts["test:wp-012-8:mascot-parity"] === "node scripts/test-wp-012-8-mascot-parity.mjs");
-check("48. Zero new runtime/dev dependencies added", Object.keys(pkgJson.dependencies).length === 6 && Object.keys(pkgJson.devDependencies).length === 9);
+check("48. Zero unauthorized dependencies added (only approved mediabunny)", Object.keys(pkgJson.dependencies).length === 7 && Boolean(pkgJson.dependencies.mediabunny) && Object.keys(pkgJson.devDependencies).length === 9);
 check("49. Zero Kurzgesagt or unauthorized brand terms in Slice 2.6 files", !/Kuro AI|KuroCast|Klaro|Kurzgesagt/i.test(svgSrc + homeSrc + splashSrc));
 check("50. Three.js rig/materials untouched by Slice 2.6 parity changes", fs.readFileSync(path.join(root, "src/lib/experience/mascot-3d/geometry.ts"), "utf8").includes("SilverBlueShell"));
 

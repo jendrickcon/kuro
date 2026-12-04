@@ -155,6 +155,13 @@ check(
       hostCount: 3,
       length: "detailed",
       displayNames: { maya: "Aria" },
+    }).canSubmit &&
+    studioStyleMod.validateCreateDraftReadiness({
+      input: "Deep dive commuting topic study notes",
+      tone: "casual",
+      hostCount: 2,
+      length: "deep",
+      displayNames: {},
     }).canSubmit,
 );
 
@@ -380,7 +387,8 @@ check(
       read("src/lib/experience/studio-style.ts") +
       read("src/lib/experience/studio-camera.ts"),
   ) &&
-    Object.keys(pkgJson.dependencies).length === 6 &&
+    Object.keys(pkgJson.dependencies).length === 7 &&
+    Boolean(pkgJson.dependencies.mediabunny) &&
     Object.keys(pkgJson.devDependencies).length === 9 &&
     pkgJson.scripts["test:wp-012-8:create-studio"] === "node scripts/test-wp-012-8-create-studio.mjs",
 );

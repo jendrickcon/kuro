@@ -77,7 +77,8 @@ async function runCheck(name, fn) {
 // 1. Package dependency budget preserved
 await runCheck("Zero new runtime or dev npm dependencies added", async () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-  assert.equal(Object.keys(pkg.dependencies).length, 6);
+  assert.equal(Object.keys(pkg.dependencies).length, 7);
+  assert.ok(pkg.dependencies.mediabunny);
   assert.equal(Object.keys(pkg.devDependencies).length, 9);
   assert.equal(pkg.scripts["test:wp-016"], "node scripts/test-wp-016.mjs");
 });

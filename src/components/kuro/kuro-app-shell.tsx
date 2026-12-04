@@ -54,6 +54,8 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
 
   const [screen, setScreen] = useState<KuroScreen>("home");
   const [showSplash, setShowSplash] = useState(true);
+  const [isOnline, setIsOnline] = useState(true);
+  const [savingOfflineIds, setSavingOfflineIds] = useState<Record<string, boolean>>({});
   const [preparingEntryId, setPreparingEntryId] = useState<string | null>(null);
 
   const [input, setInput] = useState("");
@@ -161,6 +163,20 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       window.removeEventListener("popstate", onPopState);
     };
   }, [navigateToScreen]);
+
+  useEffect(() => {
+    const syncNetwork = () => {
+      setIsOnline(typeof navigator === "undefined" ? true : navigator.onLine !== false);
+    };
+    const rafId = window.requestAnimationFrame(syncNetwork);
+    window.addEventListener("online", syncNetwork);
+    window.addEventListener("offline", syncNetwork);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("online", syncNetwork);
+      window.removeEventListener("offline", syncNetwork);
+    };
+  }, []);
 
   function focusTextarea() {
     window.requestAnimationFrame(() => {
@@ -378,10 +394,41 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
     focusTextarea();
   }
 
-  function handleOpenSessionEpisode(entryId: string, mode: "continue" | "replay") {
-    const opened = store.openEpisode(entryId, { mode });
+  async function handleOpenSessionEpisode(entryId: string, mode: "continue" | "replay") {
+    const opened = await store.openEpisodeAsync(entryId, { mode, isOnline });
     if (!opened) return;
+    if (!opened.snapshot.hasStartedPodcast && !opened.snapshot.canPlay) {
+      setPreparingEntryId(opened.entryId);
+      navigateToScreen("prepare");
+      return;
+    }
     navigateToScreen(opened.snapshot.hasStartedPodcast ? "player" : "prepare");
+  }
+
+  async function handleSaveOffline(entryId: string) {
+    setSavingOfflineIds((prev) => ({ ...prev, [entryId]: true }));
+    try {
+      return await store.saveEpisodeOffline(entryId);
+    } finally {
+      setSavingOfflineIds((prev) => {
+        const next = { ...prev };
+        delete next[entryId];
+        return next;
+      });
+    }
+  }
+
+  async function handleRemoveOfflineCopy(entryId: string) {
+    setSavingOfflineIds((prev) => ({ ...prev, [entryId]: true }));
+    try {
+      return await store.removeOfflineCopy(entryId);
+    } finally {
+      setSavingOfflineIds((prev) => {
+        const next = { ...prev };
+        delete next[entryId];
+        return next;
+      });
+    }
   }
 
   function handleSelectStarterTopic(prompt: string) {
@@ -516,6 +563,10 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             queue={activeQueue}
             requestedOptions={activeEntry.requestedOptions}
             studioStyle={activeEntry.studioStyle ?? studioStyle}
+            savedOffline={activeEntry.savedOffline}
+            isSavingOffline={Boolean(savingOfflineIds[activeEntry.entryId])}
+            onSaveOffline={() => handleSaveOffline(activeEntry.entryId)}
+            onRemoveOfflineCopy={() => handleRemoveOfflineCopy(activeEntry.entryId)}
             getAudioWavBlob={(batchIndex) =>
               activeEntry.controller.getFullWavBlob() ??
               activeEntry.controller.getBatchWavBlob(batchIndex)
@@ -534,7 +585,11 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             entries={state.entries}
             activeEntryId={state.activeEntryId}
             evictedCount={state.evictedCount}
+            isOnline={isOnline}
+            savingOfflineIds={savingOfflineIds}
             onPlayEpisode={handleOpenSessionEpisode}
+            onSaveOffline={handleSaveOffline}
+            onRemoveOfflineCopy={handleRemoveOfflineCopy}
             onRemoveEpisode={(entryId) => store.removeSessionEpisode(entryId)}
             onCreateAnother={() => navigateToScreen("create")}
             onSelectStarterTopic={handleSelectStarterTopic}

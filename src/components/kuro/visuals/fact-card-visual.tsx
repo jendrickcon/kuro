@@ -1,19 +1,85 @@
 import type { VisualCue } from "@contracts/episode.schema";
+import { VISUAL_SYMBOLS } from "@/lib/experience/visual-icons";
+import {
+  normalizeVisualCue,
+  type FactVisualModel,
+} from "@/lib/experience/visual-presentation";
 
 type FactCardCue = Extract<VisualCue, { type: "fact-card" }>;
 
-export function FactCardVisual({ cue }: { cue: FactCardCue }) {
+export function FactCardVisual({
+  cue,
+  model,
+}: {
+  cue?: FactCardCue;
+  model?: FactVisualModel;
+}) {
+  const resolved: FactVisualModel =
+    model ?? (normalizeVisualCue(cue!) as FactVisualModel);
+  const symbolDef = VISUAL_SYMBOLS[resolved.symbol];
+  const radius = 21;
+  const circumference = Math.PI * 2 * radius;
+  const ratio = resolved.gaugeRatio ?? 0.72;
+  const dashOffset = Math.round((1 - ratio) * circumference * 10) / 10;
+
   return (
-    <div className="rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] p-2.5">
-      <h3 className="text-[11px] font-bold text-[var(--kuro-studio-accent-ink)] break-words">
-        {cue.title}
-      </h3>
-      <p className="font-mono-kuro mt-1 text-lg font-extrabold tracking-tight text-[var(--kuro-studio-ink)] break-words sm:text-xl">
-        {cue.value}
-      </p>
-      <p className="mt-1 text-xs leading-snug font-medium text-[var(--kuro-studio-muted)] break-words">
-        {cue.explanation}
-      </p>
+    <div
+      data-visual-diagram="fact-card"
+      className="flex min-w-0 items-center gap-2.5 rounded-lg border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/85 px-2.5 py-2"
+    >
+      <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+        <svg viewBox="0 0 52 52" aria-hidden="true" className="h-12 w-12 -rotate-90">
+          <circle
+            cx="26"
+            cy="26"
+            r={radius}
+            fill="rgba(255,255,255,0.04)"
+            stroke="rgba(255,255,255,0.14)"
+            strokeWidth="3.5"
+          />
+          <circle
+            cx="26"
+            cy="26"
+            r={radius}
+            fill="none"
+            stroke="var(--active-host-accent, #FF7A4D)"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeDasharray={Math.round(circumference * 10) / 10}
+            strokeDashoffset={dashOffset}
+          />
+        </svg>
+        <svg
+          viewBox={symbolDef.viewBox}
+          aria-hidden="true"
+          data-kuro-symbol={resolved.symbol}
+          className="absolute h-5 w-5 text-[var(--kuro-studio-ink)]"
+        >
+          {symbolDef.paths.map((p, idx) => (
+            <path
+              key={idx}
+              d={p.d}
+              fill={p.fill ?? "none"}
+              stroke={p.stroke ?? "currentColor"}
+              strokeWidth={p.strokeWidth ?? 1.9}
+              strokeLinecap={p.lineCap ?? "round"}
+              strokeLinejoin={p.lineJoin ?? "round"}
+            />
+          ))}
+        </svg>
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate text-[10.5px] font-bold tracking-wide text-[var(--kuro-studio-accent-ink)]">
+          {resolved.label}
+        </h3>
+        <p className="font-mono-kuro truncate text-base font-extrabold tracking-tight text-[var(--kuro-studio-ink)] sm:text-lg">
+          {resolved.heroValue}
+        </p>
+        <p className="truncate text-[10.5px] leading-snug font-medium text-[var(--kuro-studio-muted)]">
+          {resolved.supportingLine}
+        </p>
+      </div>
     </div>
   );
 }

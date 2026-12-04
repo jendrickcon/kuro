@@ -10,64 +10,10 @@ import {
   type StudioRoomCrop,
 } from "@/lib/experience/studio-room";
 import type { StudioArtStyle, StudioBackdrop } from "@/lib/experience/studio-style";
-
-interface RoomPalette {
-  wallTop: string;
-  wallBottom: string;
-  trim: string;
-  deskFill: string;
-  deskRail: string;
-  keyWash: string;
-  accent: string;
-}
-
-const BACKDROP_PALETTES: Readonly<Record<StudioBackdrop, RoomPalette>> = {
-  "classic-studio": {
-    wallTop: "#1E1917",
-    wallBottom: "#14100E",
-    trim: "rgba(255, 224, 185, 0.14)",
-    deskFill: "#1F1916",
-    deskRail: "#3A2D26",
-    keyWash: "rgba(255, 198, 138, 0.16)",
-    accent: "#FF7A4D",
-  },
-  classroom: {
-    wallTop: "#13231D",
-    wallBottom: "#0E1814",
-    trim: "rgba(187, 247, 208, 0.14)",
-    deskFill: "#1A221E",
-    deskRail: "#33473C",
-    keyWash: "rgba(220, 252, 231, 0.12)",
-    accent: "#7CE3B0",
-  },
-  forest: {
-    wallTop: "#0F221E",
-    wallBottom: "#0A1714",
-    trim: "rgba(153, 246, 228, 0.14)",
-    deskFill: "#12211D",
-    deskRail: "#25443B",
-    keyWash: "rgba(253, 224, 142, 0.16)",
-    accent: "#F5BE58",
-  },
-  "noir-lounge": {
-    wallTop: "#11131B",
-    wallBottom: "#090B10",
-    trim: "rgba(245, 190, 88, 0.15)",
-    deskFill: "#151720",
-    deskRail: "#2E3142",
-    keyWash: "rgba(245, 190, 88, 0.15)",
-    accent: "#F5BE58",
-  },
-  observatory: {
-    wallTop: "#0D1528",
-    wallBottom: "#080D1B",
-    trim: "rgba(125, 211, 252, 0.16)",
-    deskFill: "#121B2E",
-    deskRail: "#263A5E",
-    keyWash: "rgba(56, 232, 255, 0.14)",
-    accent: "#38E8FF",
-  },
-};
+import {
+  STUDIO_BACKDROP_PALETTES,
+  STUDIO_CLASSIC_SLAT_XS,
+} from "@/lib/experience/visual-presentation";
 
 export interface StudioPanoramicRoomProps {
   backdrop: StudioBackdrop;
@@ -91,14 +37,14 @@ export function StudioPanoramicRoom({
   className = "",
 }: StudioPanoramicRoomProps) {
   const uid = useId().replace(/:/g, "");
-  const palette = BACKDROP_PALETTES[backdrop];
+  const palette = STUDIO_BACKDROP_PALETTES[backdrop];
   const landmarkMeta = STUDIO_BACKDROP_LANDMARKS[backdrop];
   const isRisograph = artStyle === "risograph";
   const isPaper = artStyle === "paper-cutout";
 
   const keyLightCx =
     crop.keyLightSide === "left" ? 130 : crop.keyLightSide === "right" ? 470 : 300;
-  const slatXs = [26, 46, 66, 86, 106, 488, 508, 528, 548, 568];
+  const slatXs = STUDIO_CLASSIC_SLAT_XS;
 
   return (
     <svg
@@ -379,7 +325,7 @@ export function StudioPanoramicRoom({
             <rect x="524" y="54" width="3" height="3" fill="#38E8FF" className="kuro-prep-city-twinkle" style={{ animationDelay: "980ms" }} />
           </>
         ) : (
-          /* OBSERVATORY */
+          /* observatory */
           <>
             {/* Night stars spanning entire 600px vault */}
             <circle cx="54" cy="30" r="1.4" fill="#E0F2FE" className="kuro-prep-star-twinkle" />

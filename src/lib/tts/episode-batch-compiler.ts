@@ -243,12 +243,19 @@ export interface EpisodeBatchCompilerSnapshot {
   objectUrlCount: number;
 }
 
+export interface OfflineCompiledPayload {
+  wavBlob: Blob;
+  timeline: readonly CompiledTimelineSegment[];
+  compiledDurationMs: number;
+}
+
 export interface EpisodeBatchCompilerOptions {
   source?: EpisodeSourceKind;
   fetchSegmentAudio: FetchCompiledSegmentFn;
   audioDriver: BatchAudioDriver;
   sessionCircuit?: TtsSessionCircuit;
   minFallbackIntervalMs?: number | string | null;
+  offlinePayload?: OfflineCompiledPayload;
   now?: () => number;
   setTimeoutFn?: (fn: () => void, ms: number) => number;
   clearTimeoutFn?: (id: number) => void;
@@ -356,6 +363,8 @@ export function createEpisodeBatchCompiler(
 ): EpisodeBatchCompilerController {
   const source: EpisodeSourceKind = options.source ?? "generated";
   const isSamplePreview = source === "sample";
+  const offlinePayload = !isSamplePreview ? options.offlinePayload : undefined;
+  const hasOfflinePayload = Boolean(offlinePayload);
   const now = options.now ?? (() => Date.now());
   const setTimer = options.setTimeoutFn ?? ((fn, ms) => globalThis.setTimeout(fn, ms) as unknown as number);
   const clearTimer = options.clearTimeoutFn ?? ((id) => globalThis.clearTimeout(id));
@@ -375,12 +384,13 @@ export function createEpisodeBatchCompiler(
   let sessionToken = 1;
   let disposed = false;
   let cancelled = false;
-  let compilationState: EpisodeCompilationState = isSamplePreview ? "complete" : "idle";
+  let compilationState: EpisodeCompilationState =
+    isSamplePreview || hasOfflinePayload ? "complete" : "idle";
   let playbackStatus: PlaybackStatus = "idle";
   let isAutoplayBlocked = false;
   let hasStartedPodcast = isSamplePreview;
   let isConfigBlocked = false;
-  let providerFallbackActivated = sessionCircuit.isPrimaryOpen(now());
+  let providerFallbackActivated = hasOfflinePayload ? false : sessionCircuit.isPrimaryOpen(now());
   let effectiveConcurrency = providerFallbackActivated ? FALLBACK_TTS_CONCURRENCY : PRIMARY_TTS_CONCURRENCY;
   let activeRequests = 0;
   let peakConcurrentRequests = 0;
@@ -398,63 +408,94 @@ export function createEpisodeBatchCompiler(
   let wantsToPlayAfterBoundary = false;
   let isBufferingAtBoundary = false;
   let boundaryFailedBatchIndex: number | null = null;
-  let fullWavBlob: Blob | null = null;
-  let fullAudioUrl: string | null = null;
-  let fullDurationMs: number | null = null;
-  let compiledTimeline: CompiledTimelineSegment[] = [];
-  let compiledDurationMs = 0;
+  let fullWavBlob: Blob | null = offlinePayload ? offlinePayload.wavBlob : null;
+  let fullAudioUrl: string | null = offlinePayload
+    ? urlPool.set(`full:offline:${sessionToken}`, offlinePayload.wavBlob)
+    : null;
+  const offlineClonedTimeline: CompiledTimelineSegment[] = offlinePayload
+    ? offlinePayload.timeline.map((row) => ({ ...row }))
+    : [];
+  const resolvedOfflineDurationMs = offlinePayload
+    ? Math.max(
+        offlinePayload.compiledDurationMs,
+        offlineClonedTimeline[offlineClonedTimeline.length - 1]?.endMs ?? 0,
+      )
+    : 0;
+  let fullDurationMs: number | null = offlinePayload ? resolvedOfflineDurationMs : null;
+  let compiledTimeline: CompiledTimelineSegment[] = offlineClonedTimeline;
+  let compiledDurationMs = resolvedOfflineDurationMs;
 
   const turns: InternalTurn[] = orderedSegments.map((seg, idx) => {
     const host = hostsById.get(seg.speakerId) ?? episode.hosts[0];
     const nextSeg = idx + 1 < orderedSegments.length ? orderedSegments[idx + 1] : null;
-    const batchIndex = Math.floor(idx / TTS_BATCH_SIZE);
+    const batchIndex = hasOfflinePayload ? 0 : Math.floor(idx / TTS_BATCH_SIZE);
     const expectedIdentityId = identityMap.get(host.id) ?? "kuromate_guest_01_v1";
     const paddingAfterMs = resolveInterTurnPauseMs(
       seg,
       nextSeg,
       idx === orderedSegments.length - 1,
     );
+    const offlineRow = offlineClonedTimeline[idx];
     return {
       segment: seg,
       order: seg.order,
       host,
       expectedIdentityId,
       batchIndex,
-      state: isSamplePreview ? "ready" : "pending",
+      state: isSamplePreview || hasOfflinePayload ? "ready" : "pending",
       autoRetryUsed: false,
       failureReason: null,
       errorMessage: null,
       retryAfterMs: null,
       pcmBytes: null,
-      sampleCount: 0,
-      durationMs: isSamplePreview ? getSegmentDurationMs(seg) : null,
-      paddingAfterMs,
+      sampleCount: offlineRow ? Math.max(0, offlineRow.speechEndSample - offlineRow.speechStartSample) : 0,
+      durationMs: isSamplePreview
+        ? getSegmentDurationMs(seg)
+        : offlineRow
+          ? offlineRow.speechDurationMs
+          : null,
+      paddingAfterMs: offlineRow ? offlineRow.paddingAfterMs : paddingAfterMs,
       fallbackUsed: false,
       abortController: null,
     };
   });
 
-  const batchCount = Math.max(1, Math.ceil(turns.length / TTS_BATCH_SIZE));
-  const batches: InternalBatch[] = Array.from({ length: batchCount }, (_, bIdx) => {
-    const startIdx = bIdx * TTS_BATCH_SIZE;
-    const endIdx = Math.min(turns.length, startIdx + TTS_BATCH_SIZE);
-    const turnIndices: number[] = [];
-    for (let i = startIdx; i < endIdx; i += 1) {
-      turnIndices.push(i);
-    }
-    return {
-      batchIndex: bIdx,
-      turnIndices,
-      status: isSamplePreview ? "ready" : "pending",
-      startSample: 0,
-      endSample: 0,
-      startMs: 0,
-      endMs: 0,
-      wavBlob: null,
-      objectUrl: null,
-      timeline: [],
-    };
-  });
+  const batchCount = hasOfflinePayload ? 1 : Math.max(1, Math.ceil(turns.length / TTS_BATCH_SIZE));
+  const batches: InternalBatch[] = hasOfflinePayload
+    ? [
+        {
+          batchIndex: 0,
+          turnIndices: turns.map((_, i) => i),
+          status: "ready",
+          startSample: 0,
+          endSample: offlineClonedTimeline[offlineClonedTimeline.length - 1]?.endSample ?? 0,
+          startMs: 0,
+          endMs: resolvedOfflineDurationMs,
+          wavBlob: fullWavBlob,
+          objectUrl: fullAudioUrl,
+          timeline: compiledTimeline,
+        },
+      ]
+    : Array.from({ length: batchCount }, (_, bIdx) => {
+        const startIdx = bIdx * TTS_BATCH_SIZE;
+        const endIdx = Math.min(turns.length, startIdx + TTS_BATCH_SIZE);
+        const turnIndices: number[] = [];
+        for (let i = startIdx; i < endIdx; i += 1) {
+          turnIndices.push(i);
+        }
+        return {
+          batchIndex: bIdx,
+          turnIndices,
+          status: isSamplePreview ? "ready" : "pending",
+          startSample: 0,
+          endSample: 0,
+          startMs: 0,
+          endMs: 0,
+          wavBlob: null,
+          objectUrl: null,
+          timeline: [],
+        };
+      });
 
   if (isSamplePreview) {
     let cursorMs = 0;
@@ -688,7 +729,7 @@ export function createEpisodeBatchCompiler(
       compilationState = "complete";
       return;
     }
-    if (episode.length === "detailed" && batches[0]?.status === "ready") {
+    if (episode.length !== "quick" && batches[0]?.status === "ready") {
       compilationState = hasStartedPodcast ? "compiling-background" : "ready-to-play";
       return;
     }
@@ -1299,7 +1340,7 @@ export function createEpisodeBatchCompiler(
       return resolveSnapshot();
     },
     startCompilation() {
-      if (disposed || cancelled || isSamplePreview) return;
+      if (disposed || cancelled || isSamplePreview || hasOfflinePayload) return;
       if (compilationState !== "idle") return;
       if (sessionCircuit.isAllHostedDailyExhausted(now())) {
         providerFallbackActivated = true;
@@ -1585,4 +1626,40 @@ export function createEpisodeBatchCompiler(
       return batches[batchIndex]?.wavBlob ?? null;
     },
   };
+}
+
+/**
+ * Rehydrates an immediately playable, offline-only controller from a locally cached
+ * WAV blob and timeline without scheduling or permitting any network TTS requests.
+ */
+export function createOfflineCompiledPlaybackController(
+  episode: Episode,
+  payload: OfflineCompiledPayload,
+  options: Omit<EpisodeBatchCompilerOptions, "fetchSegmentAudio" | "offlinePayload"> = {
+    audioDriver: {
+      async loadAndPlay() {
+        return { ok: false, reason: "aborted" };
+      },
+      async resume() {
+        return { ok: false, reason: "aborted" };
+      },
+      seekTo() {},
+      pause() {
+        return 0;
+      },
+      stop() {},
+      getCurrentTimeSec() {
+        return 0;
+      },
+      dispose() {},
+    },
+  },
+): EpisodeBatchCompilerController {
+  return createEpisodeBatchCompiler(episode, {
+    ...options,
+    offlinePayload: payload,
+    fetchSegmentAudio: async () => {
+      throw new Error("Offline episode controller cannot issue network TTS requests.");
+    },
+  });
 }

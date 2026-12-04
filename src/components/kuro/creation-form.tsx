@@ -413,8 +413,9 @@ export function CreationForm({
                   <OptionSelector
                     legend="Length"
                     options={[
-                      { value: "quick", label: "Quick", hint: "~8–10 turns" },
-                      { value: "detailed", label: "Detailed", hint: "~12–15 turns" },
+                      { value: "quick", label: "Quick", hint: "~1 min" },
+                      { value: "detailed", label: "Detailed", hint: "~2–3 min" },
+                      { value: "deep", label: "Deep Dive", hint: "~3–4 min" },
                     ]}
                     selected={length}
                     disabled={isSubmitting}

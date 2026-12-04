@@ -826,7 +826,10 @@ function createHarness(episode = makeTestEpisode(8), opts = {}) {
   }
   walkSrc(path.join(root, "src"));
   const badSpeech = srcFiles.filter((f) => fs.readFileSync(f, "utf8").toLowerCase().includes("speechsynthesis"));
+  const allowedOfflineStorageRe = /\/src\/lib\/experience\/offline-episode-db\.ts$/i;
   const badStorage = srcFiles.filter((f) => {
+    const normalized = f.replace(/\\/g, "/");
+    if (allowedOfflineStorageRe.test(normalized)) return false;
     const txt = fs.readFileSync(f, "utf8").toLowerCase();
     return txt.includes("indexeddb") || txt.includes("caches.open") || txt.includes("localstorage.setitem");
   });
@@ -1669,6 +1672,26 @@ function createBatchCompilerHarness(episode, opts = {}) {
       vNoKeyUi.statusText.includes("Live voice generation is not configured"),
     "[WP-012 UI View 01] deriveBatchUnifiedLoadingView maps Sample studio and No-Key blocking states accurately",
   );
+  // Section 32b: WP-016.5 Deep Dive 16-turn rolling 4-turn batch compilation
+  {
+    const epDeep = makeTestEpisode(16, { length: "deep" });
+    const hDeep = createBatchCompilerHarness(epDeep);
+    hDeep.controller.startCompilation();
+    await flushMicrotasks();
+    check(
+      hDeep.controller.getSnapshot().totalBatches === 4 &&
+        hDeep.controller.getSnapshot().canPlay === false,
+      "[WP-016.5 Deep 01] 16-turn Deep Dive splits into 4 batches and gates Play on Batch 0",
+    );
+    hDeep.resolveAllPending();
+    await flushMicrotasks();
+    check(
+      hDeep.controller.getSnapshot().canPlay === true &&
+        hDeep.controller.getSnapshot().canDownloadAudio === false,
+      "[WP-016.5 Deep 02] Opening 4-turn batch enables Play for Deep Dive while background compilation continues",
+    );
+    hDeep.controller.dispose();
+  }
 }
 
 console.log(`ALL ${passed} AUDIO QUEUE TESTS PASSED.`);

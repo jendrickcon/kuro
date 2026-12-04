@@ -8,13 +8,19 @@ import {
   type EpisodeAudioQueueHookResult,
 } from "@/hooks/use-episode-audio-queue";
 import {
+  createBrowserOfflineEpisodeDb,
+} from "@/lib/experience/offline-episode-db";
+import {
   createSessionEpisodeStore,
   type SessionEpisodeRecord,
   type SessionEpisodeStore,
   type SessionStoreState,
 } from "@/lib/experience/session-episode-store";
 import { getBrowserTtsSessionCircuit } from "@/lib/tts/episode-audio-queue-engine";
-import { createEpisodeBatchCompiler } from "@/lib/tts/episode-batch-compiler";
+import {
+  createEpisodeBatchCompiler,
+  createOfflineCompiledPlaybackController,
+} from "@/lib/tts/episode-batch-compiler";
 
 export interface UseSessionEpisodesResult {
   store: SessionEpisodeStore;
@@ -25,17 +31,25 @@ export interface UseSessionEpisodesResult {
 }
 
 /**
- * React hook owning the in-memory WP-012.5 SessionEpisodeStore at the app shell root so
+ * React hook owning the WP-016.5 hybrid SessionEpisodeStore at the app shell root so
  * navigating across Home, Create, Preparation, Player, and Episodes retains compiled WAVs
- * for zero-call replay and revokes object URLs on explicit delete/eviction/unmount.
+ * in memory, hydrates browser-saved offline episodes across reloads, and revokes object URLs cleanly.
  */
 export function useSessionEpisodes(minRequestIntervalMs?: number): UseSessionEpisodesResult {
   const [store] = useState<SessionEpisodeStore>(() =>
     createSessionEpisodeStore({
+      offlineDb: createBrowserOfflineEpisodeDb(),
       createCompiler: (episode, source) =>
         createEpisodeBatchCompiler(episode, {
           source,
           fetchSegmentAudio: fetchCompiledBrowserSegmentAudio,
+          audioDriver: createBatchAudioDriver(),
+          sessionCircuit: getBrowserTtsSessionCircuit(),
+          minFallbackIntervalMs: minRequestIntervalMs,
+        }),
+      createOfflineCompiler: (episode, payload, source) =>
+        createOfflineCompiledPlaybackController(episode, payload, {
+          source,
           audioDriver: createBatchAudioDriver(),
           sessionCircuit: getBrowserTtsSessionCircuit(),
           minFallbackIntervalMs: minRequestIntervalMs,
@@ -49,6 +63,7 @@ export function useSessionEpisodes(minRequestIntervalMs?: number): UseSessionEpi
     const unsubscribe = store.subscribe((next) => {
       setState(next);
     });
+    void store.hydrateFromOfflineDb();
     return () => {
       unsubscribe();
       store.disposeAll();

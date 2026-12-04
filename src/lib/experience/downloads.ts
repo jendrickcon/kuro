@@ -35,16 +35,15 @@ export function downloadCompiledEpisodeWav(
   return { filename: snap.downloadFilename };
 }
 
-/** Downloads an episode transcript and schedules exact-once object URL cleanup. */
-export function downloadEpisodeTranscriptFile(episode: Episode): {
+/** Downloads an arbitrary in-memory Blob cleanly and revokes the temporary object URL. */
+export function downloadBlobFile(
+  blob: Blob,
+  filename: string,
+): {
   filename: string;
   dispose: () => void;
 } {
-  const text = buildTranscriptText(episode);
-  const filename = buildTranscriptFilename(episode);
-  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
   const objectUrl = URL.createObjectURL(blob);
-
   const link = document.createElement("a");
   link.href = objectUrl;
   link.download = filename;
@@ -59,7 +58,7 @@ export function downloadEpisodeTranscriptFile(episode: Episode): {
       URL.revokeObjectURL(objectUrl);
     }
   };
-  const timerId = window.setTimeout(dispose, 1000);
+  const timerId = window.setTimeout(dispose, 1500);
 
   return {
     filename,
@@ -68,4 +67,26 @@ export function downloadEpisodeTranscriptFile(episode: Episode): {
       dispose();
     },
   };
+}
+
+/** Triggers a browser download for a rendered 9:16 broadcast video blob. */
+export function downloadEpisodeVideoFile(
+  blob: Blob,
+  filename: string,
+): {
+  filename: string;
+  dispose: () => void;
+} {
+  return downloadBlobFile(blob, filename);
+}
+
+/** Downloads an episode transcript and schedules exact-once object URL cleanup. */
+export function downloadEpisodeTranscriptFile(episode: Episode): {
+  filename: string;
+  dispose: () => void;
+} {
+  const text = buildTranscriptText(episode);
+  const filename = buildTranscriptFilename(episode);
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  return downloadBlobFile(blob, filename);
 }
