@@ -32,6 +32,7 @@ const EFFECTIVE_TTS_MAX_BODY_BYTES = Math.min(
   TTS_MAX_REQUEST_BODY_BYTES,
   TTS_MAX_BODY_BYTES_CAP,
 );
+export const TTS_ROUTE_BUDGET_MS = 50_000;
 
 function buildBaseFailureHeaders(
   requestId: string,
@@ -148,6 +149,7 @@ export async function handleTtsPost(
       ...options,
       requestId,
       signal: options.signal ?? request.signal,
+      deadlineAtMs: options.deadlineAtMs ?? Date.now() + TTS_ROUTE_BUDGET_MS,
     });
   } catch (error) {
     const errorType = error instanceof Error ? error.name : "UnexpectedError";

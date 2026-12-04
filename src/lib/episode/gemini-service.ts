@@ -25,8 +25,11 @@ import {
   buildEpisodeUserPrompt,
   buildGeminiEpisodeJsonSchema,
   buildRepairPrompt,
+  createStudyMaterialBoundary,
   type ValidationIssueSummary,
 } from "@/lib/episode/gemini-prompt";
+import { validateEpisodeQuality } from "@/lib/episode/quality-validator";
+import { resolveActiveHostNames } from "@contracts/episode.schema";
 import { resolveEpisodeVoiceIdentities } from "@/lib/tts/kuromate-identity-ids";
 
 export type GenerationMode = "live" | "mock";
@@ -45,6 +48,7 @@ export interface GenerateEpisodeMeta {
   providerAttempts: number;
   repairAttempts: number;
   latencyMs: number;
+  qualityWarnings?: string[];
 }
 
 export interface GenerateEpisodeResult {
@@ -60,7 +64,13 @@ export interface GenerateGeminiEpisodeOptions {
   env?: Record<string, string | undefined>;
   timeoutMs?: number;
   transport?: GeminiTextTransport;
+  signal?: AbortSignal;
+  deadlineAtMs?: number;
+  now?: () => number;
 }
+
+export const EPISODE_ROUTE_BUDGET_MS = 52_000;
+export const EPISODE_MIN_ATTEMPT_BUDGET_MS = 4_500;
 
 export interface ValidatedModelPlan {
   requestedModel: AllowedGeminiTextModel;
@@ -183,11 +193,6 @@ export function assembleEpisodeCandidate(
     "kuromate_leo_v1",
     "kuromate_sam_v1",
   ] as const;
-  const CANONICAL_DEFAULT_NAMES: Readonly<Record<(typeof CANONICAL_VOICE_IDS)[number], string>> = {
-    kuromate_maya_v1: "Maya",
-    kuromate_leo_v1: "Leo",
-    kuromate_sam_v1: "Sam",
-  };
 
   const canonicalAssigned: ((typeof CANONICAL_VOICE_IDS)[number] | null)[] = rawHosts.map(
     () => null,
@@ -283,33 +288,38 @@ export function assembleEpisodeCandidate(
       ? resolveEpisodeVoiceIdentities(overflowInputs)
       : null;
 
+  const resolvedNames = resolveActiveHostNames(request.hostNames, request.hostCount);
+  const seatIds = ["host_maya", "host_leo", "host_sam"];
+  const seatKeys = ["maya", "leo", "sam"] as const;
+  const sourceIdToSeat = new Map<string, string>();
+  rawHosts.forEach((item, idx) => {
+    if (typeof item === "object" && item !== null && !Array.isArray(item)) {
+      const sourceId = (item as Record<string, unknown>).id;
+      const identityIndex = Math.max(0, CANONICAL_VOICE_IDS.indexOf(canonicalAssigned[idx] ?? CANONICAL_VOICE_IDS[idx]));
+      if (typeof sourceId === "string") sourceIdToSeat.set(sourceId, seatIds[identityIndex]);
+    }
+  });
   const enrichedHosts = rawHosts.map((item, idx) => {
     if (typeof item !== "object" || item === null || Array.isArray(item)) {
       return item;
     }
     const hostObj = item as Record<string, unknown>;
-    const hostId =
-      typeof hostObj.id === "string" && hostObj.id.trim() ? hostObj.id.trim() : `host_${idx + 1}`;
-    const role = typeof hostObj.role === "string" ? hostObj.role : "explainer";
-    const lockedVoice = canonicalAssigned[idx];
+    const hostId = seatIds[idx];
+    const lockedVoice = canonicalAssigned[idx] ?? CANONICAL_VOICE_IDS[idx] ?? null;
     const stableVoiceId =
       lockedVoice ??
       overflowIdentities?.get(hostId) ??
       `kuromate_guest_0${Math.min(3, idx + 1)}_v1`;
-    const rawName = typeof hostObj.name === "string" ? hostObj.name.trim() : "";
-    const resolvedName =
-      rawName.length > 0
-        ? rawName
-        : lockedVoice
-          ? CANONICAL_DEFAULT_NAMES[lockedVoice]
-          : `Host ${idx + 1}`;
+    const identityIndex = Math.max(0, CANONICAL_VOICE_IDS.indexOf(lockedVoice ?? CANONICAL_VOICE_IDS[idx]));
+    const role = identityIndex === 0 ? "explainer" : identityIndex === 1 ? "learner" : (typeof hostObj.role === "string" ? hostObj.role : "skeptic");
+    const resolvedName = resolvedNames[seatKeys[identityIndex]];
     return {
-      id: hostObj.id,
+      id: seatIds[identityIndex],
       name: resolvedName,
-      role: hostObj.role,
+      role,
       voiceId: stableVoiceId,
-      accentColor: HOST_ACCENTS[idx % HOST_ACCENTS.length],
-      avatarId: `avatar_${role}_0${idx + 1}`,
+      accentColor: HOST_ACCENTS[identityIndex],
+      avatarId: `avatar_${role}_0${identityIndex + 1}`,
     };
   });
 
@@ -321,6 +331,7 @@ export function assembleEpisodeCandidate(
         const segObj = item as Record<string, unknown>;
         return {
           ...segObj,
+          speakerId: sourceIdToSeat.get(String(segObj.speakerId)) ?? segObj.speakerId,
           visualCue: normalizeVisualCue(segObj.visualCue),
         };
       })
@@ -447,7 +458,10 @@ export async function generateGeminiEpisode(
     });
   }
 
-  const systemInstruction = buildEpisodeSystemInstruction();
+  const boundary = createStudyMaterialBoundary();
+  const roster = resolveActiveHostNames(request.hostNames, request.hostCount);
+  const roles = request.hostCount === 2 ? ["explainer", "learner"] : ["explainer", "learner", "skeptic"];
+  const systemInstruction = buildEpisodeSystemInstruction(boundary) + "\nLocked active roster: " + ["maya", "leo", "sam"].slice(0, request.hostCount).map((key, i) => JSON.stringify({ id: ["host_maya", "host_leo", "host_sam"][i], name: roster[key as keyof typeof roster], role: roles[i] })).join(", ");
   const jsonSchema = buildGeminiEpisodeJsonSchema(request);
 
   let activeModel: string = plan.requestedModel;
@@ -457,6 +471,7 @@ export async function generateGeminiEpisode(
   let needsRepair = false;
   let lastRaw = "";
   let lastIssues: ValidationIssueSummary[] = [];
+  let qualityWarnings: string[] = [];
 
   const currentMeta = (): GenerateEpisodeMeta => ({
     requestedModel: plan.requestedModel,
@@ -465,12 +480,17 @@ export async function generateGeminiEpisode(
     providerAttempts,
     repairAttempts,
     latencyMs: Date.now() - startedAt,
+    ...(qualityWarnings.length ? { qualityWarnings } : {}),
   });
 
   while (providerAttempts < MAX_PROVIDER_ATTEMPTS) {
+    if (options.signal?.aborted) return failureResult(499, "SCRIPT_GENERATION_FAILED", "Episode generation was cancelled.", false, currentMeta());
+    const remainingMs = options.deadlineAtMs === undefined ? Number.POSITIVE_INFINITY : options.deadlineAtMs - (options.now?.() ?? Date.now());
+    if (remainingMs < EPISODE_MIN_ATTEMPT_BUDGET_MS) return failureResult(504, "SCRIPT_GENERATION_FAILED", "Episode generation timed out. Please try again.", true, currentMeta());
+    const perAttemptTimeout = Math.min(providerAttempts === 0 ? 24_000 : 20_000, remainingMs, timeoutMs);
     const userPrompt = needsRepair
-      ? buildRepairPrompt(request, lastRaw, lastIssues)
-      : buildEpisodeUserPrompt(request);
+      ? buildRepairPrompt(request, lastRaw, lastIssues, boundary)
+      : buildEpisodeUserPrompt(request, boundary);
 
     providerAttempts += 1;
 
@@ -480,7 +500,8 @@ export async function generateGeminiEpisode(
         systemInstruction,
         userPrompt,
         jsonSchema,
-        timeoutMs,
+        timeoutMs: perAttemptTimeout,
+        signal: options.signal,
       });
 
       lastRaw = rawText;
@@ -490,7 +511,9 @@ export async function generateGeminiEpisode(
       } else {
         const candidate = assembleEpisodeCandidate(parsedJson.value, request);
         const checked = EpisodeSchema.safeParse(candidate);
-        if (checked.success && checked.data.hosts.length === request.hostCount) {
+        const quality = checked.success ? validateEpisodeQuality(checked.data, request) : null;
+        if (checked.success && checked.data.hosts.length === request.hostCount && quality && (quality.hardFailures.length === 0 && (quality.issues.length === 0 || repairAttempts >= MAX_REPAIR_ATTEMPTS))) {
+          qualityWarnings = quality.warnings.map((issue) => issue.code);
           const episode: Episode = checked.data;
           const success = CreateEpisodeResponseSchema.parse({
             ok: true,
@@ -510,6 +533,7 @@ export async function generateGeminiEpisode(
               message: `Expected exactly ${request.hostCount} hosts, got ${checked.data.hosts.length}.`,
             },
           ];
+          if (quality?.issues.length) lastIssues = quality.issues.map((issue) => ({ path: issue.code, message: issue.message }));
         } else {
           lastIssues = checked.error.issues.map((issue) => ({
             path: issue.path.join(".") || "episode",
@@ -519,6 +543,8 @@ export async function generateGeminiEpisode(
       }
 
       if (repairAttempts < MAX_REPAIR_ATTEMPTS && providerAttempts < MAX_PROVIDER_ATTEMPTS) {
+        const afterCallRemaining = options.deadlineAtMs === undefined ? Number.POSITIVE_INFINITY : options.deadlineAtMs - (options.now?.() ?? Date.now());
+        if (afterCallRemaining < EPISODE_MIN_ATTEMPT_BUDGET_MS) return failureResult(504, "SCRIPT_GENERATION_FAILED", "Episode generation timed out. Please try again.", true, currentMeta());
         repairAttempts += 1;
         needsRepair = true;
         continue;
@@ -526,7 +552,7 @@ export async function generateGeminiEpisode(
 
       return failureResult(
         502,
-        "SCRIPT_VALIDATION_FAILED",
+        "INVALID_OUTPUT",
         "Generated script could not pass Kuro episode validation after one repair attempt. Please try again or adjust your input.",
         true,
         currentMeta(),
@@ -540,6 +566,8 @@ export async function generateGeminiEpisode(
               "Unexpected script generation failure. Please try again.",
               true,
             );
+
+      if (providerErr.kind === "cancelled" || options.signal?.aborted) return failureResult(499, "SCRIPT_GENERATION_FAILED", "Episode generation was cancelled.", false, currentMeta());
 
       if (providerErr.kind === "empty_response") {
         if (repairAttempts < MAX_REPAIR_ATTEMPTS && providerAttempts < MAX_PROVIDER_ATTEMPTS) {

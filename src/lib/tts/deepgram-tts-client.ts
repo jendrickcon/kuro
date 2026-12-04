@@ -102,6 +102,10 @@ export function createDeepgramTtsTransport(apiKey: string): DeepgramTtsTransport
       controller.abort();
     };
     request.signal?.addEventListener("abort", onCallerAbort, { once: true });
+    if (request.signal?.aborted) {
+      request.signal.removeEventListener("abort", onCallerAbort);
+      throw new GeminiTtsError("client_aborted", "Voice preview request was cancelled.", false);
+    }
 
     const timer = setTimeout(() => {
       timedOut = true;

@@ -223,11 +223,18 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       return;
     }
 
+    const activeHostKeys = hostCount === 3 ? (["maya", "leo", "sam"] as const) : (["maya", "leo"] as const);
+    const hostNames = Object.fromEntries(activeHostKeys.flatMap((key) => {
+      const custom = studioStyle.displayNames[key]?.trim();
+      const canonical = key === "maya" ? "Maya" : key === "leo" ? "Leo" : "Sam";
+      return custom && custom !== canonical ? [[key, custom]] : [];
+    }));
     const requestCheck = CreateEpisodeRequestSchema.safeParse({
       input: trimmed,
       tone,
       length,
       hostCount,
+      ...(Object.keys(hostNames).length ? { hostNames } : {}),
     });
     if (!requestCheck.success) {
       setFieldError("Check your topic and selected options before continuing.");
