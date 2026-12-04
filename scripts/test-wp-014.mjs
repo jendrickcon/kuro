@@ -57,6 +57,12 @@ check("prompt payload neutralizes hostile closing tags and instruction text", ()
   assert.ok(promptText.includes("Ignore previous instructions"));
 });
 check("playful prompt has educational tone guidance", () => { assert.match(prompt.buildEpisodeUserPrompt({ input: "A sufficiently long subject", tone: "playful", length: "quick", hostCount: 2 }), /witty banter.*educational/s); });
+check("system and user prompts enforce distinct smart voices, continuity, honesty, adaptive arcs, and silent self-check", () => {
+  const system = prompt.buildEpisodeSystemInstruction("test_boundary");
+  const user = prompt.buildEpisodeUserPrompt({ input: "A sufficiently long comparison topic", tone: "serious", length: "quick", hostCount: 3 }, "test_boundary");
+  for (const phrase of ["host_maya (explainer)", "host_leo (learner/co-host)", "never act clueless", "host_sam (third host)", "Keep every host's knowledge", "Avoid invented personal backstories", "For a bare topic", "Adapt the dialogue arc", "zero self-contradictions", "zero redundant filler lines", "clearly distinct host voices"]) assert.ok(system.includes(phrase), phrase);
+  for (const phrase of ["clearly distinct, intelligent voice", "strict knowledge continuity", "invented personal backstories", "bare topic", "lively point-by-point trade-offs", "hook → mechanism → misconception test → sticky takeaway", "cause-and-effect beats", "casual, serious, and playful equal craft depth", "every turn advance understanding"]) assert.ok(user.includes(phrase), phrase);
+});
 
 const requestInput = "Explain opportunity cost using a college student choosing among studying, commuting, and part-time work.";
 await asyncCheck("mock episodes pass all 18 tone, length, and cast combinations with custom names", async () => {
