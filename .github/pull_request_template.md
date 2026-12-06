@@ -28,4 +28,5 @@
 - [ ] Scope matches the assigned package
 - [ ] No unrelated files changed
 - [ ] Documentation matches implementation
+- [ ] README / ROADMAP_BRIEF status lines updated if this package changes project state (every claim backed by a command, commit, or PR number)
 - [ ] Branch is ready for owner decision

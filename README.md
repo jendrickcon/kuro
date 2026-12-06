@@ -2,57 +2,52 @@
 
 **More voices. Clearer ideas.**
 
-Kuro (*Kuro: Adaptive Conversations for Better Understanding*) transforms a topic, class reading, or pasted study material into an adaptive multi-host conversation built for commuting college students, with distinct Kuromate voices, synchronized captions, semi-transparent contextual visuals, and downloadable audio and transcripts.
+Kuro (*Kuro: Adaptive Conversations for Better Understanding*) turns a topic, class reading, or pasted study material into an adaptive multi-host conversation for commuting college students, with distinct Kuromate voices, synchronized captions, semi-transparent contextual visuals, and downloadable audio, video, and transcripts.
 
 ## Hackathon & Live Production
 
-- **Event:** [SLAY HACKS 2026](https://slayy-hacks.devpost.com/) (Internal cutoff: Dec 7, 2026 Manila; official: Dec 7, 5:00 PM EST).
+- **Event:** [SLAY HACKS 2026](https://slayy-hacks.devpost.com/). **Deadline: December 26, 2026 (GMT+8)** — extended, confirmed by email. The official rules page remains the authority.
 - **Live Production:** [kuro-two-sigma.vercel.app](https://kuro-two-sigma.vercel.app)
-- **Eligibility note:** Each team member must independently verify eligibility on the official Devpost rules page.
+- **Eligibility note:** Verify eligibility on the official Devpost rules page.
 
-## Current Status & Open Self-Serve Roadmap
+## Current Status
 
-- **Completed (`WP-001`–`WP-012.8`):** Verified live on `main` (`5eff41c`, PR #14 merged): Gemini structured scripts (`WP-009`), Deepgram Aura-2 primary TTS + Gemini Flash-Lite fallback (`WP-010`–`WP-011.5`), locked canonical Maya/Leo/Sam voices, hybrid batch compilation (`NO AUDIO, NO ADVANCE`), in-browser `.wav` stitching, procedural 3D/SVG Home guide mascot (`WP-012.7`), and the full dark-studio UI/UX system — **Your Kuro Episodes**, **Create & Kuromate Studio** (`9:16` panoramic multi-cam preview), animated **Studio Warm-Up**, and voice-reactive directed **Portrait Player** (`WP-012.8`).
-- **Open Self-Serve Packages (`WP-012.9`, `WP-013`, `WP-014`, `WP-016`, `WP-015`):** Contributors have full creative freedom to claim any open package directly from [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md) without waiting for assignment, work on a dedicated branch, and open a PR for owner review (`PR #12` Draft open for `WP-016` Phase 1).
+- **Verified `main`:** `e33dd40`. Merged: `WP-001`–`WP-012.8`, `WP-014` (PR #19), `WP-016` (PR #17), `WP-016.5` (PR #18).
+- **Live today:** Gemini structured scripts with quality validation, Deepgram Aura-2 primary TTS with Gemini Flash-Lite fallback, locked Maya/Leo/Sam voices, hybrid batch compilation (`NO AUDIO, NO ADVANCE`), `24 kHz` WAV stitching, directed `9:16` Portrait Player, Create & Kuromate Studio (3 art styles, 5 backdrops, 5 cast styles), Home guide mascot (procedural 3D with SVG fallback), rate limiting, security headers, and branded error pages.
+- **Saving and exporting:** `Save offline` stores the episode and audio in the browser (IndexedDB, up to 10 episodes) so it reappears on **Your Kuro Episodes** and replays with zero API calls, even after the browser is closed. `Download Video` (and audio and transcript in `⋯`) writes a standalone `.mp4` / `.wav` / `.txt` to your device.
+- **Not yet:** launching a fully closed site from scratch in Airplane Mode (needs the service worker + manifest in `WP-016.7`). A tab that is already open keeps working offline.
+- **Next (see [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md)):** `WP-013A/B/C` AI Studio visual port (5 art styles, Visual Monitor, plush mascot), `WP-014.5` PDF upload, `WP-016.6` episode lengths of ~1, ~2–3, and ~4–5 minutes, `WP-016.7` PWA, `WP-012.9` showcase, `WP-015` release.
 
 ## Core MVP
 
-- Input 10–2,500 chars; choose **Casual** or **Serious**, **Quick** (8–10 turns) or **Detailed** (12–15 turns), **2** or **3** Kuromates (`hosts[]`), plus **Kuromate Studio** presentation styles (3 art styles, 5 backdrops, 5 cast presets, optional session names).
-- **Hybrid batch audio (`NO AUDIO, NO ADVANCE`):** Quick compiles 100% before Play; Detailed compiles Batch 1 (4 turns) before Play and rolls 4-turn batches in background. Built-in **Sample Preview** works with zero keys (`0` TTS calls).
+- Input 10–2,500 chars; choose **Casual**, **Serious**, or **Playful**; **Quick** (~1 min), **Detailed** (~2–3 min), or **Deep**; **2** or **3** Kuromates (`hosts[]`); optional spoken names; Kuromate Studio presentation styles.
+- **Hybrid batch audio:** Quick compiles fully before Play; longer episodes compile in rolling batches. **Sample Preview** works with zero keys.
 
-See [SPEC.md](./SPEC.md) for the locked specification, contract, and exclusions.
+See [SPEC.md](./SPEC.md) for the locked specification, contract, exclusions, and approved exceptions.
 
 ## Tech Stack
 
-- **App:** Next.js (App Router), React, TypeScript, Tailwind CSS, Zod, procedural Three.js (`Home` guide mascot with SVG fallback)
-- **AI & Audio:** Gemini `gemini-3.8-flash` (`v1`, fallback `gemini-3.5-flash-lite`) scripts + Deepgram Aura-2 primary TTS & Gemini `gemini-3.8-flash-lite-tts` (`v1beta`) fallback; in-browser `24 kHz` mono WAV stitching + PCM loudness envelopes
+- **App:** Next.js (App Router), React, TypeScript, Tailwind CSS, Zod, procedural Three.js (Home mascot), `mediabunny` (MP4 export), browser IndexedDB
+- **AI & Audio:** Gemini scripts, Deepgram Aura-2 primary TTS, Gemini TTS fallback, in-browser WAV stitching and loudness envelopes
 - **Hosting & Workflow:** Vercel, GitHub
 
 ## Local Setup
 
-Prerequisites: Node.js 24+ and npm. Zero keys are needed for `Sample Preview` or deterministic tests (`GEMINI_API_KEY`, `DEEPGRAM_API_KEY`, `KURO_TTS_PROVIDER`, `GEMINI_TEXT_MODEL`, `GEMINI_TTS_MODEL`, and `GEMINI_TTS_FALLBACK_MODEL` in `.env.example` stay server-side only; never `NEXT_PUBLIC_*`).
+Prerequisites: Node.js 24+ and npm. Sample Preview and the deterministic tests need no keys. Live generation needs `GEMINI_API_KEY` and `DEEPGRAM_API_KEY` in `.env.local` (server-side only; never `NEXT_PUBLIC_*`; see `.env.example`).
 
 ```bash
-npm install
+npm ci
 npm run dev
-npm run typecheck
-npm run lint
-npm run test:schema
-npm run test:wav
-npm run test:audio-queue
+npm run typecheck && npm run lint
+npm run test:schema && npm run test:experience && npm run test:wp-014
 npm run build
-npm run start
 ```
 
-## Team Lanes
+`package.json` lists every `test:*` script. Skip live-quota `test:generation` and `test:tts` unless you are testing a provider change.
 
-| Member | Primary Tooling | Ownership |
-| --- | --- | --- |
-| Project Owner (`Jendrick`) | Antigravity (`Neon` lead) | Scope, architecture, UI/UX foundations, deploy, PR review, sole `main` merge authority |
-| Lucky (`Angel`) | Claude Code (`Opus` -> `Sonnet` / `Fable`) | UI/UX research, visual system, `WP-013` Kuromates & semi-transparent visuals, responsive/a11y polish, demo assets |
-| JR (`John Rae`) | Codex (`Astra` -> `Sol` / `Terra`) | Contracts, schemas, Gemini/TTS pipeline, WAV stitching, `WP-016` reliability/recovery & tests |
+## Contributing
 
-See [AGENTS.md](./AGENTS.md) and [CONTRIBUTING.md](./CONTRIBUTING.md) for self-serve branch rules, onboarding, and handoff standards.
+Kuro is led by **Jendrick** (Project Owner: scope and merge authority) with one collaborator and AI agents (Antigravity as lead implementation agent, Claude for audits, design review, and docs). Contribution is open to both of us through pull requests only: one branch per package, no direct commits to `main`, and no force-pushes. See [AGENTS.md](./AGENTS.md) and [CONTRIBUTING.md](./CONTRIBUTING.md) for the version-control rules and handoff standards.
 
 ## Notice
 
