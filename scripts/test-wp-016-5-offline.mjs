@@ -3,6 +3,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -341,15 +342,13 @@ await runCheck("Episodes and Player expose offline greyed-out state, Save offlin
   assert.ok(!/indexedDB|localStorage|sessionStorage/i.test(episodesSrc + playerSrc));
 });
 
-// 6. SPEC < 180 lines and zero new npm dependencies
-await runCheck("SPEC.md < 180 lines and package.json adds 0 new npm dependencies", async () => {
+// 6. SPEC < 180 lines and approved npm dependencies
+await runCheck("SPEC.md < 180 lines and package.json matches approved dependency allowlist", async () => {
   const specLines = fs.readFileSync(path.join(root, "SPEC.md"), "utf8").split(/\r?\n/).length;
   assert.ok(specLines < 180, `SPEC.md must stay < 180 lines (got ${specLines})`);
 
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-  assert.equal(Object.keys(pkg.dependencies).length, 7);
-  assert.ok(pkg.dependencies.mediabunny);
-  assert.equal(Object.keys(pkg.devDependencies).length, 9);
+  assertRuntimeDependencies(pkg);
   assert.equal(pkg.scripts["test:wp-016-5:offline"], "node scripts/test-wp-016-5-offline.mjs");
 });
 

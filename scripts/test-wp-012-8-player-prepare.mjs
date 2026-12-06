@@ -5,6 +5,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let passed = 0;
@@ -248,10 +249,8 @@ check(
 // 5. Dependency & Slice Boundary Guardrails
 // =========================================================================
 check(
-  "14. Zero new dependencies added, test:wp-012-8:slice3 script registered, zero storage/three/canvas/provider leaks",
-  Object.keys(pkgJson.dependencies).length === 7 &&
-    Boolean(pkgJson.dependencies.mediabunny) &&
-    Object.keys(pkgJson.devDependencies).length === 9 &&
+  "14. Approved dependency allowlist preserved, test:wp-012-8:slice3 script registered, zero storage/three/canvas/provider leaks",
+  assertRuntimeDependencies(pkgJson) &&
     pkgJson.scripts["test:wp-012-8:slice3"] === "node scripts/test-wp-012-8-player-prepare.mjs" &&
     !/localStorage|sessionStorage|indexedDB|caches\.open|<canvas|from ["']three|WebGL|transition-all|Kurzgesagt|Kuro AI|KuroCast|Klaro/i.test(
       read("src/lib/experience/audio-envelope.ts") + prepSrc + playerSrc + stageSrc + hostSrc + monitorSrc,
@@ -384,7 +383,7 @@ check(
     !/return\s+"docked"/.test(stageSrc) &&
     hostSrc.includes("data-layout-mode={layoutMode}") &&
     playerSrc.includes("smoothedEnergyRef") &&
-    playerSrc.includes("* 0.22") &&
+    playerSrc.includes("0.58 : 0.36") &&
     cssSrc.includes('.kuro-player-cam-divider-v') &&
     cssSrc.includes('transform: translateX(-50%) scale(calc(1 + var(--kuro-audio-energy, 0) * 0.12))') &&
     cssSrc.includes(".kuro-visual-hud-enter") &&
@@ -393,7 +392,8 @@ check(
 
 check(
   "19. StudioPortraitStage overlays visual cue cleanly over unchanged Wide stacked stage without resizing",
-  portraitSrc.includes('cameraPreview === "wide" || cameraPreview === "visual"') &&
+  portraitSrc.includes('cameraPreview === "wide"') &&
+    portraitSrc.includes('cameraPreview === "visual"') &&
     portraitSrc.includes('data-portrait-visual-overlay="true"') &&
     !portraitSrc.includes('h-[42%]'),
 );

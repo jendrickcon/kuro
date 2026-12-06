@@ -22,6 +22,27 @@ export const VISEME_SHAPES: readonly VisemeShape[] = Object.freeze([
   "grin-laugh",
 ]);
 
+export const MOUTH_OPEN_THRESHOLD = 0.14;
+export const MOUTH_CLOSE_THRESHOLD = 0.09;
+export const MOUTH_REST_THRESHOLD = 0.06;
+
+/**
+ * Hysteresis gate preventing lip-sync chatter around silence boundaries:
+ * opens at `>= 0.14`, stays open until `<= 0.09`, and rests cleanly below `0.06`.
+ */
+export function resolveMouthOpenWithHysteresis(
+  energy: number,
+  wasMouthOpen = false,
+): boolean {
+  if (!Number.isFinite(energy) || energy < MOUTH_REST_THRESHOLD) {
+    return false;
+  }
+  if (wasMouthOpen) {
+    return energy > MOUTH_CLOSE_THRESHOLD;
+  }
+  return energy >= MOUTH_OPEN_THRESHOLD;
+}
+
 export type VisemeSource = {
   captionText: string;
   captionProgress: number;
@@ -31,6 +52,7 @@ export type VisemeSource = {
   isSpeaking: boolean;
   isPlaying: boolean;
   reducedMotion?: boolean;
+  wasMouthOpen?: boolean;
 };
 
 export type SpeechFrameSample = {
@@ -41,6 +63,7 @@ export type SpeechFrameSample = {
   gestureAmount: number;
   earBounceDeg: number;
   eyebrowState: EyebrowState;
+  mouthOpen?: boolean;
 };
 
 /**
@@ -123,6 +146,7 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     isSpeaking,
     isPlaying,
     reducedMotion = false,
+    wasMouthOpen = false,
   } = source;
 
   const safeElapsed = Number.isFinite(elapsedSec) ? Math.max(0, elapsedSec) : 0;
@@ -131,20 +155,22 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     ? Math.max(0, Math.min(1, captionProgress))
     : 0;
 
-  if (!isPlaying || !isSpeaking) {
+  if (!isPlaying || !isSpeaking || clampedEnergy < MOUTH_REST_THRESHOLD) {
     const idleEyebrow: EyebrowState =
       emotion === "curious" ? "thoughtful" : emotion === "reacting" ? "happy" : "neutral";
-    const breatheY = reducedMotion || !isPlaying ? 0 : Number((Math.sin(safeElapsed * 1.9) * 1.0).toFixed(2));
-    const idleTilt = reducedMotion || !isPlaying ? 0 : Number((Math.sin(safeElapsed * 1.1) * 1.0).toFixed(2));
-    const idleEar = reducedMotion || !isPlaying ? 0 : Number((Math.sin(safeElapsed * 1.9) * 1.0).toFixed(2));
+    const calmActive = isPlaying && !reducedMotion;
+    const breatheY = calmActive ? Number((Math.sin(safeElapsed * 1.9) * 1.0).toFixed(2)) : 0;
+    const idleTilt = calmActive ? Number((Math.sin(safeElapsed * 1.1) * 1.0).toFixed(2)) : 0;
+    const idleEar = calmActive ? Number((Math.sin(safeElapsed * 1.9) * 1.0).toFixed(2)) : 0;
     return {
       viseme: "rest",
-      energy: 0.06,
+      energy: 0.04,
       headBobY: breatheY,
       headTiltDeg: idleTilt,
       gestureAmount: 0,
       earBounceDeg: idleEar,
       eyebrowState: idleEyebrow,
+      mouthOpen: false,
     };
   }
 
@@ -154,19 +180,27 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     Math.floor(clampedProgress * visemeSeq.length),
   );
   const phonemeViseme = visemeSeq[progressIdx] ?? "open-ah";
+  const mouthOpen = resolveMouthOpenWithHysteresis(clampedEnergy, wasMouthOpen);
 
-  // Near-zero PCM silence closes briefly to `closed-m`; spoken energy preserves caption-selected phoneme
-  const viseme: VisemeShape =
-    clampedEnergy < 0.05 && phonemeViseme !== "grin-laugh" ? "closed-m" : phonemeViseme;
+  let viseme: VisemeShape;
+  if (!mouthOpen) {
+    viseme = "closed-m";
+  } else if (clampedEnergy >= 0.78 && (emotion === "reacting" || phonemeViseme === "grin-laugh")) {
+    viseme = "grin-laugh";
+  } else if (phonemeViseme === "closed-m" && clampedEnergy >= 0.56) {
+    viseme = "open-ah";
+  } else if (phonemeViseme === "rest") {
+    viseme = clampedEnergy >= 0.48 ? "open-ah" : "wide-ee";
+  } else {
+    viseme = phonemeViseme;
+  }
 
   const eyebrowState: EyebrowState =
     emotion === "reacting" || viseme === "grin-laugh"
       ? "happy"
-      : emotion === "curious"
+      : emotion === "curious" || clampedEnergy >= 0.45
         ? "raised"
-        : emotion === "explaining" && clampedEnergy > 0.68
-          ? "raised"
-          : "neutral";
+        : "neutral";
 
   if (reducedMotion) {
     return {
@@ -177,21 +211,24 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
       gestureAmount: clampedEnergy > 0.2 ? 0.25 : 0,
       earBounceDeg: 0,
       eyebrowState,
+      mouthOpen,
     };
   }
 
-  const headBobY = Number((-clampedEnergy * 3.6 + Math.sin(safeElapsed * 3.1) * 0.9).toFixed(2));
-  const headTiltDeg =
+  const rawBob = -clampedEnergy * 3.8 + Math.sin(safeElapsed * 3.4) * 1.0;
+  const headBobY = Number(Math.max(-4.2, Math.min(1.2, rawBob)).toFixed(2));
+  const rawTilt =
     emotion === "curious"
-      ? Number((3.4 + Math.sin(safeElapsed * 2.4) * 1.8).toFixed(2))
+      ? 2.2 + Math.sin(safeElapsed * 2.4) * (1.0 + clampedEnergy * 0.6)
       : emotion === "reacting"
-        ? Number((Math.sin(safeElapsed * 6.8) * (1.8 + clampedEnergy * 2.2)).toFixed(2))
-        : Number((Math.sin(safeElapsed * 2.8) * (1.4 + clampedEnergy * 1.4)).toFixed(2));
+        ? Math.sin(safeElapsed * 6.8) * (1.4 + clampedEnergy * 2.4)
+        : Math.sin(safeElapsed * 3.0) * (1.1 + clampedEnergy * 2.3);
+  const headTiltDeg = Number(Math.max(-3.8, Math.min(3.8, rawTilt)).toFixed(2));
   const gestureAmount = Number(
-    Math.min(1, 0.2 + clampedEnergy * 0.72 + (emotion === "reacting" ? 0.1 : 0)).toFixed(2),
+    Math.min(1, 0.16 + clampedEnergy * 0.78 + (emotion === "reacting" ? 0.08 : 0)).toFixed(2),
   );
   const earBounceDeg = Number(
-    (Math.sin(safeElapsed * (emotion === "reacting" ? 10.5 : 8.0)) * (1.8 + clampedEnergy * 6.0)).toFixed(2),
+    (Math.sin(safeElapsed * (emotion === "reacting" ? 10.5 : 8.5)) * (2.0 + clampedEnergy * 6.5)).toFixed(2),
   );
 
   return {
@@ -202,6 +239,7 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     gestureAmount,
     earBounceDeg,
     eyebrowState,
+    mouthOpen,
   };
 }
 

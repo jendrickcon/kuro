@@ -4,6 +4,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let passed = 0;
@@ -389,9 +390,7 @@ check(
       read("src/lib/experience/studio-style.ts") +
       read("src/lib/experience/studio-camera.ts"),
   ) &&
-    Object.keys(pkgJson.dependencies).length === 7 &&
-    Boolean(pkgJson.dependencies.mediabunny) &&
-    Object.keys(pkgJson.devDependencies).length === 9 &&
+    assertRuntimeDependencies(pkgJson) &&
     pkgJson.scripts["test:wp-012-8:create-studio"] === "node scripts/test-wp-012-8-create-studio.mjs",
 );
 
@@ -415,12 +414,16 @@ const studioRoomSrc = read("src/lib/experience/studio-room.ts");
 const modalSrc = read("src/components/kuro/studio/studio-preview-modal.tsx");
 
 check(
-  "16. StudioPortraitStage uses StudioPanoramicRoom with stacked Wide (2/3 rows), solo Focus, and non-resizing Visual overlay",
+  "16. StudioPortraitStage uses StudioPanoramicRoom with panoramic Wide (and 3-row 3-host layout), solo Focus, and non-resizing Visual overlay",
   portraitStageSrc.includes("export function StudioPortraitStage") &&
     portraitStageSrc.includes("StudioPanoramicRoom") &&
     portraitStageSrc.includes("aspect-[9/16]") &&
-    portraitStageSrc.includes('hosts.length === 3 ? "grid-rows-3" : "grid-rows-2"') &&
-    portraitStageSrc.includes('cameraPreview === "wide" || cameraPreview === "visual"') &&
+    portraitStageSrc.includes('cameraMode="wide"') &&
+    portraitStageSrc.includes("computeWideBroadcastTransform") &&
+    portraitStageSrc.includes("data-wide-camera-layer") &&
+    portraitStageSrc.includes("grid-rows-3") &&
+    portraitStageSrc.includes('cameraPreview === "wide"') &&
+    portraitStageSrc.includes('cameraPreview === "visual"') &&
     portraitStageSrc.includes("kuro-portrait-cam-divider") &&
     portraitStageSrc.includes('data-portrait-focus-solo="true"') &&
     portraitStageSrc.includes('data-portrait-visual-display="true"') &&

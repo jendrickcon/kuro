@@ -24,6 +24,8 @@ import {
 } from "@/lib/experience/audio-envelope";
 import {
   ART_STYLE_SPEECH_HZ,
+  PLAYER_SPEECH_HZ,
+  createAdaptivePerfGuard,
   quantizeArtStyleTime,
 } from "@/lib/experience/art-style-motion";
 import { selectEditorialShot } from "@/lib/experience/editorial-shot-selector";
@@ -99,6 +101,7 @@ export function EpisodePlayer({
   const [sampleResetNonce, setSampleResetNonce] = useState(0);
   const [actionStatusMessage, setActionStatusMessage] = useState<string | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [perfDegraded, setPerfDegraded] = useState(false);
   const [videoExportStatus, setVideoExportStatus] = useState<
     "idle" | "exporting" | "saved" | "error"
   >("idle");
@@ -115,6 +118,8 @@ export function EpisodePlayer({
   const stageRef = useRef<HTMLElement | null>(null);
   const smoothedEnergyRef = useRef(0);
   const lastSpeechKeyRef = useRef("");
+  const mouthOpenByHostRef = useRef<Record<string, boolean>>({});
+  const playerPerfGuardRef = useRef(createAdaptivePerfGuard(67));
   const speechContextRef = useRef<{
     hosts: typeof episode.hosts;
     activeSpeakerId: string;
@@ -391,7 +396,7 @@ export function EpisodePlayer({
         envelopeRef.current = {
           key: wavCacheKey,
           startOffsetMs: activeBatchStartMs,
-          envelope: computeWavAmplitudeEnvelope(buf, 40),
+          envelope: computeWavAmplitudeEnvelope(buf, 20),
         };
       })
       .catch(() => {
@@ -461,9 +466,11 @@ export function EpisodePlayer({
           );
         }
 
+        // Asymmetric attack/release smoothing keeps vowels responsive & silences crisp.
+        const smoothing = targetEnergy > smoothedEnergyRef.current ? 0.58 : 0.36;
         const nextSmoothed =
-          smoothedEnergyRef.current + (targetEnergy - smoothedEnergyRef.current) * 0.22;
-        smoothedEnergyRef.current = nextSmoothed < 0.004 ? 0 : nextSmoothed;
+          smoothedEnergyRef.current + (targetEnergy - smoothedEnergyRef.current) * smoothing;
+        smoothedEnergyRef.current = nextSmoothed < 0.015 ? 0 : nextSmoothed;
         targetEl.style.setProperty("--kuro-audio-energy", smoothedEnergyRef.current.toFixed(3));
       }
       rafId = window.requestAnimationFrame(tick);
@@ -489,7 +496,7 @@ export function EpisodePlayer({
           hosts: episode.hosts,
           activeSpeakerId: snapshot?.activeSpeakerId ?? currentSegment.speakerId,
           segmentId: currentSegment.id,
-          captionText: activeCue?.text ?? currentSegment.text,
+          captionText: currentSegment.text,
           emotion: currentSegment.emotion,
           durationMs: Math.max(1, timingWindow.durationMs),
           baseIntraMs: timingWindow.intraElapsedMs,
@@ -505,7 +512,6 @@ export function EpisodePlayer({
     snapshot?.activeSpeakerId,
     snapshot?.elapsedMs,
     currentSegment,
-    activeCue?.text,
     timingWindow.durationMs,
     timingWindow.intraElapsedMs,
     isAudioSpeaking,
@@ -513,16 +519,21 @@ export function EpisodePlayer({
     prefersReducedMotion,
   ]);
 
-  // One parent-owned bounded speech-state scheduler (8-12 Hz), freezing when paused/hidden
-  // and skipping React updates whenever quantized viseme + posture buckets stay unchanged.
+  // Parent-owned bounded speech scheduler (15 Hz smooth / 10 Hz Sketchbook / 9 fps Pixel / 8 fps Clay),
+  // halving on adaptive guard degradation and resetting immediately to rest when paused or hidden.
   useEffect(() => {
     if (!isSpeechTimerRunning) {
       lastSpeechKeyRef.current = "";
+      mouthOpenByHostRef.current = {};
       return;
     }
 
-    const hz = ART_STYLE_SPEECH_HZ[studioStyle.artStyle] ?? 10;
-    const intervalMs = Math.max(70, Math.round(1000 / hz));
+    const baseHz = PLAYER_SPEECH_HZ[studioStyle.artStyle] ?? ART_STYLE_SPEECH_HZ[studioStyle.artStyle] ?? 15;
+    const effectiveHz = perfDegraded ? Math.max(4, Math.round(baseHz / 2)) : baseHz;
+    const intervalMs = Math.max(58, Math.round(1000 / effectiveHz));
+    playerPerfGuardRef.current.reset(intervalMs);
+
+    let lastSampleAtMs = typeof performance !== "undefined" ? performance.now() : Date.now();
 
     const sampleNow = () => {
       if (typeof document !== "undefined" && document.hidden) return;
@@ -530,6 +541,14 @@ export function EpisodePlayer({
       if (!ctx) return;
 
       const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const tickDeltaMs = nowMs - lastSampleAtMs;
+      lastSampleAtMs = nowMs;
+      if (!playerPerfGuardRef.current.isDegraded() && tickDeltaMs > 0) {
+        if (playerPerfGuardRef.current.recordSample(tickDeltaMs)) {
+          setPerfDegraded(true);
+        }
+      }
+
       const deltaMs = Math.max(0, nowMs - ctx.anchorTimeMs);
       const liveElapsedSec = (ctx.baseElapsedMs + deltaMs) / 1000;
       const quantizedSec = quantizeArtStyleTime(liveElapsedSec, ctx.artStyle);
@@ -540,6 +559,7 @@ export function EpisodePlayer({
       const keyParts: string[] = [ctx.segmentId, ctx.artStyle];
       for (const host of ctx.hosts) {
         const isHostSpeaking = ctx.isAudioSpeaking && host.id === ctx.activeSpeakerId;
+        const wasMouthOpen = Boolean(mouthOpenByHostRef.current[host.id]);
         const sample = computeRealAudioSpeechSample({
           captionText: ctx.captionText,
           captionProgress,
@@ -549,7 +569,9 @@ export function EpisodePlayer({
           isSpeaking: isHostSpeaking,
           isPlaying: true,
           reducedMotion: ctx.reducedMotion,
+          wasMouthOpen,
         });
+        mouthOpenByHostRef.current[host.id] = isHostSpeaking ? Boolean(sample.mouthOpen) : false;
         byHostId[host.id] = sample;
         keyParts.push(`${host.id}:${buildQuantizedSpeechSampleKey(sample, quantizedSec, ctx.artStyle)}`);
       }
@@ -572,7 +594,7 @@ export function EpisodePlayer({
     return () => {
       window.clearInterval(timerId);
     };
-  }, [isSpeechTimerRunning, studioStyle.artStyle]);
+  }, [isSpeechTimerRunning, perfDegraded, studioStyle.artStyle]);
 
   const staticSpeechMap = useMemo(() => {
     const out: Record<string, SpeechFrameSample> = {};
@@ -589,7 +611,7 @@ export function EpisodePlayer({
     for (const host of episode.hosts) {
       const speakingHere = isPlayingStatic && isAudioSpeaking && host.id === (snapshot?.activeSpeakerId ?? seg?.speakerId);
       out[host.id] = computeRealAudioSpeechSample({
-        captionText: activeCue?.text ?? seg?.text ?? "",
+        captionText: seg?.text ?? "",
         captionProgress,
         audioEnergy: speakingHere ? (prefersReducedMotion ? 0.65 : 0.45) : 0,
         emotion: seg?.emotion ?? "neutral",
@@ -601,7 +623,6 @@ export function EpisodePlayer({
     }
     return out;
   }, [
-    activeCue?.text,
     currentSegment,
     episode.hosts,
     isAudioSpeaking,
@@ -999,6 +1020,8 @@ export function EpisodePlayer({
                 : `${currentSegment.id}|${snapshot.playbackStatus}|${prefersReducedMotion ? "rm" : "full"}`
             }
             turnProgress={turnProgress}
+            disableTurbulence={perfDegraded}
+            perfGuardState={perfDegraded ? "degraded" : "normal"}
           />
 
           {/* Depth Plane 4: Conditional Recovery + 1–2 Line Subtitles + Compact Scrubber/Controls */}

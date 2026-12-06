@@ -2566,6 +2566,43 @@
   z-index: 8;
 }
 
+/* WP-013B Parity: Panoramic Wide side-by-side hosts + pill-free Solo/Wide/Split framing */
+[data-player-wide-broadcast="true"] .kuromate-seat {
+  flex: 0 0 auto;
+  width: 50%;
+  margin: 0 -2%;
+}
+
+[data-player-wide-broadcast="true"] .kuromate-seat[data-host-count="3"] {
+  width: 39%;
+  margin: 0 -2.5%;
+}
+
+[data-player-wide-broadcast="true"] .kuromate-floating-label,
+[data-player-cam-split="true"] .kuromate-floating-label,
+[data-player-cam-cell="solo"] .kuromate-floating-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-player-cam-stacked="true"] .kuromate-seat[data-cell-variant="stacked-3"] .kuromate-floating-label {
+  left: 10px;
+  bottom: 8px;
+  transform: none;
+  font-size: 10.5px;
+  padding: 2px 7px;
+  background-color: rgba(13, 11, 10, 0.72);
+}
+
 @media (max-width: 400px) {
   .kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-2"] {
     --figure-scale: 1.1;

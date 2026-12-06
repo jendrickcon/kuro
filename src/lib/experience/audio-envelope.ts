@@ -13,13 +13,13 @@ export interface AudioEnvelope {
 }
 
 export const EMPTY_AUDIO_ENVELOPE: AudioEnvelope = Object.freeze({
-  frameMs: 40,
+  frameMs: 20,
   durationMs: 0,
   samples: Object.freeze([]),
 });
 
-const NOISE_FLOOR_RMS = 0.012;
-const SPEECH_NORM_SPAN = 0.24;
+const NOISE_FLOOR_RMS = 0.008;
+const MIN_NORM_SPAN = 0.06;
 
 function readFourCC(view: DataView, offset: number): string {
   return String.fromCharCode(
@@ -43,13 +43,13 @@ function toDataView(input: ArrayBuffer | Uint8Array): DataView | null {
 }
 
 /**
- * Extracts a normalized `[0..1]` RMS loudness envelope (`frameMs` resolution, default 40ms)
- * from a standard RIFF/WAVE 16-bit signed PCM buffer. Returns `EMPTY_AUDIO_ENVELOPE`
- * safely on malformed or non-PCM inputs.
+ * Extracts a normalized `[0..1]` RMS loudness envelope (`frameMs` resolution, default 20ms)
+ * calibrated against the 95th-percentile speech loudness so quiet voices stay expressive.
+ * Returns `EMPTY_AUDIO_ENVELOPE` safely on malformed or non-PCM inputs.
  */
 export function computeWavAmplitudeEnvelope(
   wavBytes: ArrayBuffer | Uint8Array,
-  frameMs = 40,
+  frameMs = 20,
 ): AudioEnvelope {
   const view = toDataView(wavBytes);
   if (!view) return EMPTY_AUDIO_ENVELOPE;
@@ -116,7 +116,8 @@ export function computeWavAmplitudeEnvelope(
 
   const samplesPerWindow = Math.max(1, Math.round((sampleRate * safeFrameMs) / 1000));
   const windowCount = Math.ceil(totalSampleFrames / samplesPerWindow);
-  const envelope: number[] = new Array(windowCount);
+  const rawRms = new Float64Array(windowCount);
+  const activeRms: number[] = [];
 
   for (let w = 0; w < windowCount; w++) {
     const startFrame = w * samplesPerWindow;
@@ -134,18 +135,32 @@ export function computeWavAmplitudeEnvelope(
     }
 
     if (count === 0) {
-      envelope[w] = 0;
+      rawRms[w] = 0;
       continue;
     }
 
     const rms = Math.sqrt(sumSq / count);
-    if (rms <= NOISE_FLOOR_RMS) {
+    rawRms[w] = rms;
+    if (rms > NOISE_FLOOR_RMS) {
+      activeRms.push(rms);
+    }
+  }
+
+  let normSpan = MIN_NORM_SPAN;
+  if (activeRms.length > 0) {
+    activeRms.sort((a, b) => a - b);
+    const p95Idx = Math.min(activeRms.length - 1, Math.floor((activeRms.length - 1) * 0.95));
+    const p95 = activeRms[p95Idx] ?? NOISE_FLOOR_RMS;
+    normSpan = Math.max(MIN_NORM_SPAN, p95 - NOISE_FLOOR_RMS);
+  }
+
+  const envelope: number[] = new Array(windowCount);
+  for (let w = 0; w < windowCount; w++) {
+    const rms = rawRms[w] ?? 0;
+    if (rms <= NOISE_FLOOR_RMS || activeRms.length === 0) {
       envelope[w] = 0;
     } else {
-      const normalized = Math.min(
-        1,
-        Math.pow((rms - NOISE_FLOOR_RMS) / SPEECH_NORM_SPAN, 0.72),
-      );
+      const normalized = Math.min(1, Math.pow((rms - NOISE_FLOOR_RMS) / normSpan, 0.78));
       envelope[w] = Number(normalized.toFixed(4));
     }
   }
@@ -196,12 +211,14 @@ export function computeSampleCadenceEnergy(elapsedMs: number, isSpeaking: boolea
   }
 
   const tSec = elapsedMs / 1000;
-  // Natural syllable + phrase cadence with brief breath pauses.
-  const phraseEnvelope = 0.55 + 0.45 * Math.sin(tSec * 2.15 + 0.4);
-  const syllableWave = 0.5 + 0.5 * Math.sin(tSec * 14.5);
-  const stressWave = 0.5 + 0.5 * Math.cos(tSec * 6.2 - 0.5);
-  const breathGate = Math.sin(tSec * 1.45) < -0.82 ? 0.15 : 1;
+  // Multi-syllable cadence with natural phrase peaks and brief breath dips so mouths close/open naturally.
+  const phraseEnvelope = 0.58 + 0.42 * Math.sin(tSec * 2.35 + 0.35);
+  const syllableWave = 0.5 + 0.5 * Math.sin(tSec * 15.2);
+  const stressWave = 0.5 + 0.5 * Math.cos(tSec * 6.8 - 0.5);
+  const breathCycle = Math.sin(tSec * 2.1);
+  const breathGate = breathCycle < -0.84 ? 0.12 : breathCycle < -0.68 ? 0.35 : 1;
 
-  const energy = (0.18 + 0.68 * (0.65 * syllableWave + 0.35 * stressWave)) * phraseEnvelope * breathGate;
+  const energy =
+    (0.2 + 0.72 * (0.64 * syllableWave + 0.36 * stressWave)) * phraseEnvelope * breathGate;
   return Math.max(0, Math.min(1, Number(energy.toFixed(4))));
 }

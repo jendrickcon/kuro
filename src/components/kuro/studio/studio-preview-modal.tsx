@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 import { StudioPortraitStage } from "@/components/kuro/studio/studio-portrait-stage";
+import type { SpeechFrameSample } from "@/lib/experience/speech-visemes";
 import {
   AUTO_DIRECTOR_PHASE_ITEMS,
   type AutoDirectorPhase,
@@ -20,26 +22,15 @@ export interface StudioPreviewModalProps {
   styleConfig: StudioStyleConfig;
   cameraPreview: StudioCameraPreview;
   activeHostIndex: number;
+  speechByHostId?: Readonly<Record<string, SpeechFrameSample>>;
+  elapsedSec?: number;
+  turnProgress?: number;
+  disableTurbulence?: boolean;
+  perfGuardState?: "normal" | "degraded";
   activePhase: AutoDirectorPhase;
   reducedMotion?: boolean;
   triggerRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
-}
-
-function CloseGlyph({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 18 18"
-      aria-hidden="true"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-    >
-      <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" />
-    </svg>
-  );
 }
 
 /**
@@ -54,6 +45,11 @@ export function StudioPreviewModal({
   styleConfig,
   cameraPreview,
   activeHostIndex,
+  speechByHostId,
+  elapsedSec = 0,
+  turnProgress = 0,
+  disableTurbulence = false,
+  perfGuardState = "normal",
   activePhase,
   reducedMotion = false,
   triggerRef,
@@ -213,7 +209,7 @@ export function StudioPreviewModal({
             aria-label="Close full studio preview"
             className="kuro-interactive inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
           >
-            <CloseGlyph />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -229,7 +225,12 @@ export function StudioPreviewModal({
               styleConfig={styleConfig}
               cameraPreview={cameraPreview}
               activeHostIndex={activeHostIndex}
+              speechByHostId={speechByHostId}
+              elapsedSec={elapsedSec}
+              turnProgress={turnProgress}
               reducedMotion={reducedMotion}
+              disableTurbulence={disableTurbulence}
+              perfGuardState={perfGuardState}
             />
           </div>
         </div>

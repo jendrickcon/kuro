@@ -19,6 +19,103 @@ export const ART_STYLE_SPEECH_HZ: Readonly<Record<StudioArtStyle, number>> = Obj
   sketchbook: 10,
 });
 
+/**
+ * Live Create preview speech cadence (`Hz`) aligned per Art Style.
+ */
+export const PREVIEW_SPEECH_HZ: Readonly<Record<StudioArtStyle, number>> = Object.freeze({
+  "editorial-vector": 12,
+  risograph: 12,
+  "paper-cutout": 12,
+  "pixel-art": 9,
+  claymation: 8,
+  sketchbook: 10,
+});
+
+/**
+ * Live Player speech scheduler rate (`Hz`): smooth 15 Hz for continuous styles and authentic stepped rates elsewhere.
+ */
+export const PLAYER_SPEECH_HZ: Readonly<Record<StudioArtStyle, number>> = Object.freeze({
+  "editorial-vector": 15,
+  risograph: 15,
+  "paper-cutout": 15,
+  "pixel-art": 9,
+  claymation: 8,
+  sketchbook: 10,
+});
+
+/**
+ * Computes the Wide camera CSS transform transition per Art Style (transform-only, respects reduced motion).
+ */
+export function resolveWideTransformTransition(
+  artStyle: StudioArtStyle,
+  reducedMotion = false,
+): string {
+  if (reducedMotion) return "none";
+  if (artStyle === "pixel-art") return "transform 680ms steps(3, end)";
+  if (artStyle === "claymation") return "transform 680ms steps(4, end)";
+  return "transform 680ms cubic-bezier(0.22, 1, 0.36, 1)";
+}
+
+export interface AdaptivePerfGuard {
+  recordSample: (intervalMs: number) => boolean;
+  isDegraded: () => boolean;
+  reset: (nextTargetIntervalMs?: number) => void;
+}
+
+/**
+ * Tracks frame-to-frame intervals over consecutive 1-second windows.
+ * When median interval exceeds `2x` the target for 3 consecutive windows,
+ * locks into degraded mode (halved rate + zero turbulence) for the rest of the session.
+ */
+export function createAdaptivePerfGuard(initialTargetIntervalMs: number): AdaptivePerfGuard {
+  let targetMs = Math.max(16, initialTargetIntervalMs);
+  let degraded = false;
+  let slowWindowStreak = 0;
+  let windowElapsedMs = 0;
+  let windowSamples: number[] = [];
+
+  const evaluateWindow = () => {
+    if (windowSamples.length === 0) return;
+    const sorted = [...windowSamples].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    if (median > targetMs * 2) {
+      slowWindowStreak += 1;
+      if (slowWindowStreak >= 3) {
+        degraded = true;
+      }
+    } else {
+      slowWindowStreak = 0;
+    }
+    windowElapsedMs = 0;
+    windowSamples = [];
+  };
+
+  return {
+    recordSample(intervalMs: number): boolean {
+      if (degraded || !Number.isFinite(intervalMs) || intervalMs <= 0) {
+        return degraded;
+      }
+      windowSamples.push(intervalMs);
+      windowElapsedMs += intervalMs;
+      if (windowElapsedMs >= 1000) {
+        evaluateWindow();
+      }
+      return degraded;
+    },
+    isDegraded: () => degraded,
+    reset(nextTargetIntervalMs?: number) {
+      if (typeof nextTargetIntervalMs === "number" && Number.isFinite(nextTargetIntervalMs)) {
+        targetMs = Math.max(16, nextTargetIntervalMs);
+      }
+      if (!degraded) {
+        slowWindowStreak = 0;
+        windowElapsedMs = 0;
+        windowSamples = [];
+      }
+    },
+  };
+}
+
 export interface ClayJitterSample {
   dx: number;
   dy: number;

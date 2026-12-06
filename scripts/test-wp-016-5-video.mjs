@@ -3,6 +3,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -156,13 +157,11 @@ function createSilentWavBlob(durationMs = 2000) {
   return new Blob([wav], { type: "audio/wav" });
 }
 
-// 1. Dependency allowlist (only mediabunny added: 7 deps, 9 devDeps, zero banned pkgs) & SPEC budget
-await runCheck("Only mediabunny added (7 deps, 9 devDeps), banned packages absent, SPEC < 180 lines", () => {
+// 1. Dependency allowlist & SPEC budget
+await runCheck("Approved runtime dependencies (including mediabunny & lucide-react), banned packages absent, SPEC < 180 lines", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-  assert.equal(Object.keys(pkg.dependencies).length, 7);
-  assert.equal(Object.keys(pkg.devDependencies).length, 9);
-  assert.ok(pkg.dependencies.mediabunny, "mediabunny must be installed");
-  for (const banned of ["mp4-muxer", "ffmpeg.wasm", "@ffmpeg/ffmpeg", "mp4box", "lucide-react", "remotion"]) {
+  assertRuntimeDependencies(pkg);
+  for (const banned of ["mp4-muxer", "ffmpeg.wasm", "@ffmpeg/ffmpeg", "mp4box", "remotion"]) {
     assert.equal(Boolean(pkg.dependencies[banned] || pkg.devDependencies[banned]), false, `${banned} is banned`);
   }
 

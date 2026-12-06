@@ -8,6 +8,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let passed = 0;
@@ -62,6 +63,8 @@ const artMotionMod = await import("@/lib/experience/art-style-motion");
 const studioStyleMod = await import("@/lib/experience/studio-style");
 const compiledMod = await import("@/lib/experience/compiled-playback");
 const rendererMod = await import("@/lib/experience/video-canvas-renderer");
+const audioEnvMod = await import("@/lib/experience/audio-envelope");
+const visemeMod = await import("@/lib/experience/speech-visemes");
 const { getFixtureByHostCount } = await import("@/lib/episode/fixtures");
 
 function createMockCanvasContext() {
@@ -472,9 +475,157 @@ check(
     !/<canvas|indexedDB|localStorage|sessionStorage|setTimeout|setInterval/.test(thumbSrc) &&
     islandSrc.includes("KuroMascotIdent") &&
     !/transition-all|transition:\s*all/.test(cssSrc) &&
-    Object.keys(pkgJson.dependencies).length === 7 &&
-    Boolean(pkgJson.dependencies.mediabunny) &&
-    Object.keys(pkgJson.devDependencies).length === 9,
+    assertRuntimeDependencies(pkgJson),
+);
+
+// =========================================================================
+// 08–12. WP-013B Revision 2 Part A Parity (Preview rAF, Wide Camera, Lip-Sync, Sketchbook Ink, lucide-react Guard)
+// =========================================================================
+const previewCompSrc = read("src/components/kuro/kuromate-preview.tsx");
+const defsSrc = read("src/components/kuro/studio/art-style-defs.tsx");
+const deskSrc = read("src/components/kuro/studio/studio-desk-overlay.tsx");
+const podcastStageSrc = read("src/components/kuro/player/podcast-stage.tsx");
+const rendererSrc = read("src/lib/experience/video-canvas-renderer.ts");
+
+const perfGuardHealthy = artMotionMod.createAdaptivePerfGuard(85);
+for (let i = 0; i < 80; i += 1) perfGuardHealthy.recordSample(16);
+
+const perfGuardTripped = artMotionMod.createAdaptivePerfGuard(85);
+for (let w = 0; w < 3; w += 1) {
+  for (let i = 0; i < 6; i += 1) perfGuardTripped.recordSample(190);
+}
+
+check(
+  "08. Live preview runs bounded rAF clock with visibility/IO/reducedMotion pauses, AdaptivePerfGuard, and zero static presets",
+  previewCompSrc.includes("PREVIEW_SPEECH_HZ") &&
+    previewCompSrc.includes("reducedMotion") &&
+    previewCompSrc.includes("document.hidden") &&
+    previewCompSrc.includes("IntersectionObserver") &&
+    previewCompSrc.includes("createAdaptivePerfGuard") &&
+    !/PREVIEW_IDLE_SPEECH|PREVIEW_ACTIVE_SPEECH|COMPACT_SPEAKING_SPEECH/.test(
+      previewCompSrc + portraitSrc,
+    ) &&
+    perfGuardHealthy.isDegraded() === false &&
+    perfGuardTripped.isDegraded() === true,
+);
+
+check(
+  "09. Panoramic Wide camera motion (680ms) wired cleanly, preview names/meta outside stage, and zero host pills in stage",
+  portraitSrc.includes("computeWideBroadcastTransform") &&
+    portraitSrc.includes("resolveWideTransformTransition") &&
+    portraitSrc.includes("data-wide-camera-layer") &&
+    podcastStageSrc.includes("computeWideBroadcastTransform") &&
+    podcastStageSrc.includes("resolveWideTransformTransition") &&
+    podcastStageSrc.includes("data-wide-camera-layer") &&
+    artMotionMod.resolveWideTransformTransition("editorial-vector", false).includes("680ms") &&
+    artMotionMod.resolveWideTransformTransition("pixel-art", false).includes("680ms") &&
+    previewCompSrc.includes("data-kuro-preview-host-names") &&
+    previewCompSrc.includes("data-kuro-preview-metadata") &&
+    !/LIVE PREVIEW|Changes update your Kuromate/i.test(previewCompSrc) &&
+    cssSrc.includes('[data-player-wide-broadcast="true"] .kuromate-floating-label'),
+);
+
+function buildSyntheticWav(amplitude, sampleCount = 9600) {
+  const buf = new ArrayBuffer(44 + sampleCount * 2);
+  const view = new DataView(buf);
+  const writeStr = (off, s) => {
+    for (let i = 0; i < s.length; i += 1) view.setUint8(off + i, s.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + sampleCount * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 24000, true);
+  view.setUint32(28, 48000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, sampleCount * 2, true);
+  for (let i = 0; i < sampleCount; i += 1) {
+    const sample = Math.round(Math.sin((2 * Math.PI * 440 * i) / 24000) * amplitude * 32767);
+    view.setInt16(44 + i * 2, sample, true);
+  }
+  return new Uint8Array(buf);
+}
+
+const silentEnv = audioEnvMod.computeWavAmplitudeEnvelope(buildSyntheticWav(0));
+const silentPeak = silentEnv.samples.length > 0 ? Math.max(...silentEnv.samples) : 0;
+const quietVoiceEnv = audioEnvMod.computeWavAmplitudeEnvelope(buildSyntheticWav(0.16));
+const quietPeak = quietVoiceEnv.samples.length > 0 ? Math.max(...quietVoiceEnv.samples) : 0;
+
+check(
+  "10. 20ms WAV envelope with 95th-pct speech normalization, mouth hysteresis (0.14/0.09/0.06), captionText, and mouth scaleY modulation",
+  silentEnv.frameMs === 20 &&
+    silentPeak === 0 &&
+    quietPeak > 0.6 &&
+    visemeMod.MOUTH_OPEN_THRESHOLD === 0.14 &&
+    visemeMod.MOUTH_CLOSE_THRESHOLD === 0.09 &&
+    visemeMod.MOUTH_REST_THRESHOLD === 0.06 &&
+    visemeMod.resolveMouthOpenWithHysteresis(0.12, false) === false &&
+    visemeMod.resolveMouthOpenWithHysteresis(0.15, false) === true &&
+    visemeMod.resolveMouthOpenWithHysteresis(0.1, true) === true &&
+    visemeMod.resolveMouthOpenWithHysteresis(0.08, true) === false &&
+    playerSrc.includes("captionText: currentSegment.text") &&
+    playerSrc.includes("0.58 : 0.36") &&
+    charSvgSrc.includes("data-mouth-scale-y") &&
+    charSvgSrc.includes("0.78 + clampedEnergy * 0.42"),
+);
+
+const outfitIdx = charSvgSrc.indexOf("{renderOutfit()}");
+const torsoCrosshatchIdx = charSvgSrc.indexOf("sketch-crosshatch-", outfitIdx);
+
+check(
+  "11. Sketchbook monochrome charcoal contours (#231F2B) on cream dot-grid paper (#FAF6EC), crosshatch over torso, & Canvas parity",
+  defsSrc.includes("export const SKETCHBOOK_PALETTE") &&
+    defsSrc.includes("#FAF6EC") &&
+    defsSrc.includes("#231F2B") &&
+    defsSrc.includes("disableTurbulence") &&
+    defsSrc.includes("sketch-crosshatch-") &&
+    outfitIdx > 0 &&
+    torsoCrosshatchIdx > outfitIdx &&
+    charSvgSrc.includes('? "#231F2B"') &&
+    charSvgSrc.includes("sketch-hatch-") &&
+    roomSvgSrc.includes("SKETCHBOOK_PALETTE") &&
+    roomSvgSrc.includes("#231F2B") &&
+    deskSrc.includes("#231F2B") &&
+    rendererSrc.includes("#231F2B") &&
+    rendererSrc.includes("#FAF6EC"),
+);
+
+const badLucideImports = [];
+const walkForLucide = (relDir) => {
+  const absDir = path.join(root, relDir);
+  if (!fs.existsSync(absDir)) return;
+  for (const ent of fs.readdirSync(absDir, { withFileTypes: true })) {
+    const abs = path.join(absDir, ent.name);
+    if (ent.isDirectory()) {
+      walkForLucide(path.join(relDir, ent.name));
+    } else if (/\.(ts|tsx|js|mjs|cjs)$/.test(ent.name)) {
+      const normalized = path.join(relDir, ent.name).replace(/\\/g, "/");
+      const content = fs.readFileSync(abs, "utf8");
+      if (/from\s+["']lucide-react/.test(content) || /require\(\s*["']lucide-react/.test(content)) {
+        if (!normalized.startsWith("src/components/")) {
+          badLucideImports.push(`${normalized}: outside src/components/**`);
+        }
+        if (/import\s+\*\s+as\s+\w+\s+from\s+["']lucide-react/.test(content)) {
+          badLucideImports.push(`${normalized}: namespace import forbidden`);
+        }
+        if (/lucide-react\//.test(content)) {
+          badLucideImports.push(`${normalized}: deep import path forbidden`);
+        }
+      }
+    }
+  }
+};
+for (const dir of ["src", "contracts", "scripts"]) walkForLucide(dir);
+
+check(
+  "12. lucide-react imports appear only as named imports under src/components/** (zero src/lib, api, contracts, scripts)",
+  badLucideImports.length === 0,
+  badLucideImports.join("; "),
 );
 
 console.log(`\nWP-013B verification tests complete: ${passed} passed, ${failed} failed.`);

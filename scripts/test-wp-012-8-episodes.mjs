@@ -4,6 +4,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let passed = 0;
@@ -488,9 +489,7 @@ check(
     ) &&
     !/Three|CanvasTexture|webgl/i.test(episodesSrc) &&
     pkgJson.scripts["test:wp-012-8"] === "node scripts/test-wp-012-8-episodes.mjs" &&
-    Object.keys(pkgJson.dependencies).length === 7 &&
-    Boolean(pkgJson.dependencies.mediabunny) &&
-    Object.keys(pkgJson.devDependencies).length === 9,
+    assertRuntimeDependencies(pkgJson),
 );
 
 console.log(`\nWP-012.8 Episodes tests complete: ${passed} passed, ${failed} failed.`);

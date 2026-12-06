@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { Maximize2 } from "lucide-react";
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import { ArtStyleDefs, RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
 import { PixelArtCanvas } from "@/components/kuro/studio/pixel-art-canvas";
@@ -9,7 +10,19 @@ import { StudioPanoramicRoom } from "@/components/kuro/studio/studio-panoramic-r
 import { StudioPortraitStage } from "@/components/kuro/studio/studio-portrait-stage";
 import { StudioPreviewModal } from "@/components/kuro/studio/studio-preview-modal";
 import { getFixtureByHostCount } from "@/lib/episode/fixtures";
-import type { SpeechFrameSample } from "@/lib/experience/speech-visemes";
+import {
+  PREVIEW_SPEECH_HZ,
+  createAdaptivePerfGuard,
+  quantizeArtStyleTime,
+} from "@/lib/experience/art-style-motion";
+import { computeSampleCadenceEnergy } from "@/lib/experience/audio-envelope";
+import {
+  buildQuantizedSpeechSampleKey,
+  computeRealAudioSpeechSample,
+  resolveLookDirection,
+  type SpeechEmotion,
+  type SpeechFrameSample,
+} from "@/lib/experience/speech-visemes";
 import {
   resolvePreviewCameraInstruction,
   studioCameraToCssVars,
@@ -21,46 +34,38 @@ import {
 } from "@/lib/experience/studio-room";
 import {
   DEFAULT_STUDIO_STYLE_CONFIG,
+  STUDIO_ART_STYLE_OPTIONS,
+  STUDIO_BACKDROP_OPTIONS,
+  STUDIO_CAST_STYLE_OPTIONS,
   resolveKuromateDisplayName,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
 
-const COMPACT_IDLE_SPEECH: SpeechFrameSample = {
+const PREVIEW_SAMPLE_LINES: ReadonlyArray<{ text: string; emotion: SpeechEmotion }> = Object.freeze([
+  {
+    text: "Think about what your brain keeps while you sleep, and what it drops.",
+    emotion: "explaining",
+  },
+  {
+    text: "Wait, so every deep cycle actually clears clutter and boosts recall?",
+    emotion: "curious",
+  },
+  {
+    text: "Boom! That pattern replays key ideas fast and locks memory in place!",
+    emotion: "reacting",
+  },
+]);
+
+const CALM_REDUCED_SPEECH: SpeechFrameSample = {
   viseme: "rest",
-  energy: 0.08,
+  energy: 0.04,
   headBobY: 0,
   headTiltDeg: 0,
   gestureAmount: 0,
   earBounceDeg: 0,
   eyebrowState: "neutral",
+  mouthOpen: false,
 };
-
-const COMPACT_SPEAKING_SPEECH: SpeechFrameSample = {
-  viseme: "open-ah",
-  energy: 0.55,
-  headBobY: -1.5,
-  headTiltDeg: 1.5,
-  gestureAmount: 0.42,
-  earBounceDeg: 3.0,
-  eyebrowState: "raised",
-};
-
-function ExpandGlyph({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 18 18"
-      aria-hidden="true"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M11.25 3.25h3.5v3.5M14.75 3.25l-4.25 4.25M6.75 14.75h-3.5v-3.5M3.25 14.75l4.25-4.25" />
-    </svg>
-  );
-}
 
 export interface KuromatePreviewProps {
   hostCount: 2 | 3;
@@ -70,10 +75,9 @@ export interface KuromatePreviewProps {
 }
 
 /**
- * Shared Live Studio Preview (`WP-013A`).
- * Owns the single auto-director preview timer shared between Desktop 9:16 inline stage,
- * Mobile compact stage, and Fullscreen Studio Preview Modal, rendering composed SVG Kuromates
- * and a stage-level `PixelArtCanvas` composite when `pixel-art` is active.
+ * Shared Live Studio Preview (`WP-013B` Parity).
+ * Owns the single bounded auto-director timer + rAF throttled speech/camera clock shared across
+ * Desktop inline 9:16 stage, Mobile compact preview, and Fullscreen Studio Preview Modal.
  */
 export function KuromatePreview({
   hostCount,
@@ -90,6 +94,9 @@ export function KuromatePreview({
     hostCount,
     stepIndex: 0,
   });
+  const [isDocumentHidden, setIsDocumentHidden] = useState(false);
+  const [isInView, setIsInView] = useState(true);
+  const [perfDegraded, setPerfDegraded] = useState(false);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const desktopExpandRef = useRef<HTMLButtonElement | null>(null);
@@ -104,14 +111,33 @@ export function KuromatePreview({
   const isModalOpenRef = useRef<boolean>(isModalOpen);
   const prevStepKeyRef = useRef<string>("");
   const prevStyleSigRef = useRef<string>("");
+  const mouthOpenByHostRef = useRef<Record<string, boolean>>({});
+  const perfGuardRef = useRef(createAdaptivePerfGuard(85));
 
   const sequence = getAutoDirectorPreviewSequence(hostCount);
   const rawStepIndex = directorState.hostCount === hostCount ? directorState.stepIndex : 0;
   const activeStepIndex = reducedMotion ? 0 : rawStepIndex % sequence.length;
   const currentStep = sequence[activeStepIndex] ?? sequence[0];
 
+  const { hosts } = getFixtureByHostCount(hostCount);
+  const displayNames = hosts.map((host, idx) =>
+    resolveKuromateDisplayName(host, styleConfig.displayNames, idx),
+  );
+
   const styleSignature = `${styleConfig.artStyle}|${styleConfig.backdrop}|${styleConfig.castStyle}|${styleConfig.displayNames.maya ?? ""}|${styleConfig.displayNames.leo ?? ""}|${styleConfig.displayNames.sam ?? ""}`;
   const stepKey = `${hostCount}:${activeStepIndex}`;
+
+  const [liveFrame, setLiveFrame] = useState<{
+    elapsedSec: number;
+    turnProgress: number;
+    activeHostIndex: number;
+    speechByHostId: Record<string, SpeechFrameSample>;
+  }>(() => ({
+    elapsedSec: 0,
+    turnProgress: 0,
+    activeHostIndex: 0,
+    speechByHostId: {},
+  }));
 
   useEffect(() => {
     isModalOpenRef.current = isModalOpen;
@@ -194,6 +220,7 @@ export function KuromatePreview({
     }
 
     const handleVisibilityChange = () => {
+      setIsDocumentHidden(document.hidden);
       if (document.hidden) {
         clearActiveTimer(true);
       } else if (canAdvance() && timerRef.current === null) {
@@ -211,6 +238,7 @@ export function KuromatePreview({
           const nextInView = Boolean(entry?.isIntersecting);
           if (nextInView === isInViewRef.current) return;
           isInViewRef.current = nextInView;
+          setIsInView(nextInView);
           if (!canAdvance()) {
             clearActiveTimer(true);
           } else if (timerRef.current === null) {
@@ -247,13 +275,132 @@ export function KuromatePreview({
     };
   }, []);
 
-  const { hosts } = getFixtureByHostCount(hostCount);
-  const displayNames = hosts.map((host, idx) =>
-    resolveKuromateDisplayName(host, styleConfig.displayNames, idx),
-  );
-  const summaryText = displayNames.join(" · ");
+  // Single bounded requestAnimationFrame speech + wide-camera clock throttled to art-style Hz.
+  useEffect(() => {
+    const isActive = !reducedMotion && !isDocumentHidden && (isInView || isModalOpen);
+    if (!isActive) {
+      return;
+    }
 
-  const firstHost = hosts[0];
+    const baseHz = PREVIEW_SPEECH_HZ[styleConfig.artStyle] ?? 10;
+    const effectiveHz = perfDegraded ? Math.max(4, Math.round(baseHz / 2)) : baseHz;
+    const targetIntervalMs = Math.max(45, Math.round(1000 / effectiveHz));
+    perfGuardRef.current.reset(targetIntervalMs);
+
+    let rafId = 0;
+    let lastEmitAtMs = performance.now();
+    let lastRafAtMs = lastEmitAtMs;
+    let lastFrameSig = "";
+    const clockStartMs = lastEmitAtMs;
+
+    const tick = (nowMs: number) => {
+      const rafDelta = nowMs - lastRafAtMs;
+      lastRafAtMs = nowMs;
+
+      if (!perfGuardRef.current.isDegraded() && rafDelta > 0) {
+        const tripped = perfGuardRef.current.recordSample(rafDelta);
+        if (tripped) {
+          setPerfDegraded(true);
+        }
+      }
+
+      if (nowMs - lastEmitAtMs >= targetIntervalMs - 4) {
+        lastEmitAtMs = nowMs;
+        const stepElapsedMs = Math.max(0, nowMs - clockStartMs);
+        const totalElapsedSec = nowMs / 1000;
+        const quantizedSec = quantizeArtStyleTime(totalElapsedSec, styleConfig.artStyle);
+
+        // During Wide establishing shots, cycle speaking turns cleanly across hosts so
+        // computeWideBroadcastTransform holds (<0.12), zooms/pans (0.12..0.30), and glides.
+        const isWideTurnRotation = currentStep.mode === "wide";
+        const subTurnMs = isWideTurnRotation ? Math.max(1500, Math.floor(currentStep.durationMs / hosts.length)) : currentStep.durationMs;
+        const subTurnIndex = isWideTurnRotation
+          ? Math.floor(stepElapsedMs / subTurnMs) % hosts.length
+          : currentStep.activeHostIndex % hosts.length;
+        const subTurnElapsedMs = isWideTurnRotation ? stepElapsedMs % subTurnMs : stepElapsedMs;
+        const turnProgress = Math.max(0, Math.min(1, subTurnElapsedMs / Math.max(1, subTurnMs)));
+        const sampleLine = PREVIEW_SAMPLE_LINES[(activeStepIndex + subTurnIndex) % PREVIEW_SAMPLE_LINES.length];
+
+        const speechByHostId: Record<string, SpeechFrameSample> = {};
+        const sigParts: string[] = [
+          String(subTurnIndex),
+          Math.round(turnProgress * 20).toString(),
+          styleConfig.artStyle,
+        ];
+
+        for (let i = 0; i < hosts.length; i += 1) {
+          const host = hosts[i];
+          const isSpeakingHere = i === subTurnIndex;
+          const energy = isSpeakingHere ? computeSampleCadenceEnergy(subTurnElapsedMs, true) : 0;
+          const wasOpen = Boolean(mouthOpenByHostRef.current[host.id]);
+          const sample = computeRealAudioSpeechSample({
+            captionText: sampleLine.text,
+            captionProgress: turnProgress,
+            audioEnergy: energy,
+            emotion: sampleLine.emotion,
+            elapsedSec: quantizedSec,
+            isSpeaking: isSpeakingHere,
+            isPlaying: true,
+            reducedMotion: false,
+            wasMouthOpen: wasOpen,
+          });
+          mouthOpenByHostRef.current[host.id] = Boolean(sample.mouthOpen);
+          speechByHostId[host.id] = sample;
+          sigParts.push(`${host.id}:${buildQuantizedSpeechSampleKey(sample, quantizedSec, styleConfig.artStyle)}`);
+        }
+
+        const nextSig = sigParts.join("|");
+        if (nextSig !== lastFrameSig) {
+          lastFrameSig = nextSig;
+          setLiveFrame({
+            elapsedSec: quantizedSec,
+            turnProgress,
+            activeHostIndex: subTurnIndex,
+            speechByHostId,
+          });
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [
+    activeStepIndex,
+    currentStep.activeHostIndex,
+    currentStep.durationMs,
+    currentStep.mode,
+    hosts,
+    isDocumentHidden,
+    isInView,
+    isModalOpen,
+    perfDegraded,
+    reducedMotion,
+    styleConfig.artStyle,
+  ]);
+
+  const effectiveSpeechByHost: Record<string, SpeechFrameSample> = reducedMotion
+    ? Object.fromEntries(hosts.map((h) => [h.id, CALM_REDUCED_SPEECH]))
+    : liveFrame.speechByHostId;
+
+  const effectiveActiveHostIdx = reducedMotion ? 0 : liveFrame.activeHostIndex % hosts.length;
+  const effectiveElapsedSec = reducedMotion ? 0 : liveFrame.elapsedSec;
+  const effectiveTurnProgress = reducedMotion ? 0 : liveFrame.turnProgress;
+
+  const castLabel =
+    STUDIO_CAST_STYLE_OPTIONS.find((o) => o.value === styleConfig.castStyle)?.label ?? "Classic";
+  const artLabel =
+    STUDIO_ART_STYLE_OPTIONS.find((o) => o.value === styleConfig.artStyle)?.label ??
+    "Editorial Vector";
+  const backdropLabel =
+    STUDIO_BACKDROP_OPTIONS.find((o) => o.value === styleConfig.backdrop)?.label ??
+    "Classic Studio";
+  const quietMetadataLine = `${castLabel} · ${artLabel} · ${backdropLabel} · ${hosts.length} Kuromates`;
+
+  const firstHost = hosts[effectiveActiveHostIdx] ?? hosts[0];
   const cameraInstruction = resolvePreviewCameraInstruction({
     preview: currentStep.mode,
     hostCount,
@@ -263,7 +410,7 @@ export function KuromatePreview({
   });
   const cameraVars = studioCameraToCssVars(cameraInstruction, reducedMotion) as CSSProperties;
   const isPixelMode = styleConfig.artStyle === "pixel-art";
-  const compactPixelKey = `${styleSignature}|${hostCount}|${currentStep.mode}|${currentStep.activeHostIndex}`;
+  const compactPixelKey = `${styleSignature}|${hostCount}|${currentStep.mode}|${effectiveActiveHostIdx}|${Math.floor(effectiveElapsedSec * 9)}`;
 
   const openFromDesktop = () => {
     activeTriggerRef.current = desktopExpandRef.current;
@@ -287,45 +434,35 @@ export function KuromatePreview({
       data-camera-preview={currentStep.mode}
       data-auto-director-phase={currentStep.phase}
       data-auto-director-step={activeStepIndex}
-      className={`rounded-[var(--kuro-radius-xl)] border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-3.5 pt-3.5 pb-3 text-[var(--kuro-studio-ink)] sm:px-4 ${className}`}
+      data-perf-guard={perfDegraded ? "degraded" : "normal"}
+      className={`rounded-[var(--kuro-radius-xl)] border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-3 pt-3 pb-3 text-[var(--kuro-studio-ink)] sm:px-3.5 ${className}`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="font-display text-sm font-bold text-[var(--kuro-studio-ink)]">
-            Live Studio Preview
-          </h2>
-          <p className="text-xs text-[var(--kuro-studio-ink-muted)]">
-            Changes update your Kuromate stage immediately.
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="font-mono-kuro rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--kuro-studio-ink)]">
-            {hosts.length} Kuromates
-          </span>
-
-          <button
-            ref={desktopExpandRef}
-            type="button"
-            onClick={openFromDesktop}
-            aria-label="Open full studio preview"
-            data-kuro-preview-expand-desktop="true"
-            className="kuro-interactive hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] lg:inline-flex"
-          >
-            <ExpandGlyph />
-          </button>
-        </div>
-      </div>
-
-      {/* Desktop (`>= 1024px`) inline 9:16 portrait stage */}
-      <div className="mt-3 hidden justify-center lg:flex">
+      {/* Desktop (`>= 1024px`) inline 9:16 portrait stage with floating top-right expand */}
+      <div className="hidden justify-center lg:flex">
         <div style={{ width: "min(100%, calc((100dvh - 276px) * 9 / 16))" }}>
           <StudioPortraitStage
             hostCount={hostCount}
             styleConfig={styleConfig}
             cameraPreview={currentStep.mode}
-            activeHostIndex={currentStep.activeHostIndex}
+            activeHostIndex={effectiveActiveHostIdx}
+            speechByHostId={effectiveSpeechByHost}
+            elapsedSec={effectiveElapsedSec}
+            turnProgress={effectiveTurnProgress}
             reducedMotion={reducedMotion}
+            disableTurbulence={perfDegraded}
+            perfGuardState={perfDegraded ? "degraded" : "normal"}
+            topOverlay={
+              <button
+                ref={desktopExpandRef}
+                type="button"
+                onClick={openFromDesktop}
+                aria-label="Open full studio preview"
+                data-kuro-preview-expand-desktop="true"
+                className="kuro-interactive absolute top-3 right-3 z-[35] inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#FAF7F2]/16 bg-[#141210]/76 text-[#FAF7F2] backdrop-blur-xs hover:bg-[#141210]/95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+              >
+                <Maximize2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            }
           />
         </div>
       </div>
@@ -337,7 +474,7 @@ export function KuromatePreview({
         onClick={openFromMobile}
         aria-label="Open full 9:16 studio preview"
         data-kuro-preview-expand-mobile="true"
-        className="kuro-interactive group mt-3 block w-full rounded-[var(--kuro-radius-md)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] lg:hidden"
+        className="kuro-interactive group block w-full rounded-[var(--kuro-radius-md)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] lg:hidden"
       >
         <div
           aria-hidden="true"
@@ -349,6 +486,7 @@ export function KuromatePreview({
             artStyle={styleConfig.artStyle}
             isNoir={styleConfig.castStyle === "noir"}
             reducedMotion={reducedMotion}
+            disableTurbulence={perfDegraded}
           />
 
           {isPixelMode ? (
@@ -366,6 +504,7 @@ export function KuromatePreview({
                   accentColor={RISO_PALETTE.coral}
                   isNoir={styleConfig.castStyle === "noir"}
                   reducedMotion={reducedMotion}
+                  disableTurbulence={perfDegraded}
                 />
                 <StudioPanoramicRoom
                   backdrop={styleConfig.backdrop}
@@ -374,6 +513,7 @@ export function KuromatePreview({
                   crop={getVisualRoomCrop()}
                   defsUid={mobilePixelDefsUid}
                   reducedMotion={reducedMotion}
+                  disableTurbulence={perfDegraded}
                   embedded
                   embeddedBox={{ x: 0, y: 0, width: 360, height: 156 }}
                 />
@@ -382,7 +522,7 @@ export function KuromatePreview({
                   const figH = 98;
                   const figW = (figH * 260) / 320;
                   const cx = spacing * (idx + 1);
-                  const isTalking = idx === currentStep.activeHostIndex;
+                  const isTalking = !reducedMotion && idx === effectiveActiveHostIdx;
                   return (
                     <KuromateCharacterSvg
                       key={host.id}
@@ -390,12 +530,17 @@ export function KuromatePreview({
                       hostIndex={idx}
                       castStyle={styleConfig.castStyle}
                       artStyle="pixel-art"
-                      speech={isTalking ? COMPACT_SPEAKING_SPEECH : COMPACT_IDLE_SPEECH}
+                      speech={effectiveSpeechByHost[host.id] ?? CALM_REDUCED_SPEECH}
                       isSpeaking={isTalking}
-                      lookDirection="center"
-                      elapsedSec={isTalking ? 1.4 : 0}
+                      lookDirection={resolveLookDirection({
+                        hostIndex: idx,
+                        activeSpeakerIndex: effectiveActiveHostIdx,
+                        hostCount,
+                      })}
+                      elapsedSec={effectiveElapsedSec}
                       defsUid={mobilePixelDefsUid}
                       reducedMotion={reducedMotion}
+                      disableTurbulence={perfDegraded}
                       embedded
                       embeddedBox={{ x: cx - figW / 2, y: 140 - figH, width: figW, height: figH }}
                     />
@@ -407,6 +552,7 @@ export function KuromatePreview({
                   mode="strip"
                   defsUid={mobilePixelDefsUid}
                   reducedMotion={reducedMotion}
+                  disableTurbulence={perfDegraded}
                   embedded
                   embeddedBox={{ x: 0, y: 136, width: 360, height: 20 }}
                 />
@@ -430,6 +576,7 @@ export function KuromatePreview({
                 crop={getVisualRoomCrop()}
                 defsUid={compactDefsUid}
                 reducedMotion={reducedMotion}
+                disableTurbulence={perfDegraded}
               />
             </div>
           )}
@@ -442,21 +589,10 @@ export function KuromatePreview({
           ) : null}
 
           <div className={`kuro-studio-camera-rig relative ${isPixelMode ? "opacity-0" : ""}`}>
-            {currentStep.mode === "visual" ? (
-              <div className="pointer-events-none absolute top-3 right-3 z-10 flex h-16 w-[38%] flex-col justify-between rounded-lg border border-dashed border-[var(--kuro-studio-cyan)]/45 bg-black/35 p-2">
-                <span className="block h-1.5 w-10 rounded-full bg-[var(--kuro-studio-cyan)]/60" />
-                <div className="flex items-end gap-1">
-                  <span className="h-3 w-2 rounded-t-xs bg-[var(--kuro-studio-cyan)]/40" />
-                  <span className="h-5 w-2 rounded-t-xs bg-[var(--kuro-studio-cyan)]/65" />
-                  <span className="h-4 w-2 rounded-t-xs bg-[var(--kuro-studio-cyan)]/50" />
-                </div>
-              </div>
-            ) : null}
-
             <div className="kuro-studio-camera-fg relative flex items-end justify-center gap-6 px-4 pt-6 pb-0 sm:gap-10">
               {hosts.map((host, idx) => {
                 const elevated = hosts.length === 3 && idx === 1;
-                const isTalking = idx === currentStep.activeHostIndex;
+                const isTalking = !reducedMotion && idx === effectiveActiveHostIdx;
                 return (
                   <div
                     key={host.id}
@@ -464,19 +600,24 @@ export function KuromatePreview({
                     title={displayNames[idx]}
                   >
                     {/* Preserve legible h-9 w-11 minimum host footprint (WP-012.6 Check 6b) */}
-                    <div className="relative flex items-end justify-center h-[88px] w-[72px] sm:h-[98px] sm:w-[80px]">
+                    <div className="relative flex h-[88px] w-[72px] items-end justify-center sm:h-[98px] sm:w-[80px]">
                       <span className="sr-only h-9 w-11" />
                       <KuromateCharacterSvg
                         host={host}
                         hostIndex={idx}
                         castStyle={styleConfig.castStyle}
                         artStyle={styleConfig.artStyle}
-                        speech={isTalking ? COMPACT_SPEAKING_SPEECH : COMPACT_IDLE_SPEECH}
+                        speech={effectiveSpeechByHost[host.id] ?? CALM_REDUCED_SPEECH}
                         isSpeaking={isTalking}
-                        lookDirection="center"
-                        elapsedSec={isTalking ? 1.4 : 0}
+                        lookDirection={resolveLookDirection({
+                          hostIndex: idx,
+                          activeSpeakerIndex: effectiveActiveHostIdx,
+                          hostCount,
+                        })}
+                        elapsedSec={effectiveElapsedSec}
                         defsUid={compactDefsUid}
                         reducedMotion={reducedMotion}
+                        disableTurbulence={perfDegraded}
                       />
                     </div>
                   </div>
@@ -491,18 +632,45 @@ export function KuromatePreview({
                 mode="strip"
                 defsUid={compactDefsUid}
                 reducedMotion={reducedMotion}
+                disableTurbulence={perfDegraded}
               />
             </div>
           </div>
 
           <span className="pointer-events-none absolute right-2 bottom-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/75 px-2.5 py-1 text-[10.5px] font-semibold text-white backdrop-blur-xs">
-            <span aria-hidden="true">⤢</span> Full preview
+            <Maximize2 className="h-3 w-3" aria-hidden="true" /> Full preview
           </span>
         </div>
       </button>
 
-      <p className="mt-2 truncate text-center text-xs font-medium text-[var(--kuro-studio-ink)]">
-        {summaryText}
+      {/* Host names OUTSIDE bottom of 9:16 stage — crisp active speaker glow */}
+      <div
+        data-kuro-preview-host-names="true"
+        className="mt-2.5 flex items-center justify-center gap-4 text-[12.5px]"
+      >
+        {displayNames.map((name, idx) => {
+          const isSpeakingHere = !reducedMotion && idx === effectiveActiveHostIdx;
+          return (
+            <span
+              key={hosts[idx]?.id ?? idx}
+              data-host-active={isSpeakingHere ? "true" : "false"}
+              className={`truncate transition-opacity duration-300 ease-out ${
+                isSpeakingHere
+                  ? "font-semibold text-[#FAF7F2] [text-shadow:0_0_14px_rgba(245,190,88,0.45)]"
+                  : "font-medium text-[#FAF7F2]/65"
+              }`}
+            >
+              {name}
+            </span>
+          );
+        })}
+      </div>
+
+      <p
+        data-kuro-preview-metadata="true"
+        className="mt-1 truncate text-center text-[12px] text-[#9A8C7E]"
+      >
+        {quietMetadataLine}
       </p>
 
       <StudioPreviewModal
@@ -510,7 +678,12 @@ export function KuromatePreview({
         hostCount={hostCount}
         styleConfig={styleConfig}
         cameraPreview={currentStep.mode}
-        activeHostIndex={currentStep.activeHostIndex}
+        activeHostIndex={effectiveActiveHostIdx}
+        speechByHostId={effectiveSpeechByHost}
+        elapsedSec={effectiveElapsedSec}
+        turnProgress={effectiveTurnProgress}
+        disableTurbulence={perfDegraded}
+        perfGuardState={perfDegraded ? "degraded" : "normal"}
         activePhase={currentStep.phase}
         reducedMotion={reducedMotion}
         triggerRef={activeTriggerRef}
