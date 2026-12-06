@@ -339,7 +339,7 @@ check(
   !/Back to Home/.test(formSrc) &&
     formSrc.indexOf("<KuromatePreview") < formSrc.indexOf('data-kuro-workspace-bar="true"') &&
     (formSrc.match(/type="submit"/g) ?? []).length === 1 &&
-    formSrc.includes('aria-label="Open Kuromate Studio"') &&
+    formSrc.includes('aria-label="Open Kuro Studio"') &&
     formSrc.includes('aria-label="Return to episode creation"') &&
     formSrc.includes('disabled={!readiness.canSubmit || isSubmitting}') &&
     formSrc.includes("LockGlyph"),
@@ -586,13 +586,16 @@ check(
 );
 
 check(
-  "28. Studio workspace trigger uses circular 48x48 icon-only StudioSlidersGlyph (zero mic glyph or cramped text label)",
-  formSrc.includes("StudioSlidersGlyph") &&
+  "28. Studio workspace trigger uses circular 48x48 icon-only TwinSparklesGlyph and full-bleed Studio swatches (zero mic glyph or cramped text label)",
+  formSrc.includes("TwinSparklesGlyph") &&
     !/StudioMicGlyph/.test(formSrc) &&
     formSrc.includes('data-kuro-workspace-studio-trigger="true"') &&
-    formSrc.includes('aria-label="Open Kuromate Studio"') &&
+    formSrc.includes('aria-label="Open Kuro Studio"') &&
     formSrc.includes("h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full") &&
     !/>\s*Studio\s*<\/span>/.test(formSrc) &&
+    studioPanelSrc.includes("CastStyleSwatchArt") &&
+    studioPanelSrc.includes("ArtStyleSwatchArt") &&
+    studioPanelSrc.includes("BackdropSwatchArt") &&
     cssSrc.includes("grid-template-columns: minmax(0, 1fr) 48px;"),
 );
 

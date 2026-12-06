@@ -12,6 +12,7 @@ import { KuromatePreview } from "@/components/kuro/kuromate-preview";
 import { OptionSelector } from "@/components/kuro/option-selector";
 import { SuggestedTopics } from "@/components/kuro/create/suggested-topics";
 import { KuromateStudioPanel } from "@/components/kuro/studio/kuromate-studio-panel";
+import { TwinSparklesGlyph } from "@/components/kuro/studio/style-button-swatches";
 import {
   DEFAULT_STUDIO_STYLE_CONFIG,
   validateCreateDraftReadiness,
@@ -54,28 +55,6 @@ function PlusGlyph({ className = "h-4 w-4" }: { className?: string }) {
       strokeLinecap="round"
     >
       <path d="M9 3.75v10.5M3.75 9h10.5" />
-    </svg>
-  );
-}
-
-function StudioSlidersGlyph({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 18 18"
-      aria-hidden="true"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M2.75 4.75h4M10.25 4.75h5" />
-      <circle cx="8.5" cy="4.75" r="1.75" />
-      <path d="M2.75 9h8M14.25 9h1" />
-      <circle cx="12.5" cy="9" r="1.75" />
-      <path d="M2.75 13.25h2.5M8.75 13.25h6.5" />
-      <circle cx="7" cy="13.25" r="1.75" />
     </svg>
   );
 }
@@ -189,7 +168,7 @@ export function CreationForm({
           Create a new episode
         </h1>
         <p className="text-pretty-kuro text-xs text-[var(--kuro-studio-muted)] sm:text-sm">
-          Enter your study topic, tune Tone, Kuromates, and Length, or open Kuromate Studio.
+          Enter your study topic, tune Tone, Kuromates, and Length, or open Kuro Studio.
         </p>
       </div>
 
@@ -259,20 +238,22 @@ export function CreationForm({
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => switchWorkspaceMode("studio")}
-                  aria-label="Open Kuromate Studio"
+                  aria-label="Open Kuro Studio"
                   data-kuro-workspace-studio-trigger="true"
-                  className="kuro-interactive inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-cyan)] hover:border-[var(--kuro-studio-cyan)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:opacity-60"
+                  className={`kuro-interactive inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-cyan)] hover:border-[var(--kuro-studio-cyan)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:opacity-60 ${
+                    reducedMotion ? "" : "kuro-studio-sparkle-orb"
+                  }`}
                 >
-                  <StudioSlidersGlyph className="h-4 w-4" />
+                  <TwinSparklesGlyph className="h-6 w-6" />
                 </button>
               ) : (
                 <div
                   data-kuro-workspace-studio-pill="true"
                   className="inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-xl border border-[var(--kuro-studio-cyan)]/45 bg-[var(--kuro-studio-surface-hi)] px-4 text-sm font-bold text-[var(--kuro-studio-ink)]"
                 >
-                  <StudioSlidersGlyph className="h-4 w-4 shrink-0 text-[var(--kuro-studio-cyan)]" />
+                  <TwinSparklesGlyph className="h-5 w-5 shrink-0 text-[var(--kuro-studio-cyan)]" />
                   <span className="kuro-workspace-label kuro-workspace-label--in truncate">
-                    Kuromate Studio
+                    Kuro Studio
                   </span>
                 </div>
               )}
@@ -388,7 +369,7 @@ export function CreationForm({
                 <FieldError id="kuro-topic-error" message={fieldError} />
               </div>
 
-              <div className="grid gap-3.5 sm:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
+              <div className="grid grid-cols-1 gap-3.5">
                 <OptionSelector
                   legend="Tone"
                   options={[
@@ -410,19 +391,17 @@ export function CreationForm({
                   disabled={isSubmitting}
                   onSelect={onHostCountChange}
                 />
-                <div className="sm:col-span-2">
-                  <OptionSelector
-                    legend="Length"
-                    options={[
-                      { value: "quick", label: "Quick", hint: "~1 min" },
-                      { value: "detailed", label: "Detailed", hint: "~2–3 min" },
-                      { value: "deep", label: "Deep Dive", hint: "~3–4 min" },
-                    ]}
-                    selected={length}
-                    disabled={isSubmitting}
-                    onSelect={onLengthChange}
-                  />
-                </div>
+                <OptionSelector
+                  legend="Length"
+                  options={[
+                    { value: "quick", label: "Quick", hint: "~1 min" },
+                    { value: "detailed", label: "Detailed", hint: "~2–3 min" },
+                    { value: "deep", label: "Deep Dive", hint: "~3–4 min" },
+                  ]}
+                  selected={length}
+                  disabled={isSubmitting}
+                  onSelect={onLengthChange}
+                />
               </div>
 
               {/* Owner decision 4: Sample Preview stays tertiary in Create mode only. */}

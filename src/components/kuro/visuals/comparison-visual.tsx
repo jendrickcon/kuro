@@ -1,6 +1,7 @@
 import type { VisualCue } from "@contracts/episode.schema";
 import { VISUAL_SYMBOLS, type VisualSymbolName } from "@/lib/experience/visual-icons";
 import {
+  computeProgressiveBarRatio,
   normalizeVisualCue,
   type ComparisonSideModel,
   type ComparisonVisualModel,
@@ -45,9 +46,11 @@ function resolveRatio(left: ComparisonSideModel, right: ComparisonSideModel): [n
 export function ComparisonVisual({
   cue,
   model,
+  turnProgress = 1,
 }: {
   cue?: ComparisonCue;
   model?: ComparisonVisualModel;
+  turnProgress?: number;
 }) {
   const resolved: ComparisonVisualModel =
     model ?? (normalizeVisualCue(cue!) as ComparisonVisualModel);
@@ -55,15 +58,15 @@ export function ComparisonVisual({
   const sides = [
     {
       side: resolved.left,
-      pct: leftPct,
+      pct: computeProgressiveBarRatio(leftPct, turnProgress),
       accentHex: "var(--active-host-accent, #FF7A4D)",
       borderClass: "border-t-[var(--active-host-accent,var(--kuro-accent))]",
     },
     {
       side: resolved.right,
-      pct: rightPct,
-      accentHex: "#38E8FF",
-      borderClass: "border-t-[#38E8FF]/75",
+      pct: computeProgressiveBarRatio(rightPct, turnProgress),
+      accentHex: "var(--kuro-studio-cyan, #38E8FF)",
+      borderClass: "border-t-[var(--kuro-studio-cyan,#38E8FF)]",
     },
   ];
 
@@ -73,11 +76,12 @@ export function ComparisonVisual({
     return (
       <div
         data-kuro-diagram-node={`comparison-${entry.side.id}`}
+        data-bar-pct={entry.pct}
         className={`min-w-0 rounded-lg border border-[var(--kuro-studio-border)] border-t-3 bg-[var(--kuro-studio-surface)]/85 px-2 py-1.5 ${entry.borderClass}`}
       >
         <div className="flex items-center gap-1.5">
           <span
-            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/8"
+            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--kuro-studio-accent-soft)]"
             style={{ color: entry.accentHex }}
           >
             <SymbolSvg name={entry.side.symbol} className="h-3.5 w-3.5" />
@@ -88,7 +92,7 @@ export function ComparisonVisual({
         </div>
 
         <svg viewBox="0 0 100 6" aria-hidden="true" className="my-1.5 h-1.5 w-full overflow-hidden rounded-full">
-          <rect x="0" y="0" width="100" height="6" rx="3" fill="rgba(255,255,255,0.10)" />
+          <rect x="0" y="0" width="100" height="6" rx="3" fill="var(--kuro-studio-border, rgba(255,255,255,0.14))" />
           <rect x="0" y="0" width={entry.pct} height="6" rx="3" fill={entry.accentHex} />
         </svg>
 
@@ -116,11 +120,11 @@ export function ComparisonVisual({
         {renderSideCard(leftSide)}
 
         <div aria-hidden="true" className="flex flex-col items-center justify-center px-0.5">
-          <span className="h-3 w-px bg-white/15" />
-          <span className="font-mono-kuro my-0.5 rounded-full border border-white/18 bg-black/45 px-1.5 py-0.5 text-[9px] font-extrabold text-[var(--kuro-studio-ink)]">
+          <span className="h-3 w-px bg-[var(--kuro-studio-border)]" />
+          <span className="font-mono-kuro my-0.5 rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-1.5 py-0.5 text-[9px] font-extrabold text-[var(--kuro-studio-ink)]">
             VS
           </span>
-          <span className="h-3 w-px bg-white/15" />
+          <span className="h-3 w-px bg-[var(--kuro-studio-border)]" />
         </div>
 
         {renderSideCard(rightSide)}

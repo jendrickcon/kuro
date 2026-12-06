@@ -100,7 +100,7 @@ export function SuggestedTopics({ currentInput, disabled = false, onApply }: Sug
           aria-label="Starter episode topics"
           className="kuro-topic-strip"
         >
-          {topicBatch.map((topic) => (
+          {topicBatch.map((topic, idx) => (
             <button
               key={`${batchVersion}-${topic.id}`}
               type="button"
@@ -108,9 +108,9 @@ export function SuggestedTopics({ currentInput, disabled = false, onApply }: Sug
               title={topic.label}
               aria-label={topic.label}
               onClick={() => onApply(applySuggestedTopic(currentInput, topic.prompt))}
-              className={`kuro-console-chip kuro-interactive kuro-topic-chip min-h-11 max-w-[138px] rounded-full border px-3.5 py-2 text-xs font-semibold disabled:opacity-60 sm:max-w-[180px] ${
-                batchVersion > 0 ? "kuro-topic-chip-enter" : ""
-              }`}
+              className={`kuro-console-chip kuro-interactive kuro-topic-chip min-h-11 max-w-[146px] rounded-full border px-3.5 py-2 text-xs font-semibold disabled:opacity-60 sm:max-w-[180px] ${
+                idx === 2 ? "hidden sm:inline-flex" : "inline-flex"
+              } ${batchVersion > 0 ? "kuro-topic-chip-enter" : ""}`}
             >
               {topic.label}
             </button>

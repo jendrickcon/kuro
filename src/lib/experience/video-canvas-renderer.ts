@@ -47,6 +47,9 @@ import {
   type CanvasPathRenderContext,
 } from "@/lib/experience/visual-icons";
 import {
+  computeProgressiveBarRatio,
+  computeSequentialStepReveal,
+  formatProgressiveHeroValue,
   normalizeVisualCue,
   STUDIO_BACKDROP_PALETTES,
   STUDIO_CLASSIC_SLAT_XS,
@@ -301,21 +304,58 @@ function resolveHostPalette(
   const isSketch = studioStyle.artStyle === "sketchbook";
   if (isNoir) {
     return {
-      body: isSketch ? "#D1D5DB" : "#262934",
-      bodyHighlight: isSketch ? "#F3F4F6" : "#52586B",
+      body: isSketch ? "#D6D3CB" : "#262934",
+      bodyHighlight: isSketch ? "#F3F2EE" : "#52586B",
       bodyShade: isSketch ? "#9CA3AF" : "#14161D",
       visor: "#111014",
       accent: "#DC2626",
     };
   }
   if (isSketch) {
-    const markerWashed = ["#93C5FD", "#FDE047", "#6EE7B7"][index % 3] ?? "#FDE047";
+    const markerWashed = ["#A5E8F7", "#F9E28B", "#B8EBD4", "#DDD2FA"][index % 4] ?? "#F9E28B";
     return {
-      body: markerWashed,
-      bodyHighlight: "#FAF7F0",
-      bodyShade: "#CBD5E1",
-      visor: "#1B1B24",
-      accent: base.accent,
+      body: "#F3EDE0",
+      bodyHighlight: "#FAF6EB",
+      bodyShade: "#DDD3BC",
+      visor: "#1E1B24",
+      accent: markerWashed,
+    };
+  }
+  if (studioStyle.castStyle === "scholar") {
+    const identityKey = resolveKuromateVisualIdentityKey(host, index);
+    if (identityKey === "maya") {
+      return {
+        body: "#1E3A6E",
+        bodyHighlight: "#38BDF8",
+        bodyShade: "#13264A",
+        visor: "#0F172A",
+        accent: "#38BDF8",
+      };
+    }
+    if (identityKey === "leo") {
+      return {
+        body: "#8A243B",
+        bodyHighlight: "#F43F5E",
+        bodyShade: "#5E1526",
+        visor: "#1F1016",
+        accent: "#F43F5E",
+      };
+    }
+    if (identityKey === "sam") {
+      return {
+        body: "#1B5E4B",
+        bodyHighlight: "#10B981",
+        bodyShade: "#114033",
+        visor: "#081C15",
+        accent: "#10B981",
+      };
+    }
+    return {
+      body: "#374151",
+      bodyHighlight: "#9CA3AF",
+      bodyShade: "#1F2937",
+      visor: "#111827",
+      accent: "#D1D5DB",
     };
   }
   return base;
@@ -337,10 +377,10 @@ function resolveCharacterFeatures(
   }
   if (studioStyle.artStyle === "sketchbook") {
     return {
-      skin: "#FAF7F0",
-      skinShadow: "#E7E0D3",
-      hair: "#1B1B24",
-      hairHighlight: "#475569",
+      skin: "#F8F2E2",
+      skinShadow: "#E7DEC8",
+      hair: "#1E1B24",
+      hairHighlight: "#524C42",
       outfitAccent: base.outfitAccent,
     };
   }
@@ -1458,10 +1498,10 @@ function renderKuromateCell(
   ctx.stroke();
 
   if (isSketch && !isNoir) {
-    // Diagonal marker highlight sweep across torso
+    // Subtle restrained graphite/pastel marker sweep across torso
     ctx.save();
-    ctx.globalAlpha = 0.34;
-    ctx.fillStyle = charFeatures.outfitAccent;
+    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = palette.accent;
     drawRoundedRect(
       ctx,
       anchorX - torsoW * 0.34,
@@ -1786,6 +1826,63 @@ function renderKuromateNameplate(
   ctx.restore();
 }
 
+interface VisualHudTheme {
+  isSketch: boolean;
+  cardFill: string;
+  cardBorder: string;
+  cardRadius: number;
+  nodeFill: string;
+  nodeBorder: string;
+  ink: string;
+  muted: string;
+  primaryAccent: string;
+  secondaryAccent: string;
+  badgeText: string;
+  trackBg: string;
+  nodeDarkBg: string;
+}
+
+function resolveVisualHudTheme(artStyle: StudioArtStyle): VisualHudTheme {
+  const isSketch = artStyle === "sketchbook";
+  if (isSketch) {
+    return {
+      isSketch: true,
+      cardFill: "rgba(250, 246, 235, 0.94)",
+      cardBorder: "rgba(30, 27, 36, 0.85)",
+      cardRadius: 12,
+      nodeFill: "rgba(232, 224, 204, 0.72)",
+      nodeBorder: "rgba(30, 27, 36, 0.45)",
+      ink: "#1E1B24",
+      muted: "#4A443B",
+      primaryAccent: "#C24E32",
+      secondaryAccent: "#1E5F74",
+      badgeText: "#1E5F74",
+      trackBg: "rgba(30, 27, 36, 0.16)",
+      nodeDarkBg: "#FAF6EB",
+    };
+  }
+  return {
+    isSketch: false,
+    cardFill: "rgba(18, 13, 10, 0.92)",
+    cardBorder:
+      artStyle === "risograph"
+        ? "rgba(255, 90, 54, 0.55)"
+        : artStyle === "paper-cutout"
+          ? "rgba(245, 226, 184, 0.44)"
+          : "rgba(56, 232, 255, 0.32)",
+    cardRadius: artStyle === "pixel-art" ? 0 : artStyle === "claymation" ? 18 : 16,
+    nodeFill: "rgba(255, 255, 255, 0.06)",
+    nodeBorder: "rgba(245, 231, 208, 0.18)",
+    ink: "#FAF7F2",
+    muted: "#D6C8B4",
+    primaryAccent: "#FF7A4D",
+    secondaryAccent: "#38E8FF",
+    badgeText: "#FF9E75",
+    trackBg: "rgba(255, 255, 255, 0.14)",
+    nodeDarkBg: "#14100E",
+  };
+}
+
 function renderProcessDiagramHud(
   ctx: Canvas2DContextLike,
   model: ProcessVisualModel,
@@ -1793,18 +1890,25 @@ function renderProcessDiagramHud(
   y: number,
   w: number,
   h: number,
+  theme: VisualHudTheme,
+  turnProgress: number,
 ): void {
   const steps = model.steps.slice(0, 4);
+  const { activeCount, currentIndex } = computeSequentialStepReveal(steps.length, turnProgress);
   if (steps.length <= 3) {
     const gap = 14;
     const nodeW = (w - gap * (steps.length - 1)) / Math.max(1, steps.length);
     steps.forEach((step, idx) => {
       const nx = x + idx * (nodeW + gap);
-      drawRoundedRect(ctx, nx, y, nodeW, h, 10);
-      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      const isVisible = idx < activeCount;
+      const isCurrent = idx === currentIndex;
+      ctx.save();
+      ctx.globalAlpha = isVisible ? 1 : 0.36;
+      drawRoundedRect(ctx, nx, y, nodeW, h, theme.isSketch ? 6 : 10);
+      ctx.fillStyle = theme.nodeFill;
       ctx.fill();
-      ctx.strokeStyle = "rgba(245,231,208,0.18)";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = isCurrent ? theme.primaryAccent : theme.nodeBorder;
+      ctx.lineWidth = isCurrent ? 1.6 : 1;
       ctx.stroke();
 
       renderVisualSymbolToCanvas(
@@ -1813,17 +1917,17 @@ function renderProcessDiagramHud(
         nx + nodeW / 2 - 10,
         y + 10,
         20,
-        "#38E8FF",
+        theme.secondaryAccent,
       );
 
-      ctx.fillStyle = "#FAF7F2";
+      ctx.fillStyle = theme.ink;
       ctx.font = "700 12.5px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       ctx.fillText(`${step.order}. ${step.label}`, nx + nodeW / 2, y + 38, nodeW - 12);
 
       if (step.detail) {
-        ctx.fillStyle = "#D6C8B4";
+        ctx.fillStyle = theme.muted;
         ctx.font = "500 10.5px sans-serif";
         ctx.fillText(step.detail, nx + nodeW / 2, y + 58, nodeW - 12);
       }
@@ -1835,10 +1939,11 @@ function renderProcessDiagramHud(
         ctx.moveTo(ax, ay - 5);
         ctx.lineTo(ax + 7, ay);
         ctx.lineTo(ax, ay + 5);
-        ctx.strokeStyle = "#FF7A4D";
+        ctx.strokeStyle = theme.primaryAccent;
         ctx.lineWidth = 2;
         ctx.stroke();
       }
+      ctx.restore();
     });
   } else {
     const cols = 2;
@@ -1849,11 +1954,15 @@ function renderProcessDiagramHud(
       const row = Math.floor(idx / 2);
       const nx = x + col * (cellW + 10);
       const ny = y + row * (cellH + 8);
-      drawRoundedRect(ctx, nx, ny, cellW, cellH, 9);
-      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      const isVisible = idx < activeCount;
+      const isCurrent = idx === currentIndex;
+      ctx.save();
+      ctx.globalAlpha = isVisible ? 1 : 0.36;
+      drawRoundedRect(ctx, nx, ny, cellW, cellH, theme.isSketch ? 6 : 9);
+      ctx.fillStyle = theme.nodeFill;
       ctx.fill();
-      ctx.strokeStyle = "rgba(245,231,208,0.18)";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = isCurrent ? theme.primaryAccent : theme.nodeBorder;
+      ctx.lineWidth = isCurrent ? 1.5 : 1;
       ctx.stroke();
 
       renderVisualSymbolToCanvas(
@@ -1862,19 +1971,20 @@ function renderProcessDiagramHud(
         nx + 10,
         ny + cellH / 2 - 10,
         20,
-        "#FF7A4D",
+        theme.primaryAccent,
       );
 
-      ctx.fillStyle = "#FAF7F2";
+      ctx.fillStyle = theme.ink;
       ctx.font = "700 12px sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
       ctx.fillText(`${step.order}. ${step.label}`, nx + 36, ny + 8, cellW - 44);
       if (step.detail) {
-        ctx.fillStyle = "#D6C8B4";
+        ctx.fillStyle = theme.muted;
         ctx.font = "500 10.5px sans-serif";
         ctx.fillText(step.detail, nx + 36, ny + 25, cellW - 44);
       }
+      ctx.restore();
     });
   }
 }
@@ -1886,20 +1996,32 @@ function renderComparisonDiagramHud(
   y: number,
   w: number,
   h: number,
+  theme: VisualHudTheme,
+  turnProgress: number,
 ): void {
   const vsGap = 32;
   const colW = (w - vsGap) / 2;
   const sides = [
-    { x, side: model.left, color: "#FF7A4D", pct: 0.62 },
-    { x: x + colW + vsGap, side: model.right, color: "#38E8FF", pct: 0.78 },
+    {
+      x,
+      side: model.left,
+      color: theme.primaryAccent,
+      pct: computeProgressiveBarRatio(62, turnProgress) / 100,
+    },
+    {
+      x: x + colW + vsGap,
+      side: model.right,
+      color: theme.secondaryAccent,
+      pct: computeProgressiveBarRatio(78, turnProgress) / 100,
+    },
   ];
 
   for (const entry of sides) {
-    drawRoundedRect(ctx, entry.x, y, colW, h, 10);
-    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    drawRoundedRect(ctx, entry.x, y, colW, h, theme.isSketch ? 6 : 10);
+    ctx.fillStyle = theme.nodeFill;
     ctx.fill();
     ctx.strokeStyle = entry.color;
-    ctx.lineWidth = 1.1;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
     renderVisualSymbolToCanvas(
@@ -1911,7 +2033,7 @@ function renderComparisonDiagramHud(
       entry.color,
     );
 
-    ctx.fillStyle = "#FAF7F2";
+    ctx.fillStyle = theme.ink;
     ctx.font = "700 12.5px sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
@@ -1919,13 +2041,13 @@ function renderComparisonDiagramHud(
 
     // Relative meter bar
     drawRoundedRect(ctx, entry.x + 10, y + 35, colW - 20, 5, 2.5);
-    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fillStyle = theme.trackBg;
     ctx.fill();
     drawRoundedRect(ctx, entry.x + 10, y + 35, Math.round((colW - 20) * entry.pct), 5, 2.5);
     ctx.fillStyle = entry.color;
     ctx.fill();
 
-    ctx.fillStyle = "#D6C8B4";
+    ctx.fillStyle = theme.muted;
     ctx.font = "500 11px sans-serif";
     ctx.textBaseline = "top";
     entry.side.tokens.slice(0, 3).forEach((tok, idx) => {
@@ -1938,12 +2060,12 @@ function renderComparisonDiagramHud(
   const midY = y + h / 2;
   ctx.beginPath();
   ctx.arc(midX, midY, 12, 0, Math.PI * 2);
-  ctx.fillStyle = "#14100E";
+  ctx.fillStyle = theme.nodeDarkBg;
   ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.24)";
+  ctx.strokeStyle = theme.nodeBorder;
   ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.fillStyle = "#FAF7F2";
+  ctx.fillStyle = theme.ink;
   ctx.font = "800 9.5px monospace";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -1957,8 +2079,11 @@ function renderTimelineDiagramHud(
   y: number,
   w: number,
   h: number,
+  theme: VisualHudTheme,
+  turnProgress: number,
 ): void {
   const milestones = model.milestones.slice(0, 4);
+  const { activeCount, currentIndex } = computeSequentialStepReveal(milestones.length, turnProgress);
   const trackY = y + 14;
   const startX = x + 32;
   const endX = x + w - 32;
@@ -1966,30 +2091,43 @@ function renderTimelineDiagramHud(
   ctx.beginPath();
   ctx.moveTo(startX, trackY);
   ctx.lineTo(endX, trackY);
-  ctx.strokeStyle = "#FF7A4D";
+  ctx.strokeStyle = theme.trackBg;
   ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  const progressEndX =
+    startX + ((endX - startX) * Math.max(0.12, Math.min(1, turnProgress / 0.72)));
+  ctx.beginPath();
+  ctx.moveTo(startX, trackY);
+  ctx.lineTo(progressEndX, trackY);
+  ctx.strokeStyle = theme.primaryAccent;
+  ctx.lineWidth = 2.4;
   ctx.stroke();
 
   const cardW = (w - (milestones.length - 1) * 8) / Math.max(1, milestones.length);
   milestones.forEach((m, idx) => {
+    const isVisible = idx < activeCount;
+    const isCurrent = idx === currentIndex;
     const cx =
       milestones.length === 1
         ? (startX + endX) / 2
         : startX + (idx * (endX - startX)) / (milestones.length - 1);
+    ctx.save();
+    ctx.globalAlpha = isVisible ? 1 : 0.4;
     ctx.beginPath();
-    ctx.arc(cx, trackY, 6, 0, Math.PI * 2);
-    ctx.fillStyle = "#14100E";
+    ctx.arc(cx, trackY, isCurrent ? 7 : 6, 0, Math.PI * 2);
+    ctx.fillStyle = theme.nodeDarkBg;
     ctx.fill();
-    ctx.strokeStyle = "#FF7A4D";
+    ctx.strokeStyle = theme.primaryAccent;
     ctx.lineWidth = 2;
     ctx.stroke();
 
     const bx = x + idx * (cardW + 8);
-    drawRoundedRect(ctx, bx, y + 28, cardW, h - 28, 9);
-    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    drawRoundedRect(ctx, bx, y + 28, cardW, h - 28, theme.isSketch ? 6 : 9);
+    ctx.fillStyle = theme.nodeFill;
     ctx.fill();
-    ctx.strokeStyle = "rgba(245,231,208,0.16)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = isCurrent ? theme.primaryAccent : theme.nodeBorder;
+    ctx.lineWidth = isCurrent ? 1.5 : 1;
     ctx.stroke();
 
     renderVisualSymbolToCanvas(
@@ -1998,18 +2136,19 @@ function renderTimelineDiagramHud(
       bx + cardW / 2 - 8,
       y + 34,
       16,
-      "#38E8FF",
+      theme.secondaryAccent,
     );
 
-    ctx.fillStyle = "#FF9E75";
+    ctx.fillStyle = theme.badgeText;
     ctx.font = "700 10.5px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.fillText(m.marker, bx + cardW / 2, y + 54, cardW - 10);
 
-    ctx.fillStyle = "#FAF7F2";
+    ctx.fillStyle = theme.ink;
     ctx.font = "600 11px sans-serif";
     ctx.fillText(m.label, bx + cardW / 2, y + 70, cardW - 10);
+    ctx.restore();
   });
 }
 
@@ -2020,11 +2159,13 @@ function renderFactDiagramHud(
   y: number,
   w: number,
   h: number,
+  theme: VisualHudTheme,
+  turnProgress: number,
 ): void {
-  drawRoundedRect(ctx, x, y, w, h, 12);
-  ctx.fillStyle = "rgba(255,255,255,0.05)";
+  drawRoundedRect(ctx, x, y, w, h, theme.isSketch ? 8 : 12);
+  ctx.fillStyle = theme.nodeFill;
   ctx.fill();
-  ctx.strokeStyle = "rgba(245,231,208,0.18)";
+  ctx.strokeStyle = theme.nodeBorder;
   ctx.lineWidth = 1;
   ctx.stroke();
 
@@ -2033,14 +2174,16 @@ function renderFactDiagramHud(
   const ringR = 28;
   ctx.beginPath();
   ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(255,255,255,0.16)";
+  ctx.strokeStyle = theme.trackBg;
   ctx.lineWidth = 4;
   ctx.stroke();
 
-  const sweep = (model.gaugeRatio ?? 0.72) * Math.PI * 2;
+  const targetPct = Math.round((model.gaugeRatio ?? 0.72) * 100);
+  const activePct = computeProgressiveBarRatio(targetPct, turnProgress) / 100;
+  const sweep = activePct * Math.PI * 2;
   ctx.beginPath();
   ctx.arc(cx, cy, ringR, -Math.PI / 2, -Math.PI / 2 + sweep);
-  ctx.strokeStyle = "#FF7A4D";
+  ctx.strokeStyle = theme.primaryAccent;
   ctx.lineWidth = 4;
   ctx.stroke();
 
@@ -2050,20 +2193,20 @@ function renderFactDiagramHud(
     cx - 11,
     cy - 11,
     22,
-    "#FAF7F2",
+    theme.ink,
   );
 
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillStyle = "#FF9E75";
+  ctx.fillStyle = theme.badgeText;
   ctx.font = "700 11px sans-serif";
   ctx.fillText(model.label, x + 92, y + 14, w - 106);
 
-  ctx.fillStyle = "#FAF7F2";
+  ctx.fillStyle = theme.ink;
   ctx.font = "800 26px sans-serif";
-  ctx.fillText(model.heroValue, x + 92, y + 32, w - 106);
+  ctx.fillText(formatProgressiveHeroValue(model.heroValue, turnProgress), x + 92, y + 32, w - 106);
 
-  ctx.fillStyle = "#D6C8B4";
+  ctx.fillStyle = theme.muted;
   ctx.font = "500 12.5px sans-serif";
   ctx.fillText(model.supportingLine, x + 92, y + 66, w - 106);
 }
@@ -2071,25 +2214,28 @@ function renderFactDiagramHud(
 function renderVisualCueHud(
   ctx: Canvas2DContextLike,
   visualCue: VisualCue,
+  artStyle: StudioArtStyle = "editorial-vector",
+  turnProgress = 1,
 ): void {
   const model = normalizeVisualCue(visualCue);
   if (model.kind === "none") return;
 
+  const theme = resolveVisualHudTheme(artStyle);
   const { x: cardX, y: cardY, width: cardW } = VISUAL_HUD_BOUNDS;
   const cardH = model.kind === "fact-card" ? 142 : 168;
 
   ctx.save();
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 16);
-  ctx.fillStyle = "rgba(24, 18, 14, 0.78)";
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, theme.cardRadius);
+  ctx.fillStyle = theme.cardFill;
   ctx.fill();
-  ctx.strokeStyle = "rgba(56, 232, 255, 0.28)";
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = theme.cardBorder;
+  ctx.lineWidth = theme.isSketch ? 2 : 1.4;
   ctx.stroke();
 
   const innerX = cardX + 16;
   const innerW = cardW - 32;
 
-  ctx.fillStyle = "#FF9E75";
+  ctx.fillStyle = theme.badgeText;
   ctx.font = "700 11px sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
@@ -2104,20 +2250,20 @@ function renderVisualCueHud(
   ctx.fillText(badgeText, innerX, cardY + 12);
 
   if (model.kind === "fact-card") {
-    renderFactDiagramHud(ctx, model, innerX, cardY + 32, innerW, cardH - 44);
+    renderFactDiagramHud(ctx, model, innerX, cardY + 32, innerW, cardH - 44, theme, turnProgress);
   } else {
-    ctx.fillStyle = "#FAF7F2";
+    ctx.fillStyle = theme.ink;
     ctx.font = "700 15px sans-serif";
     ctx.fillText(model.title, innerX, cardY + 29, innerW);
 
     const bodyY = cardY + 52;
     const bodyH = cardH - 64;
     if (model.kind === "process") {
-      renderProcessDiagramHud(ctx, model, innerX, bodyY, innerW, bodyH);
+      renderProcessDiagramHud(ctx, model, innerX, bodyY, innerW, bodyH, theme, turnProgress);
     } else if (model.kind === "comparison") {
-      renderComparisonDiagramHud(ctx, model, innerX, bodyY, innerW, bodyH);
+      renderComparisonDiagramHud(ctx, model, innerX, bodyY, innerW, bodyH, theme, turnProgress);
     } else {
-      renderTimelineDiagramHud(ctx, model, innerX, bodyY, innerW, bodyH);
+      renderTimelineDiagramHud(ctx, model, innerX, bodyY, innerW, bodyH, theme, turnProgress);
     }
   }
 
@@ -2465,7 +2611,7 @@ export function renderEpisodeVideoFrame(
 
   // Static SVG-first Visual Diagram HUD overlay when segment carries a visualCue
   if (activeSegment && activeSegment.visualCue.type !== "none") {
-    renderVisualCueHud(ctx, activeSegment.visualCue);
+    renderVisualCueHud(ctx, activeSegment.visualCue, studioStyle.artStyle, captionProgress);
   }
 
   // Top broadcast header (`y = 0..64`)

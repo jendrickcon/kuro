@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { computeThreeRowZoneViewBox } from "@/lib/experience/art-style-motion";
 import { RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
 import {
   STUDIO_BACKDROP_LANDMARKS,
@@ -11,7 +12,7 @@ import {
 import type { StudioArtStyle, StudioBackdrop, StudioCastStyle } from "@/lib/experience/studio-style";
 import { STUDIO_BACKDROP_PALETTES } from "@/lib/experience/visual-presentation";
 
-export type PanoramicCameraMode = "wide" | "split-left" | "split-right" | "focus" | "stacked" | "warmup";
+export type PanoramicCameraMode = "wide" | "split-left" | "split-right" | "focus" | "stacked" | "stacked-3" | "warmup";
 
 export interface StudioPanoramicRoomProps {
   backdrop: StudioBackdrop;
@@ -45,7 +46,17 @@ function resolvePanoramicViewBoxFromCrop(
     if (crop.keyLightSide === "right") return "790 80 415 675";
     return "512 80 415 675";
   }
-  // Stacked rows (2-row / 3-row)
+  if (cameraMode === "stacked-3") {
+    const threeRow = computeThreeRowZoneViewBox(
+      crop.keyLightSide === "left"
+        ? "left"
+        : crop.keyLightSide === "right"
+          ? "right"
+          : "center",
+    );
+    return `${threeRow.x} ${threeRow.y} ${threeRow.width} ${threeRow.height}`;
+  }
+  // Stacked rows (2-row)
   if (crop.keyLightSide === "left") return "245 140 460 390";
   if (crop.keyLightSide === "right") return "735 140 460 390";
   return "490 140 460 390";
@@ -136,41 +147,41 @@ export function StudioPanoramicRoom({
       </g>
     ) : null;
 
-  const renderSketchMarkerWash = (x: number, y: number, w: number, h: number, color: string, opacity = 0.28) =>
+  const renderSketchMarkerWash = (x: number, y: number, w: number, h: number, color: string, opacity = 0.14) =>
     isSketch ? (
-      <rect x={x} y={y} width={w} height={h} rx="12" fill={isNoirCast ? "#9CA3AF" : color} opacity={opacity} />
+      <rect x={x} y={y} width={w} height={h} rx="12" fill={isNoirCast ? "#9CA3AF" : color} opacity={Math.min(0.18, opacity)} />
     ) : null;
 
   const renderScene = () => {
     switch (safeBackdrop) {
       case "classic-studio": {
         const wallTop = isSketch
-          ? mono("#F7F2E7", "#E5E7EB")
+          ? mono("#FAF6EB", "#E5E7EB")
           : isRiso
             ? mono(RISO_PALETTE.cobaltDeep, RISO_PALETTE.charcoalDeep)
             : mono(isPixel ? "#24224A" : isPaper ? "#2A233D" : isClay ? "#262357" : "#151238", "#121215", "#3E4354");
         const wallBot = isSketch
-          ? mono("#EFE7D6", "#D1D5DB")
+          ? mono("#EFE7D4", "#D1D5DB")
           : isRiso
             ? mono(RISO_PALETTE.cobaltMid, "#252836")
             : mono(isPixel ? "#2F2B5E" : isPaper ? "#1F1930" : isClay ? "#352F72" : "#1D194D", "#0A0A0D", "#50576C");
         const archColor = isSketch
-          ? mono("#E7DEC8", "#CBD5E1")
+          ? mono("#E5DCC6", "#CBD5E1")
           : isRiso
             ? mono("#223685", "#1F222E")
             : mono(isPixel ? "#393372" : isClay ? "#3D3485" : "#292163", "#1E1E24", "#646D85");
         const shelfWood = isSketch
-          ? mono("#F3D08A", "#9CA3AF")
+          ? mono("#E9D7AC", "#9CA3AF")
           : isRiso
             ? mono(RISO_PALETTE.indigo, "#18181B")
             : mono(isPixel ? "#8A4652" : "#6B3646", "#27272A", "#484E61");
         const plantGreen = isSketch
-          ? mono("#34D399", "#9CA3AF")
+          ? mono("#BEE3CF", "#9CA3AF")
           : isRiso
             ? mono(RISO_PALETTE.marigold, "#A1A1AA")
             : mono("#38B287", "#52525B", "#7A839B");
         const potColor = isSketch
-          ? mono("#FF8A80", "#6B7280")
+          ? mono("#EBC4BA", "#6B7280")
           : isRiso
             ? mono(RISO_PALETTE.coral, "#52525B")
             : mono("#C45D44", "#3F3F46", "#5E657A");
@@ -180,7 +191,7 @@ export function StudioPanoramicRoom({
             ? RISO_PALETTE.paperLight
             : mono(isPixel ? "#67E8F9" : "#7DD3FC", "#D4D4D8");
         const neonText = isSketch
-          ? mono("#FF5238", "#EF4444")
+          ? mono("#D97B6C", "#EF4444")
           : isRiso
             ? mono(RISO_PALETTE.coral, "#EF4444")
             : mono("#FF5C8A", "#EF4444");
@@ -394,22 +405,22 @@ export function StudioPanoramicRoom({
 
       case "classroom": {
         const wallColor = isSketch
-          ? mono("#F7F2E7", "#E5E7EB")
+          ? mono("#FAF6EB", "#E5E7EB")
           : isRiso
             ? mono("#29417A", "#232530")
             : mono(isPaper ? "#ECE1CC" : isPixel ? "#323A52" : "#252B3B", "#1A1A1F", "#474E63");
         const wainscot = isSketch
-          ? mono("#E9E0CE", "#CBD5E1")
+          ? mono("#ECE3CF", "#CBD5E1")
           : isRiso
             ? mono("#1B2D59", "#171820")
             : mono(isPaper ? "#D8C8AB" : isPixel ? "#242A3E" : "#1C2130", "#131317", "#3A4052");
         const boardFrame = isSketch
-          ? mono("#F59E0B", "#6B7280")
+          ? mono("#E6CFA1", "#6B7280")
           : isRiso
             ? mono(RISO_PALETTE.coral, "#52525B")
             : mono("#C77B4A", "#3F3F46", "#6B7285");
         const boardGreen = isSketch
-          ? mono("#2D6A4F", "#374151")
+          ? mono("#D8E6DC", "#374151")
           : isRiso
             ? mono(RISO_PALETTE.tealDeep, "#181A22")
             : mono("#184A42", "#141418", "#373E50");
@@ -525,32 +536,32 @@ export function StudioPanoramicRoom({
 
       case "forest": {
         const skyTop = isSketch
-          ? mono("#F7F2E7", "#E5E7EB")
+          ? mono("#FAF6EB", "#E5E7EB")
           : isRiso
             ? mono(RISO_PALETTE.tealDeep, "#14161F")
             : mono(isPixel ? "#173742" : "#122B35", "#141418", "#3B4052");
         const skyBot = isSketch
-          ? mono("#E7EFEA", "#CBD5E1")
+          ? mono("#ECE8DA", "#CBD5E1")
           : isRiso
             ? mono(RISO_PALETTE.tealMid, "#252936")
             : mono(isPixel ? "#245C58" : "#1E4D4A", "#232329", "#525A70");
         const sunColor = isSketch
-          ? mono("#FBBF24", "#D1D5DB")
+          ? mono("#F5E2AC", "#D1D5DB")
           : isRiso
             ? mono(RISO_PALETTE.coral, "#E4E4E7")
             : mono("#FBBF24", "#E4E4E7", "#E2E8F0");
         const farHill = isSketch
-          ? mono("#D4E7DF", "#9CA3AF")
+          ? mono("#DDE5DA", "#9CA3AF")
           : isRiso
             ? mono("#164A52", "#2C2E38")
             : mono("#1D5B52", "#2C2C33", "#495064");
         const midPine = isSketch
-          ? mono("#34D399", "#6B7280")
+          ? mono("#C6DEC9", "#6B7280")
           : isRiso
             ? mono(RISO_PALETTE.indigo, "#1E1E24")
             : mono("#133D39", "#1E1E24", "#33394A");
         const nearFern = isSketch
-          ? mono("#10B981", "#4B5563")
+          ? mono("#B4D0BF", "#4B5563")
           : isRiso
             ? mono("#0C2636", "#15161D")
             : mono("#0D2B2A", "#151519", "#2D3242");
@@ -707,22 +718,22 @@ export function StudioPanoramicRoom({
 
       case "observatory": {
         const nightTop = isSketch
-          ? mono("#EEF2F8", "#E5E7EB")
+          ? mono("#F6F2E6", "#E5E7EB")
           : isRiso
             ? mono(RISO_PALETTE.cobaltDeep, "#14161F")
             : mono(isPixel ? "#111A3D" : "#0A1026", "#0B0B0F", "#3B4254");
         const nightBot = isSketch
-          ? mono("#DCE5F2", "#CBD5E1")
+          ? mono("#E5E9EC", "#CBD5E1")
           : isRiso
             ? mono(RISO_PALETTE.cobaltSoft, "#252936")
             : mono(isPixel ? "#213670" : "#192954", "#1A1A22", "#525A72");
         const domeWall = isSketch
-          ? mono("#F7F2E7", "#D1D5DB")
+          ? mono("#FAF6EB", "#D1D5DB")
           : isRiso
             ? mono("#152054", "#1A1C26")
             : mono(isPixel ? "#2A3459" : "#222B45", "#222229", "#474E64");
         const brass = isSketch
-          ? mono("#FBBF24", "#9CA3AF")
+          ? mono("#EAD59C", "#9CA3AF")
           : isRiso
             ? mono(RISO_PALETTE.coral, "#A1A1AA")
             : mono("#F59E0B", "#A1A1AA", "#CBD5E1");
@@ -920,9 +931,12 @@ export function StudioPanoramicRoom({
         <rect x="0" y="-320" width="1440" height="1440" fill={`url(#clay-grain-${effectiveDefsUid})`} pointerEvents="none" />
       )}
 
-      {/* Sketchbook dot-grid notebook paper texture */}
+      {/* Sketchbook dot-grid notebook paper texture + rough graphite hatching */}
       {isSketch && (
-        <rect x="0" y="-320" width="1440" height="1440" fill={`url(#sketch-dot-grid-${effectiveDefsUid})`} pointerEvents="none" />
+        <g pointerEvents="none">
+          <rect x="0" y="-320" width="1440" height="1440" fill={`url(#sketch-dot-grid-${effectiveDefsUid})`} />
+          <rect x="0" y="-320" width="1440" height="1440" fill={`url(#sketch-hatch-${effectiveDefsUid})`} opacity="0.22" />
+        </g>
       )}
 
       {/* Continuous room horizon & desk rail markers mapped onto canonical proportions */}

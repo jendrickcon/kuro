@@ -47,6 +47,10 @@ import {
   resolveActiveSubtitleCue,
   resolveSegmentTimingWindow,
 } from "@/lib/experience/subtitle-cues";
+import {
+  computeTurnProgress,
+  deriveVisualCueScrubberMarkers,
+} from "@/lib/experience/visual-presentation";
 
 export interface EpisodePlayerProps {
   episode: Episode;
@@ -638,9 +642,28 @@ export function EpisodePlayer({
     snapshot,
   ]);
 
+  const visualCueMarkers = useMemo(() => {
+    if (!snapshot || snapshot.timeline.length === 0) {
+      return [];
+    }
+    return deriveVisualCueScrubberMarkers(
+      snapshot.timeline.map((entry) => ({
+        id: entry.segmentId,
+        startMs: entry.startMs,
+        endMs: entry.endMs,
+        visualCue: episodeSegmentLookup.segmentById.get(entry.segmentId)?.visualCue,
+      })),
+      snapshot.compiledDurationMs,
+    );
+  }, [episodeSegmentLookup.segmentById, snapshot]);
+
   if (!snapshot || !snapshot.hasStartedPodcast || !currentSegment) {
     return null;
   }
+
+  const turnProgress = prefersReducedMotion
+    ? 1
+    : computeTurnProgress(timingWindow.intraElapsedMs, timingWindow.durationMs);
 
   const canPrev = snapshot.isSamplePreview
     ? resolvedActiveSegmentIndex > 0
@@ -975,6 +998,7 @@ export function EpisodePlayer({
                 ? speechScheduleState.frameKey
                 : `${currentSegment.id}|${snapshot.playbackStatus}|${prefersReducedMotion ? "rm" : "full"}`
             }
+            turnProgress={turnProgress}
           />
 
           {/* Depth Plane 4: Conditional Recovery + 1–2 Line Subtitles + Compact Scrubber/Controls */}
@@ -1025,6 +1049,7 @@ export function EpisodePlayer({
               totalSegments={snapshot.totalTurns}
               canPrev={canPrev}
               canNext={canNext}
+              visualCueMarkers={visualCueMarkers}
               onTogglePlayPause={handleTogglePlayPause}
               onPrevious={handlePrevious}
               onNext={handleNext}

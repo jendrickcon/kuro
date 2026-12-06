@@ -239,35 +239,35 @@ export function resolveKuromatePalette(
 
     const markerMain =
       hostKey === "maya"
-        ? "#38BDF8"
+        ? "#A5E8F7"
         : hostKey === "leo"
-          ? "#FBBF24"
+          ? "#F9E28B"
           : hostKey === "sam"
-            ? "#34D399"
-            : "#A78BFA";
+            ? "#B8EBD4"
+            : "#DDD2FA";
     const markerAccent =
       hostKey === "maya"
-        ? "#FF6B6B"
+        ? "#F7B5A3"
         : hostKey === "leo"
-          ? "#38BDF8"
+          ? "#A5E8F7"
           : hostKey === "sam"
-            ? "#FBBF24"
-            : "#F472B6";
+            ? "#F9E28B"
+            : "#D8CEEA";
     return {
-      skin: castStyle === "cat" || castStyle === "dog" ? "#FBF6EA" : "#FAF3E4",
-      skinShadow: "#E7DFCD",
+      skin: castStyle === "cat" || castStyle === "dog" ? "#FAF6EB" : "#F8F2E2",
+      skinShadow: "#E7DEC8",
       muzzle: "#FFFDF8",
-      cheek: "#FF8A80",
-      hair: "#1B1B24",
+      cheek: "#EFA499",
+      hair: "#1E1B24",
       hairHi: markerMain,
-      outfitMain: "#FAF6EC",
-      outfitShadow: "#E2DAC6",
+      outfitMain: "#F3EDE0",
+      outfitShadow: "#DCD2BC",
       outfitLight: markerMain,
       outfitAccent: markerAccent,
       shirt: "#FFFDF8",
-      tieOrTrim: "#1B1B24",
+      tieOrTrim: "#1E1B24",
       accentPin: markerAccent,
-      eyeColor: "#1B1B24",
+      eyeColor: "#1E1B24",
       rimLight: markerMain,
       risoPlateA: markerMain,
       risoPlateB: markerAccent,
@@ -415,15 +415,15 @@ export function resolveKuromatePalette(
         cheek: "#F07A86",
         hair: "#242B47",
         hairHi: "#404E7A",
-        outfitMain: "#8E2944",
-        outfitShadow: "#681B30",
-        outfitLight: "#F5E7CE",
-        outfitAccent: "#2A4B7C",
+        outfitMain: "#1E3A6E",
+        outfitShadow: "#13264A",
+        outfitLight: "#DCE6F5",
+        outfitAccent: "#38BDF8",
         shirt: "#FAF7F2",
-        tieOrTrim: "#1E3A63",
+        tieOrTrim: "#1E3A6E",
         accentPin: "#FBBF24",
         eyeColor: "#191A2B",
-        rimLight: "#F9A8D4",
+        rimLight: "#93C5FD",
         risoPlateA: "#2B439E",
         risoPlateB: "#FF5238",
       };
@@ -436,15 +436,15 @@ export function resolveKuromatePalette(
         cheek: "#E67969",
         hair: "#3E261C",
         hairHi: "#664030",
-        outfitMain: "#224273",
-        outfitShadow: "#162C4F",
-        outfitLight: "#E8C37D",
-        outfitAccent: "#D97706",
+        outfitMain: "#8A243B",
+        outfitShadow: "#5E1526",
+        outfitLight: "#F5D7DC",
+        outfitAccent: "#F43F5E",
         shirt: "#FAF7F2",
-        tieOrTrim: "#C25E12",
+        tieOrTrim: "#8A243B",
         accentPin: "#FBBF24",
         eyeColor: "#1B1618",
-        rimLight: "#93C5FD",
+        rimLight: "#FDA4AF",
         risoPlateA: "#2B439E",
         risoPlateB: "#FFBE3B",
       };
@@ -457,15 +457,15 @@ export function resolveKuromatePalette(
         cheek: "#DF8498",
         hair: "#2A2444",
         hairHi: "#4E437A",
-        outfitMain: "#4C2E7A",
-        outfitShadow: "#331D55",
-        outfitLight: "#E5DCF6",
-        outfitAccent: "#8B5CF6",
+        outfitMain: "#374151",
+        outfitShadow: "#1F2937",
+        outfitLight: "#E5E7EB",
+        outfitAccent: "#9CA3AF",
         shirt: "#FAF7F2",
-        tieOrTrim: "#6D28D9",
-        accentPin: "#C4B5FD",
+        tieOrTrim: "#4B5563",
+        accentPin: "#D1D5DB",
         eyeColor: "#19172B",
-        rimLight: "#DDD6FE",
+        rimLight: "#D1D5DB",
         risoPlateA: "#2B439E",
         risoPlateB: "#FF5238",
       };
@@ -1610,15 +1610,15 @@ export function KuromateCharacterSvg({
 
       <g shapeRendering={isPixel ? "crispEdges" : undefined}>
         <g filter={pxOutline}>{renderCatTail()}</g>
-        <g filter={pxOutline} stroke={isSketch ? "#1B1B24" : undefined} strokeWidth={isSketch ? 2.8 : undefined}>
+        <g filter={pxOutline} stroke={isSketch ? "#1E1B24" : undefined} strokeWidth={isSketch ? 3.1 : undefined}>
           {isSketch && (
             <g clipPath={`url(#torso-clip-${clipUid})`} pointerEvents="none">
               <path
                 d="M44 260 Q130 226 216 254 L216 286 Q130 260 44 294 Z"
                 fill={p.risoPlateA}
-                opacity="0.34"
+                opacity="0.22"
               />
-              <rect x="132" y="198" width="84" height="122" fill={`url(#sketch-hatch-${resolvedDefsUid})`} opacity="0.58" />
+              <rect x="128" y="196" width="88" height="124" fill={`url(#sketch-hatch-${resolvedDefsUid})`} opacity="0.68" />
             </g>
           )}
           {renderOutfit()}
@@ -1693,14 +1693,14 @@ export function KuromateCharacterSvg({
 
               {isSketch && (
                 <>
-                  <rect x={headCx + 4} y={headCy - headRy - 4} width={headRx + 10} height={headRy * 2 + 8} fill={`url(#sketch-hatch-${resolvedDefsUid})`} opacity="0.65" />
+                  <rect x={headCx + 2} y={headCy - headRy - 4} width={headRx + 12} height={headRy * 2 + 8} fill={`url(#sketch-hatch-${resolvedDefsUid})`} opacity="0.72" />
                   <path
                     d={`M${headCx - headRx + 2} ${headCy + 14} Q${headCx - headRx + 18} ${headCy + 24} ${headCx - headRx + 28} ${headCy + 14}`}
                     fill="none"
                     stroke={p.risoPlateB}
-                    strokeWidth="9"
+                    strokeWidth="7.5"
                     strokeLinecap="round"
-                    opacity="0.28"
+                    opacity="0.18"
                   />
                 </>
               )}

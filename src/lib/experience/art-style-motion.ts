@@ -111,15 +111,15 @@ export function computeThreeRowZoneViewBox(
   zone: StudioRoomZone,
 ): PanoramicViewBox {
   const xByZone: Record<StudioRoomZone, number> = {
-    left: 162,
-    center: 490,
-    right: 818,
+    left: 40,
+    center: 310,
+    right: 580,
   };
   return {
     x: xByZone[zone],
-    y: 146,
-    width: 460,
-    height: 230,
+    y: 132,
+    width: 820,
+    height: 310,
   };
 }
 

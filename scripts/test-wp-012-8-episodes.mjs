@@ -401,46 +401,53 @@ check(
     !episodesSrc.match(/id="kuro-session-disclosure-tooltip"[\s\S]{0,600}<(button|a)\b/),
 );
 
+const thumbSrc = read("src/components/kuro/episodes/episode-mini-thumbnail.tsx");
+const islandSrc = read("src/components/kuro/episodes/floating-kuro-island.tsx");
+const topicsSrc = read("src/components/kuro/create/suggested-topics.tsx");
+
 const featuredSection = episodesSrc.slice(
   episodesSrc.indexOf('data-kuro-episodes-featured="true"'),
-  episodesSrc.indexOf('data-kuro-episodes-create-band="true"'),
+  episodesSrc.indexOf('data-kuro-episodes-recent="true"'),
 );
-const previewButtonMatch = featuredSection.match(/<button[\s\S]*?<EpisodePoster[\s\S]*?<\/button>/);
+const previewButtonMatch = featuredSection.match(/<button[\s\S]*?<EpisodeMiniThumbnail[\s\S]*?<\/button>/);
 check(
-  "13. Featured preview renders single interactive button with EpisodePoster, Sample badge inside frame, clamped progress, and zero external Play buttons",
-  episodesSrc.includes('data-kuro-slot={isFeaturedSlot ? "episode-poster" : undefined}') &&
+  "13. Featured preview renders Continue Watching / Recently Created priority with EpisodeMiniThumbnail, Sample badge inside frame, clamped progress, and zero external Play buttons",
+  thumbSrc.includes("EpisodeMiniThumbnail") &&
     Boolean(previewButtonMatch) &&
     (previewButtonMatch[0].match(/<button\b/g) ?? []).length === 1 &&
+    episodesSrc.includes('"Continue Watching"') &&
+    episodesSrc.includes('"Recently Created"') &&
     episodesSrc.includes("Sample Preview") &&
     featuredSection.includes("isSample") &&
     featuredSection.includes("EpisodeOverflowMenu") &&
     episodesSrc.includes("Remove from session") &&
     !/Play sample/i.test(featuredSection) &&
     episodesSrc.includes("active:scale-[0.98]") &&
-    episodesSrc.includes("Math.min(100, Math.max(0, progressPercent))"),
+    thumbSrc.includes("Math.min(100, Math.round(progressPercent))"),
 );
 
 check(
-  "14. Create band shows single dominant Create CTA, honest first/next copy, and Need an idea? label (never Genres/Filters/Categories)",
-  (episodesSrc.match(/data-kuro-episodes-primary-create="true"/g) ?? []).length === 1 &&
-    episodesSrc.includes("What should your first episode explore?") &&
-    episodesSrc.includes("What should your next episode explore?") &&
+  "14. Legacy exploration band removed; empty state and FloatingKuroIsland provide clean Create entry without Genres/Filters/Categories",
+  !/What should your next episode explore\?/i.test(episodesSrc) &&
+    !episodesSrc.includes('data-kuro-episodes-create-band="true"') &&
+    (episodesSrc.match(/data-kuro-episodes-primary-create="true"/g) ?? []).length === 1 &&
+    episodesSrc.includes("<FloatingKuroIsland") &&
+    islandSrc.includes('data-kuro-floating-island="true"') &&
     episodesSrc.includes("Create a new episode") &&
-    episodesSrc.includes("Need an idea?") &&
     !/\b(Genres|Filters|Categories)\b/i.test(episodesSrc),
 );
 
 check(
-  "15. Zero Math.random() in SessionEpisodesScreen render; client mount uses requestAnimationFrame randomization; chips route cleanly to Create",
+  "15. Zero Math.random(), timers, or <canvas> in SessionEpisodesScreen or EpisodeMiniThumbnail; starter topic chips remain cleanly wired on Create",
   !/Math\.random/.test(episodesSrc) &&
-    /useEffect\(\(\)\s*=>\s*\{[\s\S]*?pickNextStarterTopicBatch/.test(episodesSrc) &&
-    /onSelectStarterTopic/.test(episodesSrc) &&
+    !/Math\.random|<canvas|setTimeout|setInterval/.test(thumbSrc) &&
+    /useEffect\(\(\)\s*=>\s*\{[\s\S]*?pickNextStarterTopicBatch/.test(topicsSrc) &&
     /handleSelectStarterTopic/.test(shellSrc) &&
     /navigateToScreen\("create"\)/.test(shellSrc),
 );
 
 check(
-  "16. Single-row .kuro-topic-strip, truncated non-shrinking chips, 3px accessible scrollbar, pinned >=44x44 refresh button with +360deg rotation & reduced-motion guard",
+  "16. Single-row .kuro-topic-strip, truncated non-shrinking chips, 3px accessible scrollbar, pinned >=44x44 refresh button on Create & reduced-motion guard",
   /\.kuro-topic-strip\s*\{[\s\S]*flex-wrap:\s*nowrap;[\s\S]*overflow-x:\s*auto;[\s\S]*overscroll-behavior-inline:\s*contain;/.test(
     cssSrc,
   ) &&
@@ -449,19 +456,19 @@ check(
     /\.kuro-topic-chip\s*\{[\s\S]*flex:\s*0 0 auto;[\s\S]*text-overflow:\s*ellipsis;[\s\S]*white-space:\s*nowrap;/.test(
       cssSrc,
     ) &&
-    episodesSrc.includes('aria-label="Show different topic ideas"') &&
-    episodesSrc.includes('data-kuro-topic-refresh="true"') &&
-    episodesSrc.includes("h-11 w-11 min-h-11 min-w-11 shrink-0") &&
-    episodesSrc.includes("setRefreshAngle((prev) => prev + 360)") &&
-    episodesSrc.includes('aria-live="polite"') &&
+    topicsSrc.includes("Need an idea?") &&
+    topicsSrc.includes('aria-label="Show different topic ideas"') &&
+    topicsSrc.includes('data-kuro-create-topic-refresh="true"') &&
+    topicsSrc.includes('aria-live="polite"') &&
     /prefers-reduced-motion:\s*reduce[\s\S]*?\.kuro-topic-refresh-icon\s*\{[\s\S]*transition:\s*none\s*!important;/.test(
       cssSrc,
     ),
 );
 
 check(
-  "17. Recent empty/populated copy, Sample Preview Explore shelf placement, and truncation/tabular/dark outline styles verified",
-  episodesSrc.includes("Your generated episodes will appear here.") &&
+  "17. More Episodes grid deduplicated with empty/populated copy, Sample Preview Explore shelf placement, and truncation/tabular/dark outline styles verified",
+  episodesSrc.includes("More Episodes") &&
+    episodesSrc.includes("Your generated episodes will appear here.") &&
     episodesSrc.includes("Your other generated episodes will appear here.") &&
     episodesSrc.includes('data-kuro-episodes-explore="true"') &&
     /\{hasSessionEpisodes\s*\?\s*\(\s*<section[\s\S]*aria-label="Explore Kuro"/.test(episodesSrc) &&

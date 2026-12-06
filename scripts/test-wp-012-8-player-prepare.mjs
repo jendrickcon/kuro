@@ -170,8 +170,8 @@ check(
 );
 
 check(
-  "08. Create mode Studio trigger stays 48x48 circular StudioSlidersGlyph without visible 'Studio' label",
-  formSrc.includes("StudioSlidersGlyph") &&
+  "08. Create mode Studio trigger stays 48x48 circular TwinSparklesGlyph without visible 'Studio' label",
+  formSrc.includes("TwinSparklesGlyph") &&
     !/StudioMicGlyph/.test(formSrc) &&
     formSrc.includes("h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full") &&
     !/>\s*Studio\s*<\/span>/.test(formSrc) &&
@@ -399,6 +399,7 @@ check(
 );
 
 const episodesSrc = read("src/components/kuro/session-episodes-screen.tsx");
+const thumbSrc = read("src/components/kuro/episodes/episode-mini-thumbnail.tsx");
 const storeSrc = read("src/lib/experience/session-episode-store.ts");
 const roomSrc = read("src/components/kuro/studio/studio-panoramic-room.tsx");
 const controlsSrc = read("src/components/kuro/player/playback-controls.tsx");
@@ -406,14 +407,14 @@ const transcriptDlSrc = read("src/components/kuro/player/transcript-download.tsx
 const noticeSrc = read("src/components/kuro/player/player-notice.tsx");
 
 check(
-  "20. Warm glow layering keeps ambient backdrop z-0 behind z-10 content, Episodes cards opaque, Poster glow z-0 behind z-10/z-20 art, and Player keylight behind StudioPanoramicRoom",
+  "20. Warm glow layering keeps ambient backdrop z-0 behind z-10 content, Episodes cards opaque, MiniThumbnail scrim z-10 behind z-20 badge, and Player keylight behind StudioPanoramicRoom",
   shellSrc.includes('className="relative isolate min-h-dvh') &&
     shellSrc.includes('className="pointer-events-none fixed inset-0 z-0 overflow-hidden"') &&
     shellSrc.includes('<div className="relative z-10">') &&
     episodesSrc.includes("relative min-h-[70vh] bg-transparent") &&
     !/bg-\[var\(--kuro-studio-surface\)\]\/(?:85|80|65|45|75)/.test(episodesSrc) &&
-    episodesSrc.includes('className="pointer-events-none absolute inset-0 z-0"') &&
-    episodesSrc.includes('inset-x-[16%] top-[18%] z-10') &&
+    thumbSrc.includes("pointer-events-none absolute inset-x-0 top-0 z-10") &&
+    thumbSrc.includes("pointer-events-none absolute inset-x-0 top-0 z-20") &&
     stageSrc.indexOf('<div className="kuro-stage-keylight" />') > -1 &&
     stageSrc.indexOf('<div className="kuro-stage-keylight" />') <
       stageSrc.indexOf("<StudioPanoramicRoom") &&

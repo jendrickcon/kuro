@@ -70,6 +70,7 @@ export interface PodcastStageProps {
   speechByHostId?: Readonly<Record<string, SpeechFrameSample>>;
   quantizedElapsedSec?: number;
   pixelFrameKey?: string;
+  turnProgress?: number;
 }
 
 const SEAT_SORT_ORDER: Readonly<Record<StudioSeat, number>> = {
@@ -235,6 +236,7 @@ export function PodcastStage({
   speechByHostId,
   quantizedElapsedSec = 0,
   pixelFrameKey = "",
+  turnProgress = 1,
 }: PodcastStageProps) {
   const stageDefsUid = useId().replace(/:/g, "");
   const pixelSvgRef = useRef<SVGSVGElement | null>(null);
@@ -396,6 +398,8 @@ export function PodcastStage({
           priority={shotDecision.visualPriority}
           speakerAnchor={shotDecision.speakerCameraAnchor}
           artStyle={studioStyle.artStyle}
+          turnProgress={turnProgress}
+          reducedMotion={reducedMotion}
         />
       </div>
 
@@ -471,7 +475,7 @@ export function PodcastStage({
                         artStyle="pixel-art"
                         castStyle={studioStyle.castStyle}
                         crop={getWideSeatCrop(hostCount, seat)}
-                        cameraMode="stacked"
+                        cameraMode={hostCount === 3 ? "stacked-3" : "stacked"}
                         defsUid={pixelDefsUid}
                         reducedMotion={reducedMotion}
                         embedded
@@ -663,7 +667,7 @@ export function PodcastStage({
                   isPixelMode={isPixelMode}
                   cellClassName={rowIdx > 0 && !isPixelMode ? "kuro-portrait-cam-divider" : ""}
                   contentClassName={rowIdx === 0 ? "pt-10 px-2 pb-2" : "pt-2 px-2 pb-2"}
-                  cameraMode="stacked"
+                  cameraMode={hostCount === 3 ? "stacked-3" : "stacked"}
                   deskMode="strip"
                 />
               );

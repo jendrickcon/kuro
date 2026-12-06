@@ -453,6 +453,7 @@ export function StudioPortraitStage({
                         artStyle="pixel-art"
                         castStyle={styleConfig.castStyle}
                         crop={crop}
+                        cameraMode={hosts.length === 3 ? "stacked-3" : "stacked"}
                         defsUid={pixelDefsUid}
                         reducedMotion={reducedMotion}
                         embedded
@@ -538,6 +539,7 @@ export function StudioPortraitStage({
                     artStyle={styleConfig.artStyle}
                     castStyle={styleConfig.castStyle}
                     crop={crop}
+                    cameraMode={hosts.length === 3 ? "stacked-3" : "stacked"}
                     defsUid={stageUid}
                     reducedMotion={reducedMotion}
                   />

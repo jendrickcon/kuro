@@ -1,6 +1,7 @@
 "use client";
 
 import type { PlaybackStatus } from "@/hooks/use-episode-playback";
+import type { VisualCueScrubberMarker } from "@/lib/experience/visual-presentation";
 
 export interface PlaybackControlsProps {
   status: PlaybackStatus;
@@ -15,6 +16,7 @@ export interface PlaybackControlsProps {
   totalSegments: number;
   canPrev: boolean;
   canNext: boolean;
+  visualCueMarkers?: readonly VisualCueScrubberMarker[];
   onTogglePlayPause: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -45,6 +47,7 @@ export function PlaybackControls({
   totalSegments,
   canPrev,
   canNext,
+  visualCueMarkers = [],
   onTogglePlayPause,
   onPrevious,
   onNext,
@@ -92,24 +95,42 @@ export function PlaybackControls({
           </span>
         </div>
 
-        <input
-          type="range"
-          min={0}
-          max={scrubberMaxMs}
-          step={100}
-          value={clampedElapsedMs}
-          disabled={!canScrub}
-          aria-label={
-            canScrub
-              ? `Episode timeline (${scrubberAriaText})`
-              : "Episode timeline (available after compilation)"
-          }
-          aria-valuetext={scrubberAriaText}
-          onChange={(event) => {
-            onSeekToMs(Number(event.target.value));
-          }}
-          className="h-11 w-full cursor-pointer accent-[var(--kuro-accent)] disabled:cursor-not-allowed disabled:opacity-45"
-        />
+        <div className="relative flex h-11 w-full items-center">
+          <input
+            type="range"
+            min={0}
+            max={scrubberMaxMs}
+            step={100}
+            value={clampedElapsedMs}
+            disabled={!canScrub}
+            aria-label={
+              canScrub
+                ? `Episode timeline (${scrubberAriaText})`
+                : "Episode timeline (available after compilation)"
+            }
+            aria-valuetext={scrubberAriaText}
+            onChange={(event) => {
+              onSeekToMs(Number(event.target.value));
+            }}
+            className="relative z-10 h-11 w-full cursor-pointer accent-[var(--kuro-accent)] disabled:cursor-not-allowed disabled:opacity-45"
+          />
+          {visualCueMarkers.length > 0 ? (
+            <div
+              aria-hidden="true"
+              data-kuro-scrubber-markers="true"
+              className="pointer-events-none absolute inset-x-1.5 top-1/2 z-20 -translate-y-1/2"
+            >
+              {visualCueMarkers.map((marker) => (
+                <span
+                  key={marker.id}
+                  data-kuro-scrubber-marker={marker.type}
+                  className="kuro-scrubber-cue-marker pointer-events-none absolute top-1/2 h-2.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                  style={{ left: `${marker.positionPct}%` }}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-1.5">
