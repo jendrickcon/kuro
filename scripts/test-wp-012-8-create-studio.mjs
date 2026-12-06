@@ -74,12 +74,12 @@ check(
 );
 
 check(
-  "02. Exactly 3 art styles, 5 backdrops, 5 cast presets, zero manual camera options (no Kurzgesagt / Playful / 3D Diorama)",
-  studioStyleMod.STUDIO_ART_STYLE_OPTIONS.length === 3 &&
+  "02. Exactly 5 art styles, 5 backdrops, 5 cast presets, zero manual camera options (no Kurzgesagt / Playful / 3D Diorama)",
+  studioStyleMod.STUDIO_ART_STYLE_OPTIONS.length === 5 &&
     studioStyleMod.STUDIO_BACKDROP_OPTIONS.length === 5 &&
     studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 5 &&
     !("STUDIO_CAMERA_PREVIEW_OPTIONS" in studioStyleMod) &&
-    !studioStyleMod.STUDIO_ART_STYLE_OPTIONS.some((o) => /kurzgesagt|diorama/i.test(o.label)),
+    !studioStyleMod.STUDIO_ART_STYLE_OPTIONS.some((o) => /kurzgesagt|diorama|playful/i.test(o.label)),
 );
 
 const twoHosts = getFixtureByHostCount(2).hosts;

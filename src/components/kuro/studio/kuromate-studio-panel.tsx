@@ -61,12 +61,12 @@ export function KuromateStudioPanel({
         </p>
       </div>
 
-      {/* 1. Art Style (3 active MVP styles: Editorial Vector, Risograph, Paper Cutout) */}
+      {/* 1. Art Style (5 active production styles) */}
       <fieldset className="min-w-0 space-y-1.5">
         <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
           Art Style
         </legend>
-        <div className="kuro-studio-option-strip sm:grid sm:grid-cols-3 sm:overflow-visible">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {STUDIO_ART_STYLE_OPTIONS.map((option) => {
             const isSelected = studioStyle.artStyle === option.value;
             return (
@@ -77,13 +77,13 @@ export function KuromateStudioPanel({
                 aria-pressed={isSelected}
                 data-selected={isSelected}
                 onClick={() => onStyleChange({ ...studioStyle, artStyle: option.value })}
-                className={`kuro-interactive min-h-11 shrink-0 rounded-xl border px-3 py-2 text-left text-xs font-semibold sm:shrink ${
+                className={`kuro-interactive min-h-11 rounded-xl border px-3 py-2 text-left text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] ${
                   isSelected
                     ? "border-[var(--kuro-studio-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
                     : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:text-[var(--kuro-studio-ink)]"
                 }`}
               >
-                <span className="block whitespace-nowrap">{option.label}</span>
+                <span className="block">{option.label}</span>
               </button>
             );
           })}

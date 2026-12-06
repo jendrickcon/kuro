@@ -223,7 +223,7 @@ check(
     stageSrc.includes("kuro-studio-camera-rig") &&
     stageSrc.includes("kuro-studio-camera-bg") &&
     stageSrc.includes("kuro-studio-camera-fg") &&
-    hostSrc.includes("CastAccessoryOverlay") &&
+    hostSrc.includes("KuromateCharacterSvg") &&
     hostSrc.includes("data-cast-style={castStyle}") &&
     hostSrc.includes("resolvedLabel"),
 );

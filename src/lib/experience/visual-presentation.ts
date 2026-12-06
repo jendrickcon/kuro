@@ -73,6 +73,13 @@ export const STUDIO_BACKDROP_PALETTES: Readonly<Record<StudioBackdrop, StudioRoo
     },
   });
 
+/**
+ * Resolves a Studio room palette from the single canonical `STUDIO_BACKDROP_PALETTES` registry.
+ */
+export function resolveStudioBackdropPalette(backdrop: StudioBackdrop): StudioRoomPalette {
+  return STUDIO_BACKDROP_PALETTES[backdrop] ?? STUDIO_BACKDROP_PALETTES["classic-studio"];
+}
+
 export interface ProcessVisualNode {
   id: string;
   order: number;

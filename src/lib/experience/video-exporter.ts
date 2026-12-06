@@ -21,6 +21,8 @@ import {
   VIDEO_FPS,
   VIDEO_HEIGHT,
   VIDEO_WIDTH,
+  type Canvas2DContextLike,
+  type VideoPixelStageBuffer,
 } from "@/lib/experience/video-canvas-renderer";
 
 export type VideoContainerExtension = "mp4" | "webm";
@@ -449,6 +451,43 @@ async function waitForQueueDrain(
   }
 }
 
+function createVideoPixelStageBuffer(
+  artStyle: StudioStyleConfig["artStyle"],
+): VideoPixelStageBuffer | null {
+  if (artStyle !== "pixel-art" || typeof document === "undefined") {
+    return null;
+  }
+  const pixelWidth = 135;
+  const pixelHeight = 168;
+  const pixelCanvas = document.createElement("canvas");
+  pixelCanvas.width = pixelWidth;
+  pixelCanvas.height = pixelHeight;
+  const pixelCtx =
+    pixelCanvas.getContext("2d", { willReadFrequently: true }) ??
+    pixelCanvas.getContext("2d");
+  if (!pixelCtx) {
+    pixelCanvas.width = 0;
+    pixelCanvas.height = 0;
+    return null;
+  }
+  pixelCtx.imageSmoothingEnabled = false;
+  return {
+    canvas: pixelCanvas,
+    ctx: pixelCtx as unknown as Canvas2DContextLike,
+    width: pixelWidth,
+    height: pixelHeight,
+  };
+}
+
+function disposeVideoPixelStageBuffer(buffer: VideoPixelStageBuffer | null): void {
+  if (!buffer) return;
+  const canvas = buffer.canvas as HTMLCanvasElement | null;
+  if (canvas) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 async function exportPrimaryWebCodecsMp4(
   input: ExportEpisodeVideoInput,
   wavArrayBuffer: ArrayBuffer,
@@ -493,6 +532,7 @@ async function exportPrimaryWebCodecsMp4(
   if (!ctx) {
     throw new Error("Unable to initialize 2D canvas context for MP4 export.");
   }
+  const pixelStageBuffer = createVideoPixelStageBuffer(studioStyle?.artStyle ?? "editorial-vector");
 
   const target = new BufferTarget();
   const output = new Output({
@@ -614,6 +654,7 @@ async function exportPrimaryWebCodecsMp4(
         studioStyle,
         elapsedMs,
         audioEnergy,
+        pixelStageBuffer,
       });
 
       const isKeyFrame =
@@ -677,6 +718,9 @@ async function exportPrimaryWebCodecsMp4(
       codecString: `${probe.videoConfig.codec},${probe.audioConfig.codec}`,
     };
   } finally {
+    disposeVideoPixelStageBuffer(pixelStageBuffer);
+    canvas.width = 0;
+    canvas.height = 0;
     if (videoEncoder && videoEncoder.state !== "closed") {
       try {
         videoEncoder.close();
@@ -721,6 +765,7 @@ async function exportWithMediaRecorderFallback(
   let recorder: MediaRecorder | null = null;
   let stream: MediaStream | null = null;
   let renderTimerId: number | null = null;
+  let pixelStageBuffer: VideoPixelStageBuffer | null = null;
 
   try {
     if (audioCtx.state === "suspended") {
@@ -743,6 +788,7 @@ async function exportWithMediaRecorderFallback(
     if (!ctx) {
       throw new Error("Unable to initialize compatibility canvas context for video export.");
     }
+    pixelStageBuffer = createVideoPixelStageBuffer(studioStyle?.artStyle ?? "editorial-vector");
 
     renderEpisodeVideoFrame(ctx, {
       episode,
@@ -750,6 +796,7 @@ async function exportWithMediaRecorderFallback(
       studioStyle,
       elapsedMs: 0,
       audioEnergy: sampleAudioEnvelopeAtMs(envelope, 0),
+      pixelStageBuffer,
     });
 
     const destination = audioCtx.createMediaStreamDestination();
@@ -828,6 +875,7 @@ async function exportWithMediaRecorderFallback(
           studioStyle,
           elapsedMs: totalDurationMs,
           audioEnergy: 0,
+          pixelStageBuffer,
         });
         onProgress?.(100);
         if (recorder && recorder.state !== "inactive") {
@@ -848,6 +896,7 @@ async function exportWithMediaRecorderFallback(
           studioStyle,
           elapsedMs,
           audioEnergy: energy,
+          pixelStageBuffer,
         });
         onProgress?.(Math.min(99, Math.max(0, Math.round((elapsedMs / totalDurationMs) * 100))));
         if (elapsedMs >= totalDurationMs) {
@@ -886,6 +935,7 @@ async function exportWithMediaRecorderFallback(
       codecString: actualMime,
     };
   } finally {
+    disposeVideoPixelStageBuffer(pixelStageBuffer);
     if (renderTimerId !== null) window.clearInterval(renderTimerId);
     if (sourceNode) {
       try {

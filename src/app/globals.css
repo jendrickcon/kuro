@@ -2350,6 +2350,35 @@
   box-shadow: 0 8px 0 rgba(0, 0, 0, 0.34);
 }
 
+.kuro-visual-hud--pixel-art {
+  border-color: #38e8ff;
+  border-width: 2px;
+  border-radius: 4px;
+  box-shadow: 4px 4px 0 #111014;
+}
+
+.kuro-visual-hud--claymation {
+  border-color: rgba(255, 236, 214, 0.32);
+  box-shadow:
+    inset 0 2px 6px rgba(255, 246, 232, 0.16),
+    0 12px 24px -8px rgba(10, 6, 4, 0.56);
+}
+
+/* Redesigned Kuromate SVG sizing inside outer accessible seat wrapper */
+.kuromate-svg-figure {
+  width: 96px;
+  height: 118px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.kuromate-svg-figure--pixel-hidden {
+  opacity: 0;
+}
+
 /* Studio Warm-Up seat off-screen arrival & live mic-check meter bars */
 .kuro-warmup-host {
   transition-property: opacity, transform;
