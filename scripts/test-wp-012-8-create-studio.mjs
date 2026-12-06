@@ -74,10 +74,12 @@ check(
 );
 
 check(
-  "02. Exactly 5 art styles, 5 backdrops, 5 cast presets, zero manual camera options (no Kurzgesagt / Playful / 3D Diorama)",
-  studioStyleMod.STUDIO_ART_STYLE_OPTIONS.length === 5 &&
-    studioStyleMod.STUDIO_BACKDROP_OPTIONS.length === 5 &&
+  "02. Exactly 6 art styles, 4 backdrops, 5 cast presets (classic/scholar/noir/cat/dog), zero manual camera options (no Kurzgesagt / Playful / 3D Diorama)",
+  studioStyleMod.STUDIO_ART_STYLE_OPTIONS.length === 6 &&
+    studioStyleMod.STUDIO_BACKDROP_OPTIONS.length === 4 &&
     studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 5 &&
+    JSON.stringify(studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.map((o) => o.value)) ===
+      JSON.stringify(["classic", "scholar", "noir", "cat", "dog"]) &&
     !("STUDIO_CAMERA_PREVIEW_OPTIONS" in studioStyleMod) &&
     !studioStyleMod.STUDIO_ART_STYLE_OPTIONS.some((o) => /kurzgesagt|diorama|playful/i.test(o.label)),
 );
@@ -532,8 +534,8 @@ check(
 );
 
 check(
-  "23. All 5 backdrops define center-spanning landmarks & shared desk/horizon in StudioPanoramicRoom",
-  Object.keys(studioRoomMod.STUDIO_BACKDROP_LANDMARKS).length === 5 &&
+  "23. All 4 active backdrops define center-spanning landmarks & shared desk/horizon in StudioPanoramicRoom",
+  Object.keys(studioRoomMod.STUDIO_BACKDROP_LANDMARKS).length === 4 &&
     Object.values(studioRoomMod.STUDIO_BACKDROP_LANDMARKS).every(
       (m) => m.landmarkStartX < 300 && m.landmarkEndX > 300,
     ) &&
@@ -542,8 +544,8 @@ check(
     panoramicRoomSrc.includes("classic-studio") &&
     panoramicRoomSrc.includes("classroom") &&
     panoramicRoomSrc.includes("forest") &&
-    panoramicRoomSrc.includes("noir-lounge") &&
-    panoramicRoomSrc.includes("observatory"),
+    panoramicRoomSrc.includes("observatory") &&
+    !studioStyleMod.STUDIO_BACKDROP_IDS.includes("noir-lounge"),
 );
 
 check(

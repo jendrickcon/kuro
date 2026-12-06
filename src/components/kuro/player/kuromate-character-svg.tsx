@@ -180,6 +180,14 @@ const ART_STYLE_TREATMENTS: Readonly<Record<StudioArtStyle, ArtStyleTreatment>> 
     shadowMode: "sculpted-inner-ao",
     motionMode: "quantized-8fps-jitter",
   },
+  sketchbook: {
+    id: "sketchbook",
+    fillMode: "paper-ink-wash",
+    outlineMode: "hand-inked-contour",
+    textureMode: "dot-grid-and-marker-sweep",
+    shadowMode: "diagonal-pen-hatch",
+    motionMode: "stepped-10hz",
+  },
 });
 
 export function resolveKuromateVisualIdentity(
@@ -204,6 +212,67 @@ export function resolveKuromatePalette(
   artStyle: StudioArtStyle,
 ): KuromatePalette {
   const isRiso = artStyle === "risograph";
+  const isSketch = artStyle === "sketchbook";
+
+  if (isSketch) {
+    if (castStyle === "noir") {
+      return {
+        skin: "#EFEFF2",
+        skinShadow: "#D1D5DB",
+        muzzle: "#F8FAFC",
+        cheek: "#9CA3AF",
+        hair: "#1B1B24",
+        hairHi: "#4B5563",
+        outfitMain: "#27272F",
+        outfitShadow: "#141418",
+        outfitLight: "#D1D5DB",
+        outfitAccent: "#EF4444",
+        shirt: "#F9FAFB",
+        tieOrTrim: "#1B1B24",
+        accentPin: "#EF4444",
+        eyeColor: "#1B1B24",
+        rimLight: "#9CA3AF",
+        risoPlateA: "#CBD5E1",
+        risoPlateB: "#EF4444",
+      };
+    }
+
+    const markerMain =
+      hostKey === "maya"
+        ? "#38BDF8"
+        : hostKey === "leo"
+          ? "#FBBF24"
+          : hostKey === "sam"
+            ? "#34D399"
+            : "#A78BFA";
+    const markerAccent =
+      hostKey === "maya"
+        ? "#FF6B6B"
+        : hostKey === "leo"
+          ? "#38BDF8"
+          : hostKey === "sam"
+            ? "#FBBF24"
+            : "#F472B6";
+    return {
+      skin: castStyle === "cat" || castStyle === "dog" ? "#FBF6EA" : "#FAF3E4",
+      skinShadow: "#E7DFCD",
+      muzzle: "#FFFDF8",
+      cheek: "#FF8A80",
+      hair: "#1B1B24",
+      hairHi: markerMain,
+      outfitMain: "#FAF6EC",
+      outfitShadow: "#E2DAC6",
+      outfitLight: markerMain,
+      outfitAccent: markerAccent,
+      shirt: "#FFFDF8",
+      tieOrTrim: "#1B1B24",
+      accentPin: markerAccent,
+      eyeColor: "#1B1B24",
+      rimLight: markerMain,
+      risoPlateA: markerMain,
+      risoPlateB: markerAccent,
+    };
+  }
 
   if (isRiso) {
     if (castStyle === "noir") {
@@ -738,6 +807,7 @@ export function KuromateCharacterSvg({
   const isPaper = artStyle === "paper-cutout";
   const isClay = artStyle === "claymation";
   const isPixel = artStyle === "pixel-art";
+  const isSketch = artStyle === "sketchbook";
   const isEditorial = artStyle === "editorial-vector";
   const isNoir = castStyle === "noir";
 
@@ -746,23 +816,33 @@ export function KuromateCharacterSvg({
     ? undefined
     : isPixel
       ? pxOutline
-      : isPaper
-        ? `url(#paper-sm-${resolvedDefsUid})`
-        : isClay
-          ? `url(#clay-sculpt-sm-${resolvedDefsUid})`
-          : undefined;
+      : isSketch
+        ? `url(#sketch-ink-wobble-${resolvedDefsUid})`
+        : isPaper
+          ? `url(#paper-sm-${resolvedDefsUid})`
+          : isClay
+            ? `url(#clay-sculpt-sm-${resolvedDefsUid})`
+            : undefined;
   const surfaceMd = reducedMotion
     ? undefined
     : isPixel
       ? pxOutline
-      : isPaper
-        ? `url(#paper-md-${resolvedDefsUid})`
-        : isClay
-          ? `url(#clay-sculpt-${resolvedDefsUid})`
-          : undefined;
+      : isSketch
+        ? `url(#sketch-ink-wobble-${resolvedDefsUid})`
+        : isPaper
+          ? `url(#paper-md-${resolvedDefsUid})`
+          : isClay
+            ? `url(#clay-sculpt-${resolvedDefsUid})`
+            : undefined;
 
-  const shapeStroke = isPaper ? "rgba(255,250,240,0.44)" : isPixel && reducedMotion ? "#111014" : "none";
-  const shapeStrokeW = isPaper ? 1.2 : isPixel && reducedMotion ? 2.5 : 0;
+  const shapeStroke = isSketch
+    ? "#1B1B24"
+    : isPaper
+      ? "rgba(255,250,240,0.44)"
+      : isPixel && reducedMotion
+        ? "#111014"
+        : "none";
+  const shapeStrokeW = isSketch ? 3.2 : isPaper ? 1.2 : isPixel && reducedMotion ? 2.5 : 0;
 
   const clayPlump = isClay ? 3.2 : 0;
   const headRx =
@@ -1530,7 +1610,19 @@ export function KuromateCharacterSvg({
 
       <g shapeRendering={isPixel ? "crispEdges" : undefined}>
         <g filter={pxOutline}>{renderCatTail()}</g>
-        <g filter={pxOutline}>{renderOutfit()}</g>
+        <g filter={pxOutline} stroke={isSketch ? "#1B1B24" : undefined} strokeWidth={isSketch ? 2.8 : undefined}>
+          {isSketch && (
+            <g clipPath={`url(#torso-clip-${clipUid})`} pointerEvents="none">
+              <path
+                d="M44 260 Q130 226 216 254 L216 286 Q130 260 44 294 Z"
+                fill={p.risoPlateA}
+                opacity="0.34"
+              />
+              <rect x="132" y="198" width="84" height="122" fill={`url(#sketch-hatch-${resolvedDefsUid})`} opacity="0.58" />
+            </g>
+          )}
+          {renderOutfit()}
+        </g>
 
         <g filter={surfaceSm}>
           <rect x="116" y="178" width="28" height="32" rx="12" fill={p.skinShadow} />
@@ -1597,6 +1689,20 @@ export function KuromateCharacterSvg({
 
               {isRiso && (
                 <rect x={headCx + 2} y={headCy - headRy - 4} width={headRx + 10} height={headRy * 2 + 8} fill={`url(#riso-dots-${resolvedDefsUid})`} opacity="0.82" />
+              )}
+
+              {isSketch && (
+                <>
+                  <rect x={headCx + 4} y={headCy - headRy - 4} width={headRx + 10} height={headRy * 2 + 8} fill={`url(#sketch-hatch-${resolvedDefsUid})`} opacity="0.65" />
+                  <path
+                    d={`M${headCx - headRx + 2} ${headCy + 14} Q${headCx - headRx + 18} ${headCy + 24} ${headCx - headRx + 28} ${headCy + 14}`}
+                    fill="none"
+                    stroke={p.risoPlateB}
+                    strokeWidth="9"
+                    strokeLinecap="round"
+                    opacity="0.28"
+                  />
+                </>
               )}
 
               {isPaper && (

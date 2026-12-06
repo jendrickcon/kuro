@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import { ArtStyleDefs, RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
 import { PixelArtCanvas } from "@/components/kuro/studio/pixel-art-canvas";
+import { StudioDeskOverlay } from "@/components/kuro/studio/studio-desk-overlay";
 import { StudioPanoramicRoom } from "@/components/kuro/studio/studio-panoramic-room";
 import { StudioPortraitStage } from "@/components/kuro/studio/studio-portrait-stage";
 import { StudioPreviewModal } from "@/components/kuro/studio/studio-preview-modal";
@@ -23,7 +24,6 @@ import {
   resolveKuromateDisplayName,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
-import { resolveStudioBackdropPalette } from "@/lib/experience/visual-presentation";
 
 const COMPACT_IDLE_SPEECH: SpeechFrameSample = {
   viseme: "rest",
@@ -263,7 +263,6 @@ export function KuromatePreview({
   });
   const cameraVars = studioCameraToCssVars(cameraInstruction, reducedMotion) as CSSProperties;
   const isPixelMode = styleConfig.artStyle === "pixel-art";
-  const deskPalette = resolveStudioBackdropPalette(styleConfig.backdrop);
   const compactPixelKey = `${styleSignature}|${hostCount}|${currentStep.mode}|${currentStep.activeHostIndex}`;
 
   const openFromDesktop = () => {
@@ -402,8 +401,15 @@ export function KuromatePreview({
                     />
                   );
                 })}
-                <rect x="0" y="138" width="360" height="18" fill={deskPalette.deskFill} />
-                <rect x="0" y="138" width="360" height="3" fill={deskPalette.deskRail} />
+                <StudioDeskOverlay
+                  artStyle="pixel-art"
+                  castStyle={styleConfig.castStyle}
+                  mode="strip"
+                  defsUid={mobilePixelDefsUid}
+                  reducedMotion={reducedMotion}
+                  embedded
+                  embeddedBox={{ x: 0, y: 136, width: 360, height: 20 }}
+                />
               </svg>
               <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
                 <PixelArtCanvas
@@ -478,7 +484,15 @@ export function KuromatePreview({
               })}
             </div>
 
-            <div className="relative h-3 w-full border-t-2 border-white/15 bg-[var(--kuro-studio-surface-hi)]" />
+            <div className="relative h-3.5 w-full shrink-0">
+              <StudioDeskOverlay
+                artStyle={styleConfig.artStyle}
+                castStyle={styleConfig.castStyle}
+                mode="strip"
+                defsUid={compactDefsUid}
+                reducedMotion={reducedMotion}
+              />
+            </div>
           </div>
 
           <span className="pointer-events-none absolute right-2 bottom-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/75 px-2.5 py-1 text-[10.5px] font-semibold text-white backdrop-blur-xs">

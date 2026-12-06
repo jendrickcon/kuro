@@ -87,7 +87,7 @@ export function ArtStyleDefs({
             patternUnits="userSpaceOnUse"
             patternTransform="rotate(45)"
           >
-            <circle cx="2.6" cy="2.6" r="1.25" fill={RISO_PALETTE.paperLight} opacity="0.22" />
+            <circle cx="2.6" cy="2.6" r="1.35" fill={RISO_PALETTE.paperLight} opacity="0.34" />
           </pattern>
 
           <pattern
@@ -97,7 +97,7 @@ export function ArtStyleDefs({
             patternUnits="userSpaceOnUse"
             patternTransform="rotate(45)"
           >
-            <circle cx="2.6" cy="2.6" r="1.75" fill={RISO_PALETTE.paperLight} opacity="0.34" />
+            <circle cx="2.6" cy="2.6" r="1.9" fill={RISO_PALETTE.paperLight} opacity="0.52" />
           </pattern>
 
           <pattern
@@ -356,26 +356,68 @@ export function ArtStyleDefs({
         </>
       )}
 
-      {artStyle === "pixel-art" && !reducedMotion && (
-        <filter
-          id={`px-cel-outline-${uid}`}
-          x="-12%"
-          y="-12%"
-          width="124%"
-          height="124%"
-          colorInterpolationFilters="sRGB"
-        >
-          <feMorphology in="SourceAlpha" operator="dilate" radius="3.2" result="dilated" />
-          <feComponentTransfer in="dilated" result="hardAlpha">
-            <feFuncA type="discrete" tableValues="0 1" />
-          </feComponentTransfer>
-          <feFlood floodColor="#111014" result="ink" />
-          <feComposite in="ink" in2="hardAlpha" operator="in" result="outline" />
-          <feMerge>
-            <feMergeNode in="outline" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
+      {artStyle === "pixel-art" && (
+        <>
+          <pattern id={`pixel-sky-dither-${uid}`} width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect x="0" y="0" width="4" height="4" fill={isNoir ? "#E2E8F0" : "#FAF7F2"} opacity="0.16" />
+            <rect x="4" y="4" width="4" height="4" fill={isNoir ? "#E2E8F0" : "#FAF7F2"} opacity="0.16" />
+          </pattern>
+
+          {!reducedMotion && (
+            <filter
+              id={`px-cel-outline-${uid}`}
+              x="-12%"
+              y="-12%"
+              width="124%"
+              height="124%"
+              colorInterpolationFilters="sRGB"
+            >
+              <feMorphology in="SourceAlpha" operator="dilate" radius="3.2" result="dilated" />
+              <feComponentTransfer in="dilated" result="hardAlpha">
+                <feFuncA type="discrete" tableValues="0 1" />
+              </feComponentTransfer>
+              <feFlood floodColor="#111014" result="ink" />
+              <feComposite in="ink" in2="hardAlpha" operator="in" result="outline" />
+              <feMerge>
+                <feMergeNode in="outline" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          )}
+        </>
+      )}
+
+      {artStyle === "sketchbook" && (
+        <>
+          <pattern id={`sketch-dot-grid-${uid}`} width="20" height="20" patternUnits="userSpaceOnUse">
+            <circle cx="10" cy="10" r="1.1" fill={isNoir ? "#64748B" : "#94A3B8"} opacity="0.48" />
+          </pattern>
+
+          <pattern
+            id={`sketch-hatch-${uid}`}
+            width="6.5"
+            height="6.5"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(35)"
+          >
+            <line
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="6.5"
+              stroke={isNoir ? "#18181B" : "#1B1B24"}
+              strokeWidth="1.35"
+              opacity="0.34"
+            />
+          </pattern>
+
+          {!reducedMotion && (
+            <filter id={`sketch-ink-wobble-${uid}`} x="-6%" y="-6%" width="112%" height="112%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="11" result="inkNoise" />
+              <feDisplacementMap in="SourceGraphic" in2="inkNoise" scale="1.4" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+          )}
+        </>
       )}
     </defs>
   );

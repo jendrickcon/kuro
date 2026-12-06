@@ -71,3 +71,45 @@ All automated checks passed on final commit state with exit code `0` and zero ne
   - `editorial-vector`: `1049 ms` (`267,102 bytes`, `540×960`, `ftyp/moov/mdat`, `moof: 0`, `moov < mdat`, sought to `2.56s`)
   - `pixel-art`: `1056 ms` (`1.01×` Editorial Vector — within `<= 2×`, `260,473 bytes`, `540×960`, `ftyp/moov/mdat`, `moof: 0`, `moov < mdat`, sought to `2.56s`)
   - `claymation`: `1041 ms` (`0.99×` Editorial Vector — within `<= 2×`, `332,796 bytes`, `540×960`, `ftyp/moov/mdat`, `moof: 0`, `moov < mdat`, sought to `2.56s`)
+
+
+---
+
+## 3. Visual-Parity Polish Commit (`PR #21`)
+
+### Changes Delivered
+1. **Rich AI Studio Panoramic Backdrops (`src/components/kuro/studio/studio-panoramic-room.tsx`):**
+   - Ported the rich `1440×1440` 3-zone panoramic artwork (`StudioBackdropStage.tsx`) for `classic-studio` (glowing `ON AIR` sign, arched alcove, clock, warm lamps, colorful bookshelf & plant), `classroom` (pennants, slate chalkboard & formula wave, sticky notes, planet poster, globe), `forest` (full moon, ridges, pines, fireflies, cabin & lantern), and `observatory` (starfield, astrolabe chart, ringed Saturn dome, telescope), preserving all `STUDIO_ROOM_HORIZON_Y`, `STUDIO_ROOM_DESK_Y`, and `animateWarmup` (`data-animate-warmup`, `kuro-prep-*`) animation markers.
+2. **Removed `Noir Lounge` Backdrop & Monochrome Noir Cinema Mode:**
+   - Removed `"noir-lounge"` from `STUDIO_BACKDROP_OPTIONS`, `STUDIO_BACKDROP_IDS`, `STUDIO_BACKDROP_LANDMARKS`, and `STUDIO_BACKDROP_PALETTES` (`4` active backdrops), preserving `"noir-lounge" → "classic-studio"` fallback in `cloneStudioStyleConfig()`.
+   - When `castStyle === "noir"`, ALL 4 backdrops and ALL 6 art styles transform into monochrome Noir cinema (with lifted silver-fog background tones behind black fedoras in `noir + pixel-art`).
+3. **6th Art Style (`Sketchbook`), Boosted Risograph Dots & Horizon Pixel Dither:**
+   - Added `"sketchbook"` (`Sketchbook`) to give an even `3×2` grid (`editorial-vector`, `risograph`, `paper-cutout`, `pixel-art`, `claymation`, `sketchbook`), featuring dot-grid notebook paper, `#1B1B24` ink contour outlines, hatch shading, and marker highlights across SVG stages (`art-style-defs.tsx`, `kuromate-character-svg.tsx`, `studio-panoramic-room.tsx`, `studio-desk-overlay.tsx`, `globals.css`) and Canvas 2D (`video-canvas-renderer.ts`).
+   - Boosted Risograph 45° halftone dot-screen visibility (`riso-screen-papertooth` / `riso-screen-open`) and added `pixel-art` checkerboard sky dither on backdrop horizons only (faces stay flat 2-tone cel-pixels).
+4. **Uniform Full-Frame Host Scaling & Grounded Studio Desk (`studio-desk-overlay.tsx`, `studio-portrait-stage.tsx`, `kuromate-preview.tsx`, `kuromate-host.tsx`, `globals.css`):**
+   - Replaced small pixel-fixed portrait boxes and boosted `.kuromate-svg-figure` (`136×168`) + calibrated `--figure-scale` so all 6 Art Styles match Pixel Art's bold full-frame size 1:1.
+   - Added shared `<StudioDeskOverlay />` (wooden studio desk lip + apron, outer boom mics with speaking LEDs, coffee mugs, and optional Wide laptop) and removed redundant overlapping `.kuromate-mic` from `kuromate-host.tsx`.
+5. **Independent Clipped 2-Host `Split` Shot & Full-Height Seam (`podcast-stage.tsx`, `video-canvas-renderer.ts`):**
+   - `Split` mode renders independent clipped left (`split-left`) and right (`split-right`) viewports with a crisp **100% full-height vertical seam** cutting cleanly top-to-bottom through BOTH backdrop AND desk (`z-[25]`, sitting cleanly behind the `z-30` Visual HUD) with zero center laptop straddling the seam.
+6. **Reordered Cast Style Buttons:**
+   - Reordered `STUDIO_CAST_STYLE_OPTIONS` and `STUDIO_CAST_STYLE_IDS` strictly to `classic`, `scholar`, `noir`, `cat`, `dog` (`Classic · Scholar · Noir · Cat · Dog`).
+7. **Tier 1 MP4 Export & Test Matrix (`video-canvas-renderer.ts`, test scripts):**
+   - Updated Canvas 2D renderer and updated `scripts/test-wp-012-8-create-studio.mjs`, `scripts/test-wp-013a.mjs` (`6 × 4 × 5 × 2 = 240`-combo matrix), and `scripts/test-wp-016-5-video.mjs`.
+
+### Verification Evidence (Post Final Edit)
+- `npm run lint` — exit code `0`
+- `npm run typecheck` — exit code `0`
+- `npm run test:wp-013a` — `9 passed, 0 failed` (`240`-combination MP4 parity matrix)
+- `npm run test:wp-012-8:create-studio` — `29 passed, 0 failed`
+- `npm run test:wp-012-8:slice3` — `24 passed, 0 failed`
+- `npm run test:wp-016-5:video` — `7/7 passed` (`dependencies: 7`, `devDependencies: 9`)
+- `npm run build` (`next build`) — exit code `0`
+- `git diff --check` — exit code `0`
+- Note: Full Batch 2 suite (`test:schema`, `test:wav`, `test:audio-queue`, `test:experience`, `test:wp-012-6`, `test:compiled-playback`, `test:mascot-home`, `test:hero-interaction`, `test:wp-012-7`, `test:wp-012-8`, `test:wp-012-8:mascot-parity`, `test:wp-016`, `test:wp-014`, `test:wp-016-5:offline`) passed prior to the 1-line Split seam `z-[25]` CSS tweak; `test:wp-013a`, `test:wp-012-8:create-studio`, `test:wp-012-8:slice3`, `test:wp-016-5:video`, `lint`, `typecheck`, and `next build` all ran after the final edit.
+- **Headless Chromium `:3085` QA:**
+  - Verified 6 Art Styles (`3×2`), 4 Backdrops (zero `Noir Lounge`), Cast order `["Classic", "Scholar", "Noir", "Cat", "Dog"]`, identical host bounds (`159×196` / `158×195`) across all 6 styles, crisp `498px/498px` full-height Split seam on `#player` sitting cleanly behind Visual HUD, and `0` console/page/HTTP errors.
+  - Verified real Chromium `Download Video` (`540×960` FastStart MP4, `3.6s` seeded PCM episode, `ftyp` at `0`, `moov` at `28` < `mdat` at `2453`):
+    - `editorial-vector`: `2112 ms` (`669,127 bytes`)
+    - `pixel-art`: `1159 ms` (`643,356 bytes`)
+    - `claymation`: `1813 ms` (`673,406 bytes`)
+    - `sketchbook`: `1762 ms` (`755,797 bytes`)

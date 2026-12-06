@@ -2364,10 +2364,15 @@
     0 12px 24px -8px rgba(10, 6, 4, 0.56);
 }
 
+.kuro-visual-hud--sketchbook {
+  border-color: rgba(250, 247, 240, 0.72);
+  box-shadow: 3px 3px 0 #1b1b24;
+}
+
 /* Redesigned Kuromate SVG sizing inside outer accessible seat wrapper */
 .kuromate-svg-figure {
-  width: 96px;
-  height: 118px;
+  width: 136px;
+  height: 168px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -2507,8 +2512,8 @@
    WP-012.8 Slice 4 — Multi-Cam Cell Framing, Backdrop Warm-Up & Dark Scrollbars
    ============================================================================ */
 .kuro-player-cam-divider-v {
-  border-left: 1.5px solid oklch(0.08 0.01 45 / 0.92);
-  box-shadow: inset 1px 0 0 oklch(1 0 0 / 0.08);
+  border-left: 2px solid #111014;
+  box-shadow: inset 1px 0 0 oklch(1 0 0 / 0.1);
 }
 
 .kuromate-seat[data-layout-mode="cell"] {
@@ -2525,7 +2530,7 @@
 }
 
 .kuromate-seat[data-layout-mode="cell"][data-cell-variant="solo"] {
-  --figure-scale: 2.02;
+  --figure-scale: 1.75;
 }
 
 .kuromate-seat[data-layout-mode="cell"][data-cell-variant="solo"] .kuromate-floating-label {
@@ -2533,19 +2538,19 @@
 }
 
 .kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-2"] {
-  --figure-scale: 1.48;
+  --figure-scale: 1.24;
 }
 
 .kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-3"] {
-  --figure-scale: 1.04;
+  --figure-scale: 0.86;
 }
 
 .kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-2"] {
-  --figure-scale: 1.32;
+  --figure-scale: 1.22;
 }
 
 .kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-3"] {
-  --figure-scale: 0.94;
+  --figure-scale: 0.82;
 }
 
 .kuromate-seat[data-layout-mode="cell"][data-audio-owner="true"] {
@@ -2555,25 +2560,25 @@
 
 @media (max-width: 400px) {
   .kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-2"] {
-    --figure-scale: 1.28;
+    --figure-scale: 1.1;
   }
 
   .kuromate-seat[data-layout-mode="cell"][data-cell-variant="split-3"] {
-    --figure-scale: 0.9;
+    --figure-scale: 0.78;
   }
 }
 
 @media (max-height: 700px) {
   .kuromate-seat[data-layout-mode="cell"][data-cell-variant="solo"] {
-    --figure-scale: 1.68;
+    --figure-scale: 1.42;
   }
 
   .kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-2"] {
-    --figure-scale: 1.08;
+    --figure-scale: 1.02;
   }
 
   .kuromate-seat[data-layout-mode="cell"][data-cell-variant="stacked-3"] {
-    --figure-scale: 0.78;
+    --figure-scale: 0.7;
   }
 }
 

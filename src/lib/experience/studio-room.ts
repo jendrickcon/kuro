@@ -51,13 +51,6 @@ export const STUDIO_BACKDROP_LANDMARKS: Readonly<Record<StudioBackdrop, Backdrop
       landmarkStartX: 210,
       landmarkEndX: 390,
     },
-    "noir-lounge": {
-      leftZone: "Venetian-blind warm light shafts and framed lounge panel",
-      centerLandmark: "Glowing central arch alcove and brass lounge pendant curve",
-      rightZone: "Evening city skyline window and dark lounge shelf",
-      landmarkStartX: 244,
-      landmarkEndX: 356,
-    },
     observatory: {
       leftZone: "Observatory dome ribs, star-chart board, and telescope truss",
       centerLandmark: "Circular night dome window, ringed planet, and constellation arc",

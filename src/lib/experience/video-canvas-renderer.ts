@@ -287,12 +287,64 @@ const SEAT_SORT_ORDER: Readonly<Record<StudioSeat, number>> = {
   right: 2,
 };
 
-function resolveHostPalette(host: Host, index: number): HostPalette {
-  if ((KUROMATE_IDENTITY_PROFILE_IDS as readonly string[]).includes(host.voiceId)) {
-    return HOST_PALETTE_BY_IDENTITY[host.voiceId as KuromateIdentityProfileId];
+function resolveHostPalette(
+  host: Host,
+  index: number,
+  studioStyle: StudioStyleConfig = DEFAULT_STUDIO_STYLE_CONFIG,
+): HostPalette {
+  const base = (KUROMATE_IDENTITY_PROFILE_IDS as readonly string[]).includes(host.voiceId)
+    ? HOST_PALETTE_BY_IDENTITY[host.voiceId as KuromateIdentityProfileId]
+    : HOST_PALETTE_BY_IDENTITY[
+        KUROMATE_IDENTITY_PROFILE_IDS[index % KUROMATE_IDENTITY_PROFILE_IDS.length]
+      ];
+  const isNoir = studioStyle.castStyle === "noir";
+  const isSketch = studioStyle.artStyle === "sketchbook";
+  if (isNoir) {
+    return {
+      body: isSketch ? "#D1D5DB" : "#262934",
+      bodyHighlight: isSketch ? "#F3F4F6" : "#52586B",
+      bodyShade: isSketch ? "#9CA3AF" : "#14161D",
+      visor: "#111014",
+      accent: "#DC2626",
+    };
   }
-  const fallback = KUROMATE_IDENTITY_PROFILE_IDS[index % KUROMATE_IDENTITY_PROFILE_IDS.length];
-  return HOST_PALETTE_BY_IDENTITY[fallback];
+  if (isSketch) {
+    const markerWashed = ["#93C5FD", "#FDE047", "#6EE7B7"][index % 3] ?? "#FDE047";
+    return {
+      body: markerWashed,
+      bodyHighlight: "#FAF7F0",
+      bodyShade: "#CBD5E1",
+      visor: "#1B1B24",
+      accent: base.accent,
+    };
+  }
+  return base;
+}
+
+function resolveCharacterFeatures(
+  identityKey: KuromateVisualIdentityKey,
+  studioStyle: StudioStyleConfig,
+): HostCharacterFeatures {
+  const base = CHARACTER_FEATURES_BY_KEY[identityKey];
+  if (studioStyle.castStyle === "noir") {
+    return {
+      skin: "#E2E4E9",
+      skinShadow: "#A1A6B3",
+      hair: "#181A20",
+      hairHighlight: "#373B47",
+      outfitAccent: "#DC2626",
+    };
+  }
+  if (studioStyle.artStyle === "sketchbook") {
+    return {
+      skin: "#FAF7F0",
+      skinShadow: "#E7E0D3",
+      hair: "#1B1B24",
+      hairHighlight: "#475569",
+      outfitAccent: base.outfitAccent,
+    };
+  }
+  return base;
 }
 
 export function drawRoundedRect(
@@ -384,27 +436,46 @@ function renderRoomCellBackdrop(
   ctx: Canvas2DContextLike,
   backdrop: StudioBackdrop,
   artStyle: StudioArtStyle,
+  castStyle: StudioCastStyle,
   crop: StudioRoomCrop,
   cellX: number,
   cellY: number,
   cellW: number,
   cellH: number,
 ): void {
-  const palette = STUDIO_BACKDROP_PALETTES[backdrop];
+  const safeBackdrop: StudioBackdrop =
+    backdrop in STUDIO_BACKDROP_PALETTES ? backdrop : "classic-studio";
+  const palette = STUDIO_BACKDROP_PALETTES[safeBackdrop];
+  const isNoir = castStyle === "noir";
   const isRisograph = artStyle === "risograph";
   const isPaper = artStyle === "paper-cutout";
-  const isPixelNoir = artStyle === "pixel-art" && backdrop === "noir-lounge";
+  const isPixel = artStyle === "pixel-art";
+  const isSketch = artStyle === "sketchbook";
+  const isPixelNoir = isNoir && isPixel;
   const isClay = artStyle === "claymation";
+
+  const mHex = (col: string, monoHex: string): string => (isNoir ? monoHex : col);
 
   ctx.save();
   ctx.beginPath();
   ctx.rect(cellX, cellY, cellW, cellH);
   ctx.clip();
 
-  // Base gradient wall matching StudioPanoramicRoom (lifted mid-slate in Noir + Pixel Art for silhouette contrast)
+  // Base gradient wall matching StudioPanoramicRoom (monochrome Noir or Sketchbook cream paper)
   const wallGrad = ctx.createLinearGradient(cellX, cellY, cellX, cellY + cellH);
-  wallGrad.addColorStop(0, isPixelNoir ? "#242D42" : palette.wallTop);
-  wallGrad.addColorStop(1, isPixelNoir ? "#313C57" : palette.wallBottom);
+  if (isSketch) {
+    wallGrad.addColorStop(0, isNoir ? "#E5E7EB" : "#FAF7F0");
+    wallGrad.addColorStop(1, isNoir ? "#CBD5E1" : "#EAE5DC");
+  } else if (isPixelNoir) {
+    wallGrad.addColorStop(0, "#525E75");
+    wallGrad.addColorStop(1, "#707F9A");
+  } else if (isNoir) {
+    wallGrad.addColorStop(0, "#1A1C23");
+    wallGrad.addColorStop(1, "#2A2E39");
+  } else {
+    wallGrad.addColorStop(0, palette.wallTop);
+    wallGrad.addColorStop(1, palette.wallBottom);
+  }
   ctx.fillStyle = wallGrad;
   ctx.fillRect(cellX, cellY, cellW, cellH);
 
@@ -416,50 +487,98 @@ function renderRoomCellBackdrop(
   const toY = (ry: number) => drawOriginY + ry * scale;
   const toW = (rw: number) => rw * scale;
 
-  // Dual warm keylights matching StudioPanoramicRoom (#center-glow & #seat-key)
-  const centerGlow = ctx.createRadialGradient(toX(300), toY(62), 4, toX(300), toY(62), toW(280));
-  centerGlow.addColorStop(0, palette.keyWash);
-  centerGlow.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = centerGlow;
-  ctx.fillRect(cellX, cellY, cellW, cellH);
+  if (isSketch) {
+    // Dot-grid notebook background + light highlighter wall washes
+    ctx.fillStyle = "rgba(27, 27, 36, 0.16)";
+    const dotStep = Math.max(8, cellW * 0.036);
+    for (let dy = cellY + dotStep * 0.6; dy < cellY + cellH; dy += dotStep) {
+      for (let dx = cellX + dotStep * 0.6; dx < cellX + cellW; dx += dotStep) {
+        ctx.fillRect(dx, dy, 1.4, 1.4);
+      }
+    }
+    ctx.fillStyle = isNoir ? "rgba(148, 163, 184, 0.24)" : "rgba(253, 224, 71, 0.22)";
+    ctx.fillRect(cellX + cellW * 0.08, cellY + cellH * 0.12, cellW * 0.48, cellH * 0.12);
+    ctx.fillStyle = isNoir ? "rgba(148, 163, 184, 0.18)" : "rgba(56, 232, 255, 0.16)";
+    ctx.fillRect(cellX + cellW * 0.42, cellY + cellH * 0.34, cellW * 0.46, cellH * 0.11);
+  } else {
+    // Dual warm/silver keylights matching StudioPanoramicRoom
+    const centerGlow = ctx.createRadialGradient(toX(300), toY(62), 4, toX(300), toY(62), toW(280));
+    centerGlow.addColorStop(0, isPixelNoir ? "rgba(226, 232, 240, 0.30)" : isNoir ? "rgba(226, 232, 240, 0.16)" : palette.keyWash);
+    centerGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = centerGlow;
+    ctx.fillRect(cellX, cellY, cellW, cellH);
 
-  const keyLightX = crop.keyLightSide === "left" ? 130 : crop.keyLightSide === "right" ? 470 : 300;
-  const seatKey = ctx.createRadialGradient(toX(keyLightX), toY(40), 4, toX(keyLightX), toY(40), toW(230));
-  seatKey.addColorStop(0, palette.keyWash);
-  seatKey.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = seatKey;
-  ctx.fillRect(cellX, cellY, cellW, cellH);
+    const keyLightX = crop.keyLightSide === "left" ? 130 : crop.keyLightSide === "right" ? 470 : 300;
+    const seatKey = ctx.createRadialGradient(toX(keyLightX), toY(40), 4, toX(keyLightX), toY(40), toW(230));
+    seatKey.addColorStop(0, isPixelNoir ? "rgba(226, 232, 240, 0.24)" : isNoir ? "rgba(203, 213, 225, 0.14)" : palette.keyWash);
+    seatKey.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = seatKey;
+    ctx.fillRect(cellX, cellY, cellW, cellH);
+  }
 
   // Horizon wainscot line + shaded lower dado
   const horizonY = toY(STUDIO_ROOM_HORIZON_Y);
   const deskY = cellY + cellH * (STUDIO_ROOM_DESK_Y / 180);
-  ctx.strokeStyle = palette.trim;
-  ctx.lineWidth = Math.max(1, scale * 1.2);
+  ctx.strokeStyle = isSketch ? "#1B1B24" : isNoir ? "rgba(226,232,240,0.22)" : palette.trim;
+  ctx.lineWidth = Math.max(1, scale * (isSketch ? 1.8 : 1.2));
   ctx.beginPath();
   ctx.moveTo(cellX, horizonY);
   ctx.lineTo(cellX + cellW, horizonY);
   ctx.stroke();
 
-  ctx.fillStyle = "rgba(0,0,0,0.22)";
+  // Pixel Art horizon sky checkerboard dither band (strictly architectural background, never on faces)
+  if (isPixel) {
+    const dStep = Math.max(3, Math.round(scale * 3.5));
+    ctx.fillStyle = isNoir ? "rgba(241, 245, 249, 0.14)" : "rgba(255, 255, 255, 0.08)";
+    for (let dy = Math.max(cellY, horizonY - dStep * 3); dy < horizonY; dy += dStep) {
+      const rowPhase = Math.floor(dy / dStep) % 2;
+      for (let dx = cellX + rowPhase * dStep; dx < cellX + cellW; dx += dStep * 2) {
+        ctx.fillRect(dx, dy, dStep, dStep);
+      }
+    }
+  }
+
+  ctx.fillStyle = isSketch ? "rgba(27,27,36,0.06)" : "rgba(0,0,0,0.22)";
   ctx.fillRect(cellX, horizonY, cellW, Math.max(0, deskY - horizonY));
 
-  if (backdrop === "classic-studio") {
+  if (safeBackdrop === "classic-studio") {
     // Acoustic slats
     for (const sx of STUDIO_CLASSIC_SLAT_XS) {
       drawRoundedRect(ctx, toX(sx), toY(24), toW(8), toW(86), toW(2));
-      ctx.fillStyle = "#29211D";
+      ctx.fillStyle = isSketch ? "#E2DCD0" : mHex("#29211D", "#232630");
       ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.06)";
-      ctx.lineWidth = Math.max(0.7, scale * 0.7);
+      ctx.strokeStyle = isSketch ? "#1B1B24" : "rgba(255,255,255,0.08)";
+      ctx.lineWidth = Math.max(0.8, scale * 0.9);
       ctx.stroke();
     }
 
-    // Studio wall clock ring + orange hour/angle hands + minute hand
+    // Center arched alcove + glowing ON AIR sign + pendant lamp
+    drawRoundedRect(ctx, toX(218), toY(22), toW(164), toW(86), toW(8));
+    ctx.fillStyle = isSketch ? "#F3EFE6" : mHex("#121722", "#161922");
+    ctx.fill();
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(255,255,255,0.20)", "rgba(226,232,240,0.24)");
+    ctx.lineWidth = Math.max(1.2, scale * 1.6);
+    ctx.stroke();
+
+    // Glowing ON AIR sign
+    drawRoundedRect(ctx, toX(264), toY(8), toW(72), toW(18), toW(4));
+    ctx.fillStyle = isSketch ? "#1B1B24" : mHex("#3A1512", "#1F1215");
+    ctx.fill();
+    ctx.strokeStyle = mHex("#FF7A4D", "#DC2626");
+    ctx.lineWidth = Math.max(1.2, scale * 1.4);
+    ctx.stroke();
+    ctx.fillStyle = mHex("#FF7A4D", "#F87171");
+    ctx.font = `800 ${Math.max(7, Math.round(toW(8.5)))}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("ON AIR", toX(300), toY(17.5));
+
+    // Studio wall clock ring
     ctx.beginPath();
     ctx.arc(toX(152), toY(50), toW(15), 0, Math.PI * 2);
-    ctx.fillStyle = "#211A16";
+    ctx.fillStyle = isSketch ? "#FAF7F0" : mHex("#211A16", "#22252F");
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,224,185,0.32)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(255,224,185,0.34)", "rgba(226,232,240,0.38)");
     ctx.lineWidth = Math.max(1.2, scale * 1.5);
     ctx.stroke();
 
@@ -467,82 +586,50 @@ function renderRoomCellBackdrop(
     ctx.moveTo(toX(152), toY(41));
     ctx.lineTo(toX(152), toY(50));
     ctx.lineTo(toX(158), toY(53));
-    ctx.strokeStyle = "#FF7A4D";
+    ctx.strokeStyle = mHex("#FF7A4D", "#E2E8F0");
     ctx.lineWidth = Math.max(1.4, scale * 1.5);
     ctx.stroke();
 
-    ctx.beginPath();
-    ctx.moveTo(toX(152), toY(50));
-    ctx.lineTo(toX(152), toY(39));
-    ctx.strokeStyle = "rgba(255,224,185,0.75)";
-    ctx.lineWidth = Math.max(1, scale * 1.1);
-    ctx.stroke();
-
-    // Left practical sconce & warm glow
-    drawRoundedRect(ctx, toX(108), toY(92), toW(24), toW(30), toW(4));
-    ctx.fillStyle = "#28201B";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.09)";
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(toX(120), toY(84), toW(6), 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,198,138,0.36)";
-    ctx.fill();
-
-    // Center wide studio glass window + cyan monitor glow + orange pendant lamp
-    drawRoundedRect(ctx, toX(222), toY(26), toW(156), toW(74), toW(6));
-    ctx.fillStyle = "#121722";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.18)";
-    ctx.lineWidth = Math.max(1.2, scale * 1.5);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(toX(300), toY(26));
-    ctx.lineTo(toX(300), toY(100));
-    ctx.strokeStyle = "rgba(255,255,255,0.12)";
-    ctx.stroke();
-
+    // Cyan monitor glow + warm amber/silver pendant lamp
     drawRoundedRect(ctx, toX(272), toY(72), toW(56), toW(22), toW(3));
-    ctx.fillStyle = "rgba(56,232,255,0.20)";
+    ctx.fillStyle = mHex("rgba(56,232,255,0.22)", "rgba(203,213,225,0.18)");
     ctx.fill();
-    ctx.strokeStyle = "rgba(56,232,255,0.40)";
+    ctx.strokeStyle = mHex("rgba(56,232,255,0.44)", "rgba(226,232,240,0.36)");
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(toX(300), toY(0));
-    ctx.lineTo(toX(300), toY(20));
-    ctx.strokeStyle = "rgba(255,255,255,0.28)";
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(toX(286), toY(20));
-    ctx.lineTo(toX(314), toY(20));
-    ctx.lineTo(toX(308), toY(28));
-    ctx.lineTo(toX(292), toY(28));
+    ctx.moveTo(toX(286), toY(32));
+    ctx.lineTo(toX(314), toY(32));
+    ctx.lineTo(toX(308), toY(40));
+    ctx.lineTo(toX(292), toY(40));
     ctx.closePath();
-    ctx.fillStyle = "#FF7A4D";
+    ctx.fillStyle = mHex("#FF7A4D", "#D4D4D8");
     ctx.fill();
 
-    // Right bookshelf + 3 colored books (#2B3D5B, #B45309, #0F766E) + potted plant
+    // Right bookshelf + 3 colored books (#2B3D5B, #B45309, #0F766E) + potted plant (#2D6A4F)
     drawRoundedRect(ctx, toX(406), toY(42), toW(64), toW(5), toW(2));
-    ctx.fillStyle = "#3B2E26";
+    ctx.fillStyle = isSketch ? "#1B1B24" : mHex("#3B2E26", "#303440");
     ctx.fill();
     const books = [
-      { x: 412, y: 24, w: 12, h: 18, color: "#2B3D5B" },
-      { x: 427, y: 27, w: 14, h: 15, color: "#B45309" },
-      { x: 444, y: 25, w: 16, h: 17, color: "#0F766E" },
+      { x: 412, y: 24, w: 12, h: 18, color: mHex("#2B3D5B", "#4B5563") },
+      { x: 427, y: 27, w: 14, h: 15, color: mHex("#B45309", "#6B7280") },
+      { x: 444, y: 25, w: 16, h: 17, color: mHex("#0F766E", "#374151") },
     ];
     for (const b of books) {
       drawRoundedRect(ctx, toX(b.x), toY(b.y), toW(b.w), toW(b.h), toW(1.5));
       ctx.fillStyle = b.color;
       ctx.fill();
+      if (isSketch) {
+        ctx.strokeStyle = "#1B1B24";
+        ctx.lineWidth = Math.max(0.8, scale);
+        ctx.stroke();
+      }
     }
 
     drawRoundedRect(ctx, toX(498), toY(96), toW(18), toW(26), toW(3));
-    ctx.fillStyle = "#46352C";
+    ctx.fillStyle = isSketch ? "#D6CFC2" : mHex("#46352C", "#2E323D");
     ctx.fill();
-    ctx.fillStyle = "#2D6A4F";
+    ctx.fillStyle = mHex("#2D6A4F", "#525866");
     ctx.beginPath();
     ctx.moveTo(toX(507), toY(96));
     ctx.lineTo(toX(490), toY(68));
@@ -550,25 +637,38 @@ function renderRoomCellBackdrop(
     ctx.lineTo(toX(525), toY(64));
     ctx.closePath();
     ctx.fill();
-  } else if (backdrop === "classroom") {
+  } else if (safeBackdrop === "classroom") {
+    // Festive study pennants across upper wall
+    const pennantCols = isNoir ? ["#64748B", "#94A3B8", "#475569", "#CBD5E1"] : ["#F59E0B", "#38BDF8", "#FB7185", "#34D399"];
+    for (let p = 0; p < 6; p += 1) {
+      const px = 44 + p * 86;
+      ctx.beginPath();
+      ctx.moveTo(toX(px), toY(6));
+      ctx.lineTo(toX(px + 28), toY(6));
+      ctx.lineTo(toX(px + 14), toY(20));
+      ctx.closePath();
+      ctx.fillStyle = pennantCols[p % pennantCols.length];
+      ctx.fill();
+    }
+
     // Left pinboard & sticky notes
     drawRoundedRect(ctx, toX(24), toY(28), toW(96), toW(62), toW(4));
-    ctx.fillStyle = "#24332C";
+    ctx.fillStyle = isSketch ? "#EFECE4" : mHex("#24332C", "#252932");
     ctx.fill();
-    ctx.strokeStyle = "rgba(187,247,208,0.22)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(187,247,208,0.24)", "rgba(226,232,240,0.26)");
     ctx.stroke();
-    ctx.fillStyle = "rgba(253, 230, 138, 0.65)";
+    ctx.fillStyle = isNoir ? "#CBD5E1" : "rgba(253, 230, 138, 0.72)";
     ctx.fillRect(toX(34), toY(38), toW(24), toW(18));
-    ctx.fillStyle = "rgba(147, 197, 253, 0.55)";
+    ctx.fillStyle = isNoir ? "#94A3B8" : "rgba(147, 197, 253, 0.62)";
     ctx.fillRect(toX(64), toY(40), toW(28), toW(14));
-    ctx.fillStyle = "rgba(252, 165, 165, 0.50)";
+    ctx.fillStyle = isNoir ? "#64748B" : "rgba(252, 165, 165, 0.58)";
     ctx.fillRect(toX(36), toY(62), toW(32), toW(18));
 
-    // Continuous slate chalkboard + teaching wave curve
+    // Continuous chalkboard + wave curve
     drawRoundedRect(ctx, toX(166), toY(22), toW(268), toW(86), toW(4));
-    ctx.fillStyle = "#17342A";
+    ctx.fillStyle = isSketch ? "#F3F4F6" : mHex("#17342A", "#1C2028");
     ctx.fill();
-    ctx.strokeStyle = "#5C4433";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("#5C4433", "#3B404D");
     ctx.lineWidth = Math.max(2, scale * 3.8);
     ctx.stroke();
 
@@ -581,30 +681,35 @@ function renderRoomCellBackdrop(
       ctx.lineTo(toX(300), toY(54));
       ctx.lineTo(toX(414), toY(48));
     }
-    ctx.strokeStyle = "rgba(236, 253, 245, 0.45)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(236, 253, 245, 0.48)", "rgba(226, 232, 240, 0.48)");
     ctx.lineWidth = Math.max(1.5, scale * 2.2);
     ctx.stroke();
 
     // Right mullioned study window + globe
     drawRoundedRect(ctx, toX(454), toY(24), toW(92), toW(72), toW(4));
-    ctx.fillStyle = "#182C32";
+    ctx.fillStyle = isSketch ? "#FAF7F0" : mHex("#182C32", "#1D222B");
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : "rgba(255,255,255,0.2)";
     ctx.lineWidth = Math.max(1.1, scale * 1.4);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(toX(500), toY(24));
-    ctx.lineTo(toX(500), toY(96));
-    ctx.moveTo(toX(454), toY(60));
-    ctx.lineTo(toX(546), toY(60));
-    ctx.stroke();
-    ctx.beginPath();
     ctx.arc(toX(468), toY(112), toW(11), 0, Math.PI * 2);
-    ctx.fillStyle = "#1D4ED8";
+    ctx.fillStyle = mHex("#1D4ED8", "#475569");
     ctx.fill();
-    ctx.strokeStyle = "#93C5FD";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("#93C5FD", "#CBD5E1");
     ctx.stroke();
-  } else if (backdrop === "forest") {
+  } else if (safeBackdrop === "forest") {
+    // Full glowing moon
+    ctx.beginPath();
+    ctx.arc(toX(198), toY(36), toW(18), 0, Math.PI * 2);
+    ctx.fillStyle = isSketch ? "#FDE68A" : mHex("#FEF3C7", "#F1F5F9");
+    ctx.fill();
+    if (isSketch) {
+      ctx.strokeStyle = "#1B1B24";
+      ctx.lineWidth = Math.max(1, scale * 1.4);
+      ctx.stroke();
+    }
+
     // Distant mountain ridge
     ctx.beginPath();
     ctx.moveTo(toX(0), toY(118));
@@ -623,16 +728,16 @@ function renderRoomCellBackdrop(
       ctx.lineTo(toX(mx), toY(my));
     }
     ctx.closePath();
-    ctx.fillStyle = "#112A24";
+    ctx.fillStyle = isSketch ? "#E2E8F0" : mHex("#112A24", "#222631");
     ctx.fill();
 
-    // Pines
+    // Evergreen pines
     const pines = [
-      { cx: 48, topY: 48, halfW: 26, color: "#183D33" },
-      { cx: 94, topY: 64, halfW: 26, color: "#215245" },
-      { cx: 144, topY: 82, halfW: 18, color: "#183D33" },
-      { cx: 432, topY: 76, halfW: 20, color: "#1D4B3F" },
-      { cx: 574, topY: 58, halfW: 24, color: "#183D33" },
+      { cx: 48, topY: 48, halfW: 26, color: isSketch ? "#A7F3D0" : mHex("#183D33", "#2A2F3B") },
+      { cx: 94, topY: 64, halfW: 26, color: isSketch ? "#6EE7B7" : mHex("#215245", "#373D4C") },
+      { cx: 144, topY: 82, halfW: 18, color: isSketch ? "#A7F3D0" : mHex("#183D33", "#2A2F3B") },
+      { cx: 432, topY: 76, halfW: 20, color: isSketch ? "#6EE7B7" : mHex("#1D4B3F", "#333947") },
+      { cx: 574, topY: 58, halfW: 24, color: isSketch ? "#A7F3D0" : mHex("#183D33", "#2A2F3B") },
     ];
     for (const p of pines) {
       ctx.beginPath();
@@ -640,18 +745,23 @@ function renderRoomCellBackdrop(
       ctx.lineTo(toX(p.cx + p.halfW), toY(146));
       ctx.lineTo(toX(p.cx - p.halfW), toY(146));
       ctx.closePath();
-      ctx.fillStyle = p.color;
+      ctx.fillStyle = isNoir && isSketch ? "#CBD5E1" : p.color;
       ctx.fill();
+      if (isSketch) {
+        ctx.strokeStyle = "#1B1B24";
+        ctx.lineWidth = Math.max(0.9, scale * 1.2);
+        ctx.stroke();
+      }
     }
 
-    // Center hanging lantern + right cabin silhouette
+    // Center hanging lantern + cabin silhouette
     ctx.beginPath();
     ctx.moveTo(toX(300), toY(0));
     ctx.lineTo(toX(300), toY(34));
-    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : "rgba(255,255,255,0.22)";
     ctx.stroke();
     drawRoundedRect(ctx, toX(291), toY(34), toW(18), toW(22), toW(4));
-    ctx.fillStyle = "rgba(253, 224, 142, 0.80)";
+    ctx.fillStyle = mHex("rgba(253, 224, 142, 0.85)", "rgba(241, 245, 249, 0.85)");
     ctx.fill();
 
     ctx.beginPath();
@@ -660,105 +770,51 @@ function renderRoomCellBackdrop(
     ctx.lineTo(toX(590), toY(64));
     ctx.lineTo(toX(590), toY(146));
     ctx.closePath();
-    ctx.fillStyle = "#231F1D";
+    ctx.fillStyle = isSketch ? "#CBD5E1" : mHex("#231F1D", "#1E222B");
     ctx.fill();
     drawRoundedRect(ctx, toX(514), toY(88), toW(28), toW(24), toW(2));
-    ctx.fillStyle = "rgba(251, 191, 36, 0.58)";
+    ctx.fillStyle = mHex("rgba(251, 191, 36, 0.65)", "rgba(226, 232, 240, 0.62)");
     ctx.fill();
-  } else if (backdrop === "noir-lounge") {
-    // Venetian blind warm/silver light rays (Noir + Pixel lifts rays so dark cel ink pops cleanly)
-    ctx.fillStyle = isPixelNoir ? "rgba(226, 232, 240, 0.24)" : "rgba(253, 224, 178, 0.08)";
-    ctx.beginPath();
-    ctx.moveTo(toX(18), toY(16));
-    ctx.lineTo(toX(148), toY(16));
-    ctx.lineTo(toX(178), toY(136));
-    ctx.lineTo(toX(48), toY(136));
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = isPixelNoir ? "#1E293B" : "#090B10";
-    ctx.lineWidth = Math.max(2, scale * 4);
-    for (let b = 0; b < 4; b += 1) {
-      ctx.beginPath();
-      ctx.moveTo(toX(20 + b * 6), toY(30 + b * 18));
-      ctx.lineTo(toX(152 + b * 6), toY(30 + b * 18));
-      ctx.stroke();
-    }
-
-    // Central arch alcove + brass lamp
-    ctx.beginPath();
-    ctx.arc(toX(300), toY(74), toW(52), Math.PI, 0);
-    ctx.lineTo(toX(352), toY(148));
-    ctx.lineTo(toX(248), toY(148));
-    ctx.closePath();
-    ctx.fillStyle = isPixelNoir ? "#384563" : "#191D2A";
-    ctx.fill();
-    ctx.strokeStyle = isPixelNoir ? "rgba(245, 190, 88, 0.56)" : "rgba(245, 190, 88, 0.30)";
-    ctx.lineWidth = Math.max(1.2, scale * 1.5);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(toX(300), toY(48), toW(11), 0, Math.PI * 2);
-    ctx.fillStyle = isPixelNoir ? "rgba(245, 190, 88, 0.92)" : "rgba(245, 190, 88, 0.72)";
-    ctx.fill();
-
-    // Right city skyline window
-    drawRoundedRect(ctx, toX(424), toY(26), toW(132), toW(78), toW(4));
-    ctx.fillStyle = isPixelNoir ? "#2B3854" : "#0B101C";
-    ctx.fill();
-    ctx.strokeStyle = isPixelNoir ? "rgba(226,232,240,0.42)" : "rgba(255,255,255,0.16)";
-    ctx.stroke();
-    ctx.fillStyle = isPixelNoir ? "#3D4E70" : "#1E293B";
-    ctx.fillRect(toX(444), toY(62), toW(16), toW(42));
-    ctx.fillRect(toX(494), toY(56), toW(18), toW(48));
-    ctx.fillStyle = isPixelNoir ? "#4E628A" : "#273248";
-    ctx.fillRect(toX(466), toY(48), toW(22), toW(56));
-    ctx.fillRect(toX(518), toY(42), toW(20), toW(62));
-    ctx.fillStyle = "#F5BE58";
-    ctx.fillRect(toX(452), toY(72), toW(3.5), toW(3.5));
-    ctx.fillRect(toX(472), toY(64), toW(3.5), toW(3.5));
-    ctx.fillStyle = "#38E8FF";
-    ctx.fillRect(toX(524), toY(54), toW(3.5), toW(3.5));
   } else {
-    // OBSERVATORY: stars + left chart board + dome ringed planet + right telescope
+    // OBSERVATORY: stars + chart board + dome ringed planet + telescope
     for (const [sx, sy, col] of [
-      [54, 30, "#E0F2FE"],
-      [118, 22, "#BAE6FD"],
-      [178, 42, "#FDE68A"],
-      [426, 26, "#BAE6FD"],
-      [496, 44, "#FDE68A"],
-      [556, 24, "#E0F2FE"],
+      [54, 30, mHex("#E0F2FE", "#F1F5F9")],
+      [118, 22, mHex("#BAE6FD", "#CBD5E1")],
+      [178, 42, mHex("#FDE68A", "#E2E8F0")],
+      [426, 26, mHex("#BAE6FD", "#CBD5E1")],
+      [496, 44, mHex("#FDE68A", "#E2E8F0")],
+      [556, 24, mHex("#E0F2FE", "#F1F5F9")],
     ] as const) {
       ctx.beginPath();
       ctx.arc(toX(sx), toY(sy), Math.max(1.2, scale * 1.4), 0, Math.PI * 2);
-      ctx.fillStyle = col;
+      ctx.fillStyle = isSketch ? "#1B1B24" : col;
       ctx.fill();
     }
 
     drawRoundedRect(ctx, toX(78), toY(48), toW(84), toW(54), toW(4));
-    ctx.fillStyle = "#101B33";
+    ctx.fillStyle = isSketch ? "#EFECE4" : mHex("#101B33", "#1A1E28");
     ctx.fill();
-    ctx.strokeStyle = "rgba(56,232,255,0.28)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(56,232,255,0.28)", "rgba(203,213,225,0.28)");
     ctx.stroke();
 
     // Central dome window + ringed planet
     ctx.beginPath();
     ctx.arc(toX(300), toY(78), toW(64), 0, Math.PI * 2);
-    ctx.fillStyle = "#091022";
+    ctx.fillStyle = isSketch ? "#E2E8F0" : mHex("#091022", "#141720");
     ctx.fill();
-    ctx.strokeStyle = "rgba(125,211,252,0.30)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(125,211,252,0.34)", "rgba(203,213,225,0.34)");
     ctx.lineWidth = Math.max(1.4, scale * 2);
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(toX(300), toY(68), toW(15), 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(56, 189, 248, 0.38)";
+    ctx.fillStyle = mHex("rgba(56, 189, 248, 0.42)", "rgba(203, 213, 225, 0.44)");
     ctx.fill();
 
     if (ctx.ellipse) {
       ctx.beginPath();
       ctx.ellipse(toX(300), toY(68), toW(28), toW(7), -0.24, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(253,230,138,0.62)";
+      ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(253,230,138,0.65)", "rgba(241,245,249,0.65)");
       ctx.lineWidth = Math.max(1.2, scale * 1.8);
       ctx.stroke();
     }
@@ -768,7 +824,7 @@ function renderRoomCellBackdrop(
     ctx.moveTo(toX(472), toY(146));
     ctx.lineTo(toX(496), toY(92));
     ctx.lineTo(toX(512), toY(146));
-    ctx.strokeStyle = "#475569";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : "#475569";
     ctx.lineWidth = Math.max(1.8, scale * 2.5);
     ctx.stroke();
     ctx.beginPath();
@@ -777,34 +833,44 @@ function renderRoomCellBackdrop(
     ctx.lineTo(toX(532), toY(108));
     ctx.lineTo(toX(448), toY(86));
     ctx.closePath();
-    ctx.fillStyle = "#1E293B";
+    ctx.fillStyle = isSketch ? "#94A3B8" : "#1E293B";
     ctx.fill();
-    ctx.strokeStyle = "rgba(125,211,252,0.32)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(125,211,252,0.32)", "rgba(226,232,240,0.32)");
     ctx.stroke();
   }
 
-  // Continuous desk floor & rail matching StudioPanoramicRoom
-  ctx.fillStyle = isPixelNoir ? "#20293D" : palette.deskFill;
+  // Continuous desk floor & rail matching StudioDeskOverlay + Noir monochrome / Sketchbook
+  ctx.fillStyle = isSketch
+    ? isNoir ? "#CBD5E1" : "#DFD3BE"
+    : isPixelNoir
+      ? "#20293D"
+      : isNoir
+        ? "#1E2028"
+        : palette.deskFill;
   ctx.fillRect(cellX, deskY, cellW, cellY + cellH - deskY);
-  ctx.fillStyle = palette.deskRail;
-  ctx.fillRect(cellX, deskY, cellW, Math.max(2, 3 * (cellW / 540)));
+  ctx.fillStyle = isSketch
+    ? "#1B1B24"
+    : isNoir
+      ? "#525866"
+      : palette.deskRail;
+  ctx.fillRect(cellX, deskY, cellW, Math.max(2, 3.5 * (cellW / 540)));
 
   // Art-style architectural texture pass
   if (isRisograph) {
-    ctx.strokeStyle = palette.accent;
-    ctx.globalAlpha = 0.28;
+    ctx.strokeStyle = isNoir ? "#94A3B8" : palette.accent;
+    ctx.globalAlpha = 0.34;
     ctx.lineWidth = Math.max(0.8, cellW / 540);
     ctx.beginPath();
     ctx.moveTo(cellX, horizonY + 1.5);
     ctx.lineTo(cellX + cellW, horizonY + 1.5);
     ctx.stroke();
-    // Risograph 45-deg halftone corner stipple hints
-    ctx.fillStyle = "#38BDF8";
-    ctx.globalAlpha = 0.14;
-    const dotStep = Math.max(8, cellW * 0.04);
-    for (let dy = cellY + dotStep; dy < horizonY; dy += dotStep * 2.2) {
-      for (let dx = cellX + dotStep; dx < cellX + cellW * 0.24; dx += dotStep * 2) {
-        ctx.fillRect(dx, dy, 1.5, 1.5);
+    // Boosted Risograph 45-deg halftone corner stipple dots
+    ctx.fillStyle = isNoir ? "#CBD5E1" : "#38BDF8";
+    ctx.globalAlpha = 0.24;
+    const dotStep = Math.max(6, cellW * 0.032);
+    for (let dy = cellY + dotStep; dy < horizonY; dy += dotStep * 1.8) {
+      for (let dx = cellX + dotStep; dx < cellX + cellW * 0.32; dx += dotStep * 1.8) {
+        ctx.fillRect(dx, dy, 1.8, 1.8);
       }
     }
     ctx.globalAlpha = 1;
@@ -834,7 +900,12 @@ function renderCastAccessories(
   earBounceDeg = 0,
   scaleMultiplier = 1,
 ): void {
-  const strokeCol = artStyle === "pixel-art" ? "#111014" : "#f8fafc";
+  const strokeCol =
+    artStyle === "pixel-art"
+      ? "#111014"
+      : artStyle === "sketchbook"
+        ? "#1B1B24"
+        : "#f8fafc";
   const lineW = Math.max(1.2, (artStyle === "pixel-art" ? 2.2 : 1.5) * scaleMultiplier);
 
   if (castStyle === "cat") {
@@ -986,12 +1057,21 @@ function renderHostHairCrown(
   headW: number,
   headH: number,
   scaleMultiplier: number,
+  studioStyle: StudioStyleConfig = DEFAULT_STUDIO_STYLE_CONFIG,
 ): void {
-  const feats = CHARACTER_FEATURES_BY_KEY[identityKey];
+  const feats = resolveCharacterFeatures(identityKey, studioStyle);
   ctx.save();
   ctx.fillStyle = feats.hair;
-  ctx.strokeStyle = artStyle === "pixel-art" ? "#111014" : "rgba(248, 250, 252, 0.42)";
-  ctx.lineWidth = Math.max(1, (artStyle === "pixel-art" ? 1.8 : 1.1) * scaleMultiplier);
+  ctx.strokeStyle =
+    artStyle === "pixel-art"
+      ? "#111014"
+      : artStyle === "sketchbook"
+        ? "#1B1B24"
+        : "rgba(248, 250, 252, 0.42)";
+  ctx.lineWidth = Math.max(
+    1,
+    (artStyle === "pixel-art" || artStyle === "sketchbook" ? 1.9 : 1.1) * scaleMultiplier,
+  );
 
   if (identityKey === "maya") {
     // Rounded bob swoop with teal hair clip
@@ -1187,6 +1267,8 @@ function renderKuromateCell(
     steppedSec: number;
     drawBackdrop?: boolean;
     drawNameplate?: boolean;
+    showDeskProps?: boolean;
+    showLaptop?: boolean;
   },
 ): void {
   const {
@@ -1209,6 +1291,8 @@ function renderKuromateCell(
     steppedSec,
     drawBackdrop = true,
     drawNameplate = true,
+    showDeskProps = true,
+    showLaptop = false,
   } = params;
 
   if (drawBackdrop) {
@@ -1216,6 +1300,7 @@ function renderKuromateCell(
       ctx,
       studioStyle.backdrop,
       studioStyle.artStyle,
+      studioStyle.castStyle,
       crop,
       cellX,
       cellY,
@@ -1225,14 +1310,16 @@ function renderKuromateCell(
   }
 
   const identityKey = resolveKuromateVisualIdentityKey(host, hostIndex);
-  const charFeatures = CHARACTER_FEATURES_BY_KEY[identityKey];
-  const palette = resolveHostPalette(host, hostIndex);
+  const charFeatures = resolveCharacterFeatures(identityKey, studioStyle);
+  const palette = resolveHostPalette(host, hostIndex, studioStyle);
   const clampedEnergy = Math.max(0, Math.min(1, audioEnergy));
   const artStyle = studioStyle.artStyle;
+  const isNoir = studioStyle.castStyle === "noir";
   const isPixel = artStyle === "pixel-art";
   const isClay = artStyle === "claymation";
   const isRiso = artStyle === "risograph";
   const isPaper = artStyle === "paper-cutout";
+  const isSketch = artStyle === "sketchbook";
 
   const clayJitter = isClay ? computeClaymationJitter(steppedSec, hostIndex) : { dx: 0, dy: 0, rotDeg: 0 };
   const deskY = cellY + cellH * (STUDIO_ROOM_DESK_Y / 180);
@@ -1244,13 +1331,26 @@ function renderKuromateCell(
   const torsoW = Math.round(62 * scaleMultiplier);
   const torsoH = Math.round(45 * scaleMultiplier);
   const lowerH = Math.round(12 * scaleMultiplier);
-  const lowerBottomY = deskY + 1 - vocalLift;
+  const lowerBottomY = deskY + 2 - vocalLift;
   const torsoBottomY = lowerBottomY - lowerH + 2;
   const torsoTopY = torsoBottomY - torsoH;
   const headCenterY = torsoTopY - headH * 0.44;
 
-  const crispInk = isPixel ? "#111014" : isRiso ? "#18181B" : isClay ? "#1E293B" : isSpeaking ? "#ffffff" : "#f8fafc";
-  const outlineWidth = Math.max(1.4, (isPixel ? 2.4 : isClay ? 1.6 : 1.9) * scaleMultiplier);
+  const crispInk = isPixel
+    ? "#111014"
+    : isSketch
+      ? "#1B1B24"
+      : isRiso
+        ? "#18181B"
+        : isClay
+          ? "#1E293B"
+          : isSpeaking
+            ? "#ffffff"
+            : "#f8fafc";
+  const outlineWidth = Math.max(
+    1.5,
+    (isPixel ? 2.4 : isSketch ? 2.6 : isClay ? 1.6 : 1.9) * scaleMultiplier,
+  );
 
   // Clip speaking halo cleanly to cell bounds
   ctx.save();
@@ -1343,7 +1443,7 @@ function renderKuromateCell(
   ctx.stroke();
 
   // Identity Outfit Torso
-  if (isRiso || isPaper || isPixel || isClay) {
+  if (isRiso || isPaper || isPixel || isClay || isSketch) {
     ctx.fillStyle = palette.body;
   } else {
     const torsoGrad = ctx.createLinearGradient(0, torsoTopY, 0, torsoBottomY);
@@ -1356,6 +1456,23 @@ function renderKuromateCell(
   ctx.strokeStyle = crispInk;
   ctx.lineWidth = outlineWidth;
   ctx.stroke();
+
+  if (isSketch && !isNoir) {
+    // Diagonal marker highlight sweep across torso
+    ctx.save();
+    ctx.globalAlpha = 0.34;
+    ctx.fillStyle = charFeatures.outfitAccent;
+    drawRoundedRect(
+      ctx,
+      anchorX - torsoW * 0.34,
+      torsoTopY + torsoH * 0.35,
+      torsoW * 0.68,
+      Math.max(4, 7 * scaleMultiplier),
+      3 * scaleMultiplier,
+    );
+    ctx.fill();
+    ctx.restore();
+  }
 
   // Outfit collar & identity crest pin
   drawRoundedRect(
@@ -1394,7 +1511,7 @@ function renderKuromateCell(
   // Head silhouette (warm skin or Noir monochrome tint, two-tone cel or clay matte)
   const headLeft = anchorX - headW / 2;
   const headTop = headCenterY - headH / 2;
-  if (isRiso || isPaper || isPixel || isClay) {
+  if (isRiso || isPaper || isPixel || isClay || isSketch) {
     ctx.fillStyle = charFeatures.skin;
   } else {
     const headGrad = ctx.createLinearGradient(headLeft, headTop, headLeft + headW, headTop + headH);
@@ -1408,7 +1525,7 @@ function renderKuromateCell(
   ctx.lineWidth = outlineWidth;
   ctx.stroke();
 
-  // Paper / Editorial rim highlight (never glossy in Claymation or Risograph)
+  // Paper / Editorial rim highlight (never glossy in Claymation, Risograph, or Sketchbook)
   if ((artStyle === "editorial-vector" || isPaper) && ctx.ellipse) {
     ctx.save();
     ctx.beginPath();
@@ -1428,7 +1545,17 @@ function renderKuromateCell(
 
   // Host distinct hair silhouette (covered by fedora when castStyle === "noir")
   if (studioStyle.castStyle !== "noir") {
-    renderHostHairCrown(ctx, identityKey, artStyle, anchorX, headCenterY, headW, headH, scaleMultiplier);
+    renderHostHairCrown(
+      ctx,
+      identityKey,
+      artStyle,
+      anchorX,
+      headCenterY,
+      headW,
+      headH,
+      scaleMultiplier,
+      studioStyle,
+    );
   } else {
     // Dramatic noir half-shadow overlay
     ctx.save();
@@ -1540,6 +1667,64 @@ function renderKuromateCell(
   // 6 true phoneme viseme shapes synced to caption & PCM energy
   const mouthY = headCenterY + headH * 0.18;
   renderHostVisemeMouth(ctx, speechSample.viseme, artStyle, anchorX, mouthY, scaleMultiplier, speechSample.energy);
+
+  // Grounded Wooden Studio Desk Apron + Coffee Mug (+ Center Laptop strictly on Wide) + Boom Mic
+  const deskLipH = Math.max(4, 6 * scaleMultiplier);
+  const deskLipFill = isSketch
+    ? isNoir ? "#E2E8F0" : "#F3E8D2"
+    : isRiso
+      ? isNoir ? "#363842" : "#FF7A4D"
+      : isNoir
+        ? "#32323B"
+        : "#B8603F";
+  const deskHighlightFill = isSketch ? "#1B1B24" : isNoir ? "#71717A" : "#DF845A";
+  const deskApronFill = isSketch
+    ? isNoir ? "#94A3B8" : "#DFD3BE"
+    : isRiso
+      ? isNoir ? "#141418" : "#1E2F5C"
+      : isNoir
+        ? "#141418"
+        : "#4B2230";
+  ctx.fillStyle = deskApronFill;
+  ctx.fillRect(cellX, deskY + deskLipH * 0.65, cellW, Math.max(0, cellY + cellH - deskY));
+  ctx.fillStyle = deskLipFill;
+  ctx.fillRect(cellX, deskY - deskLipH * 0.3, cellW, deskLipH);
+  ctx.fillStyle = deskHighlightFill;
+  ctx.fillRect(cellX, deskY - deskLipH * 0.3, cellW, Math.max(1.5, 2 * scaleMultiplier));
+
+  if (showDeskProps) {
+    const mugW = Math.round(14 * scaleMultiplier);
+    const mugH = Math.round(17 * scaleMultiplier);
+    const mugX = seat === "right" ? cellX + cellW - mugW - 14 * scaleMultiplier : cellX + 14 * scaleMultiplier;
+    const mugY = deskY - mugH + 1;
+    drawRoundedRect(ctx, mugX, mugY, mugW, mugH, isPixel ? 0 : 3 * scaleMultiplier);
+    ctx.fillStyle = isSketch ? "#FAF7F0" : isNoir ? "#3F3F48" : "#9C4656";
+    ctx.fill();
+    if (isPixel || isSketch) {
+      ctx.strokeStyle = isSketch ? "#1B1B24" : "#111014";
+      ctx.lineWidth = Math.max(1.2, 1.5 * scaleMultiplier);
+      ctx.stroke();
+    }
+
+    if (showLaptop) {
+      const lapW = Math.round(42 * scaleMultiplier);
+      const lapH = Math.round(23 * scaleMultiplier);
+      const lapX = cellX + cellW - lapW - 36 * scaleMultiplier;
+      const lapY = deskY - lapH + 1;
+      drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 3 * scaleMultiplier);
+      ctx.fillStyle = isSketch ? "#CBD5E1" : isNoir ? "#27272F" : "#3A3768";
+      ctx.fill();
+      if (isPixel || isSketch) {
+        ctx.strokeStyle = isSketch ? "#1B1B24" : "#111014";
+        ctx.lineWidth = Math.max(1.2, 1.5 * scaleMultiplier);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(lapX + lapW / 2, lapY + lapH * 0.52, Math.max(2, 3 * scaleMultiplier), 0, Math.PI * 2);
+      ctx.fillStyle = isNoir ? "#A1A1AA" : "#8B88C9";
+      ctx.fill();
+    }
+  }
 
   // Broadcast Microphone Boom mounted on host's desk edge
   renderBroadcastMicrophone(ctx, seat, anchorX, deskY, headW, scaleMultiplier, isSpeaking, palette);
@@ -2098,15 +2283,17 @@ export function renderEpisodeVideoFrame(
           isSpeaking: isSpeaking && entry.isOwner,
           isReacting: entry.isReacting,
           audioEnergy: entry.isOwner ? audioEnergy : 0,
-          scaleMultiplier: (rows === 3 ? 0.94 : 1.18) * scaleFactor,
+          scaleMultiplier: (rows === 3 ? 0.98 : 1.24) * scaleFactor,
           lookBias,
           speechSample: sample,
           steppedSec,
           drawNameplate: drawNameplates,
+          showDeskProps: true,
+          showLaptop: idx === 0,
         });
         if (idx > 0) {
-          targetCtx.fillStyle = "rgba(245, 231, 208, 0.24)";
-          targetCtx.fillRect(targetX, cellY - 1, targetW, Math.max(1, 2 * scaleFactor));
+          targetCtx.fillStyle = "#111014";
+          targetCtx.fillRect(targetX, cellY - Math.max(1, scaleFactor), targetW, Math.max(2, 3 * scaleFactor));
         }
       });
     } else if (layout === "split-vertical") {
@@ -2130,17 +2317,24 @@ export function renderEpisodeVideoFrame(
           isSpeaking: isSpeaking && entry.isOwner,
           isReacting: entry.isReacting,
           audioEnergy: entry.isOwner ? audioEnergy : 0,
-          scaleMultiplier: (hasVisualCard ? (cols === 3 ? 0.92 : 1.16) : cols === 3 ? 0.98 : 1.28) * scaleFactor,
+          scaleMultiplier: (hasVisualCard ? (cols === 3 ? 0.94 : 1.22) : cols === 3 ? 1.02 : 1.38) * scaleFactor,
           lookBias,
           speechSample: sample,
           steppedSec,
           drawNameplate: drawNameplates,
+          showDeskProps: true,
+          showLaptop: false,
         });
-        if (idx > 0) {
-          targetCtx.fillStyle = "rgba(245, 231, 208, 0.24)";
-          targetCtx.fillRect(cellX - 1, targetY, Math.max(1, 2 * scaleFactor), targetH);
-        }
       });
+      // Full-height crisp Split seam top-to-bottom through BOTH backdrop AND desk
+      for (let i = 1; i < cols; i += 1) {
+        const seamX = targetX + i * colW;
+        const seamW = Math.max(3, 4 * scaleFactor);
+        targetCtx.fillStyle = "#111014";
+        targetCtx.fillRect(seamX - seamW / 2, targetY, seamW, targetH);
+        targetCtx.fillStyle = "rgba(255, 255, 255, 0.12)";
+        targetCtx.fillRect(seamX + seamW / 2, targetY, Math.max(0.8, scaleFactor), targetH);
+      }
     } else {
       const solo = visibleEntries[0] ?? {
         host: activeHost,
@@ -2175,11 +2369,13 @@ export function renderEpisodeVideoFrame(
         isSpeaking: isSpeaking && solo.isOwner,
         isReacting: solo.isReacting,
         audioEnergy: solo.isOwner ? audioEnergy : 0,
-        scaleMultiplier: (isVisual || hasVisualCard ? 1.24 : 1.62) * scaleFactor,
+        scaleMultiplier: (isVisual || hasVisualCard ? 1.28 : 1.72) * scaleFactor,
         lookBias: 0,
         speechSample: sample,
         steppedSec,
         drawNameplate: drawNameplates,
+        showDeskProps: true,
+        showLaptop: false,
       });
     }
   };
@@ -2222,7 +2418,7 @@ export function renderEpisodeVideoFrame(
           anchorX: width * (crop.hostAnchorXPercent / 100),
           deskY: cellY + rowH * (STUDIO_ROOM_DESK_Y / 180),
           isSpeaking: isSpeaking && entry.isOwner,
-          palette: resolveHostPalette(entry.host, entry.index),
+          palette: resolveHostPalette(entry.host, entry.index, studioStyle),
         });
       });
     } else if (layout === "split-vertical") {
@@ -2239,7 +2435,7 @@ export function renderEpisodeVideoFrame(
           anchorX: cellX + colW * (crop.hostAnchorXPercent / 100),
           deskY: stageTop + stageHeight * (STUDIO_ROOM_DESK_Y / 180),
           isSpeaking: isSpeaking && entry.isOwner,
-          palette: resolveHostPalette(entry.host, entry.index),
+          palette: resolveHostPalette(entry.host, entry.index, studioStyle),
         });
       });
     } else {
@@ -2260,7 +2456,7 @@ export function renderEpisodeVideoFrame(
         anchorX: width * (crop.hostAnchorXPercent / 100),
         deskY: stageTop + stageHeight * (STUDIO_ROOM_DESK_Y / 180),
         isSpeaking: isSpeaking && solo.isOwner,
-        palette: resolveHostPalette(solo.host, solo.index),
+        palette: resolveHostPalette(solo.host, solo.index, studioStyle),
       });
     }
   } else {

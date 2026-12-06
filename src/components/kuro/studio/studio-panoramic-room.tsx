@@ -5,22 +5,20 @@ import { RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/ar
 import {
   STUDIO_BACKDROP_LANDMARKS,
   STUDIO_ROOM_DESK_Y,
-  STUDIO_ROOM_HEIGHT,
   STUDIO_ROOM_HORIZON_Y,
-  STUDIO_ROOM_WIDTH,
   type StudioRoomCrop,
 } from "@/lib/experience/studio-room";
 import type { StudioArtStyle, StudioBackdrop, StudioCastStyle } from "@/lib/experience/studio-style";
-import {
-  STUDIO_BACKDROP_PALETTES,
-  STUDIO_CLASSIC_SLAT_XS,
-} from "@/lib/experience/visual-presentation";
+import { STUDIO_BACKDROP_PALETTES } from "@/lib/experience/visual-presentation";
+
+export type PanoramicCameraMode = "wide" | "split-left" | "split-right" | "focus" | "stacked" | "warmup";
 
 export interface StudioPanoramicRoomProps {
   backdrop: StudioBackdrop;
   artStyle: StudioArtStyle;
   castStyle?: StudioCastStyle;
   crop: StudioRoomCrop;
+  cameraMode?: PanoramicCameraMode;
   animateWarmup?: boolean;
   defsUid?: string;
   reducedMotion?: boolean;
@@ -30,18 +28,41 @@ export interface StudioPanoramicRoomProps {
 }
 
 const PIXEL_INK = "#111014";
+const SKETCH_INK = "#1B1B24";
+
+function resolvePanoramicViewBoxFromCrop(
+  crop: StudioRoomCrop,
+  animateWarmup: boolean,
+  cameraMode?: PanoramicCameraMode,
+): string {
+  if (cameraMode === "split-left") return "280 80 315 675";
+  if (cameraMode === "split-right") return "845 80 315 675";
+  if (cameraMode === "warmup" || animateWarmup || crop.width >= 500) {
+    return "240 120 960 635";
+  }
+  if (cameraMode === "focus" || crop.width <= 255) {
+    if (crop.keyLightSide === "left") return "235 80 415 675";
+    if (crop.keyLightSide === "right") return "790 80 415 675";
+    return "512 80 415 675";
+  }
+  // Stacked rows (2-row / 3-row)
+  if (crop.keyLightSide === "left") return "245 140 460 390";
+  if (crop.keyLightSide === "right") return "735 140 460 390";
+  return "490 140 460 390";
+}
 
 /**
- * Shared 600x180 procedural studio room SVG per backdrop upgraded for all 5 Art Styles.
- * Preserves one continuous same-room geometry (`STUDIO_ROOM_HORIZON_Y`, `STUDIO_ROOM_DESK_Y`),
- * canonical palette registry (`STUDIO_BACKDROP_PALETTES`), center landmarks, and all
- * `animateWarmup` preparation animations (`kuro-prep-*`).
+ * Rich continuous `1440×1440` panoramic studio artwork ported from AI Studio across
+ * 4 active backdrops (`classic-studio`, `classroom`, `forest`, `observatory`),
+ * 6 true Art Styles (including Sketchbook dot-grid + ink/marker and Pixel Art sky dither),
+ * and full Monochrome Noir cinema transformation whenever `castStyle === "noir"`.
  */
 export function StudioPanoramicRoom({
   backdrop,
   artStyle,
   castStyle = "classic",
   crop,
+  cameraMode,
   animateWarmup = false,
   defsUid,
   reducedMotion = false,
@@ -49,415 +70,907 @@ export function StudioPanoramicRoom({
   embeddedBox,
   className = "",
 }: StudioPanoramicRoomProps) {
-  const localRawId = useId();
-  const localUid = localRawId.replace(/:/g, "");
+  const localUid = useId().replace(/:/g, "");
   const effectiveDefsUid = defsUid ?? localUid;
 
-  const palette = STUDIO_BACKDROP_PALETTES[backdrop];
-  const landmarkMeta = STUDIO_BACKDROP_LANDMARKS[backdrop];
-  const isRisograph = artStyle === "risograph";
+  const safeBackdrop: StudioBackdrop =
+    backdrop in STUDIO_BACKDROP_LANDMARKS ? backdrop : "classic-studio";
+  const palette = STUDIO_BACKDROP_PALETTES[safeBackdrop];
+
+  const isNoirCast = castStyle === "noir";
+  const isRiso = artStyle === "risograph";
   const isPaper = artStyle === "paper-cutout";
   const isPixel = artStyle === "pixel-art";
   const isClay = artStyle === "claymation";
-  const isNoirCast = castStyle === "noir";
-  const isNoirPixelContrast = isPixel && (isNoirCast || backdrop === "noir-lounge");
+  const isSketch = artStyle === "sketchbook";
+  const isEditorial = artStyle === "editorial-vector";
+  const isNoirPixelContrast = isPixel && isNoirCast;
 
-  const keyLightCx =
-    crop.keyLightSide === "left" ? 130 : crop.keyLightSide === "right" ? 470 : 300;
-  const slatXs = STUDIO_CLASSIC_SLAT_XS;
+  const mono = (color: string, noirColor: string, noirPixelColor?: string) =>
+    isNoirCast ? (isPixel && noirPixelColor ? noirPixelColor : noirColor) : color;
 
-  const surfaceFilter = reducedMotion
+  const viewBox = resolvePanoramicViewBoxFromCrop(crop, animateWarmup, cameraMode);
+
+  const surfaceMd = reducedMotion
     ? undefined
     : isPaper
       ? `url(#paper-md-${effectiveDefsUid})`
       : isClay
         ? `url(#clay-sculpt-${effectiveDefsUid})`
-        : undefined;
-  const paperLine = isPaper ? "rgba(255,248,236,0.34)" : isPixel ? PIXEL_INK : "none";
-  const paperStrokeW = isPaper ? 0.9 : isPixel ? 1.5 : 0;
+        : isSketch
+          ? `url(#sketch-ink-wobble-${effectiveDefsUid})`
+          : undefined;
+  const surfaceSm = reducedMotion
+    ? undefined
+    : isPaper
+      ? `url(#paper-sm-${effectiveDefsUid})`
+      : isClay
+        ? `url(#clay-sculpt-sm-${effectiveDefsUid})`
+        : isSketch
+          ? `url(#sketch-ink-wobble-${effectiveDefsUid})`
+          : undefined;
+  const deckleFilter = reducedMotion
+    ? undefined
+    : isPaper
+      ? `url(#paper-deckle-${effectiveDefsUid})`
+      : isClay
+        ? `url(#clay-sculpt-${effectiveDefsUid})`
+        : isSketch
+          ? `url(#sketch-ink-wobble-${effectiveDefsUid})`
+          : undefined;
 
-  const wallTop =
-    backdrop === "noir-lounge" && isNoirPixelContrast
-      ? "#3B4254"
-      : isNoirCast && isPixel
-        ? "#353B4D"
-        : palette.wallTop;
-  const wallBot =
-    backdrop === "noir-lounge" && isNoirPixelContrast
-      ? "#4A5268"
-      : isNoirCast && isPixel
-        ? "#454D63"
-        : palette.wallBottom;
+  const strokeColor = isPixel
+    ? PIXEL_INK
+    : isSketch
+      ? SKETCH_INK
+      : isPaper
+        ? "rgba(255,250,240,0.4)"
+        : "none";
+  const strokeW = isPixel ? 4.2 : isSketch ? 3.2 : isPaper ? 1.3 : 0;
 
-  const renderPaperFold = (x: number, y1: number, y2: number, opacity = 0.42) =>
+  const renderFoldCrease = (x: number, y1: number, y2: number, opacity = 0.42) =>
     isPaper ? (
       <g pointerEvents="none" opacity={opacity}>
-        <line x1={x - 0.5} y1={y1} x2={x - 0.5} y2={y2} stroke="#FFFFFF" strokeWidth="0.9" />
-        <line x1={x + 0.5} y1={y1} x2={x + 0.5} y2={y2} stroke="#140D07" strokeWidth="0.9" />
+        <line x1={x - 0.9} y1={y1} x2={x - 0.9} y2={y2} stroke="#FFFFFF" strokeWidth="1.6" />
+        <line x1={x + 0.9} y1={y1} x2={x + 0.9} y2={y2} stroke="#140E08" strokeWidth="1.6" />
       </g>
     ) : null;
 
-  const sceneContent = (
-    <>
-      <defs>
-        <linearGradient id={`wall-${localUid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={wallTop} />
-          <stop offset="100%" stopColor={wallBot} />
-        </linearGradient>
-        <radialGradient id={`center-glow-${localUid}`} cx="0.5" cy="0.34" r="0.48">
-          <stop offset="0%" stopColor={palette.keyWash} />
-          <stop offset="100%" stopColor="rgba(0,0,0,0)" />
-        </radialGradient>
-        <radialGradient id={`seat-key-${localUid}`} cx={keyLightCx / STUDIO_ROOM_WIDTH} cy="0.22" r="0.38">
-          <stop offset="0%" stopColor={palette.keyWash} />
-          <stop offset="100%" stopColor="rgba(0,0,0,0)" />
-        </radialGradient>
-      </defs>
+  const renderSketchMarkerWash = (x: number, y: number, w: number, h: number, color: string, opacity = 0.28) =>
+    isSketch ? (
+      <rect x={x} y={y} width={w} height={h} rx="12" fill={isNoirCast ? "#9CA3AF" : color} opacity={opacity} />
+    ) : null;
 
-      {/* Base wall */}
-      {isPixel ? (
-        <>
-          <rect x="0" y="0" width={STUDIO_ROOM_WIDTH} height={STUDIO_ROOM_HORIZON_Y} fill={wallTop} />
-          <rect
-            x="0"
-            y={STUDIO_ROOM_HORIZON_Y}
-            width={STUDIO_ROOM_WIDTH}
-            height={STUDIO_ROOM_HEIGHT - STUDIO_ROOM_HORIZON_Y}
-            fill={wallBot}
-          />
-        </>
-      ) : (
-        <>
-          <rect x="0" y="0" width={STUDIO_ROOM_WIDTH} height={STUDIO_ROOM_HEIGHT} fill={`url(#wall-${localUid})`} />
-          <rect x="0" y="0" width={STUDIO_ROOM_WIDTH} height={STUDIO_ROOM_HEIGHT} fill={`url(#center-glow-${localUid})`} />
-          <rect x="0" y="0" width={STUDIO_ROOM_WIDTH} height={STUDIO_ROOM_HEIGHT} fill={`url(#seat-key-${localUid})`} />
-        </>
-      )}
+  const renderScene = () => {
+    switch (safeBackdrop) {
+      case "classic-studio": {
+        const wallTop = isSketch
+          ? mono("#F7F2E7", "#E5E7EB")
+          : isRiso
+            ? mono(RISO_PALETTE.cobaltDeep, RISO_PALETTE.charcoalDeep)
+            : mono(isPixel ? "#24224A" : isPaper ? "#2A233D" : isClay ? "#262357" : "#151238", "#121215", "#3E4354");
+        const wallBot = isSketch
+          ? mono("#EFE7D6", "#D1D5DB")
+          : isRiso
+            ? mono(RISO_PALETTE.cobaltMid, "#252836")
+            : mono(isPixel ? "#2F2B5E" : isPaper ? "#1F1930" : isClay ? "#352F72" : "#1D194D", "#0A0A0D", "#50576C");
+        const archColor = isSketch
+          ? mono("#E7DEC8", "#CBD5E1")
+          : isRiso
+            ? mono("#223685", "#1F222E")
+            : mono(isPixel ? "#393372" : isClay ? "#3D3485" : "#292163", "#1E1E24", "#646D85");
+        const shelfWood = isSketch
+          ? mono("#F3D08A", "#9CA3AF")
+          : isRiso
+            ? mono(RISO_PALETTE.indigo, "#18181B")
+            : mono(isPixel ? "#8A4652" : "#6B3646", "#27272A", "#484E61");
+        const plantGreen = isSketch
+          ? mono("#34D399", "#9CA3AF")
+          : isRiso
+            ? mono(RISO_PALETTE.marigold, "#A1A1AA")
+            : mono("#38B287", "#52525B", "#7A839B");
+        const potColor = isSketch
+          ? mono("#FF8A80", "#6B7280")
+          : isRiso
+            ? mono(RISO_PALETTE.coral, "#52525B")
+            : mono("#C45D44", "#3F3F46", "#5E657A");
+        const neonBorder = isSketch
+          ? SKETCH_INK
+          : isRiso
+            ? RISO_PALETTE.paperLight
+            : mono(isPixel ? "#67E8F9" : "#7DD3FC", "#D4D4D8");
+        const neonText = isSketch
+          ? mono("#FF5238", "#EF4444")
+          : isRiso
+            ? mono(RISO_PALETTE.coral, "#EF4444")
+            : mono("#FF5C8A", "#EF4444");
 
-      {/* Dark-room Risograph 45deg dot washes (controlled opacity — no white bleaching) */}
-      {isRisograph && (
-        <rect
-          x="0"
-          y="0"
-          width={STUDIO_ROOM_WIDTH}
-          height={STUDIO_ROOM_HORIZON_Y}
-          fill={`url(#riso-dots-coarse-${effectiveDefsUid})`}
-          opacity="0.46"
-        />
-      )}
+        return (
+          <g>
+            {!isPixel && (
+              <defs>
+                <linearGradient id={`wall-grad-${effectiveDefsUid}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={wallTop} />
+                  <stop offset="100%" stopColor={wallBot} />
+                </linearGradient>
+              </defs>
+            )}
 
-      {/* Continuous shared wall wainscot / horizon rule */}
-      <line
-        x1="0"
-        y1={STUDIO_ROOM_HORIZON_Y}
-        x2={STUDIO_ROOM_WIDTH}
-        y2={STUDIO_ROOM_HORIZON_Y}
-        stroke={isPixel ? PIXEL_INK : palette.trim}
-        strokeWidth={isPixel ? 1.8 : 1.2}
-      />
-      <rect
-        x="0"
-        y={STUDIO_ROOM_HORIZON_Y}
-        width={STUDIO_ROOM_WIDTH}
-        height={STUDIO_ROOM_DESK_Y - STUDIO_ROOM_HORIZON_Y}
-        fill={isNoirPixelContrast ? "rgba(18, 22, 34, 0.36)" : "rgba(0,0,0,0.22)"}
-      />
-
-      {/* Backdrop-specific continuous zones */}
-      <g filter={surfaceFilter}>
-        {backdrop === "classic-studio" ? (
-          <>
-            {slatXs.map((sx) => (
-              <rect
-                key={sx}
-                x={sx}
-                y="24"
-                width="8"
-                height="86"
-                rx={isPixel ? 0 : isClay ? 4 : 2}
-                fill={isRisograph ? RISO_PALETTE.cobaltDeep : "#29211D"}
-                stroke={isPixel ? PIXEL_INK : "rgba(255,255,255,0.08)"}
-                strokeWidth={isPixel ? 1.2 : 0.7}
-              />
-            ))}
-            {/* Studio wall clock + warm practical sconce */}
-            <circle cx="152" cy="50" r="15" fill="#211A16" stroke={isPixel ? PIXEL_INK : "rgba(255,224,185,0.34)"} strokeWidth={isPixel ? 2 : 1.5} />
-            <path d="M152 41V50L158 53" stroke={palette.accent} strokeWidth="1.7" strokeLinecap="round" />
-            <line
-              x1="152"
-              y1="50"
-              x2="152"
-              y2="39"
-              stroke="rgba(255,224,185,0.75)"
-              strokeWidth="1.1"
-              strokeLinecap="round"
-              className="kuro-prep-clock-hand"
-            />
-            <rect x="108" y="92" width="24" height="30" rx={isPixel ? 0 : isClay ? 7 : 4} fill="#28201B" stroke={paperLine} strokeWidth={paperStrokeW} />
-            <circle cx="120" cy="84" r="6" fill="rgba(255,198,138,0.38)" className="kuro-prep-lamp-glow" />
-
-            {/* Center landmark: Broadcast glass window, ON AIR badge, pendant & acoustic ribs */}
-            <path d="M214 122 V48 Q300 18 386 48 V122 Z" fill="rgba(255,255,255,0.03)" stroke={isPaper ? "rgba(255,248,236,0.18)" : "none"} strokeWidth="0.8" />
-            <rect
-              x="222"
-              y="26"
-              width="156"
-              height="74"
-              rx={isPixel ? 0 : isClay ? 10 : 6}
-              fill={isNoirPixelContrast ? "#25304A" : "#121722"}
-              stroke={isPixel ? PIXEL_INK : "rgba(255,255,255,0.2)"}
-              strokeWidth={isPixel ? 2 : 1.5}
-            />
-            <line x1="300" y1="26" x2="300" y2="100" stroke="rgba(255,255,255,0.12)" strokeWidth="1.2" />
-            {renderPaperFold(300, 26, 100, 0.35)}
-            <rect x="272" y="72" width="56" height="22" rx={isPixel ? 0 : 3} fill="rgba(56,232,255,0.18)" stroke="rgba(56,232,255,0.42)" />
-            <rect x="276" y="34" width="48" height="14" rx={isPixel ? 0 : 4} fill="#1B1325" stroke="#FF7A4D" strokeWidth="1" />
-            <rect x="284" y="39" width="32" height="4" rx={isPixel ? 0 : 2} fill="#FF7A4D" />
-            {animateWarmup ? (
-              <g>
-                <rect x="224" y="28" width="74" height="70" rx="4" fill="#1C1613" opacity="0.72" className="kuro-prep-blinds-left" />
-                <rect x="302" y="28" width="74" height="70" rx="4" fill="#1C1613" opacity="0.72" className="kuro-prep-blinds-right" />
-              </g>
-            ) : null}
-            <line x1="300" y1="0" x2="300" y2="20" stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" />
-            <path d="M286 20H314L308 28H292L286 20Z" fill="#FF7A4D" stroke={paperLine} strokeWidth={paperStrokeW} />
-
-            {/* Right zone: bookshelf + plant + acoustic diffuser */}
-            <rect x="406" y="42" width="64" height="5" rx={isPixel ? 0 : 2} fill="#3B2E26" stroke={paperLine} strokeWidth={paperStrokeW} />
-            <rect x="412" y="24" width="12" height="18" rx={isPixel ? 0 : 1.5} fill="#2B3D5B" stroke={paperLine} strokeWidth={paperStrokeW} />
-            <rect x="427" y="27" width="14" height="15" rx={isPixel ? 0 : 1.5} fill="#B45309" stroke={paperLine} strokeWidth={paperStrokeW} />
-            <rect x="444" y="25" width="16" height="17" rx={isPixel ? 0 : 1.5} fill="#0F766E" stroke={paperLine} strokeWidth={paperStrokeW} />
-            <rect x="498" y="96" width="18" height="26" rx={isPixel ? 0 : isClay ? 6 : 3} fill="#46352C" stroke={paperLine} strokeWidth={paperStrokeW} />
-            <path
-              d="M507 96C502 82 494 76 490 68C500 70 506 78 507 90C510 76 516 68 525 64C522 76 515 86 507 96Z"
-              fill={isRisograph ? RISO_PALETTE.marigold : "#2D6A4F"}
-              stroke={paperLine}
-              strokeWidth={paperStrokeW}
-              className="kuro-prep-plant-sway"
-            />
-          </>
-        ) : backdrop === "classroom" ? (
-          <>
-            {/* Pennant banner + pinboard */}
-            <path d="M90 12 Q300 32 510 12" fill="none" stroke="rgba(187,247,208,0.28)" strokeWidth="1.2" />
-            {[120, 152, 448, 480].map((px, i) => (
-              <polygon
-                key={px}
-                points={`${px - 7},16 ${px + 7},16 ${px},28`}
-                fill={i % 2 === 0 ? "#F59E0B" : "#38BDF8"}
-                opacity="0.72"
-              />
-            ))}
-            <rect x="24" y="28" width="96" height="62" rx={isPixel ? 0 : 4} fill="#24332C" stroke={isPixel ? PIXEL_INK : "rgba(187,247,208,0.22)"} />
-            <rect x="34" y="38" width="24" height="18" rx={isPixel ? 0 : 2} fill="#FDE68A" opacity="0.64" />
-            <rect x="64" y="40" width="28" height="14" rx={isPixel ? 0 : 2} fill="#93C5FD" opacity="0.54" />
-            <rect x="36" y="62" width="32" height="18" rx={isPixel ? 0 : 2} fill="#FCA5A5" opacity="0.48" />
-            <rect x="128" y="68" width="28" height="54" rx={isPixel ? 0 : 3} fill="#24352E" stroke="rgba(255,255,255,0.08)" />
-
-            {/* Center chalkboard */}
-            <rect
-              x="166"
-              y="22"
-              width="268"
-              height="86"
-              rx={isPixel ? 0 : isClay ? 10 : 4}
-              fill="#17342A"
-              stroke={isPixel ? PIXEL_INK : "#5C4433"}
-              strokeWidth={isPixel ? 3 : 4}
-            />
-            {renderPaperFold(300, 22, 108, 0.38)}
-            <path
-              d="M186 72 C222 38, 258 88, 300 54 C342 26, 378 82, 414 48"
-              fill="none"
-              stroke="rgba(236, 253, 245, 0.45)"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              className="kuro-prep-chalk-draw"
-            />
-            <line x1="184" y1="90" x2="416" y2="90" stroke="rgba(255,255,255,0.14)" strokeWidth="1.2" />
-            {animateWarmup ? (
-              <rect x="184" y="84" width="26" height="6" rx="1.5" fill="#A78B71" stroke="#FDE68A" strokeWidth="0.6" className="kuro-prep-chalk-eraser" />
-            ) : null}
-            <rect x="274" y="8" width="52" height="4" rx={isPixel ? 0 : 2} fill="rgba(220,252,231,0.45)" />
-
-            {/* Right study window + globe */}
-            <rect x="454" y="24" width="92" height="72" rx={isPixel ? 0 : 4} fill="#182C32" stroke={isPixel ? PIXEL_INK : "rgba(255,255,255,0.2)"} strokeWidth={isPixel ? 2 : 1.5} />
-            {animateWarmup ? (
-              <polygon points="460,28 540,28 520,92 456,92" fill="rgba(220,252,231,0.12)" className="kuro-prep-sunbeam" />
-            ) : null}
-            <line x1="500" y1="24" x2="500" y2="96" stroke="rgba(255,255,255,0.14)" strokeWidth="1.4" />
-            <line x1="454" y1="60" x2="546" y2="60" stroke="rgba(255,255,255,0.14)" strokeWidth="1.4" />
-            <circle cx="468" cy="112" r="11" fill="#1D4ED8" stroke="#93C5FD" strokeWidth="1" />
-            <path d="M456 124H480" stroke="#785A42" strokeWidth="2.2" strokeLinecap="round" />
-          </>
-        ) : backdrop === "forest" ? (
-          <>
-            <path
-              d="M0 118 L75 74 L152 106 L232 62 L300 92 L374 58 L462 104 L540 70 L600 108 L600 148 L0 148 Z"
-              fill="#112A24"
-              stroke={paperLine}
-              strokeWidth={paperStrokeW}
-            />
-            {isClay ? (
+            {isPixel ? (
               <>
-                <circle cx="48" cy="96" r="24" fill="#183D33" />
-                <circle cx="94" cy="108" r="22" fill="#215245" />
-                <circle cx="432" cy="114" r="18" fill="#1D4B3F" />
-                <circle cx="574" cy="104" r="22" fill="#183D33" />
+                <rect x="0" y="-320" width="1440" height="720" fill={wallTop} />
+                <rect x="0" y="376" width="1440" height="24" fill={`url(#pixel-sky-dither-${effectiveDefsUid})`} />
+                <rect x="0" y="400" width="1440" height="360" fill={wallBot} />
+                <rect x="0" y="396" width="1440" height="6" fill={PIXEL_INK} />
               </>
             ) : (
+              <rect x="0" y="-320" width="1440" height="1440" fill={`url(#wall-grad-${effectiveDefsUid})`} />
+            )}
+
+            {isPaper && (
+              <g filter={deckleFilter}>
+                <path
+                  d="M0 -320 L535 -320 L515 760 L0 760 Z"
+                  fill={mono("#342C4C", "#202026")}
+                  stroke="rgba(255,248,236,0.28)"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M925 -320 L1440 -320 L1440 760 L905 760 Z"
+                  fill={mono("#221C36", "#16161B")}
+                  stroke="rgba(255,248,236,0.28)"
+                  strokeWidth="1.5"
+                />
+              </g>
+            )}
+
+            {isRiso && (
               <>
-                <path d="M22 146 L48 48 L74 146 Z" fill="#183D33" stroke={paperLine} strokeWidth={paperStrokeW} className="kuro-prep-pine-sway" />
-                <path d="M68 146 L94 64 L120 146 Z" fill="#215245" stroke={paperLine} strokeWidth={paperStrokeW} className="kuro-prep-pine-sway" style={{ animationDelay: "380ms" }} />
-                <path d="M126 146 L144 82 L162 146 Z" fill="#183D33" className="kuro-prep-pine-sway" style={{ animationDelay: "740ms" }} />
+                <rect x="0" y="-320" width="1440" height="1080" fill={`url(#riso-screen-papertooth-${effectiveDefsUid})`} />
+                <rect x="0" y="-320" width="1440" height="580" fill={`url(#riso-dots-heavy-${effectiveDefsUid})`} opacity="0.44" />
               </>
             )}
-            <ellipse cx="76" cy="145" rx="34" ry="12" fill="#1D322E" />
-            {/* Forest moon/clearing + hanging trail lantern */}
-            <circle cx="300" cy="48" r="22" fill={isRisograph ? RISO_PALETTE.coral : "#FDE68A"} opacity={isRisograph ? "0.42" : "0.22"} />
-            <ellipse cx="300" cy="84" rx="68" ry="52" fill="rgba(253, 224, 142, 0.14)" className="kuro-prep-lamp-glow" />
-            <line x1="300" y1="0" x2="300" y2="34" stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" />
-            <rect x="291" y="34" width="18" height="22" rx={isPixel ? 0 : 4} fill="rgba(253, 224, 142, 0.78)" stroke="#92400E" strokeWidth="1.4" />
-            {animateWarmup ? (
-              <g>
-                <circle cx="215" cy="72" r="1.8" fill="#FDE68A" className="kuro-prep-firefly" />
-                <circle cx="268" cy="54" r="1.5" fill="#7CE3B0" className="kuro-prep-firefly" style={{ animationDelay: "420ms" }} />
-                <circle cx="348" cy="64" r="1.8" fill="#FDE68A" className="kuro-prep-firefly" style={{ animationDelay: "860ms" }} />
-                <circle cx="395" cy="88" r="1.4" fill="#99F6E4" className="kuro-prep-firefly" style={{ animationDelay: "1200ms" }} />
-              </g>
-            ) : null}
-            <path d="M412 146 L432 76 L452 146 Z" fill="#1D4B3F" className="kuro-prep-pine-sway" style={{ animationDelay: "260ms" }} />
-            <path d="M466 146 L526 52 L590 64 L590 146 Z" fill="#231F1D" stroke="rgba(253,224,142,0.16)" />
-            <rect x="514" y="88" width="28" height="24" rx={isPixel ? 0 : 2} fill="rgba(251, 191, 36, 0.55)" />
-            <path d="M550 146 L574 58 L598 146 Z" fill="#183D33" className="kuro-prep-pine-sway" style={{ animationDelay: "620ms" }} />
-          </>
-        ) : backdrop === "noir-lounge" ? (
-          <>
-            <g opacity={isNoirPixelContrast ? "0.45" : "0.28"} className="kuro-prep-noir-blinds">
-              <polygon points="18,16 148,16 178,136 48,136" fill={isNoirPixelContrast ? "rgba(226, 232, 240, 0.32)" : "rgba(253, 224, 178, 0.18)"} />
-              <line x1="20" y1="30" x2="152" y2="30" stroke="#090B10" strokeWidth="5" />
-              <line x1="26" y1="48" x2="158" y2="48" stroke="#090B10" strokeWidth="5" />
-              <line x1="32" y1="66" x2="164" y2="66" stroke="#090B10" strokeWidth="5" />
-              <line x1="38" y1="84" x2="170" y2="84" stroke="#090B10" strokeWidth="5" />
-            </g>
-            <rect x="176" y="42" width="38" height="48" rx={isPixel ? 0 : 2} fill="#1B1E29" stroke="rgba(245,190,88,0.28)" />
-            <path
-              d="M248 148 V74 A52 52 0 0 1 352 74 V148 Z"
-              fill={isNoirPixelContrast ? "#5A647E" : "#191D2A"}
-              stroke="rgba(245, 190, 88, 0.34)"
-              strokeWidth="1.5"
-            />
-            <path d="M268 148 C268 62, 300 44, 300 44" fill="none" stroke="#F5BE58" strokeWidth="1.8" opacity="0.74" />
-            <ellipse cx="300" cy="48" rx="14" ry="5" fill="#F5BE58" opacity="0.78" className="kuro-prep-lamp-glow" />
-            <rect x="424" y="26" width="132" height="78" rx={isPixel ? 0 : 4} fill="#0B101C" stroke="rgba(255,255,255,0.18)" strokeWidth="1.4" />
-            <rect x="444" y="62" width="16" height="42" fill="#1E293B" />
-            <rect x="466" y="48" width="22" height="56" fill="#273248" />
-            <rect x="494" y="56" width="18" height="48" fill="#1E293B" />
-            <rect x="518" y="42" width="20" height="62" fill="#273248" />
-            <rect x="452" y="72" width="3" height="3" fill="#F5BE58" className="kuro-prep-city-twinkle" />
-            <rect x="472" y="64" width="3" height="3" fill="#F5BE58" className="kuro-prep-city-twinkle" style={{ animationDelay: "550ms" }} />
-            <rect x="524" y="54" width="3" height="3" fill="#38E8FF" className="kuro-prep-city-twinkle" style={{ animationDelay: "980ms" }} />
-          </>
-        ) : (
-          <>
-            {/* "observatory" night dome & celestial starfield */}
-            <circle cx="54" cy="30" r="1.4" fill="#E0F2FE" className="kuro-prep-star-twinkle" />
-            <circle cx="118" cy="22" r="1.1" fill="#BAE6FD" className="kuro-prep-star-twinkle" style={{ animationDelay: "300ms" }} />
-            <circle cx="178" cy="42" r="1.5" fill="#FDE68A" className="kuro-prep-star-twinkle" style={{ animationDelay: "600ms" }} />
-            <circle cx="426" cy="26" r="1.4" fill="#BAE6FD" className="kuro-prep-star-twinkle" style={{ animationDelay: "900ms" }} />
-            <circle cx="496" cy="44" r="1.6" fill="#FDE68A" className="kuro-prep-star-twinkle" style={{ animationDelay: "1200ms" }} />
-            <circle cx="556" cy="24" r="1.2" fill="#E0F2FE" className="kuro-prep-star-twinkle" style={{ animationDelay: "450ms" }} />
-            <path d="M18 146 C34 52 96 14 190 8" fill="none" stroke="rgba(186,230,253,0.18)" strokeWidth="1.6" />
-            <rect x="78" y="48" width="84" height="54" rx={isPixel ? 0 : 4} fill="#101B33" stroke="rgba(56,232,255,0.3)" />
-            <path d="M90 82 L110 66 L132 76 L150 60" fill="none" stroke="#38E8FF" strokeWidth="1.2" opacity="0.65" />
-            <circle cx="300" cy="78" r="64" fill="#091022" stroke="rgba(125,211,252,0.3)" strokeWidth="2" />
-            <g className="kuro-prep-planet-drift">
-              <circle cx="300" cy="68" r="15" fill={isRisograph ? RISO_PALETTE.coral : "#38BDF8"} opacity={isRisograph ? "0.65" : "0.38"} />
-              <ellipse cx="300" cy="68" rx="28" ry="7" transform="rotate(-14 300 68)" fill="none" stroke="rgba(253,230,138,0.62)" strokeWidth="1.8" />
-            </g>
-            <path d="M218 52 C264 26, 336 26, 382 52" fill="none" stroke="rgba(224,242,254,0.34)" strokeWidth="1.1" strokeDasharray="3 4" />
-            {animateWarmup ? (
-              <g>
-                <rect x="236" y="14" width="64" height="128" rx="2" fill="#0D1528" opacity="0.72" className="kuro-prep-dome-shutter-left" />
-                <rect x="300" y="14" width="64" height="128" rx="2" fill="#0D1528" opacity="0.72" className="kuro-prep-dome-shutter-right" />
-              </g>
-            ) : null}
-            <path d="M472 146 L496 92 L512 146" fill="none" stroke="#475569" strokeWidth="2.5" strokeLinecap="round" />
-            <path d="M454 74 L538 96 L532 108 L448 86 Z" fill="#1E293B" stroke="rgba(125,211,252,0.32)" strokeWidth="1.2" />
-            <circle cx="436" cy="112" r="12" fill="#0F172A" stroke="rgba(253,230,138,0.45)" strokeWidth="1.2" />
-          </>
-        )}
-      </g>
 
-      {/* Noir + Pixel Art backlit fog-silver contrast rim behind hosts */}
-      {isNoirPixelContrast && (
-        <g pointerEvents="none">
-          <rect x="0" y="84" width={STUDIO_ROOM_WIDTH} height="48" fill="#94A3B8" opacity="0.34" />
-          <rect x="0" y="96" width={STUDIO_ROOM_WIDTH} height="22" fill="#CBD5E1" opacity="0.38" />
-          <rect x="0" y="102" width={STUDIO_ROOM_WIDTH} height="4" fill="#E2E8F0" opacity="0.48" />
+            {/* Studio key light cones + horizontal curtain animation for warmup */}
+            <g opacity={isPixel ? "0.24" : isRiso ? "0.4" : isSketch ? "0.2" : "0.3"}>
+              <polygon
+                points="360,210 470,210 580,760 260,760"
+                fill={isRiso ? `url(#riso-screen-open-${effectiveDefsUid})` : mono("#6354B8", "#52525B")}
+                className={animateWarmup ? "kuro-prep-blinds-left" : undefined}
+              />
+              <polygon
+                points="970,210 1080,210 1180,760 860,760"
+                fill={isRiso ? `url(#riso-screen-open-${effectiveDefsUid})` : mono("#6354B8", "#52525B")}
+                className={animateWarmup ? "kuro-prep-blinds-right" : undefined}
+              />
+            </g>
+
+            {/* Center Zone Arch + ON AIR sign */}
+            <g filter={deckleFilter}>
+              {renderSketchMarkerWash(546, 444, 348, 300, "#38BDF8", 0.2)}
+              {isRiso && (
+                <path
+                  d="M540 760 L540 520 Q720 400 900 520 L900 760 Z"
+                  transform="translate(3, -2)"
+                  fill={isNoirCast ? "#52525B" : RISO_PALETTE.coral}
+                  opacity="0.52"
+                />
+              )}
+              <path
+                d="M540 760 L540 520 Q720 400 900 520 L900 760 Z"
+                fill={archColor}
+                stroke={strokeColor}
+                strokeWidth={strokeW}
+              />
+              {isPaper && (
+                <>
+                  <path d="M540 760 L540 520 Q630 460 720 460 L720 760 Z" fill="#FFFFFF" opacity="0.08" />
+                  <path d="M720 460 Q810 460 900 520 L900 760 L720 760 Z" fill="#0D0804" opacity="0.16" />
+                  {renderFoldCrease(720, 460, 760, 0.52)}
+                </>
+              )}
+              {isRiso && (
+                <path
+                  d="M540 760 L540 520 Q720 400 900 520 L900 760 Z"
+                  fill={`url(#riso-screen-papertooth-${effectiveDefsUid})`}
+                />
+              )}
+              {isSketch && (
+                <path
+                  d="M720 460 Q810 460 900 520 L900 760 L720 760 Z"
+                  fill={`url(#sketch-hatch-${effectiveDefsUid})`}
+                  opacity="0.45"
+                />
+              )}
+            </g>
+
+            <g filter={surfaceMd}>
+              <line x1="678" y1="-320" x2="678" y2="174" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.indigo : mono("#433878", "#3F3F46")} strokeWidth={isPixel ? 5 : 4} />
+              <line x1="762" y1="-320" x2="762" y2="174" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.indigo : mono("#433878", "#3F3F46")} strokeWidth={isPixel ? 5 : 4} />
+              {isRiso && <rect x="646" y="177" width="154" height="54" rx="10" fill={isNoirCast ? "#52525B" : RISO_PALETTE.coral} opacity="0.72" />}
+              <rect
+                x="643"
+                y="174"
+                width="154"
+                height="54"
+                rx={isPixel ? 0 : isClay ? 18 : isPaper ? 5 : 10}
+                fill={isSketch ? "#FAF7F2" : isRiso ? RISO_PALETTE.indigo : mono("#1C1744", "#111114")}
+                stroke={isPixel ? PIXEL_INK : neonBorder}
+                strokeWidth={isPixel ? 5 : 3.2}
+                filter={isEditorial && !reducedMotion ? `url(#ed-neon-glow-${effectiveDefsUid})` : undefined}
+              />
+              {isPixel && <rect x="649" y="180" width="142" height="42" fill="none" stroke={neonBorder} strokeWidth="3.5" />}
+              {isPaper && renderFoldCrease(720, 174, 228, 0.32)}
+              <text
+                x="720"
+                y="209"
+                textAnchor="middle"
+                fill={neonText}
+                fontSize="22"
+                fontWeight="800"
+                letterSpacing="4"
+                fontFamily="Plus Jakarta Sans, sans-serif"
+                className={animateWarmup ? "kuro-prep-lamp-glow" : undefined}
+              >
+                ON AIR
+              </text>
+            </g>
+
+            <g opacity={isPixel ? "0.95" : isRiso ? "0.82" : "0.58"}>
+              <circle cx="720" cy="340" r="28" fill="none" stroke={isSketch ? SKETCH_INK : isRiso ? mono(RISO_PALETTE.coral, "#A1A1AA") : mono("#8B5CF6", "#71717A")} strokeWidth={isPixel ? 4 : 3} strokeDasharray={isPixel ? undefined : "24 12"} />
+              <circle cx="720" cy="340" r="15" fill="none" stroke={isSketch ? mono("#FF5238", "#EF4444") : isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : mono("#7DD3FC", "#A1A1AA")} strokeWidth={isPixel ? 4 : 2.5} />
+            </g>
+
+            {/* Left Zone (x ≈ 415): Pendant Lamp + Wall Clock + Geometric Tile + Shelf */}
+            <g filter={surfaceMd}>
+              {renderSketchMarkerWash(330, 172, 180, 74, "#FBBF24", 0.25)}
+              <line x1="418" y1="-320" x2="418" y2="178" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : mono("#4E4585", "#3F3F46")} strokeWidth={isPixel ? 5 : 4} />
+              <path d="M366 218 L394 176 L442 176 L470 218 Z" fill={isSketch ? mono("#FBBF24", "#9CA3AF") : isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#F59E0B", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              {isPaper && (
+                <>
+                  <path d="M418 176 L442 176 L470 218 L418 218 Z" fill="#120B05" opacity="0.2" />
+                  {renderFoldCrease(418, 176, 218, 0.48)}
+                </>
+              )}
+              <ellipse cx="418" cy="219" rx="24" ry="7" fill={isRiso ? RISO_PALETTE.marigold : mono("#FEF08A", "#E4E4E7")} stroke={isPixel || isSketch ? SKETCH_INK : "none"} strokeWidth={isPixel || isSketch ? 3 : 0} className={animateWarmup ? "kuro-prep-lamp-glow" : undefined} />
+
+              <g transform="translate(362, 310)">
+                {isRiso && <circle cx="3" cy="-2" r="36" fill={isNoirCast ? "#52525B" : RISO_PALETTE.coral} opacity="0.65" />}
+                <circle cx="0" cy="0" r="35" fill={isRiso ? RISO_PALETTE.paperLight : mono("#FAF5EB", "#E4E4E7")} stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.indigo : mono("#4F46E5", "#27272A")} strokeWidth={isPixel ? 5 : isSketch ? 4 : 6} />
+                <path d="M0 -30 A30 30 0 0 1 0 30 L0 0 Z" fill="#000000" opacity={isPaper ? "0.1" : "0.08"} />
+                <line x1="0" y1="0" x2="0" y2="-18" stroke={PIXEL_INK} strokeWidth="4.5" strokeLinecap="round" />
+                <line x1="0" y1="0" x2="15" y2="-8" stroke={isRiso ? RISO_PALETTE.coral : mono("#EF4444", "#52525B")} strokeWidth="4" strokeLinecap="round" />
+                <circle cx="0" cy="0" r="4.5" fill={PIXEL_INK} />
+              </g>
+
+              <g transform="translate(446, 286)">
+                <rect width="58" height="58" rx={isPixel ? 0 : isClay ? 14 : 5} fill={isSketch ? mono("#FBBF24", "#D1D5DB") : isRiso ? mono(RISO_PALETTE.marigold, "#52525B") : mono("#F97316", "#27272A")} stroke={strokeColor} strokeWidth={strokeW} />
+                <polygon points="0,0 58,0 29,29" fill={isSketch ? mono("#FF6B6B", "#9CA3AF") : isRiso ? mono(RISO_PALETTE.coral, "#71717A") : mono("#EC4899", "#3F3F46")} />
+                <polygon points="0,58 58,58 29,29" fill={isSketch ? mono("#38BDF8", "#6B7280") : isRiso ? mono(RISO_PALETTE.cobaltDeep, "#27272A") : mono("#FB923C", "#18181B")} />
+                {isPaper && renderFoldCrease(29, 0, 58, 0.5)}
+              </g>
+
+              <rect x="332" y="410" width="156" height={isClay ? 16 : 13} rx={isPixel ? 0 : isClay ? 8 : 4} fill={shelfWood} stroke={strokeColor} strokeWidth={strokeW} />
+              <polygon points="354,380 384,380 379,410 359,410" fill={potColor} stroke={strokeColor} strokeWidth={strokeW} />
+              <path d="M369 380 C354 366 350 352 362 346 C369 354 369 368 369 380 Z M369 380 C382 364 390 352 380 344 C373 352 370 368 369 380 Z" fill={plantGreen} stroke={strokeColor} strokeWidth={isPixel || isSketch ? 3.2 : 0} />
+              <rect x="412" y="366" width="16" height="44" rx={isPixel ? 0 : isClay ? 6 : 2} fill={isSketch ? mono("#38BDF8", "#D1D5DB") : isRiso ? RISO_PALETTE.paperLight : mono("#38BDF8", "#71717A")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="432" y="374" width="16" height="36" rx={isPixel ? 0 : isClay ? 6 : 2} fill={isSketch ? mono("#FF6B6B", "#9CA3AF") : isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#EC4899", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+            </g>
+
+            {/* Right Zone (x ≈ 1025): Sconce + Bookshelf + Monstera + Acoustic Tiles */}
+            <g filter={surfaceMd}>
+              {renderSketchMarkerWash(928, 250, 185, 118, "#34D399", 0.2)}
+              <line x1="1022" y1="-320" x2="1022" y2="178" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : mono("#4E4585", "#3F3F46")} strokeWidth={isPixel ? 5 : 4} />
+              <path d="M976 218 L1000 176 L1044 176 L1068 218 Z" fill={isSketch ? mono("#38BDF8", "#9CA3AF") : isRiso ? mono(RISO_PALETTE.marigold, "#52525B") : mono("#38BDF8", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              {isPaper && renderFoldCrease(1022, 176, 218, 0.48)}
+              <ellipse cx="1022" cy="219" rx="22" ry="7" fill={mono("#FEF08A", "#E4E4E7")} stroke={isPixel || isSketch ? SKETCH_INK : "none"} strokeWidth={isPixel || isSketch ? 3 : 0} />
+
+              <rect x="934" y="344" width="174" height={isClay ? 16 : 13} rx={isPixel ? 0 : isClay ? 8 : 4} fill={shelfWood} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="948" y="286" width="18" height="58" rx={isPixel ? 0 : isClay ? 7 : 3} fill={isRiso ? RISO_PALETTE.paperLight : mono("#3B82F6", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="970" y="294" width="18" height="50" rx={isPixel ? 0 : isClay ? 7 : 3} fill={isRiso ? mono(RISO_PALETTE.coral, "#71717A") : mono("#F97316", "#71717A")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="992" y="284" width="18" height="60" rx={isPixel ? 0 : isClay ? 7 : 3} fill={isRiso ? mono(RISO_PALETTE.marigold, "#3F3F46") : mono("#10B981", "#3F3F46")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="1016" y="290" width="17" height="54" rx={isPixel ? 0 : isClay ? 7 : 3} transform="rotate(-12 1024 316)" fill={isRiso ? mono(RISO_PALETTE.cobaltSoft, "#A1A1AA") : mono("#EC4899", "#A1A1AA")} stroke={strokeColor} strokeWidth={strokeW} />
+
+              <polygon points="1050,308 1094,308 1088,344 1056,344" fill={potColor} stroke={strokeColor} strokeWidth={strokeW} />
+              <path d="M1072 308 C1054 290 1048 266 1064 252 C1072 268 1072 288 1072 308 Z M1072 308 C1088 288 1098 268 1084 252 C1076 268 1073 288 1072 308 Z M1072 308 C1066 278 1067 244 1072 232 C1077 244 1078 278 1072 308 Z" fill={plantGreen} stroke={strokeColor} strokeWidth={isPixel || isSketch ? 3.2 : 0} />
+
+              <g transform="translate(954, 384)">
+                <rect width="64" height="56" rx={isPixel ? 0 : isClay ? 14 : 5} fill={isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#F43F5E", "#27272A")} stroke={strokeColor} strokeWidth={strokeW} />
+                <polygon points="0,0 64,56 0,56" fill={isRiso ? mono(RISO_PALETTE.marigold, "#71717A") : mono("#F59E0B", "#3F3F46")} />
+                {isPaper && renderFoldCrease(32, 0, 56, 0.45)}
+              </g>
+              <g transform="translate(1030, 384)">
+                <rect width="64" height="56" rx={isPixel ? 0 : isClay ? 14 : 5} fill={isRiso ? mono(RISO_PALETTE.cobaltDeep, "#27272A") : mono("#3B2B78", "#222227")} stroke={strokeColor} strokeWidth={strokeW} />
+                {[12, 26, 40, 52].map((lx) => (
+                  <rect key={lx} x={lx} y="6" width="6" height="44" fill={isRiso ? RISO_PALETTE.paperLight : mono("#6D56C2", "#52525B")} />
+                ))}
+              </g>
+            </g>
+
+            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#E7E2D8" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#1E1226", "#111114")} />
+          </g>
+        );
+      }
+
+      case "classroom": {
+        const wallColor = isSketch
+          ? mono("#F7F2E7", "#E5E7EB")
+          : isRiso
+            ? mono("#29417A", "#232530")
+            : mono(isPaper ? "#ECE1CC" : isPixel ? "#323A52" : "#252B3B", "#1A1A1F", "#474E63");
+        const wainscot = isSketch
+          ? mono("#E9E0CE", "#CBD5E1")
+          : isRiso
+            ? mono("#1B2D59", "#171820")
+            : mono(isPaper ? "#D8C8AB" : isPixel ? "#242A3E" : "#1C2130", "#131317", "#3A4052");
+        const boardFrame = isSketch
+          ? mono("#F59E0B", "#6B7280")
+          : isRiso
+            ? mono(RISO_PALETTE.coral, "#52525B")
+            : mono("#C77B4A", "#3F3F46", "#6B7285");
+        const boardGreen = isSketch
+          ? mono("#2D6A4F", "#374151")
+          : isRiso
+            ? mono(RISO_PALETTE.tealDeep, "#181A22")
+            : mono("#184A42", "#141418", "#373E50");
+        const chalk = isRiso ? RISO_PALETTE.paperLight : mono("#FAF7F2", "#E4E4E7", "#F1F5F9");
+
+        return (
+          <g>
+            <rect x="0" y="-320" width="1440" height="1440" fill={wallColor} />
+            <rect x="0" y="545" width="1440" height="220" fill={wainscot} stroke={isPixel || isSketch ? strokeColor : "none"} strokeWidth={isPixel ? 4 : isSketch ? 2.5 : 0} />
+            {isPixel && <rect x="0" y="537" width="1440" height="16" fill={`url(#pixel-sky-dither-${effectiveDefsUid})`} />}
+
+            {isRiso && (
+              <>
+                <rect x="0" y="-320" width="1440" height="1080" fill={`url(#riso-screen-papertooth-${effectiveDefsUid})`} />
+                <rect x="0" y="545" width="1440" height="220" fill={`url(#riso-dots-heavy-${effectiveDefsUid})`} opacity="0.45" />
+              </>
+            )}
+
+            <g filter={surfaceSm}>
+              <path d="M290 120 Q720 176 1150 120" fill="none" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : mono("#94A3B8", "#52525B")} strokeWidth={isPixel ? 4 : 2.5} />
+              {[340, 420, 500, 940, 1020, 1100].map((bx, i) => (
+                <g key={bx} transform={`translate(${bx}, ${134 + (i === 2 || i === 3 ? 14 : 4)})`}>
+                  <polygon
+                    points="-22,0 22,0 0,38"
+                    fill={
+                      i % 3 === 0
+                        ? isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#EF4444", "#52525B")
+                        : i % 3 === 1
+                          ? isRiso ? mono(RISO_PALETTE.marigold, "#71717A") : mono("#F59E0B", "#71717A")
+                          : isRiso ? mono(RISO_PALETTE.cobaltSoft, "#3F3F46") : mono("#3B82F6", "#3F3F46")
+                    }
+                    stroke={strokeColor}
+                    strokeWidth={strokeW}
+                  />
+                  {isPaper && (
+                    <>
+                      <polygon points="0,0 22,0 0,38" fill="#0B0704" opacity="0.2" />
+                      {renderFoldCrease(0, 0, 38, 0.45)}
+                    </>
+                  )}
+                </g>
+              ))}
+            </g>
+
+            {/* Left Zone: Window + Desk Globe */}
+            <g filter={surfaceMd}>
+              {renderSketchMarkerWash(330, 190, 170, 270, "#38BDF8", 0.22)}
+              <rect
+                x="338"
+                y="196"
+                width="154"
+                height="258"
+                rx={isPixel ? 0 : isClay ? 18 : 6}
+                fill={isRiso ? mono(RISO_PALETTE.cobaltMid, "#3F3F46") : mono("#60A5FA", "#3F3F46")}
+                stroke={isPixel || isSketch ? strokeColor : boardFrame}
+                strokeWidth={isPixel ? 5 : isSketch ? 4 : 10}
+              />
+              <line x1="415" y1="196" x2="415" y2="454" stroke={isPixel || isSketch ? strokeColor : boardFrame} strokeWidth={isPixel ? 5 : 8} />
+              <line x1="338" y1="322" x2="492" y2="322" stroke={isPixel || isSketch ? strokeColor : boardFrame} strokeWidth={isPixel ? 5 : 8} />
+              <circle cx="464" cy="480" r="24" fill={isRiso ? mono(RISO_PALETTE.cobaltSoft, "#52525B") : mono("#2563EB", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              <path d="M452 470 Q466 466 474 480 Q462 490 452 482 Z" fill={isRiso ? mono(RISO_PALETTE.marigold, "#A1A1AA") : mono("#34D399", "#A1A1AA")} />
+              <rect x="448" y="504" width="32" height="10" rx={isPixel ? 0 : 4} fill={boardFrame} stroke={strokeColor} strokeWidth={strokeW} />
+            </g>
+
+            {/* Center Zone: Chalkboard */}
+            <g filter={deckleFilter}>
+              {renderSketchMarkerWash(540, 184, 360, 276, "#FBBF24", 0.16)}
+              {isRiso && <rect x="536" y="182" width="374" height="284" rx="10" fill={isNoirCast ? "#52525B" : RISO_PALETTE.marigold} opacity="0.72" />}
+              <rect x="532" y="178" width="376" height="286" rx={isPixel ? 0 : isClay ? 22 : isPaper ? 3 : 12} fill={boardFrame} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="548" y="194" width="344" height="254" rx={isPixel ? 0 : isClay ? 14 : 4} fill={boardGreen} stroke={isPixel || isSketch ? strokeColor : "none"} strokeWidth={isPixel ? 4 : isSketch ? 2.5 : 0} />
+              {isPaper && (
+                <>
+                  <rect x="720" y="194" width="172" height="254" fill="#0A0603" opacity="0.14" />
+                  {renderFoldCrease(720, 194, 448, 0.52)}
+                </>
+              )}
+              {isRiso && <rect x="548" y="194" width="344" height="254" fill={`url(#riso-screen-papertooth-${effectiveDefsUid})`} />}
+              <g stroke={chalk} fill="none" strokeLinecap="round" opacity="0.9">
+                <path d="M578 292 Q610 236 642 292 T706 292 T770 252 T834 292 T866 270" strokeWidth={isPixel ? 4.5 : 3.4} />
+                <circle cx="622" cy="374" r="22" strokeWidth={isPixel ? 4 : 2.6} />
+                <line x1="650" y1="374" x2="704" y2="374" strokeWidth={isPixel ? 4 : 2.6} />
+                <rect x="716" y="352" width="66" height="44" rx={isPixel ? 0 : 8} strokeWidth={isPixel ? 4 : 2.6} />
+              </g>
+              <rect x="610" y="454" width="26" height="9" rx={isPixel ? 0 : 3} fill="#D97706" className={animateWarmup ? "kuro-prep-chalk-eraser" : undefined} />
+              <text x="578" y="232" fill={isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : chalk} fontSize="15" fontWeight="800" letterSpacing="2" fontFamily="JetBrains Mono, monospace">
+                STUDY HALL · NOTES
+              </text>
+            </g>
+
+            {/* Right Zone: Clock + Planet Poster + Bookshelf */}
+            <g filter={surfaceMd}>
+              {renderSketchMarkerWash(946, 276, 160, 134, "#FF8A80", 0.2)}
+              <g transform="translate(1025, 224)">
+                <circle cx="0" cy="0" r="32" fill={RISO_PALETTE.paperLight} stroke={isPixel || isSketch ? strokeColor : mono("#334155", "#27272A")} strokeWidth={isPixel ? 5 : isSketch ? 4 : 6} />
+                <line x1="0" y1="0" x2="0" y2="-16" stroke={PIXEL_INK} strokeWidth="4" strokeLinecap="round" />
+                <line x1="0" y1="0" x2="14" y2="6" stroke={isNoirCast ? "#52525B" : RISO_PALETTE.coral} strokeWidth="3.5" strokeLinecap="round" />
+              </g>
+              <rect x="952" y="286" width="146" height="114" rx={isPixel ? 0 : 4} fill={isRiso ? RISO_PALETTE.paperLight : mono("#FAF5EB", "#E4E4E7")} stroke={strokeColor} strokeWidth={strokeW} />
+              {isPaper && renderFoldCrease(1025, 286, 400, 0.4)}
+              <circle cx="1025" cy="342" r="24" fill={isRiso ? mono(RISO_PALETTE.cobaltMid, "#3F3F46") : mono("#6366F1", "#3F3F46")} stroke={isPixel ? PIXEL_INK : "none"} strokeWidth={isPixel ? 3.5 : 0} />
+              <ellipse cx="1025" cy="342" rx="44" ry="10" transform="rotate(-14 1025 342)" fill="none" stroke={isRiso ? mono(RISO_PALETTE.coral, "#71717A") : mono("#F59E0B", "#71717A")} strokeWidth="4" />
+              <rect x="944" y="468" width="162" height="14" rx={isPixel ? 0 : 4} fill={boardFrame} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="960" y="424" width="16" height="44" fill={isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#EF4444", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="980" y="430" width="16" height="38" fill={isRiso ? mono(RISO_PALETTE.marigold, "#71717A") : mono("#F59E0B", "#71717A")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="1000" y="420" width="16" height="48" fill={isRiso ? mono(RISO_PALETTE.cobaltMid, "#3F3F46") : mono("#10B981", "#3F3F46")} stroke={strokeColor} strokeWidth={strokeW} />
+              <polygon points="1056,428 1072,428 1082,468 1046,468" fill={isRiso ? mono(RISO_PALETTE.cobaltSoft, "#A1A1AA") : mono("#38BDF8", "#A1A1AA")} stroke={strokeColor} strokeWidth={strokeW} />
+            </g>
+
+            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#DDD5C4" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#1C1714", "#111114")} />
+          </g>
+        );
+      }
+
+      case "forest": {
+        const skyTop = isSketch
+          ? mono("#F7F2E7", "#E5E7EB")
+          : isRiso
+            ? mono(RISO_PALETTE.tealDeep, "#14161F")
+            : mono(isPixel ? "#173742" : "#122B35", "#141418", "#3B4052");
+        const skyBot = isSketch
+          ? mono("#E7EFEA", "#CBD5E1")
+          : isRiso
+            ? mono(RISO_PALETTE.tealMid, "#252936")
+            : mono(isPixel ? "#245C58" : "#1E4D4A", "#232329", "#525A70");
+        const sunColor = isSketch
+          ? mono("#FBBF24", "#D1D5DB")
+          : isRiso
+            ? mono(RISO_PALETTE.coral, "#E4E4E7")
+            : mono("#FBBF24", "#E4E4E7", "#E2E8F0");
+        const farHill = isSketch
+          ? mono("#D4E7DF", "#9CA3AF")
+          : isRiso
+            ? mono("#164A52", "#2C2E38")
+            : mono("#1D5B52", "#2C2C33", "#495064");
+        const midPine = isSketch
+          ? mono("#34D399", "#6B7280")
+          : isRiso
+            ? mono(RISO_PALETTE.indigo, "#1E1E24")
+            : mono("#133D39", "#1E1E24", "#33394A");
+        const nearFern = isSketch
+          ? mono("#10B981", "#4B5563")
+          : isRiso
+            ? mono("#0C2636", "#15161D")
+            : mono("#0D2B2A", "#151519", "#2D3242");
+
+        const renderPine = (cx: number, topY: number, scale = 1, delayMs = 0) => (
+          <g
+            transform={`translate(${cx}, ${topY}) scale(${scale})`}
+            className={animateWarmup ? "kuro-prep-pine-sway" : undefined}
+            style={animateWarmup && delayMs ? { animationDelay: `${delayMs}ms` } : undefined}
+          >
+            {isRiso && <path d="M-96 560 L0 0 L96 560 Z" transform="translate(3, -2)" fill={isNoirCast ? "#52525B" : RISO_PALETTE.coral} opacity="0.55" />}
+            {isClay ? (
+              <g fill={midPine}>
+                <circle cx="0" cy="70" r="44" />
+                <circle cx="0" cy="168" r="62" />
+                <circle cx="0" cy="292" r="80" />
+                <circle cx="0" cy="436" r="96" />
+              </g>
+            ) : (
+              <>
+                <path
+                  d="M-112 560 L-60 300 L-84 300 L-30 152 L-56 152 L0 0 L56 152 L30 152 L84 300 L60 300 L112 560 Z"
+                  fill={midPine}
+                  stroke={strokeColor}
+                  strokeWidth={strokeW}
+                />
+                {(isPaper || isPixel || isSketch) && (
+                  <path
+                    d="M0 0 L56 152 L30 152 L84 300 L60 300 L112 560 L0 560 Z"
+                    fill={isSketch ? `url(#sketch-hatch-${effectiveDefsUid})` : "#090F0E"}
+                    opacity={isPixel ? "0.34" : isSketch ? "0.55" : "0.24"}
+                  />
+                )}
+                {isPaper && renderFoldCrease(0, 0, 560, 0.58)}
+              </>
+            )}
+          </g>
+        );
+
+        return (
+          <g>
+            {!isPixel && (
+              <defs>
+                <linearGradient id={`forest-sky-${effectiveDefsUid}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={skyTop} />
+                  <stop offset="100%" stopColor={skyBot} />
+                </linearGradient>
+              </defs>
+            )}
+
+            {isPixel ? (
+              <>
+                <rect x="0" y="-320" width="1440" height="620" fill={skyTop} />
+                <rect x="0" y="280" width="1440" height="24" fill={`url(#pixel-sky-dither-${effectiveDefsUid})`} />
+                <rect x="0" y="300" width="1440" height="460" fill={skyBot} />
+              </>
+            ) : (
+              <rect x="0" y="-320" width="1440" height="1440" fill={`url(#forest-sky-${effectiveDefsUid})`} />
+            )}
+
+            {isRiso && (
+              <>
+                <rect x="0" y="-320" width="1440" height="1080" fill={`url(#riso-screen-papertooth-${effectiveDefsUid})`} />
+                <rect x="0" y="-320" width="1440" height="540" fill={`url(#riso-dots-heavy-${effectiveDefsUid})`} opacity="0.45" />
+              </>
+            )}
+
+            {isClay && (
+              <g filter={surfaceMd} opacity="0.84">
+                <circle cx="420" cy="176" r="38" fill={mono("#E2ECE9", "#D4D4D8")} />
+                <circle cx="462" cy="186" r="28" fill={mono("#E2ECE9", "#D4D4D8")} />
+                <circle cx="1010" cy="166" r="40" fill={mono("#E2ECE9", "#D4D4D8")} />
+                <circle cx="968" cy="176" r="28" fill={mono("#E2ECE9", "#D4D4D8")} />
+              </g>
+            )}
+
+            {/* Center Full Moon */}
+            <g filter={surfaceSm}>
+              {renderSketchMarkerWash(630, 130, 180, 170, "#FBBF24", 0.25)}
+              {isRiso && <circle cx="723" cy="212" r="82" fill={isNoirCast ? "#71717A" : RISO_PALETTE.marigold} opacity="0.82" />}
+              <circle cx="720" cy="215" r="82" fill={sunColor} stroke={strokeColor} strokeWidth={strokeW} className={animateWarmup ? "kuro-prep-lamp-glow" : undefined} />
+              {isPaper && (
+                <>
+                  <path d="M720 133 A82 82 0 0 1 720 297 Z" fill="#140D05" opacity="0.14" />
+                  {renderFoldCrease(720, 133, 297, 0.45)}
+                </>
+              )}
+              {isRiso && <circle cx="720" cy="215" r="82" fill={`url(#riso-screen-open-${effectiveDefsUid})`} opacity="0.45" />}
+            </g>
+
+            {/* Continuous Mountain Ridges */}
+            <g filter={deckleFilter}>
+              <path d="M0 448 Q220 356 440 420 T880 398 T1440 432 L1440 760 L0 760 Z" fill={farHill} stroke={strokeColor} strokeWidth={strokeW} />
+              {isPaper && (
+                <>
+                  <path d="M0 448 Q220 356 440 420 L440 760 L0 760 Z" fill="#FFFFFF" opacity="0.08" />
+                  <path d="M880 398 L1440 432 L1440 760 L880 760 Z" fill="#0B0804" opacity="0.12" />
+                  {renderFoldCrease(440, 420, 760, 0.42)}
+                  {renderFoldCrease(880, 398, 760, 0.42)}
+                </>
+              )}
+              {isRiso && <path d="M0 448 Q220 356 440 420 T880 398 T1440 432 L1440 760 L0 760 Z" fill={`url(#riso-dots-coarse-${effectiveDefsUid})`} opacity="0.56" />}
+            </g>
+
+            {/* Left Zone Pines + Camp Lantern */}
+            <g filter={deckleFilter}>
+              {renderPine(360, 194, 1.02, 0)}
+              {renderPine(488, 280, 0.85, 380)}
+              <g transform="translate(446, 356)">
+                <line x1="0" y1="-44" x2="0" y2="0" stroke={PIXEL_INK} strokeWidth="4" />
+                <rect x="-14" y="0" width="28" height="36" rx={isPixel ? 0 : 8} fill={isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : mono("#FDE047", "#E4E4E7")} stroke={strokeColor} strokeWidth={strokeW} />
+                <rect x="-18" y="-5" width="36" height="8" rx={isPixel ? 0 : 3} fill={mono("#27272A", "#18181B")} stroke={strokeColor} strokeWidth={strokeW} />
+                <rect x="-18" y="34" width="36" height="8" rx={isPixel ? 0 : 3} fill={mono("#27272A", "#18181B")} stroke={strokeColor} strokeWidth={strokeW} />
+              </g>
+            </g>
+
+            {/* Right Zone Pines + Trail Signpost */}
+            <g filter={deckleFilter}>
+              {renderPine(1078, 188, 1.05, 260)}
+              {renderPine(956, 286, 0.82, 620)}
+              <g transform="translate(1002, 412)">
+                <rect x="-6" y="0" width="12" height="170" fill={isRiso ? mono(RISO_PALETTE.indigo, "#27272A") : mono("#6B4226", "#27272A")} stroke={strokeColor} strokeWidth={strokeW} />
+                <polygon points="-46,16 42,16 58,34 42,52 -46,52" fill={isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#A16236", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+                <polygon points="48,66 -36,66 -52,84 -36,102 48,102" fill={isRiso ? mono(RISO_PALETTE.marigold, "#3F3F46") : mono("#854D27", "#3F3F46")} stroke={strokeColor} strokeWidth={strokeW} />
+              </g>
+            </g>
+
+            {/* Ferns + Fireflies */}
+            <g filter={surfaceMd}>
+              <path d="M220 656 Q340 594 460 664 L460 760 L220 760 Z" fill={nearFern} stroke={strokeColor} strokeWidth={strokeW} />
+              <path d="M980 656 Q1100 594 1220 664 L1220 760 L980 760 Z" fill={nearFern} stroke={strokeColor} strokeWidth={strokeW} />
+              {[
+                [410, 290, 5.5, 0],
+                [600, 310, 4.5, 420],
+                [834, 280, 5, 860],
+                [988, 326, 5.5, 1200],
+              ].map(([cx, cy, r, delay], i) => (
+                <circle
+                  key={i}
+                  cx={cx}
+                  cy={cy}
+                  r={r}
+                  fill={isRiso ? mono(RISO_PALETTE.marigold, "#F4F4F5") : mono("#FDE68A", "#F4F4F5")}
+                  className={animateWarmup ? "kuro-prep-firefly" : undefined}
+                  style={animateWarmup && delay ? { animationDelay: `${delay}ms` } : undefined}
+                />
+              ))}
+            </g>
+
+            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#DDD6C7" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#1A1310", "#111114")} />
+          </g>
+        );
+      }
+
+      case "observatory": {
+        const nightTop = isSketch
+          ? mono("#EEF2F8", "#E5E7EB")
+          : isRiso
+            ? mono(RISO_PALETTE.cobaltDeep, "#14161F")
+            : mono(isPixel ? "#111A3D" : "#0A1026", "#0B0B0F", "#3B4254");
+        const nightBot = isSketch
+          ? mono("#DCE5F2", "#CBD5E1")
+          : isRiso
+            ? mono(RISO_PALETTE.cobaltSoft, "#252936")
+            : mono(isPixel ? "#213670" : "#192954", "#1A1A22", "#525A72");
+        const domeWall = isSketch
+          ? mono("#F7F2E7", "#D1D5DB")
+          : isRiso
+            ? mono("#152054", "#1A1C26")
+            : mono(isPixel ? "#2A3459" : "#222B45", "#222229", "#474E64");
+        const brass = isSketch
+          ? mono("#FBBF24", "#9CA3AF")
+          : isRiso
+            ? mono(RISO_PALETTE.coral, "#A1A1AA")
+            : mono("#F59E0B", "#A1A1AA", "#CBD5E1");
+
+        return (
+          <g>
+            {!isPixel && (
+              <defs>
+                <linearGradient id={`obs-sky-${effectiveDefsUid}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={nightTop} />
+                  <stop offset="100%" stopColor={nightBot} />
+                </linearGradient>
+              </defs>
+            )}
+
+            {isPixel ? (
+              <>
+                <rect x="0" y="-320" width="1440" height="620" fill={nightTop} />
+                <rect x="0" y="280" width="1440" height="24" fill={`url(#pixel-sky-dither-${effectiveDefsUid})`} />
+                <rect x="0" y="300" width="1440" height="460" fill={nightBot} />
+              </>
+            ) : (
+              <rect x="0" y="-320" width="1440" height="1440" fill={`url(#obs-sky-${effectiveDefsUid})`} />
+            )}
+
+            {isRiso && (
+              <>
+                <rect x="0" y="-320" width="1440" height="1080" fill={`url(#riso-screen-papertooth-${effectiveDefsUid})`} />
+                <rect x="0" y="-320" width="1440" height="580" fill={`url(#riso-dots-heavy-${effectiveDefsUid})`} opacity="0.4" />
+                <rect x="0" y="360" width="1440" height="360" fill={`url(#riso-screen-open-${effectiveDefsUid})`} opacity="0.34" />
+              </>
+            )}
+
+            {isPaper && (
+              <g filter={deckleFilter}>
+                <path d="M540 530 Q660 474 780 516 T940 492 L940 760 L540 760 Z" fill={mono("#18254A", "#27272F")} stroke="rgba(255,250,240,0.34)" strokeWidth="1.4" />
+                <path d="M540 606 Q690 554 900 598 L900 760 L540 760 Z" fill={mono("#121B38", "#18181F")} stroke="rgba(255,250,240,0.32)" strokeWidth="1.4" />
+              </g>
+            )}
+
+            <g stroke={isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.paperLight : mono("#93C5FD", "#D4D4D8")} strokeWidth={isPixel ? 3 : 1.6} opacity="0.62">
+              <polyline points="602,190 662,232 728,196 792,250 842,202" fill="none" strokeDasharray={isPixel ? undefined : "5 5"} />
+            </g>
+            {[
+              [602, 190, 5, 0],
+              [662, 232, 4, 300],
+              [728, 196, 5.5, 600],
+              [792, 250, 4, 900],
+              [842, 202, 4.5, 1200],
+              [634, 304, 4, 450],
+              [704, 282, 5, 750],
+              [768, 320, 4, 1050],
+            ].map(([cx, cy, r, delay], idx) => (
+              <circle
+                key={idx}
+                cx={cx}
+                cy={cy}
+                r={r}
+                fill={isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.paperLight : mono("#FEF3C7", "#F4F4F5")}
+                className={animateWarmup ? "kuro-prep-star-twinkle" : undefined}
+                style={animateWarmup && delay ? { animationDelay: `${delay}ms` } : undefined}
+              />
+            ))}
+
+            {/* Ringed Planet */}
+            <g filter={surfaceSm} className={animateWarmup ? "kuro-prep-planet-drift" : undefined}>
+              {renderSketchMarkerWash(742, 152, 98, 68, "#38BDF8", 0.25)}
+              {isRiso && <circle cx="792" cy="186" r="32" fill="none" stroke={RISO_PALETTE.paperLight} strokeWidth="3.5" />}
+              <circle cx="792" cy="186" r="26" fill={isRiso ? mono(RISO_PALETTE.cobaltDeep, "#27272F") : brass} stroke={strokeColor} strokeWidth={strokeW} />
+              {isPaper && (
+                <>
+                  <path d="M792 160 A26 26 0 0 1 792 212 Z" fill="#100A04" opacity="0.22" />
+                  {renderFoldCrease(792, 160, 212, 0.48)}
+                </>
+              )}
+              <ellipse cx="792" cy="186" rx="48" ry="11" transform="rotate(-16 792 186)" fill="none" stroke={isSketch ? SKETCH_INK : mono("#FDE68A", "#F4F4F5")} strokeWidth={isPixel ? 5 : 4} />
+            </g>
+
+            {/* Warm-up Observatory Dome Shutters */}
+            {animateWarmup && (
+              <g>
+                <rect x="556" y="114" width="164" height="290" fill={mono("#0D1528", "#18181F")} opacity="0.72" className="kuro-prep-dome-shutter-left" />
+                <rect x="720" y="114" width="164" height="290" fill={mono("#0D1528", "#18181F")} opacity="0.72" className="kuro-prep-dome-shutter-right" />
+              </g>
+            )}
+
+            {/* Panoramic Observatory Dome Walls */}
+            <g filter={deckleFilter}>
+              <path
+                d="M0 -320 L1440 -320 L1440 760 L884 760 L884 268 Q884 114 720 114 Q556 114 556 268 L556 760 L0 760 Z"
+                fill={domeWall}
+                stroke={strokeColor}
+                strokeWidth={strokeW}
+              />
+              {isRiso && (
+                <path
+                  d="M0 -320 L1440 -320 L1440 760 L884 760 L884 268 Q884 114 720 114 Q556 114 556 268 L556 760 L0 760 Z"
+                  fill={`url(#riso-dots-heavy-${effectiveDefsUid})`}
+                  opacity="0.52"
+                />
+              )}
+              <path d="M556 760 L556 268 Q556 114 720 114 Q884 114 884 268 L884 760" fill="none" stroke={isSketch ? SKETCH_INK : isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : brass} strokeWidth={isPixel ? 8 : 6.5} />
+            </g>
+
+            {/* Left Zone: Brass Astrolabe + Sconce */}
+            <g filter={surfaceMd}>
+              {renderSketchMarkerWash(356, 232, 124, 120, "#FBBF24", 0.24)}
+              <g transform="translate(418, 290)">
+                <circle cx="0" cy="0" r="54" fill={isSketch ? "#FAF7F2" : isRiso ? mono(RISO_PALETTE.cobaltDeep, "#222229") : mono("#162140", "#18181B")} stroke={isPixel || isSketch ? strokeColor : brass} strokeWidth={isPixel ? 5 : isSketch ? 4 : 6} />
+                <circle cx="0" cy="0" r="36" fill="none" stroke={isSketch ? SKETCH_INK : brass} strokeWidth="3.5" />
+                <line x1="-50" y1="0" x2="50" y2="0" stroke={isSketch ? SKETCH_INK : brass} strokeWidth="3" />
+                <line x1="0" y1="-50" x2="0" y2="50" stroke={isSketch ? SKETCH_INK : brass} strokeWidth="3" />
+                <circle cx="0" cy="0" r="10" fill={isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : mono("#FDE047", "#E4E4E7")} />
+              </g>
+              <rect x="336" y="380" width="24" height="58" rx={isPixel ? 0 : 12} fill={brass} stroke={strokeColor} strokeWidth={strokeW} />
+              <circle cx="348" cy="376" r="16" fill={mono("#FEF08A", "#E4E4E7")} stroke={strokeColor} strokeWidth={strokeW} />
+            </g>
+
+            {/* Right Zone: Brass Tripod Telescope */}
+            <g filter={surfaceMd}>
+              {renderSketchMarkerWash(918, 282, 178, 148, "#FF8A80", 0.22)}
+              {isRiso && <path d="M926 392 L1068 286 L1088 314 L946 420 Z" transform="translate(3, -2)" fill={isNoirCast ? "#71717A" : RISO_PALETTE.marigold} opacity="0.72" />}
+              <line x1="1014" y1="364" x2="966" y2="520" stroke={isPixel || isSketch ? strokeColor : mono("#475569", "#3F3F46")} strokeWidth={isPixel ? 8 : 7} strokeLinecap="round" />
+              <line x1="1014" y1="364" x2="1064" y2="520" stroke={isPixel || isSketch ? strokeColor : mono("#475569", "#3F3F46")} strokeWidth={isPixel ? 8 : 7} strokeLinecap="round" />
+              <path d="M924 394 L1066 288 L1086 316 L944 422 Z" fill={brass} stroke={strokeColor} strokeWidth={strokeW} />
+              <circle cx="932" cy="408" r="18" fill={isRiso ? RISO_PALETTE.paperLight : mono("#60A5FA", "#D4D4D8")} stroke={strokeColor} strokeWidth={strokeW} />
+            </g>
+
+            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#E0DFDC" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#0F172A", "#111114")} />
+          </g>
+        );
+      }
+    }
+  };
+
+  const innerScene = (
+    <g shapeRendering={isPixel ? "crispEdges" : undefined}>
+      {renderScene()}
+
+      {/* Monochrome Noir cinema venetian light slashes (animated when preparing) */}
+      {isNoirCast && (
+        <g
+          opacity={isNoirPixelContrast ? "0.42" : isSketch ? "0.24" : "0.18"}
+          pointerEvents="none"
+          className={animateWarmup ? "kuro-prep-noir-blinds" : undefined}
+        >
+          {[0, 1, 2, 3, 4].map((i) => (
+            <polygon
+              key={i}
+              points={`220,${180 + i * 96} 1220,${20 + i * 96} 1220,${66 + i * 96} 220,${226 + i * 96}`}
+              fill={isNoirPixelContrast ? "#CBD5E1" : isSketch ? "#9CA3AF" : "#E4E4EA"}
+            />
+          ))}
         </g>
       )}
 
-      {/* Art-style material textures without geometric tile overlays */}
-      {isRisograph && (
-        <>
-          <line x1="0" y1={STUDIO_ROOM_HORIZON_Y + 1.5} x2={STUDIO_ROOM_WIDTH} y2={STUDIO_ROOM_HORIZON_Y + 1.5} stroke={palette.accent} strokeWidth="0.9" opacity="0.36" />
-          <rect x="0" y="0" width={STUDIO_ROOM_WIDTH} height={STUDIO_ROOM_HEIGHT} fill={`url(#riso-paper-${effectiveDefsUid})`} opacity="0.85" />
-        </>
+      {/* Noir + Pixel Art: mid-silver backlit fog bands so black fedoras & outlines POP cleanly */}
+      {isNoirPixelContrast && (
+        <g pointerEvents="none">
+          <rect x="0" y="420" width="1440" height="236" fill="#94A3B8" opacity="0.28" />
+          <rect x="0" y="468" width="1440" height="104" fill="#CBD5E1" opacity="0.34" />
+          <rect x="0" y="448" width="1440" height="10" fill="#E2E8F0" opacity="0.48" />
+          <rect x="0" y="486" width="1440" height="14" fill="#E2E8F0" opacity="0.42" />
+          <rect x="0" y="530" width="1440" height="10" fill="#CBD5E1" opacity="0.38" />
+          <rect x="0" y="218" width="1440" height="122" fill="#CBD5E1" opacity="0.22" />
+          <rect x="0" y="244" width="1440" height="10" fill="#E2E8F0" opacity="0.34" />
+        </g>
       )}
 
+      {/* Risograph paper texture overlay */}
+      {isRiso && (
+        <rect x="0" y="-320" width="1440" height="1440" fill={`url(#riso-paper-${effectiveDefsUid})`} pointerEvents="none" />
+      )}
+
+      {/* Paper Cutout organic crinkled cardstock + subtle kraft pulp */}
       {isPaper && (
         <g pointerEvents="none">
           {!reducedMotion && (
             <rect
               x="0"
-              y="0"
-              width={STUDIO_ROOM_WIDTH}
-              height={STUDIO_ROOM_HEIGHT}
+              y="-320"
+              width="1440"
+              height="1440"
               fill="#FFFFFF"
               filter={`url(#paper-organic-crinkle-${effectiveDefsUid})`}
               style={{ mixBlendMode: "overlay" }}
             />
           )}
-          <rect x="0" y="0" width={STUDIO_ROOM_WIDTH} height={STUDIO_ROOM_HEIGHT} fill={`url(#paper-grain-${effectiveDefsUid})`} />
+          <rect x="0" y="-320" width="1440" height="1440" fill={`url(#paper-grain-${effectiveDefsUid})`} />
         </g>
       )}
 
+      {/* Claymation matte plasticine thumbprint micro-texture */}
       {isClay && (
-        <rect x="0" y="0" width={STUDIO_ROOM_WIDTH} height={STUDIO_ROOM_HEIGHT} fill={`url(#clay-grain-${effectiveDefsUid})`} opacity="0.85" />
+        <rect x="0" y="-320" width="1440" height="1440" fill={`url(#clay-grain-${effectiveDefsUid})`} pointerEvents="none" />
       )}
 
-      {/* Continuous desk floor & rail */}
-      <rect
-        x="0"
-        y={STUDIO_ROOM_DESK_Y}
-        width={STUDIO_ROOM_WIDTH}
-        height={STUDIO_ROOM_HEIGHT - STUDIO_ROOM_DESK_Y}
-        fill={isNoirPixelContrast ? "#2D3240" : palette.deskFill}
+      {/* Sketchbook dot-grid notebook paper texture */}
+      {isSketch && (
+        <rect x="0" y="-320" width="1440" height="1440" fill={`url(#sketch-dot-grid-${effectiveDefsUid})`} pointerEvents="none" />
+      )}
+
+      {/* Continuous room horizon & desk rail markers mapped onto canonical proportions */}
+      <line
+        aria-hidden="true"
+        data-room-horizon-y={STUDIO_ROOM_HORIZON_Y}
+        data-room-desk-y={STUDIO_ROOM_DESK_Y}
+        x1="0"
+        y1="756"
+        x2="1440"
+        y2="756"
+        stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : palette.trim}
+        strokeWidth={isPixel || isSketch ? 4 : 2}
       />
-      <rect x="0" y={STUDIO_ROOM_DESK_Y} width={STUDIO_ROOM_WIDTH} height="3" fill={palette.deskRail} />
-    </>
+    </g>
   );
 
   if (embedded) {
-    return (
-      <svg
-        x={embeddedBox?.x ?? 0}
-        y={embeddedBox?.y ?? 0}
-        width={embeddedBox?.width ?? STUDIO_ROOM_WIDTH}
-        height={embeddedBox?.height ?? STUDIO_ROOM_HEIGHT}
-        viewBox={`${crop.x} ${crop.y} ${crop.width} ${crop.height}`}
-        preserveAspectRatio="xMidYMid slice"
-        shapeRendering={isPixel ? "crispEdges" : undefined}
-        aria-hidden="true"
-      >
-        {sceneContent}
-      </svg>
-    );
+    if (embeddedBox) {
+      return (
+        <svg
+          x={embeddedBox.x}
+          y={embeddedBox.y}
+          width={embeddedBox.width}
+          height={embeddedBox.height}
+          viewBox={viewBox}
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering={isPixel ? "crispEdges" : undefined}
+          aria-hidden="true"
+        >
+          {innerScene}
+        </svg>
+      );
+    }
+    return innerScene;
   }
 
   return (
-    <>
+    <svg
+      aria-hidden="true"
+      data-kuro-backdrop-room={safeBackdrop}
+      data-art-style={artStyle}
+      data-cast-style={castStyle}
+      data-animate-warmup={animateWarmup ? "true" : "false"}
+      viewBox={viewBox}
+      preserveAspectRatio="xMidYMid slice"
+      className={`pointer-events-none absolute inset-0 h-full w-full ${className}`}
+    >
       {!defsUid ? (
         <StageArtStyleDefsRoot
           uid={effectiveDefsUid}
@@ -466,22 +979,7 @@ export function StudioPanoramicRoom({
           reducedMotion={reducedMotion}
         />
       ) : null}
-      <svg
-        aria-hidden="true"
-        data-room-backdrop={backdrop}
-        data-room-width={STUDIO_ROOM_WIDTH}
-        data-room-height={STUDIO_ROOM_HEIGHT}
-        data-room-crop={`${crop.x},${crop.y},${crop.width},${crop.height}`}
-        data-room-landmark={landmarkMeta.centerLandmark}
-        data-animate-warmup={animateWarmup ? "true" : "false"}
-        data-art-style={artStyle}
-        viewBox={`${crop.x} ${crop.y} ${crop.width} ${crop.height}`}
-        preserveAspectRatio="xMidYMid slice"
-        shapeRendering={isPixel ? "crispEdges" : undefined}
-        className={`pointer-events-none absolute inset-0 h-full w-full ${className}`}
-      >
-        {sceneContent}
-      </svg>
-    </>
+      {innerScene}
+    </svg>
   );
 }

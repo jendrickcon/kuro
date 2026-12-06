@@ -53,15 +53,6 @@ export const STUDIO_BACKDROP_PALETTES: Readonly<Record<StudioBackdrop, StudioRoo
       keyWash: "rgba(253, 224, 142, 0.16)",
       accent: "#F5BE58",
     },
-    "noir-lounge": {
-      wallTop: "#11131B",
-      wallBottom: "#090B10",
-      trim: "rgba(245, 190, 88, 0.15)",
-      deskFill: "#151720",
-      deskRail: "#2E3142",
-      keyWash: "rgba(245, 190, 88, 0.15)",
-      accent: "#F5BE58",
-    },
     observatory: {
       wallTop: "#0D1528",
       wallBottom: "#080D1B",

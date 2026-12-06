@@ -16,6 +16,7 @@ export const ART_STYLE_SPEECH_HZ: Readonly<Record<StudioArtStyle, number>> = Obj
   "paper-cutout": 10,
   "pixel-art": 9,
   claymation: 8,
+  sketchbook: 10,
 });
 
 export interface ClayJitterSample {

@@ -32,6 +32,9 @@ function resolveArtStyleMotion(artStyle: StudioArtStyle): {
   if (artStyle === "risograph") {
     return { transitionMs: 220, easing: "steps(4, end)" };
   }
+  if (artStyle === "sketchbook") {
+    return { transitionMs: 210, easing: "steps(5, end)" };
+  }
   if (artStyle === "paper-cutout") {
     return { transitionMs: 280, easing: "steps(6, end)" };
   }

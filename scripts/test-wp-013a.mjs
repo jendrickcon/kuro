@@ -134,12 +134,23 @@ function createMockCanvasContext() {
 }
 
 // =========================================================================
-// 1. Five Art Styles, Normalization & Identity Mapping
+// 1. Six Art Styles, Four Backdrops, Cast Order & Legacy Normalization
 // =========================================================================
 check(
-  "01. Five active Art Styles defined cleanly in order with editorial-vector default & zero forbidden names",
+  "01. Six active Art Styles, 4 Backdrops (no noir-lounge), & Classic-Scholar-Noir-Cat-Dog Cast order",
   JSON.stringify(studioStyleMod.STUDIO_ART_STYLE_OPTIONS.map((o) => o.value)) ===
-    JSON.stringify(["editorial-vector", "risograph", "paper-cutout", "pixel-art", "claymation"]) &&
+    JSON.stringify([
+      "editorial-vector",
+      "risograph",
+      "paper-cutout",
+      "pixel-art",
+      "claymation",
+      "sketchbook",
+    ]) &&
+    JSON.stringify(studioStyleMod.STUDIO_BACKDROP_OPTIONS.map((o) => o.value)) ===
+      JSON.stringify(["classic-studio", "classroom", "forest", "observatory"]) &&
+    JSON.stringify(studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.map((o) => o.value)) ===
+      JSON.stringify(["classic", "scholar", "noir", "cat", "dog"]) &&
     studioStyleMod.DEFAULT_STUDIO_STYLE_CONFIG.artStyle === "editorial-vector" &&
     !studioStyleMod.STUDIO_ART_STYLE_OPTIONS.some((o) => /kurzgesagt|playful|diorama/i.test(`${o.value} ${o.label} ${o.hint}`)),
 );
@@ -150,22 +161,22 @@ const normalizedFallback = studioStyleMod.cloneStudioStyleConfig({
   castStyle: "unknown-cast",
   displayNames: { maya: "Ari" },
 });
-const normalizedPixel = studioStyleMod.cloneStudioStyleConfig({
-  artStyle: "pixel-art",
+const normalizedLegacyNoir = studioStyleMod.cloneStudioStyleConfig({
+  artStyle: "sketchbook",
   backdrop: "noir-lounge",
-  castStyle: "cat",
+  castStyle: "noir",
   displayNames: { leo: "Kai" },
 });
 check(
-  "02. cloneStudioStyleConfig normalizes legacy/unknown presets cleanly and preserves pixel-art / claymation",
+  "02. cloneStudioStyleConfig falls back legacy noir-lounge -> classic-studio & preserves sketchbook / noir",
   normalizedFallback.artStyle === "editorial-vector" &&
     normalizedFallback.backdrop === "classic-studio" &&
     normalizedFallback.castStyle === "classic" &&
     normalizedFallback.displayNames.maya === "Ari" &&
-    normalizedPixel.artStyle === "pixel-art" &&
-    normalizedPixel.backdrop === "noir-lounge" &&
-    normalizedPixel.castStyle === "cat" &&
-    normalizedPixel.displayNames.leo === "Kai",
+    normalizedLegacyNoir.artStyle === "sketchbook" &&
+    normalizedLegacyNoir.backdrop === "classic-studio" &&
+    normalizedLegacyNoir.castStyle === "noir" &&
+    normalizedLegacyNoir.displayNames.leo === "Kai",
 );
 
 check(
@@ -204,15 +215,23 @@ const clayCam = studioCameraMod.resolvePreviewCameraInstruction({
   hostCount: 2,
   artStyle: "claymation",
 });
+const sketchCam = studioCameraMod.resolvePreviewCameraInstruction({
+  preview: "focus",
+  hostCount: 2,
+  artStyle: "sketchbook",
+});
 const pxReducedVars = studioCameraMod.studioCameraToCssVars(pxCam, true);
 
 check(
-  "04. Pure art-style motion: 12/10/10/9/8 Hz rates, stepped quantization, clay jitter, crisp cel pixel snap, camera timings",
+  "04. Pure art-style motion: 12/10/10/9/8/10 Hz rates, stepped quantization, clay jitter, crisp cel pixel snap, camera timings",
   artMotionMod.ART_STYLE_SPEECH_HZ["editorial-vector"] === 12 &&
     artMotionMod.ART_STYLE_SPEECH_HZ.risograph === 10 &&
     artMotionMod.ART_STYLE_SPEECH_HZ["paper-cutout"] === 10 &&
     artMotionMod.ART_STYLE_SPEECH_HZ["pixel-art"] === 9 &&
     artMotionMod.ART_STYLE_SPEECH_HZ.claymation === 8 &&
+    artMotionMod.ART_STYLE_SPEECH_HZ.sketchbook === 10 &&
+    sketchCam.transitionMs === 210 &&
+    sketchCam.easing === "steps(5, end)" &&
     pixelStepA === pixelStepB &&
     clayStepA === clayStepB &&
     typeof clayJitterOn.dx === "number" &&
@@ -320,24 +339,29 @@ check(
 );
 
 check(
-  "07. Noir + Pixel Art backdrop contrast guard, 5-style Studio panel, scheduler, and zero duplicate stage <canvas>",
+  "07. Noir + Pixel Art contrast guard, 6-style Studio, StudioDeskOverlay, full Split seam & zero duplicate stage <canvas>",
   roomSrc.includes("isNoirPixelContrast") &&
-    roomSrc.includes("#3B4254") &&
+    roomSrc.includes("isSketch") &&
     roomSrc.includes("STUDIO_BACKDROP_PALETTES") &&
     panelSrc.includes("STUDIO_ART_STYLE_OPTIONS") &&
     stageSrc.includes("<StageArtStyleDefsRoot") &&
     stageSrc.includes("<PixelArtCanvas") &&
+    stageSrc.includes("<StudioDeskOverlay") &&
+    stageSrc.includes("data-player-split-seam") &&
     stageSrc.includes("pixelSvgRef") &&
     stageSrc.includes("pixelCompositeKey") &&
     portraitSrc.includes("<StageArtStyleDefsRoot") &&
     portraitSrc.includes("<PixelArtCanvas") &&
+    portraitSrc.includes("<StudioDeskOverlay") &&
     previewSrc.includes("<StageArtStyleDefsRoot") &&
     previewSrc.includes("<PixelArtCanvas") &&
+    previewSrc.includes("<StudioDeskOverlay") &&
     playerSrc.includes("buildQuantizedSpeechSampleKey") &&
     playerSrc.includes("ART_STYLE_SPEECH_HZ") &&
     hostSrc.includes("<KuromateCharacterSvg") &&
     cssSrc.includes(".kuro-visual-hud--pixel-art") &&
     cssSrc.includes(".kuro-visual-hud--claymation") &&
+    cssSrc.includes(".kuro-visual-hud--sketchbook") &&
     cssSrc.includes(".kuromate-svg-figure--pixel-hidden") &&
     exporterSrc.includes("createVideoPixelStageBuffer") &&
     exporterSrc.includes("disposeVideoPixelStageBuffer") &&
@@ -349,12 +373,12 @@ check(
   !/Kurzgesagt|Kuro AI|KuroCast|Klaro|explainer|learner|skeptic/i.test(
     defsSrc + charSrc + roomSrc + pixelSrc + panelSrc + portraitSrc + previewSrc + stageSrc + hostSrc,
   ) &&
-    Object.keys(visualPresMod.STUDIO_BACKDROP_PALETTES).length === 5 &&
+    Object.keys(visualPresMod.STUDIO_BACKDROP_PALETTES).length === 4 &&
     typeof visualPresMod.resolveStudioBackdropPalette === "function",
 );
 
 // =========================================================================
-// 5. 250-Combination Structural & Tier 1 MP4 Matrix (5 × 5 × 5 × 2)
+// 5. 240-Combination Structural & Tier 1 MP4 Matrix (6 × 4 × 5 × 2)
 // =========================================================================
 const twoHost = schemaMod.EpisodeSchema.parse(getFixtureByHostCount(2));
 const threeHost = schemaMod.EpisodeSchema.parse(getFixtureByHostCount(3));
@@ -438,8 +462,8 @@ for (const artStyle of studioStyleMod.STUDIO_ART_STYLE_IDS) {
 }
 
 check(
-  "09. Full 250-combination matrix (5 ArtStyles × 5 Backdrops × 5 CastStyles × 2/3 hosts) passes MP4 parity without error or leaks",
-  matrixPassed === 250 && matrixPixelBuffered === 50,
+  "09. Full 240-combination matrix (6 ArtStyles × 4 Backdrops × 5 CastStyles × 2/3 hosts) passes MP4 parity without error or leaks",
+  matrixPassed === 240 && matrixPixelBuffered === 40,
   `matrixPassed=${matrixPassed}, matrixPixelBuffered=${matrixPixelBuffered}`,
 );
 

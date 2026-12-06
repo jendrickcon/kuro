@@ -11,14 +11,14 @@ export type StudioArtStyle =
   | "risograph"
   | "paper-cutout"
   | "pixel-art"
-  | "claymation";
+  | "claymation"
+  | "sketchbook";
 export type StudioBackdrop =
   | "classic-studio"
   | "classroom"
   | "forest"
-  | "noir-lounge"
   | "observatory";
-export type StudioCastStyle = "classic" | "cat" | "dog" | "noir" | "scholar";
+export type StudioCastStyle = "classic" | "scholar" | "noir" | "cat" | "dog";
 export type StudioCameraPreview = "wide" | "focus" | "visual";
 export type CanonicalKuromateKey = "maya" | "leo" | "sam";
 export type KuromateVisualIdentityKey = CanonicalKuromateKey | "guest";
@@ -30,22 +30,22 @@ export const STUDIO_ART_STYLE_IDS: readonly StudioArtStyle[] = Object.freeze([
   "paper-cutout",
   "pixel-art",
   "claymation",
+  "sketchbook",
 ]);
 
 export const STUDIO_BACKDROP_IDS: readonly StudioBackdrop[] = Object.freeze([
   "classic-studio",
   "classroom",
   "forest",
-  "noir-lounge",
   "observatory",
 ]);
 
 export const STUDIO_CAST_STYLE_IDS: readonly StudioCastStyle[] = Object.freeze([
   "classic",
+  "scholar",
+  "noir",
   "cat",
   "dog",
-  "noir",
-  "scholar",
 ]);
 
 const VALID_ART_STYLES = new Set<string>(STUDIO_ART_STYLE_IDS);
@@ -100,13 +100,18 @@ export const STUDIO_ART_STYLE_OPTIONS: readonly StudioOptionMeta<StudioArtStyle>
     label: "Claymation",
     hint: "Sculpted matte forms & 8 fps stop-motion",
   },
+  {
+    value: "sketchbook",
+    label: "Sketchbook",
+    hint: "Dot-grid paper, ink linework & marker sweeps",
+  },
 ]);
 
 export const STUDIO_BACKDROP_OPTIONS: readonly StudioOptionMeta<StudioBackdrop>[] = Object.freeze([
   {
     value: "classic-studio",
     label: "Classic Studio",
-    hint: "Warm broadcast booth & overhead lamp",
+    hint: "Warm broadcast booth & ON AIR sign",
   },
   {
     value: "classroom",
@@ -116,12 +121,7 @@ export const STUDIO_BACKDROP_OPTIONS: readonly StudioOptionMeta<StudioBackdrop>[
   {
     value: "forest",
     label: "Forest",
-    hint: "Deep canopy light & dusk evergreens",
-  },
-  {
-    value: "noir-lounge",
-    label: "Noir Lounge",
-    hint: "Venetian shadow stripes & brass glow",
+    hint: "Full moon ridge & dusk evergreens",
   },
   {
     value: "observatory",
@@ -137,6 +137,16 @@ export const STUDIO_CAST_STYLE_OPTIONS: readonly StudioOptionMeta<StudioCastStyl
     hint: "Clean rounded desk silhouettes",
   },
   {
+    value: "scholar",
+    label: "Scholar",
+    hint: "Round glasses frames & collar lapel",
+  },
+  {
+    value: "noir",
+    label: "Noir",
+    hint: "Monochrome cinema & fedoras",
+  },
+  {
     value: "cat",
     label: "Cat",
     hint: "Pointed ears & whiskered studio silhouette",
@@ -145,16 +155,6 @@ export const STUDIO_CAST_STYLE_OPTIONS: readonly StudioOptionMeta<StudioCastStyl
     value: "dog",
     label: "Dog",
     hint: "Floppy ear tabs & warm collar cuff",
-  },
-  {
-    value: "noir",
-    label: "Noir",
-    hint: "Brimmed studio hat & collar silhouette",
-  },
-  {
-    value: "scholar",
-    label: "Scholar",
-    hint: "Round glasses frames & collar lapel",
   },
 ]);
 

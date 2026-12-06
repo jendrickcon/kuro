@@ -14,7 +14,11 @@ import {
 import { DEFAULT_STAGE_THEME, type StageTheme } from "@/components/kuro/player/stage-theme";
 import { ArtStyleDefs, RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
 import { PixelArtCanvas } from "@/components/kuro/studio/pixel-art-canvas";
-import { StudioPanoramicRoom } from "@/components/kuro/studio/studio-panoramic-room";
+import { StudioDeskOverlay, type StudioDeskMode } from "@/components/kuro/studio/studio-desk-overlay";
+import {
+  StudioPanoramicRoom,
+  type PanoramicCameraMode,
+} from "@/components/kuro/studio/studio-panoramic-room";
 import type {
   CameraAnchor,
   EditorialShotDecision,
@@ -38,7 +42,6 @@ import {
   resolveKuromateDisplayName,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
-import { resolveStudioBackdropPalette } from "@/lib/experience/visual-presentation";
 
 export type PlayerCamLayout = "solo" | "split-vertical" | "stacked-wide";
 
@@ -97,7 +100,8 @@ interface PlayerCameraFeedProps {
   isPixelMode: boolean;
   cellClassName?: string;
   contentClassName?: string;
-  deskVariant?: "solo" | "split" | "stacked";
+  cameraMode: PanoramicCameraMode;
+  deskMode: StudioDeskMode;
 }
 
 function PlayerCameraFeed({
@@ -122,8 +126,17 @@ function PlayerCameraFeed({
   isPixelMode,
   cellClassName = "",
   contentClassName = "",
-  deskVariant = "split",
+  cameraMode,
+  deskMode,
 }: PlayerCameraFeedProps) {
+  const isSpeaking = hostState === "speaking" || hostState === "captioning";
+  const deskAspectClass =
+    deskMode === "solo"
+      ? "aspect-[540/162]"
+      : deskMode === "split-left" || deskMode === "split-right"
+        ? "aspect-[270/145]"
+        : "h-4";
+
   return (
     <div
       data-player-cam-cell={cellId}
@@ -140,6 +153,7 @@ function PlayerCameraFeed({
               artStyle={studioStyle.artStyle}
               castStyle={studioStyle.castStyle}
               crop={crop}
+              cameraMode={cameraMode}
               defsUid={defsUid}
               reducedMotion={reducedMotion}
             />
@@ -181,15 +195,21 @@ function PlayerCameraFeed({
       </div>
 
       {!isPixelMode ? (
-        deskVariant === "stacked" ? (
-          <div
-            aria-hidden="true"
-            data-studio-desk-ledge="true"
-            className="relative z-20 h-3 w-full shrink-0 border-t border-white/15 bg-[var(--kuro-studio-surface-hi)]"
+        <div
+          aria-hidden="true"
+          data-studio-desk-ledge="true"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 w-full ${deskAspectClass}`}
+        >
+          <StudioDeskOverlay
+            artStyle={studioStyle.artStyle}
+            castStyle={studioStyle.castStyle}
+            mode={deskMode}
+            isSpeakingLeft={deskMode !== "split-right" && isSpeaking}
+            isSpeakingRight={deskMode === "split-right" && isSpeaking}
+            defsUid={defsUid}
+            reducedMotion={reducedMotion}
           />
-        ) : (
-          <div aria-hidden="true" data-studio-desk-ledge="true" className="kuro-shared-desk-rim" />
-        )
+        </div>
       ) : null}
     </div>
   );
@@ -338,7 +358,6 @@ export function PodcastStage({
     ? resolveSeatForHost(focusedHost, focusedGlobalIdx)
     : shotDecision.speakerStudioSeat;
 
-  const deskPalette = resolveStudioBackdropPalette(studioStyle.backdrop);
   const pixelCompositeKey = `${studioStyle.artStyle}|${studioStyle.backdrop}|${studioStyle.castStyle}|${camLayout}|${focusedSeat}|${currentSegment.id}|${status}|${pixelFrameKey}`;
 
   return (
@@ -404,6 +423,7 @@ export function PodcastStage({
                   artStyle="pixel-art"
                   castStyle={studioStyle.castStyle}
                   crop={getFocusSeatCrop(focusedSeat)}
+                  cameraMode="focus"
                   defsUid={pixelDefsUid}
                   reducedMotion={reducedMotion}
                   embedded
@@ -422,10 +442,18 @@ export function PodcastStage({
                   defsUid={pixelDefsUid}
                   reducedMotion={reducedMotion}
                   embedded
-                  embeddedBox={{ x: 78, y: 245, width: 384, height: 472 }}
+                  embeddedBox={{ x: 78, y: 302, width: 384, height: 472 }}
                 />
-                <rect x="0" y="716" width="540" height="124" fill={deskPalette.deskFill} />
-                <rect x="0" y="714" width="540" height="5" fill={deskPalette.deskRail} />
+                <StudioDeskOverlay
+                  artStyle="pixel-art"
+                  castStyle={studioStyle.castStyle}
+                  mode="solo"
+                  isSpeakingLeft={resolveHostState(focusedHost.id) === "speaking" || resolveHostState(focusedHost.id) === "captioning"}
+                  defsUid={pixelDefsUid}
+                  reducedMotion={reducedMotion}
+                  embedded
+                  embeddedBox={{ x: 0, y: 678, width: 540, height: 162 }}
+                />
               </g>
             ) : camLayout === "stacked-wide" ? (
               <g>
@@ -443,6 +471,7 @@ export function PodcastStage({
                         artStyle="pixel-art"
                         castStyle={studioStyle.castStyle}
                         crop={getWideSeatCrop(hostCount, seat)}
+                        cameraMode="stacked"
                         defsUid={pixelDefsUid}
                         reducedMotion={reducedMotion}
                         embedded
@@ -468,8 +497,15 @@ export function PodcastStage({
                           height: figH,
                         }}
                       />
-                      <rect x="0" y={rowY + rowH - 14} width="540" height="14" fill={deskPalette.deskFill} />
-                      <rect x="0" y={rowY + rowH - 14} width="540" height="3" fill={deskPalette.deskRail} />
+                      <StudioDeskOverlay
+                        artStyle="pixel-art"
+                        castStyle={studioStyle.castStyle}
+                        mode="strip"
+                        defsUid={pixelDefsUid}
+                        reducedMotion={reducedMotion}
+                        embedded
+                        embeddedBox={{ x: 0, y: rowY + rowH - 22, width: 540, height: 22 }}
+                      />
                       {rowIdx > 0 ? <rect x="0" y={rowY - 2} width="540" height="4" fill="#111014" /> : null}
                     </g>
                   );
@@ -484,6 +520,12 @@ export function PodcastStage({
                   const figW = colW * 0.86;
                   const figH = (figW * 320) / 260;
                   const hostState = resolveHostState(host.id);
+                  const splitCam: PanoramicCameraMode =
+                    colIdx === 0 ? "split-left" : colIdx === colCount - 1 ? "split-right" : "wide";
+                  const splitDesk: StudioDeskMode =
+                    colCount === 2 ? (colIdx === 0 ? "split-left" : "split-right") : "strip";
+                  const deskBottomY = 784;
+                  const isTalking = hostState === "speaking" || hostState === "captioning";
                   return (
                     <g key={host.id}>
                       <StudioPanoramicRoom
@@ -491,6 +533,7 @@ export function PodcastStage({
                         artStyle="pixel-art"
                         castStyle={studioStyle.castStyle}
                         crop={getFocusSeatCrop(seat)}
+                        cameraMode={splitCam}
                         defsUid={pixelDefsUid}
                         reducedMotion={reducedMotion}
                         embedded
@@ -502,7 +545,7 @@ export function PodcastStage({
                         castStyle={studioStyle.castStyle}
                         artStyle="pixel-art"
                         speech={speechByHostId?.[host.id] ?? DEFAULT_IDLE_SPEECH}
-                        isSpeaking={hostState === "speaking" || hostState === "captioning"}
+                        isSpeaking={isTalking}
                         lookDirection={resolveHostLookDirection(globalSeatIdx)}
                         elapsedSec={quantizedElapsedSec}
                         seatSide={seat}
@@ -511,17 +554,30 @@ export function PodcastStage({
                         embedded
                         embeddedBox={{
                           x: colX + (colW - figW) / 2,
-                          y: 718 - figH,
+                          y: deskBottomY - figH + 6,
                           width: figW,
                           height: figH,
                         }}
                       />
-                      {colIdx > 0 ? <rect x={colX - 2} y="0" width="4" height="716" fill="#111014" /> : null}
+                      <StudioDeskOverlay
+                        artStyle="pixel-art"
+                        castStyle={studioStyle.castStyle}
+                        mode={splitDesk}
+                        isSpeakingLeft={splitDesk === "split-left" && isTalking}
+                        isSpeakingRight={splitDesk === "split-right" && isTalking}
+                        defsUid={pixelDefsUid}
+                        reducedMotion={reducedMotion}
+                        embedded
+                        embeddedBox={
+                          colCount === 2
+                            ? { x: colX, y: 695, width: colW, height: 145 }
+                            : { x: colX, y: 780, width: colW, height: 60 }
+                        }
+                      />
+                      {colIdx > 0 ? <rect x={colX - 2} y="0" width="4" height="840" fill="#111014" /> : null}
                     </g>
                   );
                 })}
-                <rect x="0" y="716" width="540" height="124" fill={deskPalette.deskFill} />
-                <rect x="0" y="714" width="540" height="5" fill={deskPalette.deskRail} />
               </g>
             )}
           </svg>
@@ -568,8 +624,9 @@ export function PodcastStage({
             defsUid={stageDefsUid}
             reducedMotion={reducedMotion}
             isPixelMode={isPixelMode}
-            contentClassName="px-2 pt-14"
-            deskVariant="solo"
+            contentClassName="px-2 pt-14 pb-10"
+            cameraMode="focus"
+            deskMode="solo"
           />
         ) : camLayout === "stacked-wide" ? (
           <div
@@ -605,8 +662,9 @@ export function PodcastStage({
                   reducedMotion={reducedMotion}
                   isPixelMode={isPixelMode}
                   cellClassName={rowIdx > 0 && !isPixelMode ? "kuro-portrait-cam-divider" : ""}
-                  contentClassName={rowIdx === 0 ? "pt-10 px-2" : "pt-2 px-2"}
-                  deskVariant="stacked"
+                  contentClassName={rowIdx === 0 ? "pt-10 px-2 pb-2" : "pt-2 px-2 pb-2"}
+                  cameraMode="stacked"
+                  deskMode="strip"
                 />
               );
             })}
@@ -614,10 +672,14 @@ export function PodcastStage({
         ) : (
           <div
             data-player-cam-split="true"
-            className={`grid min-h-0 w-full flex-1 ${hostCount === 3 ? "grid-cols-3" : "grid-cols-2"}`}
+            className={`relative grid min-h-0 w-full flex-1 ${hostCount === 3 ? "grid-cols-3" : "grid-cols-2"}`}
           >
             {orderedCast.map(({ host, globalSeatIdx, seat }, colIdx) => {
               const hostState = resolveHostState(host.id);
+              const splitCam: PanoramicCameraMode =
+                colIdx === 0 ? "split-left" : colIdx === orderedCast.length - 1 ? "split-right" : "wide";
+              const splitDesk: StudioDeskMode =
+                orderedCast.length === 2 ? (colIdx === 0 ? "split-left" : "split-right") : "strip";
               return (
                 <PlayerCameraFeed
                   key={host.id}
@@ -645,11 +707,21 @@ export function PodcastStage({
                   reducedMotion={reducedMotion}
                   isPixelMode={isPixelMode}
                   cellClassName={colIdx > 0 && !isPixelMode ? "kuro-player-cam-divider-v" : ""}
-                  contentClassName="px-1 pt-14"
-                  deskVariant="split"
+                  contentClassName={orderedCast.length === 3 ? "px-1 pt-14 pb-4" : "px-1 pt-14 pb-9"}
+                  cameraMode={splitCam}
+                  deskMode={splitDesk}
                 />
               );
             })}
+            {orderedCast.slice(1).map((entry, idx) => (
+              <div
+                key={`split-seam-${entry.host.id}`}
+                aria-hidden="true"
+                data-player-split-seam="true"
+                className="pointer-events-none absolute inset-y-0 z-[25] w-[3px] -translate-x-1/2 bg-[#111014] shadow-[inset_1px_0_0_rgba(255,255,255,0.12)]"
+                style={{ left: `${((idx + 1) * 100) / orderedCast.length}%` }}
+              />
+            ))}
           </div>
         )}
       </div>

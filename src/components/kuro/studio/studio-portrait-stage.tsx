@@ -5,6 +5,7 @@ import type { Host } from "@contracts/episode.schema";
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import { ArtStyleDefs, RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
 import { PixelArtCanvas } from "@/components/kuro/studio/pixel-art-canvas";
+import { StudioDeskOverlay } from "@/components/kuro/studio/studio-desk-overlay";
 import { StudioPanoramicRoom } from "@/components/kuro/studio/studio-panoramic-room";
 import { getFixtureByHostCount } from "@/lib/episode/fixtures";
 import { resolveStudioSeat, type StudioSeat } from "@/lib/experience/editorial-shot-selector";
@@ -26,7 +27,6 @@ import {
   type StudioCastStyle,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
-import { resolveStudioBackdropPalette } from "@/lib/experience/visual-presentation";
 import {
   KUROMATE_IDENTITY_PROFILE_IDS,
   type KuromateIdentityProfileId,
@@ -199,12 +199,12 @@ function PortraitKuromateFigure({
 }) {
   const boxClass =
     scaleClass === "solo"
-      ? "h-[214px] w-[176px] sm:h-[232px] sm:w-[190px]"
+      ? "h-[54%] aspect-[260/320]"
       : scaleClass === "row2"
-        ? "h-[138px] w-[114px] sm:h-[148px] sm:w-[122px]"
+        ? "h-[78%] aspect-[260/320]"
         : scaleClass === "row3"
-          ? "h-[100px] w-[82px] sm:h-[108px] sm:w-[88px]"
-          : "h-[96px] w-[78px]";
+          ? "h-[74%] aspect-[260/320]"
+          : "h-[74%] aspect-[260/320]";
 
   const headSizeFallback =
     scaleClass === "solo"
@@ -237,6 +237,7 @@ function VisualStudyChartPanel({ artStyle }: { artStyle: StudioArtStyle }) {
   const isRisograph = artStyle === "risograph";
   const isPaper = artStyle === "paper-cutout";
   const isPixel = artStyle === "pixel-art";
+  const isSketch = artStyle === "sketchbook";
 
   return (
     <div
@@ -258,11 +259,13 @@ function VisualStudyChartPanel({ artStyle }: { artStyle: StudioArtStyle }) {
             className={`w-full ${
               isPixel
                 ? "h-12 border border-black bg-[#38E8FF]"
-                : isRisograph
-                  ? "h-12 rounded-t-md bg-[#38E8FF]/85 shadow-[2px_2px_0_rgba(255,122,77,0.6)]"
-                  : isPaper
-                    ? "h-12 rounded-t-md border border-white/25 bg-[#2563EB] shadow-[0_4px_0_rgba(0,0,0,0.35)]"
-                    : "h-12 rounded-t-md bg-[#38E8FF]/80"
+                : isSketch
+                  ? "h-12 border-2 border-[#1B1B24] bg-[#FDE68A]"
+                  : isRisograph
+                    ? "h-12 rounded-t-md bg-[#38E8FF]/85 shadow-[2px_2px_0_rgba(255,122,77,0.6)]"
+                    : isPaper
+                      ? "h-12 rounded-t-md border border-white/25 bg-[#2563EB] shadow-[0_4px_0_rgba(0,0,0,0.35)]"
+                      : "h-12 rounded-t-md bg-[#38E8FF]/80"
             }`}
           />
           <span className="text-[10px] font-medium text-[var(--kuro-studio-muted)]">Study</span>
@@ -343,7 +346,6 @@ export function StudioPortraitStage({
   const isPixelMode = styleConfig.artStyle === "pixel-art";
   const focusSeat = activeHost ? resolveStudioSeat(fixtureEpisode, activeHost.id) : "left";
   const focusCrop = getFocusSeatCrop(focusSeat);
-  const deskPalette = resolveStudioBackdropPalette(styleConfig.backdrop);
 
   const cameraInstruction = resolvePreviewCameraInstruction({
     preview: cameraPreview === "visual" ? "wide" : cameraPreview,
@@ -422,10 +424,18 @@ export function StudioPortraitStage({
                   defsUid={pixelDefsUid}
                   reducedMotion={reducedMotion}
                   embedded
-                  embeddedBox={{ x: 46, y: 210, width: 268, height: 330 }}
+                  embeddedBox={{ x: 40, y: 210, width: 280, height: 346 }}
                 />
-                <rect x="0" y="540" width="360" height="100" fill={deskPalette.deskFill} />
-                <rect x="0" y="538" width="360" height="4" fill={deskPalette.deskRail} />
+                <StudioDeskOverlay
+                  artStyle="pixel-art"
+                  castStyle={styleConfig.castStyle}
+                  mode="solo"
+                  isSpeakingLeft
+                  defsUid={pixelDefsUid}
+                  reducedMotion={reducedMotion}
+                  embedded
+                  embeddedBox={{ x: 0, y: 532, width: 360, height: 108 }}
+                />
               </g>
             ) : (
               <g>
@@ -468,8 +478,15 @@ export function StudioPortraitStage({
                           height: figH,
                         }}
                       />
-                      <rect x="0" y={rowY + rowH - 12} width="360" height="12" fill={deskPalette.deskFill} />
-                      <rect x="0" y={rowY + rowH - 12} width="360" height="3" fill={deskPalette.deskRail} />
+                      <StudioDeskOverlay
+                        artStyle="pixel-art"
+                        castStyle={styleConfig.castStyle}
+                        mode="strip"
+                        defsUid={pixelDefsUid}
+                        reducedMotion={reducedMotion}
+                        embedded
+                        embeddedBox={{ x: 0, y: rowY + rowH - 18, width: 360, height: 18 }}
+                      />
                       {idx > 0 ? <rect x="0" y={rowY - 2} width="360" height="4" fill="#111014" /> : null}
                     </g>
                   );
@@ -543,7 +560,7 @@ export function StudioPortraitStage({
 
                 <div
                   style={seatMarginStyle}
-                  className={`relative z-10 flex flex-col items-center justify-end ${
+                  className={`absolute inset-x-0 top-0 bottom-2.5 z-10 flex items-end justify-center ${
                     isPixelMode ? "pointer-events-none opacity-0" : ""
                   }`}
                 >
@@ -561,13 +578,25 @@ export function StudioPortraitStage({
                   />
                 </div>
 
-                {!isPixelMode ? <StudioMicBoom side={crop.micBoomSide} /> : null}
+                {!isPixelMode ? (
+                  <div aria-hidden="true" className="sr-only">
+                    <StudioMicBoom side={crop.micBoomSide} />
+                  </div>
+                ) : null}
 
                 {!isPixelMode ? (
                   <div
                     data-studio-desk-ledge="true"
-                    className="relative z-10 h-3.5 w-full shrink-0 border-t border-white/15 bg-[var(--kuro-studio-surface-hi)]"
-                  />
+                    className="pointer-events-none relative z-10 h-4 w-full shrink-0"
+                  >
+                    <StudioDeskOverlay
+                      artStyle={styleConfig.artStyle}
+                      castStyle={styleConfig.castStyle}
+                      mode="strip"
+                      defsUid={stageUid}
+                      reducedMotion={reducedMotion}
+                    />
+                  </div>
                 ) : null}
 
                 <div className="pointer-events-none absolute bottom-3 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/78 px-2.5 py-0.5 text-[11px] font-semibold text-white">
@@ -605,34 +634,45 @@ export function StudioPortraitStage({
           ) : null}
 
           <div
-            className={`kuro-studio-camera-rig relative z-10 flex flex-1 flex-col items-center justify-end pb-0 ${
+            className={`kuro-studio-camera-rig kuro-studio-camera-fg relative z-10 flex h-full w-full items-end justify-center pb-[12%] ${
               isPixelMode ? "pointer-events-none opacity-0" : ""
             }`}
             style={{ transformOrigin: "50% 68%" }}
           >
-            <div className="kuro-studio-camera-fg flex flex-col items-center">
-              <PortraitKuromateFigure
-                host={activeHost}
-                index={safeHostIdx}
-                castStyle={styleConfig.castStyle}
-                artStyle={styleConfig.artStyle}
-                scaleClass="solo"
-                facingBias={focusCrop.facingBias}
-                isActive
-                seat={focusSeat}
-                defsUid={stageUid}
-                reducedMotion={reducedMotion}
-              />
-            </div>
+            <PortraitKuromateFigure
+              host={activeHost}
+              index={safeHostIdx}
+              castStyle={styleConfig.castStyle}
+              artStyle={styleConfig.artStyle}
+              scaleClass="solo"
+              facingBias={focusCrop.facingBias}
+              isActive
+              seat={focusSeat}
+              defsUid={stageUid}
+              reducedMotion={reducedMotion}
+            />
           </div>
 
-          {!isPixelMode ? <StudioMicBoom side={focusCrop.micBoomSide} /> : null}
+          {!isPixelMode ? (
+            <div aria-hidden="true" className="sr-only">
+              <StudioMicBoom side={focusCrop.micBoomSide} />
+            </div>
+          ) : null}
 
           {!isPixelMode ? (
             <div
               data-studio-desk-ledge="true"
-              className="relative z-20 h-14 w-full shrink-0 border-t-2 border-white/15 bg-[var(--kuro-studio-surface-hi)]"
-            />
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-20 aspect-[540/162] w-full"
+            >
+              <StudioDeskOverlay
+                artStyle={styleConfig.artStyle}
+                castStyle={styleConfig.castStyle}
+                mode="solo"
+                isSpeakingLeft
+                defsUid={stageUid}
+                reducedMotion={reducedMotion}
+              />
+            </div>
           ) : null}
 
           <div className="pointer-events-none absolute inset-x-3 bottom-2.5 z-30 flex items-center gap-2 rounded-xl border border-white/15 bg-black/78 px-3 py-2 backdrop-blur-xs">

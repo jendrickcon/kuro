@@ -137,15 +137,6 @@ export function KuromateHost({
             )}
           </div>
         </div>
-
-        <div aria-hidden="true" className="kuromate-mic">
-          <div className="kuromate-mic-head">
-            <span className="kuromate-mic-grille" />
-            <span className="kuromate-mic-led" />
-          </div>
-          <div className="kuromate-mic-neck" />
-          <div className="kuromate-mic-boom" />
-        </div>
       </div>
 
       <div
