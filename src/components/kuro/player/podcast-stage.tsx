@@ -210,7 +210,7 @@ function PlayerCameraFeed({
         <div
           aria-hidden="true"
           data-studio-desk-ledge="true"
-          className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 w-full ${deskAspectClass}`}
+          className={`pointer-events-none absolute inset-x-0 bottom-0 z-[25] w-full ${deskAspectClass}`}
         >
           <StudioDeskOverlay
             artStyle={studioStyle.artStyle}
@@ -487,7 +487,7 @@ export function PodcastStage({
                   reducedMotion={reducedMotion}
                   disableTurbulence={disableTurbulence}
                   embedded
-                  embeddedBox={{ x: 78, y: 302, width: 384, height: 472 }}
+                  embeddedBox={{ x: 78, y: 312, width: 384, height: 472 }}
                 />
                 <StudioDeskOverlay
                   artStyle="pixel-art"
@@ -548,7 +548,7 @@ export function PodcastStage({
                       embedded
                       embeddedBox={{
                         x: cx - figW / 2,
-                        y: 696 - figH,
+                        y: 784 - figH,
                         width: figW,
                         height: figH,
                       }}
@@ -640,7 +640,6 @@ export function PodcastStage({
                     colIdx === 0 ? "split-left" : colIdx === colCount - 1 ? "split-right" : "wide";
                   const splitDesk: StudioDeskMode =
                     colCount === 2 ? (colIdx === 0 ? "split-left" : "split-right") : "strip";
-                  const deskBottomY = 784;
                   const isTalking = hostState === "speaking" || hostState === "captioning";
                   return (
                     <g key={host.id}>
@@ -670,7 +669,7 @@ export function PodcastStage({
                         embedded
                         embeddedBox={{
                           x: colX + (colW - figW) / 2,
-                          y: deskBottomY - figH + 6,
+                          y: (colCount === 3 ? 798 : 794) - figH,
                           width: figW,
                           height: figH,
                         }}
@@ -749,7 +748,7 @@ export function PodcastStage({
             reducedMotion={reducedMotion}
             disableTurbulence={disableTurbulence}
             isPixelMode={isPixelMode}
-            contentClassName="px-2 pt-14 pb-10"
+            contentClassName="px-2 pt-14 pb-[10.5%]"
             cameraMode="focus"
             deskMode="solo"
           />
@@ -785,7 +784,7 @@ export function PodcastStage({
             ) : null}
 
             <div
-              className="kuro-studio-camera-rig relative z-20 flex min-h-0 w-full flex-1 flex-col justify-end pb-[14%]"
+              className="kuro-studio-camera-rig relative z-20 flex min-h-0 w-full flex-1 flex-col justify-end pb-[10.5%]"
               style={{ transformOrigin: "50% 85%" }}
             >
               <div className="kuro-studio-camera-fg flex min-h-0 w-full flex-1 items-end justify-center px-1">
@@ -827,7 +826,7 @@ export function PodcastStage({
               <div
                 aria-hidden="true"
                 data-studio-desk-ledge="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-20 aspect-[540/162] w-full"
+                className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] aspect-[540/162] w-full"
               >
                 <StudioDeskOverlay
                   artStyle={studioStyle.artStyle}
@@ -928,7 +927,7 @@ export function PodcastStage({
                   reducedMotion={reducedMotion}
                   isPixelMode={isPixelMode}
                   cellClassName={colIdx > 0 && !isPixelMode ? "kuro-player-cam-divider-v" : ""}
-                  contentClassName={orderedCast.length === 3 ? "px-1 pt-14 pb-4" : "px-1 pt-14 pb-9"}
+                  contentClassName={orderedCast.length === 3 ? "px-1 pt-14 pb-2" : "px-1 pt-14 pb-[18.5%]"}
                   cameraMode={splitCam}
                   deskMode={splitDesk}
                 />

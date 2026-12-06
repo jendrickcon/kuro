@@ -2,7 +2,11 @@
 
 import { useId } from "react";
 import type { Host } from "@contracts/episode.schema";
-import { RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
+import {
+  RISO_PALETTE,
+  SKETCHBOOK_PALETTE,
+  StageArtStyleDefsRoot,
+} from "@/components/kuro/studio/art-style-defs";
 import { computeClaymationJitter, quantizeArtStyleTime } from "@/lib/experience/art-style-motion";
 import type { LookDirection, SpeechFrameSample, VisemeShape } from "@/lib/experience/speech-visemes";
 import {
@@ -813,17 +817,19 @@ export function KuromateCharacterSvg({
   const isEditorial = artStyle === "editorial-vector";
   const isNoir = castStyle === "noir";
 
-  const pxOutline = isPixel && !reducedMotion ? `url(#px-cel-outline-${resolvedDefsUid})` : undefined;
-  const sketchWobbleFilter =
-    isSketch && !reducedMotion && !disableTurbulence
-      ? `url(#sketch-ink-wobble-${resolvedDefsUid})`
-      : undefined;
+  const useSketchInkFilter = isSketch && !reducedMotion && !disableTurbulence;
+  const pxOutline =
+    isPixel && !reducedMotion
+      ? `url(#px-cel-outline-${resolvedDefsUid})`
+      : useSketchInkFilter
+        ? `url(#sketch-ink-${resolvedDefsUid})`
+        : undefined;
   const surfaceSm = reducedMotion
     ? undefined
     : isPixel
       ? pxOutline
       : isSketch
-        ? sketchWobbleFilter
+        ? pxOutline
         : isPaper
           ? `url(#paper-sm-${resolvedDefsUid})`
           : isClay
@@ -834,7 +840,7 @@ export function KuromateCharacterSvg({
     : isPixel
       ? pxOutline
       : isSketch
-        ? sketchWobbleFilter
+        ? pxOutline
         : isPaper
           ? `url(#paper-md-${resolvedDefsUid})`
           : isClay
@@ -848,7 +854,14 @@ export function KuromateCharacterSvg({
       : isPixel && reducedMotion
         ? "#111014"
         : "none";
-  const shapeStrokeW = isSketch ? 3.0 : isPaper ? 1.2 : isPixel && reducedMotion ? 2.5 : 0;
+  const shapeStrokeW = isSketch ? 2.4 : isPaper ? 1.2 : isPixel && reducedMotion ? 2.5 : 0;
+  const sketchHighlightColor = isNoir
+    ? "#D4D4D8"
+    : hostKey === "maya"
+      ? SKETCHBOOK_PALETTE.hlCyan
+      : hostKey === "leo"
+        ? SKETCHBOOK_PALETTE.hlYellow
+        : SKETCHBOOK_PALETTE.hlCoral;
 
   const clayPlump = isClay ? 3.2 : 0;
   const headRx =
@@ -1644,21 +1657,20 @@ export function KuromateCharacterSvg({
       </defs>
 
       <g shapeRendering={isPixel ? "crispEdges" : undefined}>
+        {/* Sketchbook: Single Light Translucent Marker Highlighter Sweep Behind Host */}
+        {isSketch && (
+          <g pointerEvents="none" opacity={isSpeaking ? 0.36 : 0.22}>
+            <path d="M42 104 L218 94 L212 138 L36 148 Z" fill={sketchHighlightColor} />
+          </g>
+        )}
+
         <g filter={pxOutline}>{renderCatTail()}</g>
-        <g filter={pxOutline} stroke={isSketch ? "#231F2B" : undefined} strokeWidth={isSketch ? 2.9 : undefined}>
+        <g filter={pxOutline}>
           {renderOutfit()}
           {isSketch && (
             <g clipPath={`url(#torso-clip-${clipUid})`} pointerEvents="none">
               <path
-                d="M44 256 Q130 226 216 250 L216 280 Q130 256 44 286 Z"
-                fill={p.risoPlateA}
-                opacity="0.34"
-              />
-              <rect
-                x="128"
-                y="196"
-                width="88"
-                height="124"
+                d="M132 196 L208 202 L214 314 L126 314 Z"
                 fill={`url(#sketch-crosshatch-${resolvedDefsUid})`}
                 opacity="0.72"
               />
@@ -1675,7 +1687,7 @@ export function KuromateCharacterSvg({
             rx="12"
             fill={p.skinShadow}
             stroke={shapeStroke}
-            strokeWidth={isSketch ? 2.9 : shapeStrokeW}
+            strokeWidth={isSketch ? 2.4 : shapeStrokeW}
           />
           {isSketch && (
             <rect
@@ -1708,7 +1720,7 @@ export function KuromateCharacterSvg({
                 r={isClay ? 12 : 10.5}
                 fill={p.skin}
                 stroke={shapeStroke}
-                strokeWidth={isSketch ? 2.9 : shapeStrokeW}
+                strokeWidth={shapeStrokeW}
               />
               <circle cx={headCx - headRx + 3} cy={headCy + 6} r="5.2" fill={p.skinShadow} opacity="0.65" />
               <circle
@@ -1717,7 +1729,7 @@ export function KuromateCharacterSvg({
                 r={isClay ? 12 : 10.5}
                 fill={p.skinShadow}
                 stroke={shapeStroke}
-                strokeWidth={isSketch ? 2.9 : shapeStrokeW}
+                strokeWidth={shapeStrokeW}
               />
             </g>
           )}
@@ -1768,24 +1780,14 @@ export function KuromateCharacterSvg({
               )}
 
               {isSketch && (
-                <>
-                  <rect
-                    x={headCx + 2}
-                    y={headCy - headRy - 4}
-                    width={headRx + 12}
-                    height={headRy * 2 + 8}
-                    fill={`url(#sketch-crosshatch-${resolvedDefsUid})`}
-                    opacity="0.76"
-                  />
-                  <path
-                    d={`M${headCx - headRx + 2} ${headCy + 14} Q${headCx - headRx + 18} ${headCy + 24} ${headCx - headRx + 28} ${headCy + 14}`}
-                    fill="none"
-                    stroke={p.risoPlateB}
-                    strokeWidth="7.5"
-                    strokeLinecap="round"
-                    opacity="0.32"
-                  />
-                </>
+                <rect
+                  x={headCx + 2}
+                  y={headCy - headRy - 4}
+                  width={headRx + 12}
+                  height={headRy * 2 + 8}
+                  fill={`url(#sketch-crosshatch-${resolvedDefsUid})`}
+                  opacity="0.76"
+                />
               )}
 
               {isPaper && (

@@ -578,19 +578,34 @@ const outfitIdx = charSvgSrc.indexOf("{renderOutfit()}");
 const torsoCrosshatchIdx = charSvgSrc.indexOf("sketch-crosshatch-", outfitIdx);
 
 check(
-  "11. Sketchbook monochrome charcoal contours (#231F2B) on cream dot-grid paper (#FAF6EC), crosshatch over torso, & Canvas parity",
+  "11. Sketchbook rough-pencil filters (#sketch-ink & #sketch-wobble), cream dot-grid paper, margin line, flush desk seating & Canvas parity",
   defsSrc.includes("export const SKETCHBOOK_PALETTE") &&
+    defsSrc.includes("marginLine:") &&
     defsSrc.includes("#FAF6EC") &&
     defsSrc.includes("#231F2B") &&
     defsSrc.includes("disableTurbulence") &&
+    defsSrc.includes("sketch-ink-") &&
+    defsSrc.includes("sketch-wobble-") &&
+    defsSrc.includes("feMorphology") &&
     defsSrc.includes("sketch-crosshatch-") &&
     outfitIdx > 0 &&
     torsoCrosshatchIdx > outfitIdx &&
+    charSvgSrc.includes("sketch-ink-") &&
+    charSvgSrc.includes("M42 104 L218 94 L212 138 L36 148 Z") &&
+    !charSvgSrc.includes('stroke={isSketch ? "#231F2B" : undefined}') &&
     charSvgSrc.includes('? "#231F2B"') &&
     charSvgSrc.includes("sketch-hatch-") &&
     roomSvgSrc.includes("SKETCHBOOK_PALETTE") &&
+    roomSvgSrc.includes("sketch-wobble-") &&
+    roomSvgSrc.includes("marginLine") &&
     roomSvgSrc.includes("#231F2B") &&
+    deskSrc.includes("sketch-wobble-") &&
     deskSrc.includes("#231F2B") &&
+    portraitSrc.includes("pb-[10.5%]") &&
+    portraitSrc.includes("z-[25]") &&
+    podcastStageSrc.includes("pb-[10.5%]") &&
+    podcastStageSrc.includes("pb-[18.5%]") &&
+    podcastStageSrc.includes("z-[25]") &&
     rendererSrc.includes("#231F2B") &&
     rendererSrc.includes("#FAF6EC"),
 );

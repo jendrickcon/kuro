@@ -29,7 +29,6 @@ import {
 } from "@/lib/experience/studio-room";
 import {
   DEFAULT_STUDIO_STYLE_CONFIG,
-  resolveKuromateDisplayName,
   resolveKuromateVisualIdentityKey,
   type StudioArtStyle,
   type StudioCameraPreview,
@@ -363,9 +362,6 @@ export function StudioPortraitStage({
   const activeSpeakerKey = activeHost
     ? resolveKuromateVisualIdentityKey(activeHost, safeHostIdx)
     : "maya";
-  const displayNames = hosts.map((host, idx) =>
-    resolveKuromateDisplayName(host, styleConfig.displayNames, idx),
-  );
 
   const isPixelMode = styleConfig.artStyle === "pixel-art";
   const isStackedThreeVisual = cameraPreview === "visual" && hosts.length === 3;
@@ -478,7 +474,7 @@ export function StudioPortraitStage({
                   reducedMotion={reducedMotion}
                   disableTurbulence={disableTurbulence}
                   embedded
-                  embeddedBox={{ x: 40, y: 210, width: 280, height: 346 }}
+                  embeddedBox={{ x: 40, y: 256, width: 280, height: 346 }}
                 />
                 <StudioDeskOverlay
                   artStyle="pixel-art"
@@ -607,7 +603,7 @@ export function StudioPortraitStage({
                       embedded
                       embeddedBox={{
                         x: cx - figW / 2,
-                        y: 548 - figH,
+                        y: 604 - figH,
                         width: figW,
                         height: figH,
                       }}
@@ -657,7 +653,6 @@ export function StudioPortraitStage({
           className="relative z-20 grid h-full w-full grid-rows-3"
         >
           {hosts.map((host, idx) => {
-            const name = displayNames[idx];
             const seat = resolveSeatForHostIndex(hostCount, idx);
             const crop = getWideSeatCrop(hostCount, seat);
             const isActive = !reducedMotion && idx === safeHostIdx;
@@ -691,7 +686,7 @@ export function StudioPortraitStage({
 
                 <div
                   style={seatMarginStyle}
-                  className={`absolute inset-x-0 top-0 bottom-2.5 z-10 flex items-end justify-center ${
+                  className={`absolute inset-x-0 top-0 bottom-1.5 z-10 flex items-end justify-center ${
                     isPixelMode ? "pointer-events-none opacity-0" : ""
                   }`}
                 >
@@ -725,7 +720,7 @@ export function StudioPortraitStage({
                 {!isPixelMode ? (
                   <div
                     data-studio-desk-ledge="true"
-                    className="pointer-events-none relative z-10 h-4 w-full shrink-0"
+                    className="pointer-events-none relative z-[25] h-4 w-full shrink-0"
                   >
                     <StudioDeskOverlay
                       artStyle={styleConfig.artStyle}
@@ -737,14 +732,6 @@ export function StudioPortraitStage({
                     />
                   </div>
                 ) : null}
-
-                <div className="pointer-events-none absolute bottom-2 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0D0B0A]/75 px-2 py-0.5 text-[10.5px] font-semibold text-[#FAF7F2]">
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: resolveHostTint(host, idx).accent }}
-                  />
-                  <span>{name}</span>
-                </div>
               </div>
             );
           })}
@@ -776,7 +763,7 @@ export function StudioPortraitStage({
             ) : null}
 
             <div
-              className={`absolute inset-x-0 top-0 bottom-[13%] z-10 flex items-end justify-center px-1 ${
+              className={`absolute inset-0 z-10 flex items-end justify-center px-1 pb-[10.5%] ${
                 isPixelMode ? "pointer-events-none opacity-0" : ""
               }`}
             >
@@ -817,7 +804,7 @@ export function StudioPortraitStage({
             {!isPixelMode ? (
               <div
                 data-studio-desk-ledge="true"
-                className="pointer-events-none absolute inset-x-0 bottom-[2%] z-20 aspect-[540/162] w-full"
+                className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] aspect-[540/162] w-full"
               >
                 <StudioDeskOverlay
                   artStyle={styleConfig.artStyle}
@@ -859,7 +846,7 @@ export function StudioPortraitStage({
           ) : null}
 
           <div
-            className={`kuro-studio-camera-rig kuro-studio-camera-fg relative z-10 flex h-full w-full items-end justify-center pb-[12%] ${
+            className={`kuro-studio-camera-rig kuro-studio-camera-fg relative z-10 flex h-full w-full items-end justify-center pb-[10.5%] ${
               isPixelMode ? "pointer-events-none opacity-0" : ""
             }`}
             style={{ transformOrigin: "50% 68%" }}
@@ -890,7 +877,7 @@ export function StudioPortraitStage({
           {!isPixelMode ? (
             <div
               data-studio-desk-ledge="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 z-20 aspect-[540/162] w-full"
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] aspect-[540/162] w-full"
             >
               <StudioDeskOverlay
                 artStyle={styleConfig.artStyle}

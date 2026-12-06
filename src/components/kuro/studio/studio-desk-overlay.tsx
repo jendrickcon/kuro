@@ -120,7 +120,7 @@ export function StudioDeskOverlay({
         : isPaper
           ? `url(#paper-sm-${uid})`
           : isSketch && !disableTurbulence
-            ? `url(#sketch-ink-wobble-${uid})`
+            ? `url(#sketch-wobble-${uid})`
             : undefined;
 
   // Map viewBox to full-width 540x160 or split-left / split-right independent clipped half 270x160
@@ -364,7 +364,9 @@ export function StudioDeskOverlay({
               ? `url(#paper-md-${uid})`
               : isClay
                 ? `url(#clay-sculpt-sm-${uid})`
-                : undefined
+                : isSketch && !disableTurbulence
+                  ? `url(#sketch-wobble-${uid})`
+                  : undefined
         }
       >
         {isRiso && <rect x="0" y="141.5" width="540" height="17" fill={RISO_PALETTE.marigold} opacity="0.52" />}

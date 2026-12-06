@@ -117,7 +117,7 @@ export function StudioPanoramicRoom({
       : isClay
         ? `url(#clay-sculpt-${effectiveDefsUid})`
         : useWobble
-          ? `url(#sketch-ink-wobble-${effectiveDefsUid})`
+          ? `url(#sketch-wobble-${effectiveDefsUid})`
           : undefined;
   const surfaceSm = reducedMotion
     ? undefined
@@ -126,7 +126,7 @@ export function StudioPanoramicRoom({
       : isClay
         ? `url(#clay-sculpt-sm-${effectiveDefsUid})`
         : useWobble
-          ? `url(#sketch-ink-wobble-${effectiveDefsUid})`
+          ? `url(#sketch-wobble-${effectiveDefsUid})`
           : undefined;
   const deckleFilter = reducedMotion
     ? undefined
@@ -135,7 +135,7 @@ export function StudioPanoramicRoom({
       : isClay
         ? `url(#clay-sculpt-${effectiveDefsUid})`
         : useWobble
-          ? `url(#sketch-ink-wobble-${effectiveDefsUid})`
+          ? `url(#sketch-wobble-${effectiveDefsUid})`
           : undefined;
 
   const strokeColor = isPixel
@@ -224,6 +224,24 @@ export function StudioPanoramicRoom({
             {isSketch && (
               <g pointerEvents="none">
                 <rect x="0" y="-320" width="1440" height="1440" fill={`url(#sketch-dot-grid-${effectiveDefsUid})`} />
+                <line
+                  x1="312"
+                  y1="-320"
+                  x2="312"
+                  y2="760"
+                  stroke={mono(SKETCHBOOK_PALETTE.marginLine, "#A1A1AA")}
+                  strokeWidth="1.8"
+                  opacity="0.45"
+                />
+                <line
+                  x1="1128"
+                  y1="-320"
+                  x2="1128"
+                  y2="760"
+                  stroke={mono(SKETCHBOOK_PALETTE.marginLine, "#A1A1AA")}
+                  strokeWidth="1.8"
+                  opacity="0.45"
+                />
                 <path d="M626 172 L814 166 L810 228 L622 232 Z" fill={mono(SKETCHBOOK_PALETTE.hlYellow, "#D4D4D8")} opacity="0.4" />
                 <path d="M930 288 L1106 282 L1102 338 L926 342 Z" fill={mono(SKETCHBOOK_PALETTE.hlCyan, "#E4E4E7")} opacity="0.32" />
               </g>
@@ -446,6 +464,15 @@ export function StudioPanoramicRoom({
             {isSketch && (
               <g pointerEvents="none">
                 <rect x="0" y="-320" width="1440" height="1440" fill={`url(#sketch-dot-grid-${effectiveDefsUid})`} />
+                <line
+                  x1="312"
+                  y1="-320"
+                  x2="312"
+                  y2="760"
+                  stroke={mono(SKETCHBOOK_PALETTE.marginLine, "#A1A1AA")}
+                  strokeWidth="1.8"
+                  opacity="0.45"
+                />
                 <path d="M562 204 L852 198 L848 242 L558 246 Z" fill={mono(SKETCHBOOK_PALETTE.hlYellow, "#D4D4D8")} opacity="0.4" />
                 <path d="M332 216 L496 208 L492 260 L328 266 Z" fill={mono(SKETCHBOOK_PALETTE.hlCyan, "#E4E4E7")} opacity="0.3" />
               </g>

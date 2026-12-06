@@ -24,7 +24,7 @@ export const SKETCHBOOK_PALETTE = Object.freeze({
   ink: "#231F2B",
   inkCharcoal: "#1E1B24",
   dot: "#BFB5A1",
-  marginLine: "#E28B7E",
+  marginLine: "#F28B82",
   ruleLine: "#D7CEBC",
   hlYellow: "#F9E28B",
   hlCoral: "#F7B5A3",
@@ -462,16 +462,96 @@ export function ArtStyleDefs({
 
           {!reducedMotion &&
             (disableTurbulence ? (
-              <filter id={`sketch-ink-wobble-${uid}`} x="0%" y="0%" width="100%" height="100%">
-                <feMerge>
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
+              <>
+                <filter id={`sketch-ink-${uid}`} x="0%" y="0%" width="100%" height="100%">
+                  <feMerge>
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+                <filter id={`sketch-wobble-${uid}`} x="0%" y="0%" width="100%" height="100%">
+                  <feMerge>
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </>
             ) : (
-              <filter id={`sketch-ink-wobble-${uid}`} x="-6%" y="-6%" width="112%" height="112%">
-                <feTurbulence type="fractalNoise" baseFrequency="0.036" numOctaves="2" seed="9" result="inkNoise" />
-                <feDisplacementMap in="SourceGraphic" in2="inkNoise" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
-              </filter>
+              <>
+                {/* Rough hand-drawn pen & graphite contour outline with subtle double-stroke sketch wobble */}
+                <filter
+                  id={`sketch-ink-${uid}`}
+                  x="-14%"
+                  y="-14%"
+                  width="128%"
+                  height="128%"
+                >
+                  <feTurbulence
+                    type="fractalNoise"
+                    baseFrequency="0.042"
+                    numOctaves="2"
+                    seed="13"
+                    result="penNoise"
+                  />
+                  <feDisplacementMap
+                    in="SourceGraphic"
+                    in2="penNoise"
+                    scale="2.1"
+                    xChannelSelector="R"
+                    yChannelSelector="G"
+                    result="wobbled"
+                  />
+                  <feMorphology
+                    in="wobbled"
+                    operator="dilate"
+                    radius="1.95"
+                    result="expanded"
+                  />
+                  <feFlood
+                    floodColor={isNoir ? "#18181B" : SKETCHBOOK_PALETTE.ink}
+                    floodOpacity="0.95"
+                    result="inkColor"
+                  />
+                  <feComposite
+                    in="inkColor"
+                    in2="expanded"
+                    operator="in"
+                    result="inkContour"
+                  />
+                  {/* Faint offset second pencil pass for loose hand-sketched overdraw */}
+                  <feOffset in="inkContour" dx="1.15" dy="-0.85" result="ghostPass" />
+                  <feComponentTransfer in="ghostPass" result="ghostFaint">
+                    <feFuncA type="linear" slope="0.32" />
+                  </feComponentTransfer>
+                  <feMerge>
+                    <feMergeNode in="ghostFaint" />
+                    <feMergeNode in="inkContour" />
+                    <feMergeNode in="wobbled" />
+                  </feMerge>
+                </filter>
+
+                {/* Loose hand-drawn graphite wobble for props & architectural lines */}
+                <filter
+                  id={`sketch-wobble-${uid}`}
+                  x="-10%"
+                  y="-10%"
+                  width="120%"
+                  height="120%"
+                >
+                  <feTurbulence
+                    type="fractalNoise"
+                    baseFrequency="0.036"
+                    numOctaves="2"
+                    seed="9"
+                    result="lineNoise"
+                  />
+                  <feDisplacementMap
+                    in="SourceGraphic"
+                    in2="lineNoise"
+                    scale="1.9"
+                    xChannelSelector="R"
+                    yChannelSelector="G"
+                  />
+                </filter>
+              </>
             ))}
         </>
       )}
