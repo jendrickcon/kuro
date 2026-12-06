@@ -22,12 +22,21 @@ import {
   sampleAudioEnvelopeAtMs,
   type AudioEnvelope,
 } from "@/lib/experience/audio-envelope";
+import {
+  ART_STYLE_SPEECH_HZ,
+  quantizeArtStyleTime,
+} from "@/lib/experience/art-style-motion";
 import { selectEditorialShot } from "@/lib/experience/editorial-shot-selector";
 import {
   buildCompiledEpisodeManifest,
   resolveCompiledPlaybackFrame,
   resolveCompiledSubtitleCue,
 } from "@/lib/experience/compiled-playback";
+import {
+  buildQuantizedSpeechSampleKey,
+  computeRealAudioSpeechSample,
+  type SpeechFrameSample,
+} from "@/lib/experience/speech-visemes";
 import {
   DEFAULT_STUDIO_STYLE_CONFIG,
   resolveKuromateDisplayName,
@@ -92,9 +101,30 @@ export function EpisodePlayer({
   const [videoExportPercent, setVideoExportPercent] = useState(0);
   const [videoExportLabel, setVideoExportLabel] = useState("Exporting MP4 video…");
   const [videoExportError, setVideoExportError] = useState<string | null>(null);
+  const [speechScheduleState, setSpeechScheduleState] = useState<{
+    segmentId: string;
+    quantizedSec: number;
+    frameKey: string;
+    byHostId: Record<string, SpeechFrameSample>;
+  } | null>(null);
 
   const stageRef = useRef<HTMLElement | null>(null);
   const smoothedEnergyRef = useRef(0);
+  const lastSpeechKeyRef = useRef("");
+  const speechContextRef = useRef<{
+    hosts: typeof episode.hosts;
+    activeSpeakerId: string;
+    segmentId: string;
+    captionText: string;
+    emotion: "neutral" | "curious" | "explaining" | "reacting";
+    durationMs: number;
+    baseIntraMs: number;
+    baseElapsedMs: number;
+    anchorTimeMs: number;
+    isAudioSpeaking: boolean;
+    artStyle: typeof studioStyle.artStyle;
+    reducedMotion: boolean;
+  } | null>(null);
   const envelopeRef = useRef<{ key: string; startOffsetMs: number; envelope: AudioEnvelope }>({
     key: "",
     startOffsetMs: 0,
@@ -443,6 +473,145 @@ export function EpisodePlayer({
     };
   }, [isAudioSpeaking, isSampleMode, shouldDriveAudioEnergy]);
 
+  const isSpeechTimerRunning =
+    Boolean(snapshot?.hasStartedPodcast) &&
+    snapshot?.playbackStatus === "playing" &&
+    !snapshot?.isBufferingAtBoundary &&
+    !prefersReducedMotion;
+
+  useEffect(() => {
+    speechContextRef.current = currentSegment
+      ? {
+          hosts: episode.hosts,
+          activeSpeakerId: snapshot?.activeSpeakerId ?? currentSegment.speakerId,
+          segmentId: currentSegment.id,
+          captionText: activeCue?.text ?? currentSegment.text,
+          emotion: currentSegment.emotion,
+          durationMs: Math.max(1, timingWindow.durationMs),
+          baseIntraMs: timingWindow.intraElapsedMs,
+          baseElapsedMs: snapshot?.elapsedMs ?? 0,
+          anchorTimeMs: playbackAnchorRef.current.anchorTimeMs,
+          isAudioSpeaking,
+          artStyle: studioStyle.artStyle,
+          reducedMotion: prefersReducedMotion,
+        }
+      : null;
+  }, [
+    episode.hosts,
+    snapshot?.activeSpeakerId,
+    snapshot?.elapsedMs,
+    currentSegment,
+    activeCue?.text,
+    timingWindow.durationMs,
+    timingWindow.intraElapsedMs,
+    isAudioSpeaking,
+    studioStyle.artStyle,
+    prefersReducedMotion,
+  ]);
+
+  // One parent-owned bounded speech-state scheduler (8-12 Hz), freezing when paused/hidden
+  // and skipping React updates whenever quantized viseme + posture buckets stay unchanged.
+  useEffect(() => {
+    if (!isSpeechTimerRunning) {
+      lastSpeechKeyRef.current = "";
+      return;
+    }
+
+    const hz = ART_STYLE_SPEECH_HZ[studioStyle.artStyle] ?? 10;
+    const intervalMs = Math.max(70, Math.round(1000 / hz));
+
+    const sampleNow = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const ctx = speechContextRef.current;
+      if (!ctx) return;
+
+      const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const deltaMs = Math.max(0, nowMs - ctx.anchorTimeMs);
+      const liveElapsedSec = (ctx.baseElapsedMs + deltaMs) / 1000;
+      const quantizedSec = quantizeArtStyleTime(liveElapsedSec, ctx.artStyle);
+      const captionProgress = Math.max(0, Math.min(1, (ctx.baseIntraMs + deltaMs) / ctx.durationMs));
+      const energy = ctx.isAudioSpeaking ? smoothedEnergyRef.current : 0;
+
+      const byHostId: Record<string, SpeechFrameSample> = {};
+      const keyParts: string[] = [ctx.segmentId, ctx.artStyle];
+      for (const host of ctx.hosts) {
+        const isHostSpeaking = ctx.isAudioSpeaking && host.id === ctx.activeSpeakerId;
+        const sample = computeRealAudioSpeechSample({
+          captionText: ctx.captionText,
+          captionProgress,
+          audioEnergy: isHostSpeaking ? energy : 0,
+          emotion: ctx.emotion,
+          elapsedSec: quantizedSec,
+          isSpeaking: isHostSpeaking,
+          isPlaying: true,
+          reducedMotion: ctx.reducedMotion,
+        });
+        byHostId[host.id] = sample;
+        keyParts.push(`${host.id}:${buildQuantizedSpeechSampleKey(sample, quantizedSec, ctx.artStyle)}`);
+      }
+
+      const nextKey = keyParts.join("|");
+      if (nextKey === lastSpeechKeyRef.current) {
+        return;
+      }
+      lastSpeechKeyRef.current = nextKey;
+      setSpeechScheduleState({
+        segmentId: ctx.segmentId,
+        quantizedSec,
+        frameKey: nextKey,
+        byHostId,
+      });
+    };
+
+    sampleNow();
+    const timerId = window.setInterval(sampleNow, intervalMs);
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, [isSpeechTimerRunning, studioStyle.artStyle]);
+
+  const staticSpeechMap = useMemo(() => {
+    const out: Record<string, SpeechFrameSample> = {};
+    const seg = currentSegment;
+    const isPlayingStatic =
+      Boolean(snapshot?.hasStartedPodcast) &&
+      snapshot?.playbackStatus === "playing" &&
+      !snapshot?.isBufferingAtBoundary;
+    const elapsedSec = quantizeArtStyleTime((snapshot?.elapsedMs ?? 0) / 1000, studioStyle.artStyle);
+    const captionProgress =
+      timingWindow.durationMs > 0
+        ? Math.max(0, Math.min(1, timingWindow.intraElapsedMs / timingWindow.durationMs))
+        : 0;
+    for (const host of episode.hosts) {
+      const speakingHere = isPlayingStatic && isAudioSpeaking && host.id === (snapshot?.activeSpeakerId ?? seg?.speakerId);
+      out[host.id] = computeRealAudioSpeechSample({
+        captionText: activeCue?.text ?? seg?.text ?? "",
+        captionProgress,
+        audioEnergy: speakingHere ? (prefersReducedMotion ? 0.65 : 0.45) : 0,
+        emotion: seg?.emotion ?? "neutral",
+        elapsedSec,
+        isSpeaking: speakingHere,
+        isPlaying: isPlayingStatic,
+        reducedMotion: prefersReducedMotion,
+      });
+    }
+    return out;
+  }, [
+    activeCue?.text,
+    currentSegment,
+    episode.hosts,
+    isAudioSpeaking,
+    prefersReducedMotion,
+    snapshot?.activeSpeakerId,
+    snapshot?.elapsedMs,
+    snapshot?.hasStartedPodcast,
+    snapshot?.isBufferingAtBoundary,
+    snapshot?.playbackStatus,
+    studioStyle.artStyle,
+    timingWindow.durationMs,
+    timingWindow.intraElapsedMs,
+  ]);
+
   const shotDecision = useMemo(() => {
     return selectEditorialShot({
       episode,
@@ -785,6 +954,27 @@ export function EpisodePlayer({
             studioStyle={studioStyle}
             reducedMotion={prefersReducedMotion}
             stageRef={stageRef}
+            speechByHostId={
+              isSpeechTimerRunning &&
+              speechScheduleState &&
+              speechScheduleState.segmentId === currentSegment.id
+                ? speechScheduleState.byHostId
+                : staticSpeechMap
+            }
+            quantizedElapsedSec={
+              isSpeechTimerRunning &&
+              speechScheduleState &&
+              speechScheduleState.segmentId === currentSegment.id
+                ? speechScheduleState.quantizedSec
+                : quantizeArtStyleTime(displayElapsedMs / 1000, studioStyle.artStyle)
+            }
+            pixelFrameKey={
+              isSpeechTimerRunning &&
+              speechScheduleState &&
+              speechScheduleState.segmentId === currentSegment.id
+                ? speechScheduleState.frameKey
+                : `${currentSegment.id}|${snapshot.playbackStatus}|${prefersReducedMotion ? "rm" : "full"}`
+            }
           />
 
           {/* Depth Plane 4: Conditional Recovery + 1–2 Line Subtitles + Compact Scrubber/Controls */}

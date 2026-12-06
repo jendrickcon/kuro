@@ -6,17 +6,51 @@ import {
   type Tone,
 } from "@contracts/episode.schema";
 
-export type StudioArtStyle = "editorial-vector" | "risograph" | "paper-cutout";
+export type StudioArtStyle =
+  | "editorial-vector"
+  | "risograph"
+  | "paper-cutout"
+  | "pixel-art"
+  | "claymation"
+  | "sketchbook";
 export type StudioBackdrop =
   | "classic-studio"
   | "classroom"
   | "forest"
-  | "noir-lounge"
   | "observatory";
-export type StudioCastStyle = "classic" | "cat" | "dog" | "noir" | "scholar";
+export type StudioCastStyle = "classic" | "scholar" | "noir" | "cat" | "dog";
 export type StudioCameraPreview = "wide" | "focus" | "visual";
 export type CanonicalKuromateKey = "maya" | "leo" | "sam";
+export type KuromateVisualIdentityKey = CanonicalKuromateKey | "guest";
 export type KuromateDisplayNames = Partial<Record<CanonicalKuromateKey, string>>;
+
+export const STUDIO_ART_STYLE_IDS: readonly StudioArtStyle[] = Object.freeze([
+  "editorial-vector",
+  "risograph",
+  "paper-cutout",
+  "pixel-art",
+  "claymation",
+  "sketchbook",
+]);
+
+export const STUDIO_BACKDROP_IDS: readonly StudioBackdrop[] = Object.freeze([
+  "classic-studio",
+  "classroom",
+  "forest",
+  "observatory",
+]);
+
+export const STUDIO_CAST_STYLE_IDS: readonly StudioCastStyle[] = Object.freeze([
+  "classic",
+  "scholar",
+  "noir",
+  "cat",
+  "dog",
+]);
+
+const VALID_ART_STYLES = new Set<string>(STUDIO_ART_STYLE_IDS);
+const VALID_BACKDROPS = new Set<string>(STUDIO_BACKDROP_IDS);
+const VALID_CAST_STYLES = new Set<string>(STUDIO_CAST_STYLE_IDS);
 
 export interface StudioStyleConfig {
   artStyle: StudioArtStyle;
@@ -44,17 +78,32 @@ export const STUDIO_ART_STYLE_OPTIONS: readonly StudioOptionMeta<StudioArtStyle>
   {
     value: "editorial-vector",
     label: "Editorial Vector",
-    hint: "Crisp geometric studio silhouettes",
+    hint: "Lineless geometric silhouettes & rim glow",
   },
   {
     value: "risograph",
     label: "Risograph",
-    hint: "Ink-grain texture with print registration",
+    hint: "45° halftone ink screen & spot registration",
   },
   {
     value: "paper-cutout",
     label: "Paper Cutout",
-    hint: "Layered cardstock planes & soft shadows",
+    hint: "Layered cardstock planes & folded creases",
+  },
+  {
+    value: "pixel-art",
+    label: "Pixel Art",
+    hint: "Crisp aliased stage pixels at 9 fps",
+  },
+  {
+    value: "claymation",
+    label: "Claymation",
+    hint: "Sculpted matte forms & 8 fps stop-motion",
+  },
+  {
+    value: "sketchbook",
+    label: "Sketchbook",
+    hint: "Dot-grid paper, ink linework & marker sweeps",
   },
 ]);
 
@@ -62,7 +111,7 @@ export const STUDIO_BACKDROP_OPTIONS: readonly StudioOptionMeta<StudioBackdrop>[
   {
     value: "classic-studio",
     label: "Classic Studio",
-    hint: "Warm broadcast booth & overhead lamp",
+    hint: "Warm broadcast booth & ON AIR sign",
   },
   {
     value: "classroom",
@@ -72,12 +121,7 @@ export const STUDIO_BACKDROP_OPTIONS: readonly StudioOptionMeta<StudioBackdrop>[
   {
     value: "forest",
     label: "Forest",
-    hint: "Deep canopy light & dusk evergreens",
-  },
-  {
-    value: "noir-lounge",
-    label: "Noir Lounge",
-    hint: "Venetian shadow stripes & brass glow",
+    hint: "Full moon ridge & dusk evergreens",
   },
   {
     value: "observatory",
@@ -93,6 +137,16 @@ export const STUDIO_CAST_STYLE_OPTIONS: readonly StudioOptionMeta<StudioCastStyl
     hint: "Clean rounded desk silhouettes",
   },
   {
+    value: "scholar",
+    label: "Scholar",
+    hint: "Round glasses frames & collar lapel",
+  },
+  {
+    value: "noir",
+    label: "Noir",
+    hint: "Monochrome cinema & fedoras",
+  },
+  {
     value: "cat",
     label: "Cat",
     hint: "Pointed ears & whiskered studio silhouette",
@@ -101,16 +155,6 @@ export const STUDIO_CAST_STYLE_OPTIONS: readonly StudioOptionMeta<StudioCastStyl
     value: "dog",
     label: "Dog",
     hint: "Floppy ear tabs & warm collar cuff",
-  },
-  {
-    value: "noir",
-    label: "Noir",
-    hint: "Brimmed studio hat & collar silhouette",
-  },
-  {
-    value: "scholar",
-    label: "Scholar",
-    hint: "Round glasses frames & collar lapel",
   },
 ]);
 
@@ -122,14 +166,68 @@ export const DEFAULT_STUDIO_STYLE_CONFIG: Readonly<StudioStyleConfig> = Object.f
 });
 
 export function cloneStudioStyleConfig(
-  config: StudioStyleConfig = DEFAULT_STUDIO_STYLE_CONFIG,
+  config: Partial<StudioStyleConfig> | { artStyle?: string; backdrop?: string; castStyle?: string; displayNames?: KuromateDisplayNames } = DEFAULT_STUDIO_STYLE_CONFIG,
 ): StudioStyleConfig {
+  const rawArt = typeof config?.artStyle === "string" ? config.artStyle.trim() : "";
+  const rawBackdrop = typeof config?.backdrop === "string" ? config.backdrop.trim() : "";
+  const rawCast = typeof config?.castStyle === "string" ? config.castStyle.trim() : "";
+  const names = config?.displayNames && typeof config.displayNames === "object"
+    ? { ...config.displayNames }
+    : {};
+
   return {
-    artStyle: config.artStyle,
-    backdrop: config.backdrop,
-    castStyle: config.castStyle,
-    displayNames: { ...config.displayNames },
+    artStyle: VALID_ART_STYLES.has(rawArt)
+      ? (rawArt as StudioArtStyle)
+      : DEFAULT_STUDIO_STYLE_CONFIG.artStyle,
+    backdrop: VALID_BACKDROPS.has(rawBackdrop)
+      ? (rawBackdrop as StudioBackdrop)
+      : DEFAULT_STUDIO_STYLE_CONFIG.backdrop,
+    castStyle: VALID_CAST_STYLES.has(rawCast)
+      ? (rawCast as StudioCastStyle)
+      : DEFAULT_STUDIO_STYLE_CONFIG.castStyle,
+    displayNames: names,
   };
+}
+
+/**
+ * Resolves visual character identity (`maya`, `leo`, `sam`, or `guest`) cleanly.
+ * Known guest voice IDs (`kuromate_guest_*`) and explicit guest host IDs map deterministically
+ * to `guest` while canonical identities remain locked to Maya, Leo, and Sam.
+ */
+export function resolveKuromateVisualIdentityKey(
+  host: (Pick<Host, "id" | "name"> & { voiceId?: string }) | string | null | undefined,
+  index = 0,
+): KuromateVisualIdentityKey {
+  if (!host) {
+    if (index === 0) return "maya";
+    if (index === 1) return "leo";
+    if (index === 2) return "sam";
+    return "guest";
+  }
+
+  const rawVoiceId = (typeof host === "string" ? "" : (host.voiceId ?? "")).trim().toLowerCase();
+  const rawId = (typeof host === "string" ? host : (host.id ?? "")).trim().toLowerCase();
+  const rawName = (typeof host === "string" ? "" : (host.name ?? "")).trim().toLowerCase();
+
+  if (rawVoiceId === "kuromate_maya_v1" || rawVoiceId.includes("maya")) return "maya";
+  if (rawVoiceId === "kuromate_leo_v1" || rawVoiceId.includes("leo")) return "leo";
+  if (rawVoiceId === "kuromate_sam_v1" || rawVoiceId.includes("sam")) return "sam";
+  if (rawVoiceId.startsWith("kuromate_guest_") || rawId.startsWith("kuromate_guest_") || rawId.startsWith("guest")) {
+    return "guest";
+  }
+
+  if (rawId === "maya" || rawId === "host_maya" || rawId.includes("maya")) return "maya";
+  if (rawId === "leo" || rawId === "host_leo" || rawId.includes("leo")) return "leo";
+  if (rawId === "sam" || rawId === "host_sam" || rawId.includes("sam")) return "sam";
+
+  if (rawName === "maya" || rawName.includes("maya")) return "maya";
+  if (rawName === "leo" || rawName.includes("leo")) return "leo";
+  if (rawName === "sam" || rawName.includes("sam")) return "sam";
+
+  if (index === 0) return "maya";
+  if (index === 1) return "leo";
+  if (index === 2) return "sam";
+  return "guest";
 }
 
 /**

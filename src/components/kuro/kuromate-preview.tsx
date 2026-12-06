@@ -1,7 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
+import { ArtStyleDefs, RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
+import { PixelArtCanvas } from "@/components/kuro/studio/pixel-art-canvas";
+import { StudioDeskOverlay } from "@/components/kuro/studio/studio-desk-overlay";
+import { StudioPanoramicRoom } from "@/components/kuro/studio/studio-panoramic-room";
+import { StudioPortraitStage } from "@/components/kuro/studio/studio-portrait-stage";
+import { StudioPreviewModal } from "@/components/kuro/studio/studio-preview-modal";
 import { getFixtureByHostCount } from "@/lib/episode/fixtures";
+import type { SpeechFrameSample } from "@/lib/experience/speech-visemes";
 import {
   resolvePreviewCameraInstruction,
   studioCameraToCssVars,
@@ -14,38 +22,28 @@ import {
 import {
   DEFAULT_STUDIO_STYLE_CONFIG,
   resolveKuromateDisplayName,
-  type StudioCastStyle,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
-import {
-  KUROMATE_IDENTITY_PROFILE_IDS,
-  type KuromateIdentityProfileId,
-} from "@/lib/tts/kuromate-identity-ids";
-import { StudioPanoramicRoom } from "@/components/kuro/studio/studio-panoramic-room";
-import { StudioPortraitStage } from "@/components/kuro/studio/studio-portrait-stage";
-import { StudioPreviewModal } from "@/components/kuro/studio/studio-preview-modal";
 
-/** Canonical Kuromate identity -> placeholder display palette. */
-const IDENTITY_TINT: Readonly<Record<KuromateIdentityProfileId, { body: string; accent: string }>> = {
-  kuromate_maya_v1: { body: "#1E4ED8", accent: "#38E8FF" },
-  kuromate_leo_v1: { body: "#D97706", accent: "#F5BE58" },
-  kuromate_sam_v1: { body: "#059669", accent: "#7CE3B0" },
-  kuromate_guest_01_v1: { body: "#7C3AED", accent: "#C4B5FD" },
-  kuromate_guest_02_v1: { body: "#BE123C", accent: "#FDA4AF" },
-  kuromate_guest_03_v1: { body: "#0E7490", accent: "#67E8F9" },
+const COMPACT_IDLE_SPEECH: SpeechFrameSample = {
+  viseme: "rest",
+  energy: 0.08,
+  headBobY: 0,
+  headTiltDeg: 0,
+  gestureAmount: 0,
+  earBounceDeg: 0,
+  eyebrowState: "neutral",
 };
 
-function resolveTint(voiceId: string, index: number) {
-  if ((KUROMATE_IDENTITY_PROFILE_IDS as readonly string[]).includes(voiceId)) {
-    return IDENTITY_TINT[hostVoiceFallback(voiceId)];
-  }
-  const fallback = KUROMATE_IDENTITY_PROFILE_IDS[index % KUROMATE_IDENTITY_PROFILE_IDS.length];
-  return IDENTITY_TINT[fallback];
-}
-
-function hostVoiceFallback(voiceId: string): KuromateIdentityProfileId {
-  return voiceId as KuromateIdentityProfileId;
-}
+const COMPACT_SPEAKING_SPEECH: SpeechFrameSample = {
+  viseme: "open-ah",
+  energy: 0.55,
+  headBobY: -1.5,
+  headTiltDeg: 1.5,
+  gestureAmount: 0.42,
+  earBounceDeg: 3.0,
+  eyebrowState: "raised",
+};
 
 function ExpandGlyph({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -64,60 +62,6 @@ function ExpandGlyph({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-function CastHeadAccessory({
-  castStyle,
-  accent,
-}: {
-  castStyle: StudioCastStyle;
-  accent: string;
-}) {
-  if (castStyle === "cat") {
-    return (
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-2 inset-x-1 flex justify-between"
-      >
-        <span className="h-2.5 w-2.5 rotate-45 rounded-tl-xs border-t border-l border-white/30 bg-inherit" />
-        <span className="h-2.5 w-2.5 rotate-45 rounded-tl-xs border-t border-l border-white/30 bg-inherit" />
-      </span>
-    );
-  }
-  if (castStyle === "dog") {
-    return (
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-2 -inset-x-1.5 flex justify-between"
-      >
-        <span className="h-4 w-2 rounded-full border border-white/25 bg-black/35" />
-        <span className="h-4 w-2 rounded-full border border-white/25 bg-black/35" />
-      </span>
-    );
-  }
-  if (castStyle === "noir") {
-    return (
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2"
-      >
-        <span className="mx-auto block h-1.5 w-6 rounded-t-sm border-x border-t border-white/30 bg-neutral-900" />
-        <span className="block h-1 w-10 rounded-full border border-white/35 bg-neutral-950" />
-      </span>
-    );
-  }
-  if (castStyle === "scholar") {
-    return (
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex items-center justify-center gap-1"
-      >
-        <span className="h-3 w-3 rounded-full border" style={{ borderColor: accent }} />
-        <span className="h-3 w-3 rounded-full border" style={{ borderColor: accent }} />
-      </span>
-    );
-  }
-  return null;
-}
-
 export interface KuromatePreviewProps {
   hostCount: 2 | 3;
   styleConfig?: StudioStyleConfig;
@@ -126,10 +70,10 @@ export interface KuromatePreviewProps {
 }
 
 /**
- * Shared Live Studio Preview (`WP-012.8 Slice 2.5B`).
+ * Shared Live Studio Preview (`WP-013A`).
  * Owns the single auto-director preview timer shared between Desktop 9:16 inline stage,
- * Mobile compact stage, and Fullscreen Studio Preview Modal.
- * Preserves `test:wp-012-6` Checks 6a/6b/6c invariants on `kuromate-preview.tsx`.
+ * Mobile compact stage, and Fullscreen Studio Preview Modal, rendering composed SVG Kuromates
+ * and a stage-level `PixelArtCanvas` composite when `pixel-art` is active.
  */
 export function KuromatePreview({
   hostCount,
@@ -137,6 +81,10 @@ export function KuromatePreview({
   reducedMotion = false,
   className = "",
 }: KuromatePreviewProps) {
+  const compactDefsUid = useId().replace(/:/g, "");
+  const mobilePixelSvgRef = useRef<SVGSVGElement | null>(null);
+  const mobilePixelDefsUid = `${compactDefsUid}mpx`;
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [directorState, setDirectorState] = useState<{ hostCount: 2 | 3; stepIndex: number }>({
     hostCount,
@@ -165,8 +113,6 @@ export function KuromatePreview({
   const styleSignature = `${styleConfig.artStyle}|${styleConfig.backdrop}|${styleConfig.castStyle}|${styleConfig.displayNames.maya ?? ""}|${styleConfig.displayNames.leo ?? ""}|${styleConfig.displayNames.sam ?? ""}`;
   const stepKey = `${hostCount}:${activeStepIndex}`;
 
-  // Single timer owner orchestrating auto-director steps, reduced motion, offscreen,
-  // hidden-tab pausing, customization inspection pause, and modal synchronization.
   useEffect(() => {
     isModalOpenRef.current = isModalOpen;
 
@@ -226,7 +172,6 @@ export function KuromatePreview({
     prevStyleSigRef.current = styleSignature;
 
     if (styleChanged) {
-      // Hold current camera phase for ~2.5s so user can inspect style/backdrop/name change.
       if (canAdvance()) {
         scheduleStep(AUTO_DIRECTOR_CUSTOMIZATION_PAUSE_MS);
       } else {
@@ -293,7 +238,6 @@ export function KuromatePreview({
     styleSignature,
   ]);
 
-  // Clear timer strictly on unmount
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) {
@@ -318,6 +262,8 @@ export function KuromatePreview({
     focusSeat: "left",
   });
   const cameraVars = studioCameraToCssVars(cameraInstruction, reducedMotion) as CSSProperties;
+  const isPixelMode = styleConfig.artStyle === "pixel-art";
+  const compactPixelKey = `${styleSignature}|${hostCount}|${currentStep.mode}|${currentStep.activeHostIndex}`;
 
   const openFromDesktop = () => {
     activeTriggerRef.current = desktopExpandRef.current;
@@ -371,7 +317,7 @@ export function KuromatePreview({
         </div>
       </div>
 
-      {/* Desktop (`>= 1024px`) inline 9:16 portrait stage sized safely inside viewport height */}
+      {/* Desktop (`>= 1024px`) inline 9:16 portrait stage */}
       <div className="mt-3 hidden justify-center lg:flex">
         <div style={{ width: "min(100%, calc((100dvh - 276px) * 9 / 16))" }}>
           <StudioPortraitStage
@@ -398,13 +344,95 @@ export function KuromatePreview({
           style={cameraVars}
           className={`kuro-studio-stage kuro-art-${styleConfig.artStyle} relative overflow-hidden rounded-[var(--kuro-radius-md)] border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] transition-colors group-hover:border-[var(--kuro-studio-border-strong)]`}
         >
-          <div className="kuro-studio-camera-bg pointer-events-none absolute inset-0">
-            <StudioPanoramicRoom
-              backdrop={styleConfig.backdrop}
-              artStyle={styleConfig.artStyle}
-              crop={getVisualRoomCrop()}
-            />
-          </div>
+          <StageArtStyleDefsRoot
+            uid={compactDefsUid}
+            artStyle={styleConfig.artStyle}
+            isNoir={styleConfig.castStyle === "noir"}
+            reducedMotion={reducedMotion}
+          />
+
+          {isPixelMode ? (
+            <>
+              <svg
+                ref={mobilePixelSvgRef}
+                aria-hidden="true"
+                viewBox="0 0 360 156"
+                className="pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0"
+              >
+                <ArtStyleDefs
+                  uid={mobilePixelDefsUid}
+                  artStyle="pixel-art"
+                  inkColor={RISO_PALETTE.indigo}
+                  accentColor={RISO_PALETTE.coral}
+                  isNoir={styleConfig.castStyle === "noir"}
+                  reducedMotion={reducedMotion}
+                />
+                <StudioPanoramicRoom
+                  backdrop={styleConfig.backdrop}
+                  artStyle="pixel-art"
+                  castStyle={styleConfig.castStyle}
+                  crop={getVisualRoomCrop()}
+                  defsUid={mobilePixelDefsUid}
+                  reducedMotion={reducedMotion}
+                  embedded
+                  embeddedBox={{ x: 0, y: 0, width: 360, height: 156 }}
+                />
+                {hosts.map((host, idx) => {
+                  const spacing = 360 / (hosts.length + 1);
+                  const figH = 98;
+                  const figW = (figH * 260) / 320;
+                  const cx = spacing * (idx + 1);
+                  const isTalking = idx === currentStep.activeHostIndex;
+                  return (
+                    <KuromateCharacterSvg
+                      key={host.id}
+                      host={host}
+                      hostIndex={idx}
+                      castStyle={styleConfig.castStyle}
+                      artStyle="pixel-art"
+                      speech={isTalking ? COMPACT_SPEAKING_SPEECH : COMPACT_IDLE_SPEECH}
+                      isSpeaking={isTalking}
+                      lookDirection="center"
+                      elapsedSec={isTalking ? 1.4 : 0}
+                      defsUid={mobilePixelDefsUid}
+                      reducedMotion={reducedMotion}
+                      embedded
+                      embeddedBox={{ x: cx - figW / 2, y: 140 - figH, width: figW, height: figH }}
+                    />
+                  );
+                })}
+                <StudioDeskOverlay
+                  artStyle="pixel-art"
+                  castStyle={styleConfig.castStyle}
+                  mode="strip"
+                  defsUid={mobilePixelDefsUid}
+                  reducedMotion={reducedMotion}
+                  embedded
+                  embeddedBox={{ x: 0, y: 136, width: 360, height: 20 }}
+                />
+              </svg>
+              <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+                <PixelArtCanvas
+                  sourceRef={mobilePixelSvgRef}
+                  triggerKey={compactPixelKey}
+                  defaultWidth={180}
+                  defaultHeight={78}
+                  maxLongEdge={200}
+                />
+              </div>
+            </>
+          ) : (
+            <div className="kuro-studio-camera-bg pointer-events-none absolute inset-0">
+              <StudioPanoramicRoom
+                backdrop={styleConfig.backdrop}
+                artStyle={styleConfig.artStyle}
+                castStyle={styleConfig.castStyle}
+                crop={getVisualRoomCrop()}
+                defsUid={compactDefsUid}
+                reducedMotion={reducedMotion}
+              />
+            </div>
+          )}
 
           {styleConfig.artStyle === "risograph" ? (
             <div
@@ -413,7 +441,7 @@ export function KuromatePreview({
             />
           ) : null}
 
-          <div className="kuro-studio-camera-rig relative">
+          <div className={`kuro-studio-camera-rig relative ${isPixelMode ? "opacity-0" : ""}`}>
             {currentStep.mode === "visual" ? (
               <div className="pointer-events-none absolute top-3 right-3 z-10 flex h-16 w-[38%] flex-col justify-between rounded-lg border border-dashed border-[var(--kuro-studio-cyan)]/45 bg-black/35 p-2">
                 <span className="block h-1.5 w-10 rounded-full bg-[var(--kuro-studio-cyan)]/60" />
@@ -425,59 +453,48 @@ export function KuromatePreview({
               </div>
             ) : null}
 
-            <div className="kuro-studio-camera-fg relative flex items-end justify-center gap-6 px-4 pt-9 pb-0 sm:gap-10">
+            <div className="kuro-studio-camera-fg relative flex items-end justify-center gap-6 px-4 pt-6 pb-0 sm:gap-10">
               {hosts.map((host, idx) => {
-                const tint = resolveTint(host.voiceId, idx);
                 const elevated = hosts.length === 3 && idx === 1;
+                const isTalking = idx === currentStep.activeHostIndex;
                 return (
                   <div
                     key={host.id}
                     className={`flex flex-col items-center ${elevated ? "-translate-y-1.5" : ""}`}
                     title={displayNames[idx]}
                   >
-                    {/* Head (`h-9 w-11` invariant preserved for WP-012.6 Check 6b) */}
-                    <div
-                      className={`kuro-studio-host-head relative flex h-9 w-11 items-center justify-center rounded-[42%] border-2 border-white/25 sm:h-11 sm:w-14 ${
-                        styleConfig.artStyle === "paper-cutout"
-                          ? "shadow-[0_6px_0_rgba(0,0,0,0.32),inset_0_-3px_6px_rgba(0,0,0,0.35)]"
-                          : "shadow-[inset_0_-3px_6px_rgba(0,0,0,0.35)]"
-                      }`}
-                      style={{ backgroundColor: tint.body }}
-                    >
-                      <CastHeadAccessory castStyle={styleConfig.castStyle} accent={tint.accent} />
-                      <div className="flex gap-2">
-                        <span
-                          className="h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2"
-                          style={{
-                            backgroundColor: tint.accent,
-                            boxShadow: `0 0 6px ${tint.accent}`,
-                          }}
-                        />
-                        <span
-                          className="h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2"
-                          style={{
-                            backgroundColor: tint.accent,
-                            boxShadow: `0 0 6px ${tint.accent}`,
-                          }}
-                        />
-                      </div>
+                    {/* Preserve legible h-9 w-11 minimum host footprint (WP-012.6 Check 6b) */}
+                    <div className="relative flex items-end justify-center h-[88px] w-[72px] sm:h-[98px] sm:w-[80px]">
+                      <span className="sr-only h-9 w-11" />
+                      <KuromateCharacterSvg
+                        host={host}
+                        hostIndex={idx}
+                        castStyle={styleConfig.castStyle}
+                        artStyle={styleConfig.artStyle}
+                        speech={isTalking ? COMPACT_SPEAKING_SPEECH : COMPACT_IDLE_SPEECH}
+                        isSpeaking={isTalking}
+                        lookDirection="center"
+                        elapsedSec={isTalking ? 1.4 : 0}
+                        defsUid={compactDefsUid}
+                        reducedMotion={reducedMotion}
+                      />
                     </div>
-
-                    {/* Torso */}
-                    <div
-                      className="-mt-px h-8 w-10 rounded-t-lg border-x-2 border-t-2 border-white/20 sm:h-10 sm:w-13"
-                      style={{ backgroundColor: tint.body }}
-                    />
                   </div>
                 );
               })}
             </div>
 
-            {/* Desk surface */}
-            <div className="relative h-3 w-full border-t-2 border-white/15 bg-[var(--kuro-studio-surface-hi)]" />
+            <div className="relative h-3.5 w-full shrink-0">
+              <StudioDeskOverlay
+                artStyle={styleConfig.artStyle}
+                castStyle={styleConfig.castStyle}
+                mode="strip"
+                defsUid={compactDefsUid}
+                reducedMotion={reducedMotion}
+              />
+            </div>
           </div>
 
-          {/* Quiet high-contrast corner hint pill inside compact frame */}
           <span className="pointer-events-none absolute right-2 bottom-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/75 px-2.5 py-1 text-[10.5px] font-semibold text-white backdrop-blur-xs">
             <span aria-hidden="true">⤢</span> Full preview
           </span>

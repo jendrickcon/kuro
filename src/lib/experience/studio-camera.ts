@@ -23,8 +23,17 @@ function resolveArtStyleMotion(artStyle: StudioArtStyle): {
   transitionMs: number;
   easing: string;
 } {
+  if (artStyle === "pixel-art") {
+    return { transitionMs: 180, easing: "steps(3, end)" };
+  }
+  if (artStyle === "claymation") {
+    return { transitionMs: 250, easing: "steps(4, end)" };
+  }
   if (artStyle === "risograph") {
     return { transitionMs: 220, easing: "steps(4, end)" };
+  }
+  if (artStyle === "sketchbook") {
+    return { transitionMs: 210, easing: "steps(5, end)" };
   }
   if (artStyle === "paper-cutout") {
     return { transitionMs: 280, easing: "steps(6, end)" };

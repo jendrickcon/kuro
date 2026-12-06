@@ -1,5 +1,10 @@
 import type { Episode, Host, VisualCue } from "@contracts/episode.schema";
 import {
+  computeClaymationJitter,
+  quantizeArtStyleTime,
+  snapCrispCelPixelBuffer,
+} from "@/lib/experience/art-style-motion";
+import {
   resolveCompiledPlaybackFrame,
   resolveCompiledSubtitleCue,
   type CompiledEpisodePlayback,
@@ -11,6 +16,13 @@ import {
   type StudioSeat,
 } from "@/lib/experience/editorial-shot-selector";
 import {
+  buildQuantizedSpeechSampleKey,
+  computeRealAudioSpeechSample,
+  type SpeechEmotion,
+  type SpeechFrameSample,
+  type VisemeShape,
+} from "@/lib/experience/speech-visemes";
+import {
   getFocusSeatCrop,
   getVisualRoomCrop,
   getWideSeatCrop,
@@ -21,6 +33,8 @@ import {
 import {
   DEFAULT_STUDIO_STYLE_CONFIG,
   resolveKuromateDisplayName,
+  resolveKuromateVisualIdentityKey,
+  type KuromateVisualIdentityKey,
   type StudioArtStyle,
   type StudioBackdrop,
   type StudioCastStyle,
@@ -135,6 +149,16 @@ export interface Canvas2DContextLike {
   setLineDash?: (segments: number[]) => void;
   fillText: (text: string, x: number, y: number, maxWidth?: number) => void;
   measureText: (text: string) => { width: number };
+  imageSmoothingEnabled?: boolean;
+  drawImage?: (
+    image: HTMLCanvasElement,
+    dx: number,
+    dy: number,
+    dw?: number,
+    dh?: number,
+  ) => void;
+  getImageData?: (sx: number, sy: number, sw: number, sh: number) => ImageData;
+  putImageData?: (imageData: ImageData, dx: number, dy: number) => void;
   createLinearGradient: (x0: number, y0: number, x1: number, y1: number) => CanvasGradientLike;
   createRadialGradient: (
     x0: number,
@@ -146,6 +170,14 @@ export interface Canvas2DContextLike {
   ) => CanvasGradientLike;
 }
 
+export interface VideoPixelStageBuffer {
+  canvas: HTMLCanvasElement;
+  ctx: Canvas2DContextLike;
+  width: number;
+  height: number;
+  lastStageKey?: string;
+}
+
 export interface RenderEpisodeVideoFrameInput {
   episode: Episode;
   manifest: CompiledEpisodePlayback | null;
@@ -154,7 +186,47 @@ export interface RenderEpisodeVideoFrameInput {
   audioEnergy: number;
   width?: number;
   height?: number;
+  pixelStageBuffer?: VideoPixelStageBuffer | null;
 }
+
+interface HostCharacterFeatures {
+  skin: string;
+  skinShadow: string;
+  hair: string;
+  hairHighlight: string;
+  outfitAccent: string;
+}
+
+const CHARACTER_FEATURES_BY_KEY: Readonly<Record<KuromateVisualIdentityKey, HostCharacterFeatures>> = {
+  maya: {
+    skin: "#F4C9AA",
+    skinShadow: "#E2AB86",
+    hair: "#1F2947",
+    hairHighlight: "#3C4C7A",
+    outfitAccent: "#38BDF8",
+  },
+  leo: {
+    skin: "#EAB48A",
+    skinShadow: "#D29366",
+    hair: "#3B2418",
+    hairHighlight: "#5C3A28",
+    outfitAccent: "#FBBF24",
+  },
+  sam: {
+    skin: "#E7BD9B",
+    skinShadow: "#CE9D77",
+    hair: "#1B2E2A",
+    hairHighlight: "#31514A",
+    outfitAccent: "#6EE7B7",
+  },
+  guest: {
+    skin: "#EAC1A4",
+    skinShadow: "#D19E7B",
+    hair: "#2A1F42",
+    hairHighlight: "#493770",
+    outfitAccent: "#C4B5FD",
+  },
+};
 
 interface HostPalette {
   body: string;
@@ -215,12 +287,64 @@ const SEAT_SORT_ORDER: Readonly<Record<StudioSeat, number>> = {
   right: 2,
 };
 
-function resolveHostPalette(host: Host, index: number): HostPalette {
-  if ((KUROMATE_IDENTITY_PROFILE_IDS as readonly string[]).includes(host.voiceId)) {
-    return HOST_PALETTE_BY_IDENTITY[host.voiceId as KuromateIdentityProfileId];
+function resolveHostPalette(
+  host: Host,
+  index: number,
+  studioStyle: StudioStyleConfig = DEFAULT_STUDIO_STYLE_CONFIG,
+): HostPalette {
+  const base = (KUROMATE_IDENTITY_PROFILE_IDS as readonly string[]).includes(host.voiceId)
+    ? HOST_PALETTE_BY_IDENTITY[host.voiceId as KuromateIdentityProfileId]
+    : HOST_PALETTE_BY_IDENTITY[
+        KUROMATE_IDENTITY_PROFILE_IDS[index % KUROMATE_IDENTITY_PROFILE_IDS.length]
+      ];
+  const isNoir = studioStyle.castStyle === "noir";
+  const isSketch = studioStyle.artStyle === "sketchbook";
+  if (isNoir) {
+    return {
+      body: isSketch ? "#D1D5DB" : "#262934",
+      bodyHighlight: isSketch ? "#F3F4F6" : "#52586B",
+      bodyShade: isSketch ? "#9CA3AF" : "#14161D",
+      visor: "#111014",
+      accent: "#DC2626",
+    };
   }
-  const fallback = KUROMATE_IDENTITY_PROFILE_IDS[index % KUROMATE_IDENTITY_PROFILE_IDS.length];
-  return HOST_PALETTE_BY_IDENTITY[fallback];
+  if (isSketch) {
+    const markerWashed = ["#93C5FD", "#FDE047", "#6EE7B7"][index % 3] ?? "#FDE047";
+    return {
+      body: markerWashed,
+      bodyHighlight: "#FAF7F0",
+      bodyShade: "#CBD5E1",
+      visor: "#1B1B24",
+      accent: base.accent,
+    };
+  }
+  return base;
+}
+
+function resolveCharacterFeatures(
+  identityKey: KuromateVisualIdentityKey,
+  studioStyle: StudioStyleConfig,
+): HostCharacterFeatures {
+  const base = CHARACTER_FEATURES_BY_KEY[identityKey];
+  if (studioStyle.castStyle === "noir") {
+    return {
+      skin: "#E2E4E9",
+      skinShadow: "#A1A6B3",
+      hair: "#181A20",
+      hairHighlight: "#373B47",
+      outfitAccent: "#DC2626",
+    };
+  }
+  if (studioStyle.artStyle === "sketchbook") {
+    return {
+      skin: "#FAF7F0",
+      skinShadow: "#E7E0D3",
+      hair: "#1B1B24",
+      hairHighlight: "#475569",
+      outfitAccent: base.outfitAccent,
+    };
+  }
+  return base;
 }
 
 export function drawRoundedRect(
@@ -312,25 +436,46 @@ function renderRoomCellBackdrop(
   ctx: Canvas2DContextLike,
   backdrop: StudioBackdrop,
   artStyle: StudioArtStyle,
+  castStyle: StudioCastStyle,
   crop: StudioRoomCrop,
   cellX: number,
   cellY: number,
   cellW: number,
   cellH: number,
 ): void {
-  const palette = STUDIO_BACKDROP_PALETTES[backdrop];
+  const safeBackdrop: StudioBackdrop =
+    backdrop in STUDIO_BACKDROP_PALETTES ? backdrop : "classic-studio";
+  const palette = STUDIO_BACKDROP_PALETTES[safeBackdrop];
+  const isNoir = castStyle === "noir";
   const isRisograph = artStyle === "risograph";
   const isPaper = artStyle === "paper-cutout";
+  const isPixel = artStyle === "pixel-art";
+  const isSketch = artStyle === "sketchbook";
+  const isPixelNoir = isNoir && isPixel;
+  const isClay = artStyle === "claymation";
+
+  const mHex = (col: string, monoHex: string): string => (isNoir ? monoHex : col);
 
   ctx.save();
   ctx.beginPath();
   ctx.rect(cellX, cellY, cellW, cellH);
   ctx.clip();
 
-  // Base gradient wall matching StudioPanoramicRoom
+  // Base gradient wall matching StudioPanoramicRoom (monochrome Noir or Sketchbook cream paper)
   const wallGrad = ctx.createLinearGradient(cellX, cellY, cellX, cellY + cellH);
-  wallGrad.addColorStop(0, palette.wallTop);
-  wallGrad.addColorStop(1, palette.wallBottom);
+  if (isSketch) {
+    wallGrad.addColorStop(0, isNoir ? "#E5E7EB" : "#FAF7F0");
+    wallGrad.addColorStop(1, isNoir ? "#CBD5E1" : "#EAE5DC");
+  } else if (isPixelNoir) {
+    wallGrad.addColorStop(0, "#525E75");
+    wallGrad.addColorStop(1, "#707F9A");
+  } else if (isNoir) {
+    wallGrad.addColorStop(0, "#1A1C23");
+    wallGrad.addColorStop(1, "#2A2E39");
+  } else {
+    wallGrad.addColorStop(0, palette.wallTop);
+    wallGrad.addColorStop(1, palette.wallBottom);
+  }
   ctx.fillStyle = wallGrad;
   ctx.fillRect(cellX, cellY, cellW, cellH);
 
@@ -342,50 +487,98 @@ function renderRoomCellBackdrop(
   const toY = (ry: number) => drawOriginY + ry * scale;
   const toW = (rw: number) => rw * scale;
 
-  // Dual warm keylights matching StudioPanoramicRoom (#center-glow & #seat-key)
-  const centerGlow = ctx.createRadialGradient(toX(300), toY(62), 4, toX(300), toY(62), toW(280));
-  centerGlow.addColorStop(0, palette.keyWash);
-  centerGlow.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = centerGlow;
-  ctx.fillRect(cellX, cellY, cellW, cellH);
+  if (isSketch) {
+    // Dot-grid notebook background + light highlighter wall washes
+    ctx.fillStyle = "rgba(27, 27, 36, 0.16)";
+    const dotStep = Math.max(8, cellW * 0.036);
+    for (let dy = cellY + dotStep * 0.6; dy < cellY + cellH; dy += dotStep) {
+      for (let dx = cellX + dotStep * 0.6; dx < cellX + cellW; dx += dotStep) {
+        ctx.fillRect(dx, dy, 1.4, 1.4);
+      }
+    }
+    ctx.fillStyle = isNoir ? "rgba(148, 163, 184, 0.24)" : "rgba(253, 224, 71, 0.22)";
+    ctx.fillRect(cellX + cellW * 0.08, cellY + cellH * 0.12, cellW * 0.48, cellH * 0.12);
+    ctx.fillStyle = isNoir ? "rgba(148, 163, 184, 0.18)" : "rgba(56, 232, 255, 0.16)";
+    ctx.fillRect(cellX + cellW * 0.42, cellY + cellH * 0.34, cellW * 0.46, cellH * 0.11);
+  } else {
+    // Dual warm/silver keylights matching StudioPanoramicRoom
+    const centerGlow = ctx.createRadialGradient(toX(300), toY(62), 4, toX(300), toY(62), toW(280));
+    centerGlow.addColorStop(0, isPixelNoir ? "rgba(226, 232, 240, 0.30)" : isNoir ? "rgba(226, 232, 240, 0.16)" : palette.keyWash);
+    centerGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = centerGlow;
+    ctx.fillRect(cellX, cellY, cellW, cellH);
 
-  const keyLightX = crop.keyLightSide === "left" ? 130 : crop.keyLightSide === "right" ? 470 : 300;
-  const seatKey = ctx.createRadialGradient(toX(keyLightX), toY(40), 4, toX(keyLightX), toY(40), toW(230));
-  seatKey.addColorStop(0, palette.keyWash);
-  seatKey.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = seatKey;
-  ctx.fillRect(cellX, cellY, cellW, cellH);
+    const keyLightX = crop.keyLightSide === "left" ? 130 : crop.keyLightSide === "right" ? 470 : 300;
+    const seatKey = ctx.createRadialGradient(toX(keyLightX), toY(40), 4, toX(keyLightX), toY(40), toW(230));
+    seatKey.addColorStop(0, isPixelNoir ? "rgba(226, 232, 240, 0.24)" : isNoir ? "rgba(203, 213, 225, 0.14)" : palette.keyWash);
+    seatKey.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = seatKey;
+    ctx.fillRect(cellX, cellY, cellW, cellH);
+  }
 
   // Horizon wainscot line + shaded lower dado
   const horizonY = toY(STUDIO_ROOM_HORIZON_Y);
   const deskY = cellY + cellH * (STUDIO_ROOM_DESK_Y / 180);
-  ctx.strokeStyle = palette.trim;
-  ctx.lineWidth = Math.max(1, scale * 1.2);
+  ctx.strokeStyle = isSketch ? "#1B1B24" : isNoir ? "rgba(226,232,240,0.22)" : palette.trim;
+  ctx.lineWidth = Math.max(1, scale * (isSketch ? 1.8 : 1.2));
   ctx.beginPath();
   ctx.moveTo(cellX, horizonY);
   ctx.lineTo(cellX + cellW, horizonY);
   ctx.stroke();
 
-  ctx.fillStyle = "rgba(0,0,0,0.22)";
+  // Pixel Art horizon sky checkerboard dither band (strictly architectural background, never on faces)
+  if (isPixel) {
+    const dStep = Math.max(3, Math.round(scale * 3.5));
+    ctx.fillStyle = isNoir ? "rgba(241, 245, 249, 0.14)" : "rgba(255, 255, 255, 0.08)";
+    for (let dy = Math.max(cellY, horizonY - dStep * 3); dy < horizonY; dy += dStep) {
+      const rowPhase = Math.floor(dy / dStep) % 2;
+      for (let dx = cellX + rowPhase * dStep; dx < cellX + cellW; dx += dStep * 2) {
+        ctx.fillRect(dx, dy, dStep, dStep);
+      }
+    }
+  }
+
+  ctx.fillStyle = isSketch ? "rgba(27,27,36,0.06)" : "rgba(0,0,0,0.22)";
   ctx.fillRect(cellX, horizonY, cellW, Math.max(0, deskY - horizonY));
 
-  if (backdrop === "classic-studio") {
+  if (safeBackdrop === "classic-studio") {
     // Acoustic slats
     for (const sx of STUDIO_CLASSIC_SLAT_XS) {
       drawRoundedRect(ctx, toX(sx), toY(24), toW(8), toW(86), toW(2));
-      ctx.fillStyle = "#29211D";
+      ctx.fillStyle = isSketch ? "#E2DCD0" : mHex("#29211D", "#232630");
       ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.06)";
-      ctx.lineWidth = Math.max(0.7, scale * 0.7);
+      ctx.strokeStyle = isSketch ? "#1B1B24" : "rgba(255,255,255,0.08)";
+      ctx.lineWidth = Math.max(0.8, scale * 0.9);
       ctx.stroke();
     }
 
-    // Studio wall clock ring + orange hour/angle hands + minute hand
+    // Center arched alcove + glowing ON AIR sign + pendant lamp
+    drawRoundedRect(ctx, toX(218), toY(22), toW(164), toW(86), toW(8));
+    ctx.fillStyle = isSketch ? "#F3EFE6" : mHex("#121722", "#161922");
+    ctx.fill();
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(255,255,255,0.20)", "rgba(226,232,240,0.24)");
+    ctx.lineWidth = Math.max(1.2, scale * 1.6);
+    ctx.stroke();
+
+    // Glowing ON AIR sign
+    drawRoundedRect(ctx, toX(264), toY(8), toW(72), toW(18), toW(4));
+    ctx.fillStyle = isSketch ? "#1B1B24" : mHex("#3A1512", "#1F1215");
+    ctx.fill();
+    ctx.strokeStyle = mHex("#FF7A4D", "#DC2626");
+    ctx.lineWidth = Math.max(1.2, scale * 1.4);
+    ctx.stroke();
+    ctx.fillStyle = mHex("#FF7A4D", "#F87171");
+    ctx.font = `800 ${Math.max(7, Math.round(toW(8.5)))}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("ON AIR", toX(300), toY(17.5));
+
+    // Studio wall clock ring
     ctx.beginPath();
     ctx.arc(toX(152), toY(50), toW(15), 0, Math.PI * 2);
-    ctx.fillStyle = "#211A16";
+    ctx.fillStyle = isSketch ? "#FAF7F0" : mHex("#211A16", "#22252F");
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,224,185,0.32)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(255,224,185,0.34)", "rgba(226,232,240,0.38)");
     ctx.lineWidth = Math.max(1.2, scale * 1.5);
     ctx.stroke();
 
@@ -393,82 +586,50 @@ function renderRoomCellBackdrop(
     ctx.moveTo(toX(152), toY(41));
     ctx.lineTo(toX(152), toY(50));
     ctx.lineTo(toX(158), toY(53));
-    ctx.strokeStyle = "#FF7A4D";
+    ctx.strokeStyle = mHex("#FF7A4D", "#E2E8F0");
     ctx.lineWidth = Math.max(1.4, scale * 1.5);
     ctx.stroke();
 
-    ctx.beginPath();
-    ctx.moveTo(toX(152), toY(50));
-    ctx.lineTo(toX(152), toY(39));
-    ctx.strokeStyle = "rgba(255,224,185,0.75)";
-    ctx.lineWidth = Math.max(1, scale * 1.1);
-    ctx.stroke();
-
-    // Left practical sconce & warm glow
-    drawRoundedRect(ctx, toX(108), toY(92), toW(24), toW(30), toW(4));
-    ctx.fillStyle = "#28201B";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.09)";
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(toX(120), toY(84), toW(6), 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,198,138,0.36)";
-    ctx.fill();
-
-    // Center wide studio glass window + cyan monitor glow + orange pendant lamp
-    drawRoundedRect(ctx, toX(222), toY(26), toW(156), toW(74), toW(6));
-    ctx.fillStyle = "#121722";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.18)";
-    ctx.lineWidth = Math.max(1.2, scale * 1.5);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(toX(300), toY(26));
-    ctx.lineTo(toX(300), toY(100));
-    ctx.strokeStyle = "rgba(255,255,255,0.12)";
-    ctx.stroke();
-
+    // Cyan monitor glow + warm amber/silver pendant lamp
     drawRoundedRect(ctx, toX(272), toY(72), toW(56), toW(22), toW(3));
-    ctx.fillStyle = "rgba(56,232,255,0.20)";
+    ctx.fillStyle = mHex("rgba(56,232,255,0.22)", "rgba(203,213,225,0.18)");
     ctx.fill();
-    ctx.strokeStyle = "rgba(56,232,255,0.40)";
+    ctx.strokeStyle = mHex("rgba(56,232,255,0.44)", "rgba(226,232,240,0.36)");
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(toX(300), toY(0));
-    ctx.lineTo(toX(300), toY(20));
-    ctx.strokeStyle = "rgba(255,255,255,0.28)";
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(toX(286), toY(20));
-    ctx.lineTo(toX(314), toY(20));
-    ctx.lineTo(toX(308), toY(28));
-    ctx.lineTo(toX(292), toY(28));
+    ctx.moveTo(toX(286), toY(32));
+    ctx.lineTo(toX(314), toY(32));
+    ctx.lineTo(toX(308), toY(40));
+    ctx.lineTo(toX(292), toY(40));
     ctx.closePath();
-    ctx.fillStyle = "#FF7A4D";
+    ctx.fillStyle = mHex("#FF7A4D", "#D4D4D8");
     ctx.fill();
 
-    // Right bookshelf + 3 colored books (#2B3D5B, #B45309, #0F766E) + potted plant
+    // Right bookshelf + 3 colored books (#2B3D5B, #B45309, #0F766E) + potted plant (#2D6A4F)
     drawRoundedRect(ctx, toX(406), toY(42), toW(64), toW(5), toW(2));
-    ctx.fillStyle = "#3B2E26";
+    ctx.fillStyle = isSketch ? "#1B1B24" : mHex("#3B2E26", "#303440");
     ctx.fill();
     const books = [
-      { x: 412, y: 24, w: 12, h: 18, color: "#2B3D5B" },
-      { x: 427, y: 27, w: 14, h: 15, color: "#B45309" },
-      { x: 444, y: 25, w: 16, h: 17, color: "#0F766E" },
+      { x: 412, y: 24, w: 12, h: 18, color: mHex("#2B3D5B", "#4B5563") },
+      { x: 427, y: 27, w: 14, h: 15, color: mHex("#B45309", "#6B7280") },
+      { x: 444, y: 25, w: 16, h: 17, color: mHex("#0F766E", "#374151") },
     ];
     for (const b of books) {
       drawRoundedRect(ctx, toX(b.x), toY(b.y), toW(b.w), toW(b.h), toW(1.5));
       ctx.fillStyle = b.color;
       ctx.fill();
+      if (isSketch) {
+        ctx.strokeStyle = "#1B1B24";
+        ctx.lineWidth = Math.max(0.8, scale);
+        ctx.stroke();
+      }
     }
 
     drawRoundedRect(ctx, toX(498), toY(96), toW(18), toW(26), toW(3));
-    ctx.fillStyle = "#46352C";
+    ctx.fillStyle = isSketch ? "#D6CFC2" : mHex("#46352C", "#2E323D");
     ctx.fill();
-    ctx.fillStyle = "#2D6A4F";
+    ctx.fillStyle = mHex("#2D6A4F", "#525866");
     ctx.beginPath();
     ctx.moveTo(toX(507), toY(96));
     ctx.lineTo(toX(490), toY(68));
@@ -476,25 +637,38 @@ function renderRoomCellBackdrop(
     ctx.lineTo(toX(525), toY(64));
     ctx.closePath();
     ctx.fill();
-  } else if (backdrop === "classroom") {
+  } else if (safeBackdrop === "classroom") {
+    // Festive study pennants across upper wall
+    const pennantCols = isNoir ? ["#64748B", "#94A3B8", "#475569", "#CBD5E1"] : ["#F59E0B", "#38BDF8", "#FB7185", "#34D399"];
+    for (let p = 0; p < 6; p += 1) {
+      const px = 44 + p * 86;
+      ctx.beginPath();
+      ctx.moveTo(toX(px), toY(6));
+      ctx.lineTo(toX(px + 28), toY(6));
+      ctx.lineTo(toX(px + 14), toY(20));
+      ctx.closePath();
+      ctx.fillStyle = pennantCols[p % pennantCols.length];
+      ctx.fill();
+    }
+
     // Left pinboard & sticky notes
     drawRoundedRect(ctx, toX(24), toY(28), toW(96), toW(62), toW(4));
-    ctx.fillStyle = "#24332C";
+    ctx.fillStyle = isSketch ? "#EFECE4" : mHex("#24332C", "#252932");
     ctx.fill();
-    ctx.strokeStyle = "rgba(187,247,208,0.22)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(187,247,208,0.24)", "rgba(226,232,240,0.26)");
     ctx.stroke();
-    ctx.fillStyle = "rgba(253, 230, 138, 0.65)";
+    ctx.fillStyle = isNoir ? "#CBD5E1" : "rgba(253, 230, 138, 0.72)";
     ctx.fillRect(toX(34), toY(38), toW(24), toW(18));
-    ctx.fillStyle = "rgba(147, 197, 253, 0.55)";
+    ctx.fillStyle = isNoir ? "#94A3B8" : "rgba(147, 197, 253, 0.62)";
     ctx.fillRect(toX(64), toY(40), toW(28), toW(14));
-    ctx.fillStyle = "rgba(252, 165, 165, 0.50)";
+    ctx.fillStyle = isNoir ? "#64748B" : "rgba(252, 165, 165, 0.58)";
     ctx.fillRect(toX(36), toY(62), toW(32), toW(18));
 
-    // Continuous slate chalkboard + teaching wave curve
+    // Continuous chalkboard + wave curve
     drawRoundedRect(ctx, toX(166), toY(22), toW(268), toW(86), toW(4));
-    ctx.fillStyle = "#17342A";
+    ctx.fillStyle = isSketch ? "#F3F4F6" : mHex("#17342A", "#1C2028");
     ctx.fill();
-    ctx.strokeStyle = "#5C4433";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("#5C4433", "#3B404D");
     ctx.lineWidth = Math.max(2, scale * 3.8);
     ctx.stroke();
 
@@ -507,30 +681,35 @@ function renderRoomCellBackdrop(
       ctx.lineTo(toX(300), toY(54));
       ctx.lineTo(toX(414), toY(48));
     }
-    ctx.strokeStyle = "rgba(236, 253, 245, 0.45)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(236, 253, 245, 0.48)", "rgba(226, 232, 240, 0.48)");
     ctx.lineWidth = Math.max(1.5, scale * 2.2);
     ctx.stroke();
 
     // Right mullioned study window + globe
     drawRoundedRect(ctx, toX(454), toY(24), toW(92), toW(72), toW(4));
-    ctx.fillStyle = "#182C32";
+    ctx.fillStyle = isSketch ? "#FAF7F0" : mHex("#182C32", "#1D222B");
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : "rgba(255,255,255,0.2)";
     ctx.lineWidth = Math.max(1.1, scale * 1.4);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(toX(500), toY(24));
-    ctx.lineTo(toX(500), toY(96));
-    ctx.moveTo(toX(454), toY(60));
-    ctx.lineTo(toX(546), toY(60));
-    ctx.stroke();
-    ctx.beginPath();
     ctx.arc(toX(468), toY(112), toW(11), 0, Math.PI * 2);
-    ctx.fillStyle = "#1D4ED8";
+    ctx.fillStyle = mHex("#1D4ED8", "#475569");
     ctx.fill();
-    ctx.strokeStyle = "#93C5FD";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("#93C5FD", "#CBD5E1");
     ctx.stroke();
-  } else if (backdrop === "forest") {
+  } else if (safeBackdrop === "forest") {
+    // Full glowing moon
+    ctx.beginPath();
+    ctx.arc(toX(198), toY(36), toW(18), 0, Math.PI * 2);
+    ctx.fillStyle = isSketch ? "#FDE68A" : mHex("#FEF3C7", "#F1F5F9");
+    ctx.fill();
+    if (isSketch) {
+      ctx.strokeStyle = "#1B1B24";
+      ctx.lineWidth = Math.max(1, scale * 1.4);
+      ctx.stroke();
+    }
+
     // Distant mountain ridge
     ctx.beginPath();
     ctx.moveTo(toX(0), toY(118));
@@ -549,16 +728,16 @@ function renderRoomCellBackdrop(
       ctx.lineTo(toX(mx), toY(my));
     }
     ctx.closePath();
-    ctx.fillStyle = "#112A24";
+    ctx.fillStyle = isSketch ? "#E2E8F0" : mHex("#112A24", "#222631");
     ctx.fill();
 
-    // Pines
+    // Evergreen pines
     const pines = [
-      { cx: 48, topY: 48, halfW: 26, color: "#183D33" },
-      { cx: 94, topY: 64, halfW: 26, color: "#215245" },
-      { cx: 144, topY: 82, halfW: 18, color: "#183D33" },
-      { cx: 432, topY: 76, halfW: 20, color: "#1D4B3F" },
-      { cx: 574, topY: 58, halfW: 24, color: "#183D33" },
+      { cx: 48, topY: 48, halfW: 26, color: isSketch ? "#A7F3D0" : mHex("#183D33", "#2A2F3B") },
+      { cx: 94, topY: 64, halfW: 26, color: isSketch ? "#6EE7B7" : mHex("#215245", "#373D4C") },
+      { cx: 144, topY: 82, halfW: 18, color: isSketch ? "#A7F3D0" : mHex("#183D33", "#2A2F3B") },
+      { cx: 432, topY: 76, halfW: 20, color: isSketch ? "#6EE7B7" : mHex("#1D4B3F", "#333947") },
+      { cx: 574, topY: 58, halfW: 24, color: isSketch ? "#A7F3D0" : mHex("#183D33", "#2A2F3B") },
     ];
     for (const p of pines) {
       ctx.beginPath();
@@ -566,18 +745,23 @@ function renderRoomCellBackdrop(
       ctx.lineTo(toX(p.cx + p.halfW), toY(146));
       ctx.lineTo(toX(p.cx - p.halfW), toY(146));
       ctx.closePath();
-      ctx.fillStyle = p.color;
+      ctx.fillStyle = isNoir && isSketch ? "#CBD5E1" : p.color;
       ctx.fill();
+      if (isSketch) {
+        ctx.strokeStyle = "#1B1B24";
+        ctx.lineWidth = Math.max(0.9, scale * 1.2);
+        ctx.stroke();
+      }
     }
 
-    // Center hanging lantern + right cabin silhouette
+    // Center hanging lantern + cabin silhouette
     ctx.beginPath();
     ctx.moveTo(toX(300), toY(0));
     ctx.lineTo(toX(300), toY(34));
-    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : "rgba(255,255,255,0.22)";
     ctx.stroke();
     drawRoundedRect(ctx, toX(291), toY(34), toW(18), toW(22), toW(4));
-    ctx.fillStyle = "rgba(253, 224, 142, 0.80)";
+    ctx.fillStyle = mHex("rgba(253, 224, 142, 0.85)", "rgba(241, 245, 249, 0.85)");
     ctx.fill();
 
     ctx.beginPath();
@@ -586,105 +770,51 @@ function renderRoomCellBackdrop(
     ctx.lineTo(toX(590), toY(64));
     ctx.lineTo(toX(590), toY(146));
     ctx.closePath();
-    ctx.fillStyle = "#231F1D";
+    ctx.fillStyle = isSketch ? "#CBD5E1" : mHex("#231F1D", "#1E222B");
     ctx.fill();
     drawRoundedRect(ctx, toX(514), toY(88), toW(28), toW(24), toW(2));
-    ctx.fillStyle = "rgba(251, 191, 36, 0.58)";
+    ctx.fillStyle = mHex("rgba(251, 191, 36, 0.65)", "rgba(226, 232, 240, 0.62)");
     ctx.fill();
-  } else if (backdrop === "noir-lounge") {
-    // Venetian blind warm light rays
-    ctx.fillStyle = "rgba(253, 224, 178, 0.08)";
-    ctx.beginPath();
-    ctx.moveTo(toX(18), toY(16));
-    ctx.lineTo(toX(148), toY(16));
-    ctx.lineTo(toX(178), toY(136));
-    ctx.lineTo(toX(48), toY(136));
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = "#090B10";
-    ctx.lineWidth = Math.max(2, scale * 4);
-    for (let b = 0; b < 4; b += 1) {
-      ctx.beginPath();
-      ctx.moveTo(toX(20 + b * 6), toY(30 + b * 18));
-      ctx.lineTo(toX(152 + b * 6), toY(30 + b * 18));
-      ctx.stroke();
-    }
-
-    // Central arch alcove + brass lamp
-    ctx.beginPath();
-    ctx.arc(toX(300), toY(74), toW(52), Math.PI, 0);
-    ctx.lineTo(toX(352), toY(148));
-    ctx.lineTo(toX(248), toY(148));
-    ctx.closePath();
-    ctx.fillStyle = "#191D2A";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(245, 190, 88, 0.30)";
-    ctx.lineWidth = Math.max(1.2, scale * 1.5);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(toX(300), toY(48), toW(11), 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(245, 190, 88, 0.72)";
-    ctx.fill();
-
-    // Right city skyline window
-    drawRoundedRect(ctx, toX(424), toY(26), toW(132), toW(78), toW(4));
-    ctx.fillStyle = "#0B101C";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.16)";
-    ctx.stroke();
-    ctx.fillStyle = "#1E293B";
-    ctx.fillRect(toX(444), toY(62), toW(16), toW(42));
-    ctx.fillRect(toX(494), toY(56), toW(18), toW(48));
-    ctx.fillStyle = "#273248";
-    ctx.fillRect(toX(466), toY(48), toW(22), toW(56));
-    ctx.fillRect(toX(518), toY(42), toW(20), toW(62));
-    ctx.fillStyle = "#F5BE58";
-    ctx.fillRect(toX(452), toY(72), toW(3.5), toW(3.5));
-    ctx.fillRect(toX(472), toY(64), toW(3.5), toW(3.5));
-    ctx.fillStyle = "#38E8FF";
-    ctx.fillRect(toX(524), toY(54), toW(3.5), toW(3.5));
   } else {
-    // OBSERVATORY: stars + left chart board + dome ringed planet + right telescope
+    // OBSERVATORY: stars + chart board + dome ringed planet + telescope
     for (const [sx, sy, col] of [
-      [54, 30, "#E0F2FE"],
-      [118, 22, "#BAE6FD"],
-      [178, 42, "#FDE68A"],
-      [426, 26, "#BAE6FD"],
-      [496, 44, "#FDE68A"],
-      [556, 24, "#E0F2FE"],
+      [54, 30, mHex("#E0F2FE", "#F1F5F9")],
+      [118, 22, mHex("#BAE6FD", "#CBD5E1")],
+      [178, 42, mHex("#FDE68A", "#E2E8F0")],
+      [426, 26, mHex("#BAE6FD", "#CBD5E1")],
+      [496, 44, mHex("#FDE68A", "#E2E8F0")],
+      [556, 24, mHex("#E0F2FE", "#F1F5F9")],
     ] as const) {
       ctx.beginPath();
       ctx.arc(toX(sx), toY(sy), Math.max(1.2, scale * 1.4), 0, Math.PI * 2);
-      ctx.fillStyle = col;
+      ctx.fillStyle = isSketch ? "#1B1B24" : col;
       ctx.fill();
     }
 
     drawRoundedRect(ctx, toX(78), toY(48), toW(84), toW(54), toW(4));
-    ctx.fillStyle = "#101B33";
+    ctx.fillStyle = isSketch ? "#EFECE4" : mHex("#101B33", "#1A1E28");
     ctx.fill();
-    ctx.strokeStyle = "rgba(56,232,255,0.28)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(56,232,255,0.28)", "rgba(203,213,225,0.28)");
     ctx.stroke();
 
     // Central dome window + ringed planet
     ctx.beginPath();
     ctx.arc(toX(300), toY(78), toW(64), 0, Math.PI * 2);
-    ctx.fillStyle = "#091022";
+    ctx.fillStyle = isSketch ? "#E2E8F0" : mHex("#091022", "#141720");
     ctx.fill();
-    ctx.strokeStyle = "rgba(125,211,252,0.30)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(125,211,252,0.34)", "rgba(203,213,225,0.34)");
     ctx.lineWidth = Math.max(1.4, scale * 2);
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(toX(300), toY(68), toW(15), 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(56, 189, 248, 0.38)";
+    ctx.fillStyle = mHex("rgba(56, 189, 248, 0.42)", "rgba(203, 213, 225, 0.44)");
     ctx.fill();
 
     if (ctx.ellipse) {
       ctx.beginPath();
       ctx.ellipse(toX(300), toY(68), toW(28), toW(7), -0.24, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(253,230,138,0.62)";
+      ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(253,230,138,0.65)", "rgba(241,245,249,0.65)");
       ctx.lineWidth = Math.max(1.2, scale * 1.8);
       ctx.stroke();
     }
@@ -694,7 +824,7 @@ function renderRoomCellBackdrop(
     ctx.moveTo(toX(472), toY(146));
     ctx.lineTo(toX(496), toY(92));
     ctx.lineTo(toX(512), toY(146));
-    ctx.strokeStyle = "#475569";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : "#475569";
     ctx.lineWidth = Math.max(1.8, scale * 2.5);
     ctx.stroke();
     ctx.beginPath();
@@ -703,31 +833,55 @@ function renderRoomCellBackdrop(
     ctx.lineTo(toX(532), toY(108));
     ctx.lineTo(toX(448), toY(86));
     ctx.closePath();
-    ctx.fillStyle = "#1E293B";
+    ctx.fillStyle = isSketch ? "#94A3B8" : "#1E293B";
     ctx.fill();
-    ctx.strokeStyle = "rgba(125,211,252,0.32)";
+    ctx.strokeStyle = isSketch ? "#1B1B24" : mHex("rgba(125,211,252,0.32)", "rgba(226,232,240,0.32)");
     ctx.stroke();
   }
 
-  // Continuous desk floor & rail matching StudioPanoramicRoom
-  ctx.fillStyle = palette.deskFill;
+  // Continuous desk floor & rail matching StudioDeskOverlay + Noir monochrome / Sketchbook
+  ctx.fillStyle = isSketch
+    ? isNoir ? "#CBD5E1" : "#DFD3BE"
+    : isPixelNoir
+      ? "#20293D"
+      : isNoir
+        ? "#1E2028"
+        : palette.deskFill;
   ctx.fillRect(cellX, deskY, cellW, cellY + cellH - deskY);
-  ctx.fillStyle = palette.deskRail;
-  ctx.fillRect(cellX, deskY, cellW, 3);
+  ctx.fillStyle = isSketch
+    ? "#1B1B24"
+    : isNoir
+      ? "#525866"
+      : palette.deskRail;
+  ctx.fillRect(cellX, deskY, cellW, Math.max(2, 3.5 * (cellW / 540)));
 
-  // Subtle art-style accent overlay
+  // Art-style architectural texture pass
   if (isRisograph) {
-    ctx.strokeStyle = palette.accent;
-    ctx.globalAlpha = 0.25;
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = isNoir ? "#94A3B8" : palette.accent;
+    ctx.globalAlpha = 0.34;
+    ctx.lineWidth = Math.max(0.8, cellW / 540);
     ctx.beginPath();
     ctx.moveTo(cellX, horizonY + 1.5);
     ctx.lineTo(cellX + cellW, horizonY + 1.5);
     ctx.stroke();
+    // Boosted Risograph 45-deg halftone corner stipple dots
+    ctx.fillStyle = isNoir ? "#CBD5E1" : "#38BDF8";
+    ctx.globalAlpha = 0.24;
+    const dotStep = Math.max(6, cellW * 0.032);
+    for (let dy = cellY + dotStep; dy < horizonY; dy += dotStep * 1.8) {
+      for (let dx = cellX + dotStep; dx < cellX + cellW * 0.32; dx += dotStep * 1.8) {
+        ctx.fillRect(dx, dy, 1.8, 1.8);
+      }
+    }
     ctx.globalAlpha = 1;
   } else if (isPaper) {
-    ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
-    ctx.fillRect(cellX, deskY + 3, cellW, 5);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+    ctx.fillRect(cellX, deskY + Math.max(2, 3 * (cellW / 540)), cellW, 5);
+    ctx.fillStyle = "rgba(255, 250, 240, 0.08)";
+    ctx.fillRect(cellX, horizonY - 1, cellW, 1.5);
+  } else if (isClay) {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.fillRect(cellX, deskY + 1, cellW, 2);
   }
 
   ctx.restore();
@@ -736,50 +890,104 @@ function renderRoomCellBackdrop(
 function renderCastAccessories(
   ctx: Canvas2DContextLike,
   castStyle: StudioCastStyle,
+  artStyle: StudioArtStyle,
+  identityKey: KuromateVisualIdentityKey,
   headX: number,
   headY: number,
   headW: number,
   headH: number,
   palette: HostPalette,
+  earBounceDeg = 0,
+  scaleMultiplier = 1,
 ): void {
+  const strokeCol =
+    artStyle === "pixel-art"
+      ? "#111014"
+      : artStyle === "sketchbook"
+        ? "#1B1B24"
+        : "#f8fafc";
+  const lineW = Math.max(1.2, (artStyle === "pixel-art" ? 2.2 : 1.5) * scaleMultiplier);
+
   if (castStyle === "cat") {
     ctx.fillStyle = palette.body;
-    ctx.strokeStyle = "#f8fafc";
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = lineW;
     for (const dir of [-1, 1]) {
+      const tipX = headX + dir * headW * 0.44 + earBounceDeg * 0.18 * dir;
       ctx.beginPath();
-      ctx.moveTo(headX + dir * headW * 0.34, headY - headH * 0.28);
-      ctx.lineTo(headX + dir * headW * 0.44, headY - headH * 0.68);
-      ctx.lineTo(headX + dir * headW * 0.12, headY - headH * 0.44);
+      ctx.moveTo(headX + dir * headW * 0.36, headY - headH * 0.28);
+      ctx.lineTo(tipX, headY - headH * 0.72);
+      ctx.lineTo(headX + dir * headW * 0.11, headY - headH * 0.45);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+
+      // Inner pink cat ear triangle
+      ctx.beginPath();
+      ctx.moveTo(headX + dir * headW * 0.31, headY - headH * 0.35);
+      ctx.lineTo(headX + dir * headW * 0.40 + earBounceDeg * 0.12 * dir, headY - headH * 0.60);
+      ctx.lineTo(headX + dir * headW * 0.17, headY - headH * 0.45);
+      ctx.closePath();
+      ctx.fillStyle = "#FDA4AF";
+      ctx.fill();
+      ctx.fillStyle = palette.body;
+    }
+    // Studio headphone cups on cat cast
+    for (const dir of [-1, 1]) {
+      drawRoundedRect(
+        ctx,
+        headX + dir * headW * 0.52 - headW * 0.08,
+        headY - headH * 0.16,
+        headW * 0.16,
+        headH * 0.36,
+        headW * 0.06,
+      );
+      ctx.fillStyle = "#1E293B";
+      ctx.fill();
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = Math.max(1, 1.3 * scaleMultiplier);
       ctx.stroke();
     }
   } else if (castStyle === "dog") {
     ctx.fillStyle = palette.bodyShade;
-    ctx.strokeStyle = "rgba(248, 250, 252, 0.72)";
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = lineW;
+    const earLift = Math.abs(earBounceDeg) * 0.35;
     for (const dir of [-1, 1]) {
-      drawRoundedRect(
-        ctx,
-        headX + dir * headW * 0.48 - headW * 0.11,
-        headY - headH * 0.24,
-        headW * 0.22,
-        headH * 0.58,
-        headW * 0.1,
-      );
+      ctx.save();
+      if (ctx.translate && ctx.rotate) {
+        ctx.translate(headX + dir * headW * 0.48, headY - headH * 0.16);
+        ctx.rotate(dir * (0.12 + earLift * 0.025));
+        drawRoundedRect(ctx, -headW * 0.12, -headH * 0.06, headW * 0.24, headH * 0.56, headW * 0.11);
+      } else {
+        drawRoundedRect(
+          ctx,
+          headX + dir * headW * 0.48 - headW * 0.12,
+          headY - headH * 0.22 - earLift,
+          headW * 0.24,
+          headH * 0.56,
+          headW * 0.11,
+        );
+      }
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
     }
+    // Headphone band
+    ctx.beginPath();
+    ctx.arc(headX, headY - headH * 0.04, headW * 0.54, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = Math.max(2, 3 * scaleMultiplier);
+    ctx.stroke();
   } else if (castStyle === "noir") {
     ctx.fillStyle = "#191B24";
-    ctx.strokeStyle = "rgba(245, 190, 88, 0.65)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = artStyle === "pixel-art" ? "#111014" : "rgba(245, 190, 88, 0.78)";
+    ctx.lineWidth = lineW;
     drawRoundedRect(
       ctx,
-      headX - headW * 0.54,
-      headY - headH * 0.47,
-      headW * 1.08,
+      headX - headW * 0.56,
+      headY - headH * 0.48,
+      headW * 1.12,
       headH * 0.14,
       headH * 0.06,
     );
@@ -787,37 +995,40 @@ function renderCastAccessories(
     ctx.stroke();
     drawRoundedRect(
       ctx,
-      headX - headW * 0.34,
-      headY - headH * 0.72,
-      headW * 0.68,
-      headH * 0.27,
+      headX - headW * 0.35,
+      headY - headH * 0.74,
+      headW * 0.70,
+      headH * 0.28,
       headH * 0.08,
     );
     ctx.fill();
     ctx.stroke();
+    // Brass hatband
+    ctx.fillStyle = "#F5BE58";
+    ctx.fillRect(headX - headW * 0.34, headY - headH * 0.53, headW * 0.68, Math.max(2, headH * 0.055));
   } else if (castStyle === "scholar") {
-    ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = 2.1;
-    const glassR = headW * 0.14;
+    ctx.strokeStyle = identityKey === "sam" ? "#A7F3D0" : palette.accent;
+    ctx.lineWidth = Math.max(1.6, 2.2 * scaleMultiplier);
+    const glassR = headW * 0.145;
     ctx.beginPath();
-    ctx.arc(headX - headW * 0.17, headY - headH * 0.06, glassR, 0, Math.PI * 2);
+    ctx.arc(headX - headW * 0.175, headY - headH * 0.05, glassR, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(headX + headW * 0.17, headY - headH * 0.06, glassR, 0, Math.PI * 2);
+    ctx.arc(headX + headW * 0.175, headY - headH * 0.05, glassR, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(headX - headW * 0.03, headY - headH * 0.06);
-    ctx.lineTo(headX + headW * 0.03, headY - headH * 0.06);
+    ctx.moveTo(headX - headW * 0.03, headY - headH * 0.05);
+    ctx.lineTo(headX + headW * 0.03, headY - headH * 0.05);
     ctx.stroke();
   } else {
-    // Classic subtle twin antenna/crest matching .kuromate-crest without role labels
+    // Classic subtle twin crest + identity silhouette accent
     ctx.fillStyle = palette.accent;
-    ctx.strokeStyle = "#f8fafc";
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = Math.max(1.1, 1.4 * scaleMultiplier);
     drawRoundedRect(
       ctx,
       headX - headW * 0.12,
-      headY - headH * 0.58,
+      headY - headH * 0.60,
       headW * 0.1,
       headH * 0.16,
       headW * 0.05,
@@ -827,7 +1038,7 @@ function renderCastAccessories(
     drawRoundedRect(
       ctx,
       headX + headW * 0.02,
-      headY - headH * 0.54,
+      headY - headH * 0.56,
       headW * 0.09,
       headH * 0.12,
       headW * 0.04,
@@ -835,6 +1046,145 @@ function renderCastAccessories(
     ctx.fill();
     ctx.stroke();
   }
+}
+
+function renderHostHairCrown(
+  ctx: Canvas2DContextLike,
+  identityKey: KuromateVisualIdentityKey,
+  artStyle: StudioArtStyle,
+  headX: number,
+  headY: number,
+  headW: number,
+  headH: number,
+  scaleMultiplier: number,
+  studioStyle: StudioStyleConfig = DEFAULT_STUDIO_STYLE_CONFIG,
+): void {
+  const feats = resolveCharacterFeatures(identityKey, studioStyle);
+  ctx.save();
+  ctx.fillStyle = feats.hair;
+  ctx.strokeStyle =
+    artStyle === "pixel-art"
+      ? "#111014"
+      : artStyle === "sketchbook"
+        ? "#1B1B24"
+        : "rgba(248, 250, 252, 0.42)";
+  ctx.lineWidth = Math.max(
+    1,
+    (artStyle === "pixel-art" || artStyle === "sketchbook" ? 1.9 : 1.1) * scaleMultiplier,
+  );
+
+  if (identityKey === "maya") {
+    // Rounded bob swoop with teal hair clip
+    ctx.beginPath();
+    ctx.arc(headX, headY - headH * 0.16, headW * 0.51, Math.PI * 1.05, Math.PI * 1.96);
+    ctx.quadraticCurveTo?.(headX + headW * 0.15, headY - headH * 0.25, headX - headW * 0.49, headY - headH * 0.16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRect(ctx, headX + headW * 0.16, headY - headH * 0.36, headW * 0.14, headH * 0.06, 2);
+    ctx.fillStyle = feats.outfitAccent;
+    ctx.fill();
+  } else if (identityKey === "leo") {
+    // Spiky dynamic crest
+    ctx.beginPath();
+    ctx.moveTo(headX - headW * 0.46, headY - headH * 0.22);
+    ctx.lineTo(headX - headW * 0.30, headY - headH * 0.54);
+    ctx.lineTo(headX - headW * 0.08, headY - headH * 0.42);
+    ctx.lineTo(headX + headW * 0.08, headY - headH * 0.58);
+    ctx.lineTo(headX + headW * 0.28, headY - headH * 0.43);
+    ctx.lineTo(headX + headW * 0.47, headY - headH * 0.22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (identityKey === "sam") {
+    // Tall parted academic crop
+    drawRoundedRect(ctx, headX - headW * 0.48, headY - headH * 0.52, headW * 0.96, headH * 0.28, headW * 0.2);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // Guest swept crescent bangs
+    ctx.beginPath();
+    ctx.arc(headX - headW * 0.04, headY - headH * 0.18, headW * 0.50, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function renderHostVisemeMouth(
+  ctx: Canvas2DContextLike,
+  viseme: VisemeShape,
+  artStyle: StudioArtStyle,
+  mouthX: number,
+  mouthY: number,
+  scaleMultiplier: number,
+  energy: number,
+): void {
+  const s = scaleMultiplier;
+  const ink = "#111014";
+  const strokeW = Math.max(1.5, (artStyle === "pixel-art" ? 2.1 : 1.7) * s);
+
+  ctx.save();
+  if (viseme === "closed-m") {
+    ctx.beginPath();
+    ctx.moveTo(mouthX - 7 * s, mouthY);
+    ctx.quadraticCurveTo?.(mouthX, mouthY + 1.4 * s, mouthX + 7 * s, mouthY);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = strokeW;
+    ctx.stroke();
+  } else if (viseme === "round-oo") {
+    const rX = Math.max(3.2, (4.2 + energy * 1.6) * s);
+    const rY = Math.max(3.8, (5.2 + energy * 2.1) * s);
+    ctx.beginPath();
+    if (ctx.ellipse) {
+      ctx.ellipse(mouthX, mouthY + 0.5 * s, rX, rY, 0, 0, Math.PI * 2);
+    } else {
+      ctx.arc(mouthX, mouthY + 0.5 * s, rX, 0, Math.PI * 2);
+    }
+    ctx.fillStyle = ink;
+    ctx.fill();
+  } else if (viseme === "wide-ee") {
+    const w = (16 + energy * 3) * s;
+    const h = (6.8 + energy * 2.2) * s;
+    drawRoundedRect(ctx, mouthX - w / 2, mouthY - h / 2, w, h, h * 0.45);
+    ctx.fillStyle = ink;
+    ctx.fill();
+    // Bright top tooth strip
+    ctx.fillStyle = "#FFFDF9";
+    ctx.fillRect(mouthX - w * 0.34, mouthY - h * 0.35, w * 0.68, Math.max(1.5, h * 0.32));
+  } else if (viseme === "grin-laugh") {
+    const w = (19 + energy * 3) * s;
+    const h = (9.5 + energy * 2.5) * s;
+    drawRoundedRect(ctx, mouthX - w / 2, mouthY - h * 0.45, w, h, h * 0.45);
+    ctx.fillStyle = ink;
+    ctx.fill();
+    ctx.fillStyle = "#FFFDF9";
+    ctx.fillRect(mouthX - w * 0.36, mouthY - h * 0.36, w * 0.72, Math.max(1.8, h * 0.28));
+    ctx.fillStyle = "#FB7185";
+    ctx.beginPath();
+    ctx.arc(mouthX, mouthY + h * 0.22, w * 0.22, 0, Math.PI);
+    ctx.fill();
+  } else if (viseme === "open-ah") {
+    const w = (11.5 + energy * 3.5) * s;
+    const h = (7.2 + energy * 4.5) * s;
+    drawRoundedRect(ctx, mouthX - w / 2, mouthY - h / 2, w, h, w * 0.42);
+    ctx.fillStyle = ink;
+    ctx.fill();
+    ctx.fillStyle = "#F472B6";
+    ctx.beginPath();
+    ctx.arc(mouthX, mouthY + h * 0.18, w * 0.26, 0, Math.PI);
+    ctx.fill();
+  } else {
+    // Calm rest smile
+    ctx.beginPath();
+    ctx.moveTo(mouthX - 6.5 * s, mouthY - 0.5 * s);
+    ctx.quadraticCurveTo?.(mouthX, mouthY + 3.4 * s, mouthX + 6.5 * s, mouthY - 0.5 * s);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = strokeW;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function renderBroadcastMicrophone(
@@ -913,6 +1263,12 @@ function renderKuromateCell(
     audioEnergy: number;
     scaleMultiplier: number;
     lookBias: number;
+    speechSample: SpeechFrameSample;
+    steppedSec: number;
+    drawBackdrop?: boolean;
+    drawNameplate?: boolean;
+    showDeskProps?: boolean;
+    showLaptop?: boolean;
   },
 ): void {
   const {
@@ -931,34 +1287,70 @@ function renderKuromateCell(
     audioEnergy,
     scaleMultiplier,
     lookBias,
+    speechSample,
+    steppedSec,
+    drawBackdrop = true,
+    drawNameplate = true,
+    showDeskProps = true,
+    showLaptop = false,
   } = params;
 
-  renderRoomCellBackdrop(
-    ctx,
-    studioStyle.backdrop,
-    studioStyle.artStyle,
-    crop,
-    cellX,
-    cellY,
-    cellW,
-    cellH,
-  );
+  if (drawBackdrop) {
+    renderRoomCellBackdrop(
+      ctx,
+      studioStyle.backdrop,
+      studioStyle.artStyle,
+      studioStyle.castStyle,
+      crop,
+      cellX,
+      cellY,
+      cellW,
+      cellH,
+    );
+  }
 
-  const palette = resolveHostPalette(host, hostIndex);
+  const identityKey = resolveKuromateVisualIdentityKey(host, hostIndex);
+  const charFeatures = resolveCharacterFeatures(identityKey, studioStyle);
+  const palette = resolveHostPalette(host, hostIndex, studioStyle);
   const clampedEnergy = Math.max(0, Math.min(1, audioEnergy));
+  const artStyle = studioStyle.artStyle;
+  const isNoir = studioStyle.castStyle === "noir";
+  const isPixel = artStyle === "pixel-art";
+  const isClay = artStyle === "claymation";
+  const isRiso = artStyle === "risograph";
+  const isPaper = artStyle === "paper-cutout";
+  const isSketch = artStyle === "sketchbook";
+
+  const clayJitter = isClay ? computeClaymationJitter(steppedSec, hostIndex) : { dx: 0, dy: 0, rotDeg: 0 };
   const deskY = cellY + cellH * (STUDIO_ROOM_DESK_Y / 180);
-  const anchorX = cellX + cellW * (crop.hostAnchorXPercent / 100);
-  const vocalLift = isSpeaking ? 3.5 + clampedEnergy * 6.5 : isReacting ? 2 : 0;
+  const anchorX = cellX + cellW * (crop.hostAnchorXPercent / 100) + clayJitter.dx * scaleMultiplier;
+  const vocalLift = (isSpeaking ? 2.5 + clampedEnergy * 4.5 : isReacting ? 1.5 : 0) - speechSample.headBobY * 0.55 - clayJitter.dy * scaleMultiplier;
 
   const headW = Math.round(74 * scaleMultiplier);
   const headH = Math.round(64 * scaleMultiplier);
   const torsoW = Math.round(62 * scaleMultiplier);
   const torsoH = Math.round(45 * scaleMultiplier);
   const lowerH = Math.round(12 * scaleMultiplier);
-  const lowerBottomY = deskY + 1 - vocalLift;
+  const lowerBottomY = deskY + 2 - vocalLift;
   const torsoBottomY = lowerBottomY - lowerH + 2;
   const torsoTopY = torsoBottomY - torsoH;
   const headCenterY = torsoTopY - headH * 0.44;
+
+  const crispInk = isPixel
+    ? "#111014"
+    : isSketch
+      ? "#1B1B24"
+      : isRiso
+        ? "#18181B"
+        : isClay
+          ? "#1E293B"
+          : isSpeaking
+            ? "#ffffff"
+            : "#f8fafc";
+  const outlineWidth = Math.max(
+    1.5,
+    (isPixel ? 2.4 : isSketch ? 2.6 : isClay ? 1.6 : 1.9) * scaleMultiplier,
+  );
 
   // Clip speaking halo cleanly to cell bounds
   ctx.save();
@@ -966,7 +1358,7 @@ function renderKuromateCell(
   ctx.rect(cellX, cellY, cellW, cellH);
   ctx.clip();
 
-  if (isSpeaking) {
+  if (isSpeaking && !isPixel) {
     const haloRadius = headW * (0.98 + clampedEnergy * 0.34);
     const halo = ctx.createRadialGradient(anchorX, headCenterY, headW * 0.18, anchorX, headCenterY, haloRadius);
     halo.addColorStop(0, "rgba(255, 200, 140, 0.36)");
@@ -977,31 +1369,37 @@ function renderKuromateCell(
   }
 
   // Paper cutout / Risograph cast offset silhouette
-  if (studioStyle.artStyle === "paper-cutout") {
+  if (isPaper) {
     ctx.save();
-    ctx.globalAlpha = 0.3;
+    ctx.globalAlpha = 0.34;
     ctx.fillStyle = "#000000";
-    drawRoundedRect(ctx, anchorX - headW / 2 + 5, headCenterY - headH / 2 + 6, headW, headH, headW * 0.38);
+    drawRoundedRect(ctx, anchorX - headW / 2 + 5 * scaleMultiplier, headCenterY - headH / 2 + 6 * scaleMultiplier, headW, headH, headW * 0.38);
+    ctx.fill();
+    drawRoundedRect(ctx, anchorX - torsoW / 2 + 4 * scaleMultiplier, torsoTopY + 5 * scaleMultiplier, torsoW, torsoH, 16 * scaleMultiplier);
     ctx.fill();
     ctx.restore();
-  } else if (studioStyle.artStyle === "risograph") {
+  } else if (isRiso) {
     ctx.save();
-    ctx.globalAlpha = 0.24;
-    ctx.fillStyle = palette.accent;
-    drawRoundedRect(ctx, anchorX - headW / 2 - 3.5, headCenterY - headH / 2 + 2.5, headW, headH, headW * 0.38);
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = "#FF6B6B";
+    drawRoundedRect(ctx, anchorX - headW / 2 - 3.5 * scaleMultiplier, headCenterY - headH / 2 + 2.5 * scaleMultiplier, headW, headH, headW * 0.38);
+    ctx.fill();
+    ctx.fillStyle = "#38BDF8";
+    drawRoundedRect(ctx, anchorX - headW / 2 + 3 * scaleMultiplier, headCenterY - headH / 2 - 2 * scaleMultiplier, headW, headH, headW * 0.38);
     ctx.fill();
     ctx.restore();
   }
 
-  // Floating angled arms & rounded hands (.kuromate-arm & .kuromate-hand)
+  // Floating angled arms & rounded hands driven by speechSample.gestureAmount
   const armW = Math.max(8, 11 * scaleMultiplier);
   const armH = Math.max(16, 25 * scaleMultiplier);
   const armTopY = torsoTopY + 5 * scaleMultiplier;
   for (const dir of [-1, 1] as const) {
     const isRight = dir === 1;
+    const gestureLift = speechSample.gestureAmount * (isSpeaking ? 0.34 : 0.08);
     const armAngle = isRight
-      ? -0.26 - (isSpeaking ? clampedEnergy * 0.18 : 0)
-      : 0.26 + (isReacting ? 0.22 : 0);
+      ? -0.26 - gestureLift
+      : 0.26 + (isReacting ? 0.22 : 0) + gestureLift * 0.4;
     const armPivotX = anchorX + dir * (torsoW * 0.55);
     ctx.save();
     if (ctx.translate && ctx.rotate) {
@@ -1010,16 +1408,16 @@ function renderKuromateCell(
       drawRoundedRect(ctx, -armW / 2, 0, armW, armH, armW / 2);
       ctx.fillStyle = palette.body;
       ctx.fill();
-      ctx.strokeStyle = "#f8fafc";
-      ctx.lineWidth = Math.max(1.5, 1.8 * scaleMultiplier);
+      ctx.strokeStyle = crispInk;
+      ctx.lineWidth = Math.max(1.3, outlineWidth * 0.9);
       ctx.stroke();
 
       ctx.beginPath();
       ctx.arc(0, armH + 1.5 * scaleMultiplier, 4.5 * scaleMultiplier, 0, Math.PI * 2);
-      ctx.fillStyle = "#f8fafc";
+      ctx.fillStyle = charFeatures.skin;
       ctx.fill();
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = Math.max(1, 1.4 * scaleMultiplier);
+      ctx.strokeStyle = "#111014";
+      ctx.lineWidth = Math.max(1, 1.3 * scaleMultiplier);
       ctx.stroke();
     } else {
       drawRoundedRect(ctx, armPivotX - armW / 2, armTopY, armW, armH, armW / 2);
@@ -1029,7 +1427,7 @@ function renderKuromateCell(
     ctx.restore();
   }
 
-  // Lower dark slate waist band (.kuromate-lower)
+  // Lower dark slate waist band
   drawRoundedRect(
     ctx,
     anchorX - (torsoW + 8 * scaleMultiplier) / 2,
@@ -1040,22 +1438,43 @@ function renderKuromateCell(
   );
   ctx.fillStyle = "#1e293b";
   ctx.fill();
-  ctx.strokeStyle = "rgba(248, 250, 252, 0.72)";
-  ctx.lineWidth = Math.max(1.4, 1.8 * scaleMultiplier);
+  ctx.strokeStyle = isPixel ? "#111014" : "rgba(248, 250, 252, 0.72)";
+  ctx.lineWidth = Math.max(1.3, outlineWidth * 0.85);
   ctx.stroke();
 
-  // Gradient Torso (.kuromate-torso) + Collar Bar + Chest Badge
-  const torsoGrad = ctx.createLinearGradient(0, torsoTopY, 0, torsoBottomY);
-  torsoGrad.addColorStop(0, palette.body);
-  torsoGrad.addColorStop(1, palette.bodyShade);
+  // Identity Outfit Torso
+  if (isRiso || isPaper || isPixel || isClay || isSketch) {
+    ctx.fillStyle = palette.body;
+  } else {
+    const torsoGrad = ctx.createLinearGradient(0, torsoTopY, 0, torsoBottomY);
+    torsoGrad.addColorStop(0, palette.body);
+    torsoGrad.addColorStop(1, palette.bodyShade);
+    ctx.fillStyle = torsoGrad;
+  }
   drawRoundedRect(ctx, anchorX - torsoW / 2, torsoTopY, torsoW, torsoH, 16 * scaleMultiplier);
-  ctx.fillStyle = torsoGrad;
   ctx.fill();
-  ctx.strokeStyle = isSpeaking ? "#ffffff" : "#f8fafc";
-  ctx.lineWidth = Math.max(1.6, 2 * scaleMultiplier);
+  ctx.strokeStyle = crispInk;
+  ctx.lineWidth = outlineWidth;
   ctx.stroke();
 
-  // White collar pill
+  if (isSketch && !isNoir) {
+    // Diagonal marker highlight sweep across torso
+    ctx.save();
+    ctx.globalAlpha = 0.34;
+    ctx.fillStyle = charFeatures.outfitAccent;
+    drawRoundedRect(
+      ctx,
+      anchorX - torsoW * 0.34,
+      torsoTopY + torsoH * 0.35,
+      torsoW * 0.68,
+      Math.max(4, 7 * scaleMultiplier),
+      3 * scaleMultiplier,
+    );
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Outfit collar & identity crest pin
   drawRoundedRect(
     ctx,
     anchorX - torsoW * 0.27,
@@ -1064,108 +1483,285 @@ function renderKuromateCell(
     Math.max(3, 4 * scaleMultiplier),
     2 * scaleMultiplier,
   );
-  ctx.fillStyle = "rgba(255, 255, 255, 0.58)";
+  ctx.fillStyle = studioStyle.castStyle === "noir" ? "#334155" : "rgba(255, 255, 255, 0.78)";
   ctx.fill();
 
-  // Round chest badge
   ctx.beginPath();
-  ctx.arc(anchorX, torsoTopY + 15 * scaleMultiplier, 4.5 * scaleMultiplier, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(248, 250, 252, 0.88)";
+  ctx.arc(anchorX, torsoTopY + 16 * scaleMultiplier, 4.5 * scaleMultiplier, 0, Math.PI * 2);
+  ctx.fillStyle = charFeatures.outfitAccent;
   ctx.fill();
 
-  // Cast accessory behind/around head (Cat ears, Dog ears, Noir fedora, Scholar glasses, or Classic crest)
+  // Cast accessory behind/around head (except scholar glasses which draw over eyes)
   if (studioStyle.castStyle !== "scholar") {
-    renderCastAccessories(ctx, studioStyle.castStyle, anchorX, headCenterY, headW, headH, palette);
+    renderCastAccessories(
+      ctx,
+      studioStyle.castStyle,
+      artStyle,
+      identityKey,
+      anchorX,
+      headCenterY,
+      headW,
+      headH,
+      palette,
+      speechSample.earBounceDeg,
+      scaleMultiplier,
+    );
   }
 
-  // Glossy Gradient Head (.kuromate-head + specular highlight + crisp white outline)
+  // Head silhouette (warm skin or Noir monochrome tint, two-tone cel or clay matte)
   const headLeft = anchorX - headW / 2;
   const headTop = headCenterY - headH / 2;
-  const headGrad = ctx.createLinearGradient(headLeft, headTop, headLeft + headW, headTop + headH);
-  headGrad.addColorStop(0, palette.bodyHighlight);
-  headGrad.addColorStop(0.55, palette.body);
-  headGrad.addColorStop(1, palette.bodyShade);
-
+  if (isRiso || isPaper || isPixel || isClay || isSketch) {
+    ctx.fillStyle = charFeatures.skin;
+  } else {
+    const headGrad = ctx.createLinearGradient(headLeft, headTop, headLeft + headW, headTop + headH);
+    headGrad.addColorStop(0, charFeatures.skin);
+    headGrad.addColorStop(1, charFeatures.skinShadow);
+    ctx.fillStyle = headGrad;
+  }
   drawRoundedRect(ctx, headLeft, headTop, headW, headH, headW * 0.42);
-  ctx.fillStyle = headGrad;
   ctx.fill();
-  ctx.strokeStyle = isSpeaking ? "#ffffff" : "#f8fafc";
-  ctx.lineWidth = Math.max(1.8, 2 * scaleMultiplier);
+  ctx.strokeStyle = crispInk;
+  ctx.lineWidth = outlineWidth;
   ctx.stroke();
 
-  // Top-left glossy specular highlight
-  if (ctx.ellipse) {
+  // Paper / Editorial rim highlight (never glossy in Claymation, Risograph, or Sketchbook)
+  if ((artStyle === "editorial-vector" || isPaper) && ctx.ellipse) {
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(
       anchorX - headW * 0.14,
       headCenterY - headH * 0.24,
-      headW * 0.24,
-      headH * 0.16,
+      headW * 0.22,
+      headH * 0.13,
       -0.3,
       0,
       Math.PI * 2,
     );
-    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
     ctx.fill();
     ctx.restore();
   }
 
-  // Dark eyes (matching .kuromate-eye) shifted subtly by lookBias
+  // Host distinct hair silhouette (covered by fedora when castStyle === "noir")
+  if (studioStyle.castStyle !== "noir") {
+    renderHostHairCrown(
+      ctx,
+      identityKey,
+      artStyle,
+      anchorX,
+      headCenterY,
+      headW,
+      headH,
+      scaleMultiplier,
+      studioStyle,
+    );
+  } else {
+    // Dramatic noir half-shadow overlay
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = "#0F172A";
+    drawRoundedRect(ctx, anchorX, headTop + 2, headW * 0.48, headH - 4, headW * 0.25);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Cheek warmth / cat whiskers
+  if (studioStyle.castStyle === "cat") {
+    ctx.strokeStyle = "#1E293B";
+    ctx.lineWidth = Math.max(1, 1.2 * scaleMultiplier);
+    for (const dir of [-1, 1]) {
+      for (const wy of [-3, 0, 3]) {
+        ctx.beginPath();
+        ctx.moveTo(anchorX + dir * headW * 0.26, headCenterY + (6 + wy) * scaleMultiplier);
+        ctx.lineTo(anchorX + dir * headW * 0.45, headCenterY + (5 + wy * 1.4) * scaleMultiplier);
+        ctx.stroke();
+      }
+    }
+  } else if (studioStyle.castStyle === "dog") {
+    drawRoundedRect(ctx, anchorX - headW * 0.16, headCenterY + headH * 0.04, headW * 0.32, headH * 0.24, headW * 0.14);
+    ctx.fillStyle = "#FFF7ED";
+    ctx.fill();
+  }
+
+  // Natural deterministic blink cycle + eyebrow expressions + look-direction iris shift
+  const blinkPhase = (steppedSec + hostIndex * 1.7) % 4.3;
+  const isBlinking = blinkPhase > 4.14 && speechSample.viseme !== "grin-laugh";
+  const isSquint = speechSample.viseme === "grin-laugh";
   const eyeGap = headW * 0.18;
-  const eyeY = headCenterY - headH * 0.08;
-  const eyeXShift = lookBias * headW * 0.05;
-  ctx.fillStyle = "#0f172a";
+  const eyeY = headCenterY - headH * 0.06;
+  const eyeXShift = lookBias * headW * 0.055;
+
+  // Eyebrows
+  const browY = eyeY - headH * 0.16 - (speechSample.eyebrowState === "raised" ? 2.4 * scaleMultiplier : 0);
+  ctx.strokeStyle = charFeatures.hair;
+  ctx.lineWidth = Math.max(1.5, 2.2 * scaleMultiplier);
   for (const dir of [-1, 1]) {
-    if (ctx.ellipse) {
+    const bx = anchorX + dir * eyeGap + eyeXShift * 0.5;
+    const tilt =
+      speechSample.eyebrowState === "thoughtful"
+        ? dir * 2.2 * scaleMultiplier
+        : speechSample.eyebrowState === "happy"
+          ? -1.6 * scaleMultiplier
+          : 0;
+    ctx.beginPath();
+    ctx.moveTo(bx - 6 * scaleMultiplier, browY + tilt);
+    ctx.lineTo(bx + 6 * scaleMultiplier, browY - tilt);
+    ctx.stroke();
+  }
+
+  // Eyes
+  ctx.fillStyle = "#0f172a";
+  ctx.strokeStyle = "#0f172a";
+  for (const dir of [-1, 1]) {
+    const ex = anchorX + dir * eyeGap + eyeXShift;
+    if (isBlinking) {
       ctx.beginPath();
-      ctx.ellipse(
-        anchorX + dir * eyeGap + eyeXShift,
-        eyeY,
-        Math.max(3, 3.8 * scaleMultiplier),
-        Math.max(3.6, 4.4 * scaleMultiplier),
-        0,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
+      ctx.moveTo(ex - 4 * scaleMultiplier, eyeY);
+      ctx.lineTo(ex + 4 * scaleMultiplier, eyeY);
+      ctx.lineWidth = Math.max(1.6, 2.1 * scaleMultiplier);
+      ctx.stroke();
+    } else if (isSquint) {
+      ctx.beginPath();
+      ctx.arc(ex, eyeY + 2 * scaleMultiplier, Math.max(3, 4.2 * scaleMultiplier), Math.PI, 0);
+      ctx.lineWidth = Math.max(1.8, 2.2 * scaleMultiplier);
+      ctx.stroke();
     } else {
-      ctx.beginPath();
-      ctx.arc(
-        anchorX + dir * eyeGap + eyeXShift,
-        eyeY,
-        Math.max(3, 3.8 * scaleMultiplier),
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
+      if (ctx.ellipse) {
+        ctx.beginPath();
+        ctx.ellipse(ex, eyeY, Math.max(3, 3.8 * scaleMultiplier), Math.max(3.6, 4.4 * scaleMultiplier), 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(ex, eyeY, Math.max(3, 3.8 * scaleMultiplier), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle eye catchlight (skip in low-res pixel buffer so eyes stay crisp black like live SVG)
+      if (!isPixel) {
+        ctx.beginPath();
+        ctx.arc(ex - 1 * scaleMultiplier, eyeY - 1.3 * scaleMultiplier, Math.max(1, 1.3 * scaleMultiplier), 0, Math.PI * 2);
+        ctx.fillStyle = "#FFFDF9";
+        ctx.fill();
+        ctx.fillStyle = "#0f172a";
+      }
     }
   }
 
   // Scholar glasses drawn cleanly over eyes
   if (studioStyle.castStyle === "scholar") {
-    renderCastAccessories(ctx, "scholar", anchorX, headCenterY, headW, headH, palette);
+    renderCastAccessories(
+      ctx,
+      "scholar",
+      artStyle,
+      identityKey,
+      anchorX,
+      headCenterY,
+      headW,
+      headH,
+      palette,
+      speechSample.earBounceDeg,
+      scaleMultiplier,
+    );
   }
 
-  // Three audio-reactive mouth equalizer bars (.kuromate-mouth + .kuromate-wave-bar)
-  const mouthY = headCenterY + headH * 0.17;
-  const barW = Math.max(3, 4.2 * scaleMultiplier);
-  const barSpacing = Math.max(6.5, 8 * scaleMultiplier);
-  const startBarX = anchorX - barSpacing - barW / 2;
-  for (let b = 0; b < 3; b += 1) {
-    const waveWeight = b === 1 ? 1.0 : 0.72;
-    const h = isSpeaking
-      ? Math.max(4, (4.5 + clampedEnergy * 9.5 * waveWeight) * scaleMultiplier)
-      : Math.max(3.5, 4 * scaleMultiplier);
-    drawRoundedRect(ctx, startBarX + b * barSpacing, mouthY - h / 2, barW, h, barW / 2);
-    ctx.fillStyle = "#0f172a";
+  // 6 true phoneme viseme shapes synced to caption & PCM energy
+  const mouthY = headCenterY + headH * 0.18;
+  renderHostVisemeMouth(ctx, speechSample.viseme, artStyle, anchorX, mouthY, scaleMultiplier, speechSample.energy);
+
+  // Grounded Wooden Studio Desk Apron + Coffee Mug (+ Center Laptop strictly on Wide) + Boom Mic
+  const deskLipH = Math.max(4, 6 * scaleMultiplier);
+  const deskLipFill = isSketch
+    ? isNoir ? "#E2E8F0" : "#F3E8D2"
+    : isRiso
+      ? isNoir ? "#363842" : "#FF7A4D"
+      : isNoir
+        ? "#32323B"
+        : "#B8603F";
+  const deskHighlightFill = isSketch ? "#1B1B24" : isNoir ? "#71717A" : "#DF845A";
+  const deskApronFill = isSketch
+    ? isNoir ? "#94A3B8" : "#DFD3BE"
+    : isRiso
+      ? isNoir ? "#141418" : "#1E2F5C"
+      : isNoir
+        ? "#141418"
+        : "#4B2230";
+  ctx.fillStyle = deskApronFill;
+  ctx.fillRect(cellX, deskY + deskLipH * 0.65, cellW, Math.max(0, cellY + cellH - deskY));
+  ctx.fillStyle = deskLipFill;
+  ctx.fillRect(cellX, deskY - deskLipH * 0.3, cellW, deskLipH);
+  ctx.fillStyle = deskHighlightFill;
+  ctx.fillRect(cellX, deskY - deskLipH * 0.3, cellW, Math.max(1.5, 2 * scaleMultiplier));
+
+  if (showDeskProps) {
+    const mugW = Math.round(14 * scaleMultiplier);
+    const mugH = Math.round(17 * scaleMultiplier);
+    const mugX = seat === "right" ? cellX + cellW - mugW - 14 * scaleMultiplier : cellX + 14 * scaleMultiplier;
+    const mugY = deskY - mugH + 1;
+    drawRoundedRect(ctx, mugX, mugY, mugW, mugH, isPixel ? 0 : 3 * scaleMultiplier);
+    ctx.fillStyle = isSketch ? "#FAF7F0" : isNoir ? "#3F3F48" : "#9C4656";
     ctx.fill();
+    if (isPixel || isSketch) {
+      ctx.strokeStyle = isSketch ? "#1B1B24" : "#111014";
+      ctx.lineWidth = Math.max(1.2, 1.5 * scaleMultiplier);
+      ctx.stroke();
+    }
+
+    if (showLaptop) {
+      const lapW = Math.round(42 * scaleMultiplier);
+      const lapH = Math.round(23 * scaleMultiplier);
+      const lapX = cellX + cellW - lapW - 36 * scaleMultiplier;
+      const lapY = deskY - lapH + 1;
+      drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 3 * scaleMultiplier);
+      ctx.fillStyle = isSketch ? "#CBD5E1" : isNoir ? "#27272F" : "#3A3768";
+      ctx.fill();
+      if (isPixel || isSketch) {
+        ctx.strokeStyle = isSketch ? "#1B1B24" : "#111014";
+        ctx.lineWidth = Math.max(1.2, 1.5 * scaleMultiplier);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(lapX + lapW / 2, lapY + lapH * 0.52, Math.max(2, 3 * scaleMultiplier), 0, Math.PI * 2);
+      ctx.fillStyle = isNoir ? "#A1A1AA" : "#8B88C9";
+      ctx.fill();
+    }
   }
 
   // Broadcast Microphone Boom mounted on host's desk edge
   renderBroadcastMicrophone(ctx, seat, anchorX, deskY, headW, scaleMultiplier, isSpeaking, palette);
 
-  // Bright Names-Only Rounded Pill Nameplate (zero host.role labels)
+  if (drawNameplate) {
+    renderKuromateNameplate(ctx, {
+      displayName,
+      cellX,
+      cellY,
+      cellW,
+      cellH,
+      anchorX,
+      deskY,
+      isSpeaking,
+      palette,
+    });
+  }
+
+  ctx.restore();
+}
+
+function renderKuromateNameplate(
+  ctx: Canvas2DContextLike,
+  params: {
+    displayName: string;
+    cellX: number;
+    cellY: number;
+    cellW: number;
+    cellH: number;
+    anchorX: number;
+    deskY: number;
+    isSpeaking: boolean;
+    palette: HostPalette;
+  },
+): void {
+  const { displayName, cellX, cellY, cellW, cellH, anchorX, deskY, isSpeaking, palette } = params;
+  ctx.save();
   ctx.font = "700 13px sans-serif";
   const pillW = Math.min(cellW - 18, Math.max(66, ctx.measureText(displayName).width + 30));
   const pillH = 26;
@@ -1187,7 +1783,6 @@ function renderKuromateCell(
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillText(displayName, pillX + 20, pillY + pillH / 2 + 0.5, pillW - 28);
-
   ctx.restore();
 }
 
@@ -1546,6 +2141,7 @@ export function renderEpisodeVideoFrame(
     audioEnergy,
     width = VIDEO_WIDTH,
     height = VIDEO_HEIGHT,
+    pixelStageBuffer = null,
   } = input;
 
   // Base dark studio canvas
@@ -1614,88 +2210,257 @@ export function renderEpisodeVideoFrame(
   const hostCount: 2 | 3 = episode.hosts.length === 3 ? 3 : 2;
   const hasVisualCard = Boolean(activeSegment && activeSegment.visualCue.type !== "none");
 
-  if (layout === "stacked-wide") {
-    const rows = visibleEntries.length;
-    const rowH = stageHeight / Math.max(1, rows);
-    visibleEntries.forEach((entry, idx) => {
-      const cellY = stageTop + idx * rowH;
-      const lookBias = entry.seat === "left" ? 1 : entry.seat === "right" ? -1 : 0;
-      renderKuromateCell(ctx, {
-        host: entry.host,
-        hostIndex: entry.index,
-        displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
+  const steppedSec = quantizeArtStyleTime(clampedMs / 1000, studioStyle.artStyle);
+  const compiledSeg =
+    manifest && frame
+      ? manifest.batches[frame.batchIndex]?.segments[frame.segmentIndex] ?? null
+      : null;
+  const segDurationMs = Math.max(
+    250,
+    compiledSeg ? compiledSeg.endMs - compiledSeg.startMs : 3000,
+  );
+  const segElapsedMs = frame ? frame.segmentElapsedMs : clampedMs % 3000;
+  const captionProgress = Math.max(0, Math.min(1, segElapsedMs / segDurationMs));
+  const speechEmotion: SpeechEmotion = isSpeaking
+    ? activeSegment?.visualCue.type === "comparison" || activeSegment?.text.includes("?")
+      ? "curious"
+      : "explaining"
+    : "neutral";
+
+  const speechSampleByHostId = new Map<string, SpeechFrameSample>();
+  const sampleKeys: string[] = [];
+  for (const entry of visibleEntries) {
+    const speakingNow = isSpeaking && entry.isOwner;
+    const hostEnergy = entry.isOwner ? audioEnergy : 0;
+    const sample = computeRealAudioSpeechSample({
+      captionText: activeSegment?.text ?? "",
+      captionProgress,
+      audioEnergy: hostEnergy,
+      emotion: entry.isReacting && !speakingNow ? "reacting" : speechEmotion,
+      elapsedSec: steppedSec,
+      isSpeaking: speakingNow,
+      isPlaying: true,
+    });
+    speechSampleByHostId.set(entry.host.id, sample);
+    sampleKeys.push(
+      `${entry.host.id}:${buildQuantizedSpeechSampleKey(sample, steppedSec, studioStyle.artStyle)}`,
+    );
+  }
+
+  const usePixelStageBuffer =
+    studioStyle.artStyle === "pixel-art" &&
+    pixelStageBuffer !== null &&
+    pixelStageBuffer !== undefined &&
+    typeof ctx.drawImage === "function";
+
+  const renderStageCells = (
+    targetCtx: Canvas2DContextLike,
+    targetX: number,
+    targetY: number,
+    targetW: number,
+    targetH: number,
+    scaleFactor: number,
+    drawNameplates: boolean,
+  ) => {
+    if (layout === "stacked-wide") {
+      const rows = visibleEntries.length;
+      const rowH = targetH / Math.max(1, rows);
+      visibleEntries.forEach((entry, idx) => {
+        const cellY = targetY + idx * rowH;
+        const lookBias = entry.seat === "left" ? 1 : entry.seat === "right" ? -1 : 0;
+        const sample = speechSampleByHostId.get(entry.host.id)!;
+        renderKuromateCell(targetCtx, {
+          host: entry.host,
+          hostIndex: entry.index,
+          displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
+          studioStyle,
+          seat: entry.seat,
+          crop: getWideSeatCrop(hostCount, entry.seat),
+          cellX: targetX,
+          cellY,
+          cellW: targetW,
+          cellH: rowH,
+          isSpeaking: isSpeaking && entry.isOwner,
+          isReacting: entry.isReacting,
+          audioEnergy: entry.isOwner ? audioEnergy : 0,
+          scaleMultiplier: (rows === 3 ? 0.98 : 1.24) * scaleFactor,
+          lookBias,
+          speechSample: sample,
+          steppedSec,
+          drawNameplate: drawNameplates,
+          showDeskProps: true,
+          showLaptop: idx === 0,
+        });
+        if (idx > 0) {
+          targetCtx.fillStyle = "#111014";
+          targetCtx.fillRect(targetX, cellY - Math.max(1, scaleFactor), targetW, Math.max(2, 3 * scaleFactor));
+        }
+      });
+    } else if (layout === "split-vertical") {
+      const cols = visibleEntries.length;
+      const colW = targetW / Math.max(1, cols);
+      visibleEntries.forEach((entry, idx) => {
+        const cellX = targetX + idx * colW;
+        const lookBias = entry.seat === "left" ? 1 : entry.seat === "right" ? -1 : 0;
+        const sample = speechSampleByHostId.get(entry.host.id)!;
+        renderKuromateCell(targetCtx, {
+          host: entry.host,
+          hostIndex: entry.index,
+          displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
+          studioStyle,
+          seat: entry.seat,
+          crop: getFocusSeatCrop(entry.seat),
+          cellX,
+          cellY: targetY,
+          cellW: colW,
+          cellH: targetH,
+          isSpeaking: isSpeaking && entry.isOwner,
+          isReacting: entry.isReacting,
+          audioEnergy: entry.isOwner ? audioEnergy : 0,
+          scaleMultiplier: (hasVisualCard ? (cols === 3 ? 0.94 : 1.22) : cols === 3 ? 1.02 : 1.38) * scaleFactor,
+          lookBias,
+          speechSample: sample,
+          steppedSec,
+          drawNameplate: drawNameplates,
+          showDeskProps: true,
+          showLaptop: false,
+        });
+      });
+      // Full-height crisp Split seam top-to-bottom through BOTH backdrop AND desk
+      for (let i = 1; i < cols; i += 1) {
+        const seamX = targetX + i * colW;
+        const seamW = Math.max(3, 4 * scaleFactor);
+        targetCtx.fillStyle = "#111014";
+        targetCtx.fillRect(seamX - seamW / 2, targetY, seamW, targetH);
+        targetCtx.fillStyle = "rgba(255, 255, 255, 0.12)";
+        targetCtx.fillRect(seamX + seamW / 2, targetY, Math.max(0.8, scaleFactor), targetH);
+      }
+    } else {
+      const solo = visibleEntries[0] ?? {
+        host: activeHost,
+        index: 0,
+        seat: shotDecision.speakerStudioSeat,
+        isOwner: true,
+        isReacting: false,
+      };
+      const isVisual = shotDecision.shotType === "visual-explanation";
+      const sample =
+        speechSampleByHostId.get(solo.host.id) ??
+        computeRealAudioSpeechSample({
+          captionText: activeSegment?.text ?? "",
+          captionProgress,
+          audioEnergy,
+          emotion: speechEmotion,
+          elapsedSec: steppedSec,
+          isSpeaking,
+          isPlaying: true,
+        });
+      renderKuromateCell(targetCtx, {
+        host: solo.host,
+        hostIndex: solo.index,
+        displayName: resolveKuromateDisplayName(solo.host, studioStyle.displayNames, solo.index),
         studioStyle,
-        seat: entry.seat,
-        crop: getWideSeatCrop(hostCount, entry.seat),
+        seat: solo.seat,
+        crop: isVisual ? getVisualRoomCrop() : getFocusSeatCrop(solo.seat),
+        cellX: targetX,
+        cellY: targetY,
+        cellW: targetW,
+        cellH: targetH,
+        isSpeaking: isSpeaking && solo.isOwner,
+        isReacting: solo.isReacting,
+        audioEnergy: solo.isOwner ? audioEnergy : 0,
+        scaleMultiplier: (isVisual || hasVisualCard ? 1.28 : 1.72) * scaleFactor,
+        lookBias: 0,
+        speechSample: sample,
+        steppedSec,
+        drawNameplate: drawNameplates,
+        showDeskProps: true,
+        showLaptop: false,
+      });
+    }
+  };
+
+  if (usePixelStageBuffer) {
+    const namesKey = `${studioStyle.displayNames?.maya ?? ""}|${studioStyle.displayNames?.leo ?? ""}|${studioStyle.displayNames?.sam ?? ""}`;
+    const stageKey = `${episode.id}|${activeSegmentIndex}|${shotDecision.shotType}|${studioStyle.backdrop}|${studioStyle.castStyle}|${namesKey}|${sampleKeys.join(",")}`;
+    if (pixelStageBuffer.lastStageKey !== stageKey) {
+      const bufW = Math.max(72, pixelStageBuffer.width);
+      const bufH = Math.max(96, pixelStageBuffer.height);
+      const bufScale = bufW / width;
+      pixelStageBuffer.ctx.fillStyle = "#140F0C";
+      pixelStageBuffer.ctx.fillRect(0, 0, bufW, bufH);
+      renderStageCells(pixelStageBuffer.ctx, 0, 0, bufW, bufH, bufScale, false);
+      if (pixelStageBuffer.ctx.getImageData && pixelStageBuffer.ctx.putImageData) {
+        const imgData = pixelStageBuffer.ctx.getImageData(0, 0, bufW, bufH);
+        snapCrispCelPixelBuffer(imgData.data, bufW, bufH);
+        pixelStageBuffer.ctx.putImageData(imgData, 0, 0);
+      }
+      pixelStageBuffer.lastStageKey = stageKey;
+    }
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage!(pixelStageBuffer.canvas, 0, stageTop, width, stageHeight);
+    ctx.restore();
+
+    // Draw crisp high-resolution nameplates above upscaled Pixel Art stage
+    if (layout === "stacked-wide") {
+      const rowH = stageHeight / Math.max(1, visibleEntries.length);
+      visibleEntries.forEach((entry, idx) => {
+        const cellY = stageTop + idx * rowH;
+        const crop = getWideSeatCrop(hostCount, entry.seat);
+        renderKuromateNameplate(ctx, {
+          displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
+          cellX: 0,
+          cellY,
+          cellW: width,
+          cellH: rowH,
+          anchorX: width * (crop.hostAnchorXPercent / 100),
+          deskY: cellY + rowH * (STUDIO_ROOM_DESK_Y / 180),
+          isSpeaking: isSpeaking && entry.isOwner,
+          palette: resolveHostPalette(entry.host, entry.index, studioStyle),
+        });
+      });
+    } else if (layout === "split-vertical") {
+      const colW = width / Math.max(1, visibleEntries.length);
+      visibleEntries.forEach((entry, idx) => {
+        const cellX = idx * colW;
+        const crop = getFocusSeatCrop(entry.seat);
+        renderKuromateNameplate(ctx, {
+          displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
+          cellX,
+          cellY: stageTop,
+          cellW: colW,
+          cellH: stageHeight,
+          anchorX: cellX + colW * (crop.hostAnchorXPercent / 100),
+          deskY: stageTop + stageHeight * (STUDIO_ROOM_DESK_Y / 180),
+          isSpeaking: isSpeaking && entry.isOwner,
+          palette: resolveHostPalette(entry.host, entry.index, studioStyle),
+        });
+      });
+    } else {
+      const solo = visibleEntries[0] ?? {
+        host: activeHost,
+        index: 0,
+        seat: shotDecision.speakerStudioSeat,
+        isOwner: true,
+        isReacting: false,
+      };
+      const crop = shotDecision.shotType === "visual-explanation" ? getVisualRoomCrop() : getFocusSeatCrop(solo.seat);
+      renderKuromateNameplate(ctx, {
+        displayName: resolveKuromateDisplayName(solo.host, studioStyle.displayNames, solo.index),
         cellX: 0,
-        cellY,
-        cellW: width,
-        cellH: rowH,
-        isSpeaking: isSpeaking && entry.isOwner,
-        isReacting: entry.isReacting,
-        audioEnergy: entry.isOwner ? audioEnergy : 0,
-        scaleMultiplier: rows === 3 ? 0.94 : 1.18,
-        lookBias,
-      });
-      if (idx > 0) {
-        ctx.fillStyle = "rgba(245, 231, 208, 0.24)";
-        ctx.fillRect(0, cellY - 1, width, 2);
-      }
-    });
-  } else if (layout === "split-vertical") {
-    const cols = visibleEntries.length;
-    const colW = width / Math.max(1, cols);
-    visibleEntries.forEach((entry, idx) => {
-      const cellX = idx * colW;
-      const lookBias = entry.seat === "left" ? 1 : entry.seat === "right" ? -1 : 0;
-      renderKuromateCell(ctx, {
-        host: entry.host,
-        hostIndex: entry.index,
-        displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
-        studioStyle,
-        seat: entry.seat,
-        crop: getFocusSeatCrop(entry.seat),
-        cellX,
         cellY: stageTop,
-        cellW: colW,
+        cellW: width,
         cellH: stageHeight,
-        isSpeaking: isSpeaking && entry.isOwner,
-        isReacting: entry.isReacting,
-        audioEnergy: entry.isOwner ? audioEnergy : 0,
-        scaleMultiplier: hasVisualCard ? (cols === 3 ? 0.92 : 1.16) : cols === 3 ? 0.98 : 1.28,
-        lookBias,
+        anchorX: width * (crop.hostAnchorXPercent / 100),
+        deskY: stageTop + stageHeight * (STUDIO_ROOM_DESK_Y / 180),
+        isSpeaking: isSpeaking && solo.isOwner,
+        palette: resolveHostPalette(solo.host, solo.index, studioStyle),
       });
-      if (idx > 0) {
-        ctx.fillStyle = "rgba(245, 231, 208, 0.24)";
-        ctx.fillRect(cellX - 1, stageTop, 2, stageHeight);
-      }
-    });
+    }
   } else {
-    const solo = visibleEntries[0] ?? {
-      host: activeHost,
-      index: 0,
-      seat: shotDecision.speakerStudioSeat,
-      isOwner: true,
-      isReacting: false,
-    };
-    const isVisual = shotDecision.shotType === "visual-explanation";
-    renderKuromateCell(ctx, {
-      host: solo.host,
-      hostIndex: solo.index,
-      displayName: resolveKuromateDisplayName(solo.host, studioStyle.displayNames, solo.index),
-      studioStyle,
-      seat: solo.seat,
-      crop: isVisual ? getVisualRoomCrop() : getFocusSeatCrop(solo.seat),
-      cellX: 0,
-      cellY: stageTop,
-      cellW: width,
-      cellH: stageHeight,
-      isSpeaking: isSpeaking && solo.isOwner,
-      isReacting: solo.isReacting,
-      audioEnergy: solo.isOwner ? audioEnergy : 0,
-      scaleMultiplier: isVisual || hasVisualCard ? 1.24 : 1.62,
-      lookBias: 0,
-    });
+    renderStageCells(ctx, 0, stageTop, width, stageHeight, 1, true);
   }
 
   // Static SVG-first Visual Diagram HUD overlay when segment carries a visualCue

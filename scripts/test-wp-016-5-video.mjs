@@ -503,13 +503,14 @@ await runCheck("Canvas renderer mirrors live Studio landmarks, glossy Kuromates,
       ...episode,
       segments: episode.segments.map((s, sIdx) => (sIdx === segIdx ? { ...s, visualCue: cue } : s)),
     };
+    const artStyle = artStyles[i % artStyles.length];
     const res = rendererMod.renderEpisodeVideoFrame(ctx, {
       episode: patchedEpisode,
       manifest,
       elapsedMs: segIdx * (isThree ? 1800 : 2000) + 600,
       studioStyle: {
         backdrop: backdrops[i % backdrops.length],
-        artStyle: artStyles[i % artStyles.length],
+        artStyle,
         castStyle: castStyles[i % castStyles.length],
         displayNames: { maya: "Dr. Elena", leo: "Kai", sam: "Zoe" },
       },
@@ -525,6 +526,42 @@ await runCheck("Canvas renderer mirrors live Studio landmarks, glossy Kuromates,
     seenTexts.push(...fillTexts.map((f) => f.text));
   }
 
+  // Exercise Pixel Art offscreen stage buffer path deterministically
+  {
+    const { ctx: mainCtx, fillTexts: pxTexts } = createMockCanvas2DContext();
+    const { ctx: bufCtx } = createMockCanvas2DContext();
+    let drawnImages = 0;
+    let putCount = 0;
+    mainCtx.drawImage = () => {
+      drawnImages += 1;
+    };
+    bufCtx.getImageData = (_sx, _sy, sw, sh) => ({
+      width: sw,
+      height: sh,
+      data: new Uint8ClampedArray(sw * sh * 4).fill(200),
+    });
+    bufCtx.putImageData = () => {
+      putCount += 1;
+    };
+    const pixelBuf = { canvas: { width: 135, height: 168 }, ctx: bufCtx, width: 135, height: 168 };
+    rendererMod.renderEpisodeVideoFrame(mainCtx, {
+      episode: twoHost,
+      manifest: twoManifest,
+      elapsedMs: 600,
+      studioStyle: {
+        backdrop: "classic-studio",
+        artStyle: "pixel-art",
+        castStyle: "noir",
+        displayNames: { maya: "Dr. Elena", leo: "Kai" },
+      },
+      audioEnergy: 0.65,
+      pixelStageBuffer: pixelBuf,
+    });
+    assert.equal(drawnImages, 1);
+    assert.equal(putCount, 1);
+    assert.ok(pxTexts.some((ft) => ft.fillStyle === "#FAF7F2"));
+  }
+
   for (const seg of twoManifest.batches[0].segments) {
     const { ctx } = createMockCanvas2DContext();
     seenLayouts.add(
@@ -533,8 +570,8 @@ await runCheck("Canvas renderer mirrors live Studio landmarks, glossy Kuromates,
         manifest: twoManifest,
         elapsedMs: seg.startMs + 300,
         studioStyle: {
-          backdrop: "classic-studio",
-          artStyle: "editorial-vector",
+          backdrop: "observatory",
+          artStyle: "sketchbook",
           castStyle: "classic",
           displayNames: { maya: "Dr. Elena", leo: "Kai" },
         },
