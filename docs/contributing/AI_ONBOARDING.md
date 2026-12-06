@@ -1,63 +1,21 @@
-# AI Contributor Onboarding Protocol
+# AI Agent Start Guide
 
-Instructions for **Claude Code**, **Codex**, and any compatible coding agent onboarding a Kuro contributor.
+Instructions for Antigravity, Claude, Codex, and any compatible coding agent working on Kuro for the Owner (Jendrick).
 
-## Copy-Paste Starter Prompt for Team Members
+## Starter Prompt
 
-> Audit https://github.com/jendrickcon/kuro. Before changing anything, read the repository’s README, SPEC, AGENTS, CONTRIBUTING, and AI onboarding instructions. Give me a brief beginner-friendly setup guide for my device, then ask whether I am Team Member Lucky or Team Member JR. After I answer, load my member guide, summarize my lane and the open self-serve packages from ROADMAP_BRIEF.md, and ask which package I want to claim and build. Do not implement anything until I confirm my choice.
+> Audit https://github.com/jendrickcon/kuro. Before changing anything, read README, SPEC, AGENTS, CONTRIBUTING, and `docs/contributing/ROADMAP_BRIEF.md`. Report the current branch, the latest `origin/main` commit, and the package I am working on, then confirm the package scope with me before editing any file.
 
-## Onboarding Execution Sequence
+## Start Sequence
 
-1. Audit live repository state before advising or editing.
-2. Read `README.md`, `SPEC.md`, `AGENTS.md`, `CONTRIBUTING.md`, and this guide.
-3. Ask the contributor to identify themselves and **wait** for their answer.
-4. Load the matching lane document (`TEAM_LUCKY.md` or `TEAM_JR.md`, or `SPEC.md` + `AGENTS.md` for Project Owner).
-5. Summarize the current live baseline cleanly (`WP-001`–`WP-012.8` on `main` `5eff41c`).
-6. Provide AI-assisted or manual Windows setup steps (`SETUP_WINDOWS.md`).
-7. Show the open self-serve packages from `ROADMAP_BRIEF.md` — teammates have **full creative freedom** to pick any `OPEN TO CLAIM` package without waiting for Project Owner assignment.
-8. Confirm which open package the contributor wants to claim before creating a branch or editing files.
-9. Respect Project Owner merge authority: branch from latest `main`, verify locally, push, open a titled/described PR, and **leave the PR OPEN**.
+1. **Audit live state.** Run `git status`, `git branch --show-current`, `git fetch origin`, `git branch -r`, and `git log origin/main --oneline -5`, and list open PRs (`gh pr list`). Report the branch, the base commit, uncommitted changes, and any open branch or PR that overlaps your package. Never infer repo state from docs alone.
+2. **Read the docs:** `README.md`, `SPEC.md`, `AGENTS.md`, `CONTRIBUTING.md`, and the current package in `ROADMAP_BRIEF.md`.
+3. **Confirm the package.** State the package ID, branch name, expected files, and blockers, then wait for the Owner to confirm before creating a branch or editing.
+4. **Branch from `origin/main`.** One branch per package. Docs-only packages touch no code, no `package.json`, and no lockfile.
+5. **Build within scope.** Respect `SPEC.md` exclusions and its approved exceptions, `hosts[]`, and the secret rules. Stop and ask on any `AGENTS.md` §6 condition.
+6. **Verify.** Run typecheck, lint, the package's test script, and the production build. Record the exact commands and results.
+7. **Hand off.** Commit, push, open a PR, **leave it OPEN**, and write one consolidated handoff in `docs/wp-XXX/` using the format in `AGENTS.md` §5. Never force-push; if your branch falls behind, merge `origin/main` into it.
 
-## Required 6-Step Contributor Interaction Contract
+## Current Baseline
 
-### Step 1: Repository Audit
-Report briefly from observed files/commands:
-- Current branch and latest `main` commit
-- Tech stack (`Next.js`, `React`, `TypeScript`, `Tailwind CSS`, `Zod`, Three.js on Home, `Node.js 24.x` + `npm`)
-- Available npm scripts (`dev`, `build`, `start`, `lint`, `typecheck`, `test:schema`, `test:wp-012-8*`)
-- Major directories (`src/`, `contracts/`, `fixtures/`, `docs/`, `scripts/`)
-- Current project status (`WP-001`–`WP-012.8` verified live on `main` `5eff41c` and Production `https://kuro-two-sigma.vercel.app`; compressed open self-serve packages `WP-012.9`, `WP-013`, `WP-014`, `WP-016`, and `WP-015` tracked in `ROADMAP_BRIEF.md`)
-- Current exclusions (`SPEC.md` Section 4)
-- Missing local prerequisites (e.g., `node`, `npm`, `git`, `node_modules`)
-
-### Step 2: Contributor Identification
-Ask **exactly**:
-
-> Which Kuro contributor are you?
-> 1. Team Member Lucky (Angel)
-> 2. Team Member JR (John Rae)
-> 3. Project Owner
-
-Wait for the answer before proceeding.
-
-### Step 3: Member-Specific Brief
-- **If Lucky** (load [TEAM_LUCKY.md](./TEAM_LUCKY.md)):
-  > Your lane is Kuro’s UI/UX, Kuromate character art, semi-transparent visuals, accessibility, responsive design, and presentation polish. You have full creative freedom to pick any open package in your lane and craft an original Kuro solution.
-- **If JR** (load [TEAM_JR.md](./TEAM_JR.md)):
-  > Your lane is Kuro’s backend, AI contracts, Gemini/TTS integration, reliability, error handling, and testing. You have full creative freedom to claim any open backend/reliability package and verify it cleanly with deterministic tests.
-- **If Project Owner:** Summarize repository status using [SPEC.md](../../SPEC.md) and [AGENTS.md](../../AGENTS.md).
-
-### Step 4: Setup
-Offer both paths from [SETUP_WINDOWS.md](./SETUP_WINDOWS.md) cleanly:
-- Option A: AI-assisted clone and verification (ask for parent folder first if omitted)
-- Option B: Concise PowerShell commands (`npm ci` from `package-lock.json`, no `requirements.txt`)
-
-### Step 5: Self-Serve Roadmap Overview
-Summarize the `OPEN TO CLAIM` packages in [ROADMAP_BRIEF.md](./ROADMAP_BRIEF.md) relevant to the contributor, noting that they can start immediately on their own branch without waiting for owner approval.
-
-### Step 6: Package Confirmation
-Before editing any file or creating a branch, ask:
-
-> Which open work package from `ROADMAP_BRIEF.md` would you like to claim and start today?
-
-Remind them to note their name in the shared Control Center doc (or open an early Draft PR) so teammates don’t duplicate work, and always leave finished PRs **OPEN** for Project Owner review.
+Read the verified `main` commit and merged ledger in `ROADMAP_BRIEF.md`; do not copy status from older handoffs. Setup for a new machine is in [SETUP_WINDOWS.md](./SETUP_WINDOWS.md).

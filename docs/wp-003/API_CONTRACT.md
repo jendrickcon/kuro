@@ -14,13 +14,15 @@
   "input": "Explain opportunity cost using a college student choosing among studying, commuting, and part-time work.",
   "tone": "casual",
   "length": "quick",
-  "hostCount": 2
+  "hostCount": 2,
+  "hostNames": { "maya": "Maya", "leo": "Leo" }
 }
 ```
 - `input`: trimmed string, `10–2,500` chars (hard-rejected outside range; never silently truncated).
-- `tone`: `"casual"` (default) | `"serious"`.
-- `length`: `"quick"` (8–10 turns, default) | `"detailed"` (12–15 turns).
+- `tone`: `"casual"` (default) | `"serious"` | `"playful"`.
+- `length`: `"quick"` (~1 min, 8–10 turns, default) | `"detailed"` (~2–3 min, 12–15 turns) | `"deep"` (currently 16–20 turns; moving to ~4–5 min in `WP-016.6`). The request is `.strict()`: unknown fields are rejected.
 - `hostCount`: `2` (default) | `3`.
+- `hostNames` (optional): spoken names for `maya`, `leo`, and `sam`, each 1–20 letters, numbers, spaces, hyphens, or apostrophes; names for the active hosts must be distinct.
 
 ## 3. Success Shape (`CreateEpisodeSuccessSchema`, HTTP `200`)
 ```json
@@ -47,7 +49,9 @@
 - **Error codes & HTTP mapping:**
   - `INVALID_INPUT` (`400`, `retryable: false`)
   - `RATE_LIMITED` (`429`, `retryable: true`)
-  - `SCRIPT_GENERATION_FAILED` / `SCRIPT_VALIDATION_FAILED` / `TTS_FAILED` / `INTERNAL_ERROR` (`502`/`500`, `retryable: true`)
+  - `SCRIPT_GENERATION_FAILED` (`502`, `503`, `504` on timeout, or `499` when the client cancels; `retryable` is set per cause)
+  - `INVALID_OUTPUT` (`502`, `retryable: true`, returned after one automatic repair attempt fails validation)
+  - `SCRIPT_VALIDATION_FAILED` / `TTS_FAILED` / `INTERNAL_ERROR` (`502`/`500`, `retryable: true`)
   - `TTS_PARTIAL_FAILURE` / `AUDIO_STITCH_FAILED` (`200` or `206` JSON with `partialEpisode`, `retryable: true` — frontend still opens playable player with `PartialAudioNotice` and/or disabled combined audio download)
 
 ## 5. Generation-Progress Verdict (Answering WP-002)

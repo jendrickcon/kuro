@@ -1,6 +1,6 @@
 # Kuro Windows Setup Guide
 
-Kuro runs on **Node.js `24.x`** and **npm** (`package.json` + `package-lock.json`). You do **not** need Python, `requirements.txt`, or a `GEMINI_API_KEY` for the current mock milestone.
+Kuro runs on **Node.js `24.x`** and **npm** (`package.json` + `package-lock.json`). You do **not** need Python or `requirements.txt`. Sample Preview and the deterministic tests need no keys; live generation needs `GEMINI_API_KEY` and `DEEPGRAM_API_KEY` in `.env.local` (server-side only, never committed).
 
 ---
 
@@ -42,6 +42,7 @@ Paste this prompt into Claude Code or Codex (replace `<PARENT_FOLDER>` or let th
    npm run typecheck
    npm run lint
    npm run test:schema
+   npm run test:experience
    npm run build
    ```
 8. Start the local development server:
@@ -54,8 +55,8 @@ Paste this prompt into Claude Code or Codex (replace `<PARENT_FOLDER>` or let th
 
 - **Use `npm ci`:** Installs exact versions from `package-lock.json` without editing lockfiles. Only run `npm install <pkg>` when adding an approved dependency.
 - **No `requirements.txt`:** Kuro uses Next.js/TypeScript, not Python.
-- **No `.env` commits:** Mock mode needs zero credentials; never commit `.env` or `.env.local` files.
-- **Wait for assignment:** Do not create feature branches or edit files until the Project Owner assigns your work package.
+- **No `.env` commits:** Sample Preview needs zero credentials; never commit `.env` or `.env.local` files.
+- **Branch per package:** Create one branch per work package from the latest `origin/main` (`git fetch origin`, then `git switch -c <branch> origin/main`). Never commit directly to `main`.
 
 ## Common Troubleshooting
 
@@ -66,4 +67,4 @@ Paste this prompt into Claude Code or Codex (replace `<PARENT_FOLDER>` or let th
 | Missing `package.json` error | Wrong working directory; `cd` into your cloned `kuro` folder first. |
 | `npm ci` lockfile mismatch | Ensure `git status` shows an unmodified `package-lock.json`, pull latest `main`, and close running Node processes. |
 | Port `3000` already occupied | Stop any other `next dev` / `npm run start` terminal, or use the alternate port Next.js reports (e.g., `3001`). |
-| `npm run build` fails cleanly | Verify `node --version` is `v20.9+` (`24.x` expected) and report the exact error output before editing. |
+| `npm run build` fails cleanly | Verify `node --version` is `v24.x` and report the exact error output before editing. |
