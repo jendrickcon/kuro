@@ -67,59 +67,7 @@ export function KuromateStudioPanel({
         </p>
       </div>
 
-      {/* 1. Art Style (6 production styles in a 3x2 grid) */}
-      <fieldset className="min-w-0 space-y-1.5">
-        <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
-          Art Style
-        </legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {STUDIO_ART_STYLE_OPTIONS.map((option) => {
-            const isSelected = studioStyle.artStyle === option.value;
-            return (
-              <StyleSwatchButton
-                key={option.value}
-                label={option.label}
-                selected={isSelected}
-                disabled={disabled}
-                onClick={() => onStyleChange({ ...studioStyle, artStyle: option.value })}
-                artwork={<ArtStyleSwatchArt artStyle={option.value} />}
-                dataAttr={{
-                  "data-selected": String(isSelected),
-                  "data-art-swatch": option.value,
-                }}
-              />
-            );
-          })}
-        </div>
-      </fieldset>
-
-      {/* 2. Studio Backdrop (4 panoramic rooms in a 2x2 grid) */}
-      <fieldset className="min-w-0 space-y-1.5">
-        <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
-          Studio Backdrop
-        </legend>
-        <div className="grid grid-cols-2 gap-2">
-          {STUDIO_BACKDROP_OPTIONS.map((option) => {
-            const isSelected = studioStyle.backdrop === option.value;
-            return (
-              <StyleSwatchButton
-                key={option.value}
-                label={option.label}
-                selected={isSelected}
-                disabled={disabled}
-                onClick={() => onStyleChange({ ...studioStyle, backdrop: option.value })}
-                artwork={<BackdropSwatchArt backdrop={option.value} />}
-                dataAttr={{
-                  "data-selected": String(isSelected),
-                  "data-backdrop-swatch": option.value,
-                }}
-              />
-            );
-          })}
-        </div>
-      </fieldset>
-
-      {/* 3. Cast Style (5 character archetypes) */}
+      {/* 1. Cast Style (5 character archetypes) */}
       <fieldset className="min-w-0 space-y-1.5">
         <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
           Cast Style
@@ -133,6 +81,7 @@ export function KuromateStudioPanel({
                 label={option.label}
                 selected={isSelected}
                 disabled={disabled}
+                accentTone="gold"
                 onClick={() => onStyleChange({ ...studioStyle, castStyle: option.value })}
                 artwork={<CastStyleSwatchArt castStyle={option.value} />}
                 dataAttr={{
@@ -145,12 +94,66 @@ export function KuromateStudioPanel({
         </div>
       </fieldset>
 
+      {/* 2. Art Style (6 production styles in a 3x2 grid) */}
+      <fieldset className="min-w-0 space-y-1.5">
+        <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
+          Art Style
+        </legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {STUDIO_ART_STYLE_OPTIONS.map((option) => {
+            const isSelected = studioStyle.artStyle === option.value;
+            return (
+              <StyleSwatchButton
+                key={option.value}
+                label={option.label}
+                selected={isSelected}
+                disabled={disabled}
+                accentTone="white"
+                onClick={() => onStyleChange({ ...studioStyle, artStyle: option.value })}
+                artwork={<ArtStyleSwatchArt artStyle={option.value} />}
+                dataAttr={{
+                  "data-selected": String(isSelected),
+                  "data-art-swatch": option.value,
+                }}
+              />
+            );
+          })}
+        </div>
+      </fieldset>
+
+      {/* 3. Studio Backdrop (4 panoramic rooms in a 2x2 grid) */}
+      <fieldset className="min-w-0 space-y-1.5">
+        <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
+          Studio Backdrop
+        </legend>
+        <div className="grid grid-cols-2 gap-2">
+          {STUDIO_BACKDROP_OPTIONS.map((option) => {
+            const isSelected = studioStyle.backdrop === option.value;
+            return (
+              <StyleSwatchButton
+                key={option.value}
+                label={option.label}
+                selected={isSelected}
+                disabled={disabled}
+                accentTone="coral"
+                onClick={() => onStyleChange({ ...studioStyle, backdrop: option.value })}
+                artwork={<BackdropSwatchArt backdrop={option.value} />}
+                dataAttr={{
+                  "data-selected": String(isSelected),
+                  "data-backdrop-swatch": option.value,
+                }}
+              />
+            );
+          })}
+        </div>
+      </fieldset>
+
       {/* 4. Optional Presentation-Only Kuromate Names */}
       <fieldset className="min-w-0 space-y-2">
         <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
           Kuromate Names <span className="font-normal text-[var(--kuro-studio-muted)]">(optional)</span>
         </legend>
-        <div className="grid gap-2.5 sm:grid-cols-2">
+        <div className={`grid gap-2.5 sm:grid-cols-2 ${hosts.length === 3 ? "lg:grid-cols-3" : ""}`}>
           {hosts.map((host, idx) => {
             const key = resolveCanonicalKuromateKey(host, idx);
             const fallbackName = CANONICAL_KUROMATE_DEFAULTS[key];
@@ -162,8 +165,13 @@ export function KuromateStudioPanel({
             return (
               <div key={host.id} className="min-w-0">
                 <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                  <label htmlFor={inputId} className="font-semibold text-[var(--kuro-studio-ink)]">
-                    {fallbackName}
+                  <label htmlFor={inputId} className="inline-flex items-center gap-1.5 font-semibold text-[var(--kuro-studio-ink)]">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: host.accentColor }}
+                    />
+                    <span>{fallbackName}</span>
                   </label>
                   {val.trim().length > 0 ? (
                     <span className="kuro-tabular font-mono-kuro text-[11px] text-[var(--kuro-studio-muted)]">
@@ -185,10 +193,10 @@ export function KuromateStudioPanel({
                       event.preventDefault();
                     }
                   }}
-                  className={`kuro-console-input min-h-11 w-full rounded-xl border bg-[var(--kuro-studio-bg)] px-3 py-2 text-sm text-[var(--kuro-studio-ink)] placeholder:text-[var(--kuro-studio-muted)]/65 disabled:opacity-60 ${
+                  className={`kuro-console-input min-h-11 w-full rounded-xl border bg-[#141210] px-3 py-2 text-sm text-[var(--kuro-studio-ink)] placeholder:text-[var(--kuro-studio-muted)]/65 disabled:opacity-60 ${
                     errMsg
                       ? "border-[var(--kuro-studio-danger-border)]"
-                      : "border-[var(--kuro-studio-border-strong)]"
+                      : "border-[#FAF7F2]/12 focus:border-[#D94B2B]"
                   }`}
                 />
                 {errMsg ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { RotateCw } from "lucide-react";
 import {
   EPISODE_STARTER_TOPICS,
   getInitialStarterTopicBatch,
@@ -19,25 +20,6 @@ export function applySuggestedTopic(_current: string, prompt: string): string {
   return prompt.trim();
 }
 
-function RefreshGlyph({ angle }: { angle: number }) {
-  return (
-    <svg
-      viewBox="0 0 18 18"
-      aria-hidden="true"
-      className="kuro-topic-refresh-icon h-4 w-4"
-      style={{ transform: `rotate(${angle}deg)` }}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M14.5 9a5.5 5.5 0 1 1-1.35-3.61" />
-      <path d="M14.5 3.25v2.7h-2.7" />
-    </svg>
-  );
-}
-
 export interface SuggestedTopicsProps {
   currentInput: string;
   disabled?: boolean;
@@ -45,9 +27,9 @@ export interface SuggestedTopicsProps {
 }
 
 /**
- * Hydration-safe 3-tag starter-topic bar for Create reusing `EPISODE_STARTER_TOPICS` from Slice 1.
+ * Hydration-safe equal-width starter-topic grid for Create reusing `EPISODE_STARTER_TOPICS`.
  * Initializes deterministically during SSR, randomizes once on client mount via rAF, and provides
- * a pinned circular refresh button that rotates +360deg without browser persistence.
+ * a pinned refresh button that rotates +360deg without browser persistence.
  */
 export function SuggestedTopics({ currentInput, disabled = false, onApply }: SuggestedTopicsProps) {
   const [topicBatch, setTopicBatch] = useState<readonly StarterTopic[]>(() =>
@@ -93,12 +75,13 @@ export function SuggestedTopics({ currentInput, disabled = false, onApply }: Sug
         Need an idea?
       </p>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <div
           aria-describedby="kuro-suggested-help"
           role="group"
           aria-label="Starter episode topics"
-          className="kuro-topic-strip"
+          data-kuro-topic-grid="true"
+          className="grid min-w-0 flex-1 grid-cols-2 gap-1.5 sm:grid-cols-3"
         >
           {topicBatch.map((topic, idx) => (
             <button
@@ -108,11 +91,11 @@ export function SuggestedTopics({ currentInput, disabled = false, onApply }: Sug
               title={topic.label}
               aria-label={topic.label}
               onClick={() => onApply(applySuggestedTopic(currentInput, topic.prompt))}
-              className={`kuro-console-chip kuro-interactive kuro-topic-chip min-h-11 max-w-[146px] rounded-full border px-3.5 py-2 text-xs font-semibold disabled:opacity-60 sm:max-w-[180px] ${
+              className={`kuro-interactive min-h-11 w-full min-w-0 items-center justify-start rounded-lg border border-[#FAF7F2]/10 bg-[#141210] px-3 py-2 text-left text-xs font-medium text-[#C8B9A8] transition-colors hover:border-[#D94B2B]/50 hover:bg-[#25201B] hover:text-[#FAF7F2] disabled:opacity-60 ${
                 idx === 2 ? "hidden sm:inline-flex" : "inline-flex"
               } ${batchVersion > 0 ? "kuro-topic-chip-enter" : ""}`}
             >
-              {topic.label}
+              <span className="truncate">{topic.label}</span>
             </button>
           ))}
         </div>
@@ -123,9 +106,13 @@ export function SuggestedTopics({ currentInput, disabled = false, onApply }: Sug
           onClick={handleRefresh}
           aria-label="Show different topic ideas"
           data-kuro-create-topic-refresh="true"
-          className="kuro-interactive inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/80 text-[var(--kuro-studio-ink)] transition-transform duration-100 hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:opacity-60"
+          className="kuro-interactive inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[#FAF7F2]/10 bg-[#141210] text-[#A89A8B] transition-colors hover:border-[#D94B2B]/50 hover:bg-[#25201B] hover:text-[#FAF7F2] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B] disabled:opacity-60"
         >
-          <RefreshGlyph angle={refreshAngle} />
+          <RotateCw
+            aria-hidden="true"
+            className="kuro-topic-refresh-icon h-4 w-4"
+            style={{ transform: `rotate(${refreshAngle}deg)` }}
+          />
         </button>
       </div>
 

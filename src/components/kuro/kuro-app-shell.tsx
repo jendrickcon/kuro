@@ -534,7 +534,6 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               onHostCountChange={setHostCount}
               onStudioStyleChange={setStudioStyle}
               onSubmit={handleSubmit}
-              onTrySample={handleTrySample}
             />
           </div>
         ) : null}

@@ -38,12 +38,12 @@ export function OptionSelector<T extends string | number>({
               aria-pressed={isSelected}
               data-selected={isSelected}
               onClick={() => onSelect(opt.value)}
-              className={`kuro-interactive min-h-11 min-w-0 rounded-xl border-2 ${
+              className={`kuro-interactive min-h-11 min-w-0 rounded-xl border ${
                 isThreeColumn ? "px-2 py-2 sm:px-3" : "px-3 py-2"
               } text-left text-xs disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm ${
                 isSelected
-                  ? "border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
-                  : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:text-[var(--kuro-studio-ink)]"
+                  ? "border-[#FAF7F2] bg-[#FAF7F2] text-[#141210] shadow-[0_4px_14px_rgba(0,0,0,0.22)]"
+                  : "border-[#FAF7F2]/10 bg-[#141210] text-[#B8A897] hover:border-[#FAF7F2]/25 hover:text-[#FAF7F2]"
               }`}
             >
               <span className="flex items-center gap-1 sm:gap-1.5 font-semibold">
@@ -58,8 +58,8 @@ export function OptionSelector<T extends string | number>({
                     isThreeColumn ? "pl-3.5 text-[10.5px] sm:pl-4 sm:text-[11px]" : "pl-4 text-[11px]"
                   } ${
                     isSelected
-                      ? "text-[var(--kuro-studio-ink-muted)]"
-                      : "text-[var(--kuro-studio-muted)]"
+                      ? "text-[#4A4038]"
+                      : "text-[#8D7E70]"
                   }`}
                 >
                   {opt.hint}

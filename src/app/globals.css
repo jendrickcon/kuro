@@ -2870,6 +2870,43 @@ svg[data-animate-warmup="true"] .kuro-prep-planet-drift {
   }
 }
 
+@keyframes kuroStudioRingPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.62;
+  }
+  50% {
+    transform: scale(1.13);
+    opacity: 0.14;
+  }
+}
+
+@keyframes kuroStudioOrbitSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.kuro-studio-ring-pulse {
+  animation: kuroStudioRingPulse 2.4s ease-in-out infinite;
+}
+
+.kuro-studio-orbit-glow {
+  background: conic-gradient(
+    from 0deg,
+    rgba(217, 75, 43, 0.95) 0deg,
+    rgba(245, 190, 88, 0.92) 95deg,
+    rgba(56, 232, 255, 0.72) 180deg,
+    rgba(217, 75, 43, 0.18) 270deg,
+    rgba(217, 75, 43, 0.95) 360deg
+  );
+  animation: kuroStudioOrbitSpin 4.4s linear infinite;
+}
+
 .kuro-studio-sparkle-orb {
   animation: kuro-sparkle-orb-pulse 3.4s ease-in-out infinite;
 }
@@ -2890,6 +2927,8 @@ svg[data-animate-warmup="true"] .kuro-prep-planet-drift {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .kuro-studio-ring-pulse,
+  .kuro-studio-orbit-glow,
   .kuro-studio-sparkle-orb {
     animation: none;
   }

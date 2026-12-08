@@ -165,6 +165,19 @@ export const DEFAULT_STUDIO_STYLE_CONFIG: Readonly<StudioStyleConfig> = Object.f
   displayNames: Object.freeze({}),
 });
 
+export function formatStudioStyleSummary(
+  config: Partial<StudioStyleConfig> = DEFAULT_STUDIO_STYLE_CONFIG,
+): string {
+  const normalized = cloneStudioStyleConfig(config);
+  const castLabel =
+    STUDIO_CAST_STYLE_OPTIONS.find((o) => o.value === normalized.castStyle)?.label ?? "Classic";
+  const artLabel =
+    STUDIO_ART_STYLE_OPTIONS.find((o) => o.value === normalized.artStyle)?.label ?? "Editorial Vector";
+  const backdropLabel =
+    STUDIO_BACKDROP_OPTIONS.find((o) => o.value === normalized.backdrop)?.label ?? "Classic Studio";
+  return `${castLabel} · ${artLabel} · ${backdropLabel}`;
+}
+
 export function cloneStudioStyleConfig(
   config: Partial<StudioStyleConfig> | { artStyle?: string; backdrop?: string; castStyle?: string; displayNames?: KuromateDisplayNames } = DEFAULT_STUDIO_STYLE_CONFIG,
 ): StudioStyleConfig {

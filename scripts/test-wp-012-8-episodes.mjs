@@ -448,15 +448,10 @@ check(
 );
 
 check(
-  "16. Single-row .kuro-topic-strip, truncated non-shrinking chips, 3px accessible scrollbar, pinned >=44x44 refresh button on Create & reduced-motion guard",
-  /\.kuro-topic-strip\s*\{[\s\S]*flex-wrap:\s*nowrap;[\s\S]*overflow-x:\s*auto;[\s\S]*overscroll-behavior-inline:\s*contain;/.test(
-    cssSrc,
-  ) &&
-    !/scrollbar-width:\s*none/.test(cssSrc) &&
-    /\.kuro-topic-strip::-webkit-scrollbar\s*\{\s*height:\s*3px;/.test(cssSrc) &&
-    /\.kuro-topic-chip\s*\{[\s\S]*flex:\s*0 0 auto;[\s\S]*text-overflow:\s*ellipsis;[\s\S]*white-space:\s*nowrap;/.test(
-      cssSrc,
-    ) &&
+  "16. Full-row equal-width topic grid (grid-cols-2 / sm:grid-cols-3), pinned >=44x44 refresh button on Create & reduced-motion guard",
+  topicsSrc.includes('data-kuro-topic-grid="true"') &&
+    topicsSrc.includes("grid min-w-0 flex-1 grid-cols-2 gap-1.5 sm:grid-cols-3") &&
+    !topicsSrc.includes("kuro-topic-strip") &&
     topicsSrc.includes("Need an idea?") &&
     topicsSrc.includes('aria-label="Show different topic ideas"') &&
     topicsSrc.includes('data-kuro-create-topic-refresh="true"') &&

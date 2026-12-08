@@ -494,6 +494,7 @@ export function StyleSwatchButton({
   label,
   selected,
   disabled = false,
+  accentTone = "coral",
   onClick,
   artwork,
   dataAttr,
@@ -502,11 +503,26 @@ export function StyleSwatchButton({
   label: string;
   selected: boolean;
   disabled?: boolean;
+  accentTone?: "gold" | "white" | "coral";
   onClick: () => void;
   artwork: ReactNode;
   dataAttr?: Record<string, string>;
   className?: string;
 }) {
+  const selectedBorderClass =
+    accentTone === "gold"
+      ? "border-[#F5BE58] shadow-[0_0_0_1px_rgba(217,75,43,0.75),0_8px_20px_rgba(217,75,43,0.3)]"
+      : accentTone === "white"
+        ? "border-[#FAF7F2] shadow-[0_0_0_1px_rgba(245,190,88,0.65),0_8px_22px_rgba(0,0,0,0.42)]"
+        : "border-[#D94B2B] shadow-[0_0_0_1px_rgba(245,190,88,0.5),0_8px_20px_rgba(217,75,43,0.28)]";
+
+  const selectedDotClass =
+    accentTone === "gold"
+      ? "bg-[#F5BE58] shadow-[0_0_8px_rgba(245,190,88,0.85)]"
+      : accentTone === "white"
+        ? "bg-[#FAF7F2] shadow-[0_0_8px_rgba(250,247,242,0.85)]"
+        : "bg-[#D94B2B] shadow-[0_0_8px_rgba(217,75,43,0.85)]";
+
   return (
     <button
       type="button"
@@ -514,13 +530,16 @@ export function StyleSwatchButton({
       aria-pressed={selected}
       onClick={onClick}
       {...dataAttr}
-      className={`group relative flex min-h-[54px] w-full items-end overflow-hidden rounded-[var(--kuro-radius-md)] border text-left transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kuro-studio-accent)] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${
-        selected
-          ? "border-[var(--kuro-studio-accent)] shadow-[0_0_0_2px_rgba(255,122,77,0.34)]"
-          : "border-[var(--kuro-studio-border)] hover:border-white/30"
+      className={`group relative flex min-h-[54px] w-full items-end overflow-hidden rounded-[var(--kuro-radius-md)] border text-left transition-[border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${
+        selected ? selectedBorderClass : "border-[#FAF7F2]/12 hover:border-[#FAF7F2]/35"
       } ${className}`}
     >
-      <span aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 transition-opacity duration-200 ${
+          selected ? "opacity-85" : "opacity-50 group-hover:opacity-80"
+        }`}
+      >
         {artwork}
       </span>
       <span
@@ -528,17 +547,17 @@ export function StyleSwatchButton({
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "linear-gradient(95deg, rgba(11,9,14,0.92) 0%, rgba(11,9,14,0.72) 56%, rgba(11,9,14,0.22) 100%)",
+            "linear-gradient(95deg, rgba(11,9,14,0.92) 0%, rgba(11,9,14,0.7) 56%, rgba(11,9,14,0.2) 100%)",
         }}
       />
       <span className="relative z-10 flex w-full items-center justify-between gap-1.5 px-2.5 py-2">
-        <span className="text-xs font-bold leading-tight text-[#FAF7F2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+        <span className="text-xs font-bold leading-tight text-[#FAF7F2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
           {label}
         </span>
         {selected ? (
           <span
             aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full bg-[var(--kuro-studio-accent)] shadow-[0_0_8px_rgba(255,122,77,0.85)]"
+            className={`h-2 w-2 shrink-0 rounded-full ${selectedDotClass}`}
           />
         ) : null}
       </span>

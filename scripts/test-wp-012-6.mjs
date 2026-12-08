@@ -99,10 +99,10 @@ check(
 );
 
 check(
-  "3. Create screen hosts the tertiary Sample Preview action",
-  /Not ready to generate\? Try a sample episode\./.test(createSrc) &&
-    /Play sample/.test(createSrc) &&
-    /onTrySample/.test(createSrc),
+  "3. Create screen removes legacy Sample Preview footer so Sample Preview lives cleanly on Episodes",
+  !/Not ready to generate\? Try a sample episode\./.test(createSrc) &&
+    !/Play sample/.test(createSrc) &&
+    !/onTrySample/.test(createSrc),
 );
 
 const homeUsage = shellSrc.slice(shellSrc.indexOf("<HomeScreen"), shellSrc.indexOf("<HomeScreen") + 700);

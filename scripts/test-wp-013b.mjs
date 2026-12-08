@@ -643,5 +643,29 @@ check(
   badLucideImports.join("; "),
 );
 
+check(
+  "13. Part B: dark capsule track, conic-gradient Kuro Studio orb, white active pill, internal counter, idea grid, white option pills & Cast->Art->Backdrop order",
+  formSrc.includes("rounded-full border border-[#FAF7F2]/10 bg-[#141210] p-1.5") &&
+    formSrc.includes("data-kuro-studio-pulse-ring") &&
+    formSrc.includes("data-kuro-studio-orbit-glow") &&
+    formSrc.includes("kuro-studio-ring-pulse") &&
+    formSrc.includes("kuro-studio-orbit-glow") &&
+    formSrc.includes("bg-[#FAF7F2] px-5 font-display text-sm font-bold text-[#141210]") &&
+    formSrc.includes("text-[#D94B2B]") &&
+    formSrc.includes('data-kuro-internal-counter="true"') &&
+    !/Use study example|>Clear<|Play sample|Not ready to generate\? Try a sample episode/i.test(formSrc) &&
+    cssSrc.includes(".kuro-studio-ring-pulse") &&
+    cssSrc.includes(".kuro-studio-orbit-glow") &&
+    cssSrc.includes("conic-gradient(") &&
+    /prefers-reduced-motion:\s*reduce[\s\S]*\.kuro-studio-ring-pulse/.test(cssSrc) &&
+    topicsSrc.includes("grid min-w-0 flex-1 grid-cols-2 gap-1.5 sm:grid-cols-3") &&
+    topicsSrc.includes("RotateCw") &&
+    !topicsSrc.includes("kuro-topic-strip") &&
+    read("src/components/kuro/option-selector.tsx").includes("border-[#FAF7F2] bg-[#FAF7F2] text-[#141210]") &&
+    panelSrc.indexOf("Cast Style") < panelSrc.indexOf("Art Style") &&
+    panelSrc.indexOf("Art Style") < panelSrc.indexOf("Studio Backdrop") &&
+    panelSrc.indexOf("Studio Backdrop") < panelSrc.indexOf("Kuromate Names"),
+);
+
 console.log(`\nWP-013B verification tests complete: ${passed} passed, ${failed} failed.`);
 if (failed > 0) process.exit(1);
