@@ -1,6 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Check,
+  Download,
+  FileAudio,
+  FileText,
+  MoreHorizontal,
+  Plus,
+} from "lucide-react";
 import type { Episode, EpisodeLength, Tone } from "@contracts/episode.schema";
 import type { EpisodeAudioQueueHookResult } from "@/hooks/use-episode-audio-queue";
 import { getSegmentDurationMs } from "@/hooks/use-episode-playback";
@@ -41,6 +50,7 @@ import {
 } from "@/lib/experience/speech-visemes";
 import {
   DEFAULT_STUDIO_STYLE_CONFIG,
+  formatStudioStyleSummary,
   resolveKuromateDisplayName,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
@@ -202,14 +212,9 @@ export function EpisodePlayer({
     if (!isActionsMenuOpen) return;
 
     function handlePointerDown(event: PointerEvent) {
-      const target = event.target as Node | null;
-      if (
-        target &&
-        !actionsMenuRef.current?.contains(target) &&
-        !actionsTriggerRef.current?.contains(target)
-      ) {
-        setIsActionsMenuOpen(false);
-      }
+      const target = event.target as HTMLElement | null;
+      if (target && target.closest('[data-player-actions-root="true"]')) return;
+      setIsActionsMenuOpen(false);
     }
 
     function handleMenuKeyDown(event: KeyboardEvent) {
@@ -252,10 +257,18 @@ export function EpisodePlayer({
         handleTogglePlayPause();
       } else if (event.code === "ArrowLeft") {
         event.preventDefault();
-        handlePrevious();
+        if (!snapshot.isSamplePreview && snapshot.canScrub) {
+          queue.seekToMs(Math.max(0, snapshot.elapsedMs - 10_000));
+        } else {
+          handlePrevious();
+        }
       } else if (event.code === "ArrowRight") {
         event.preventDefault();
-        handleNext();
+        if (!snapshot.isSamplePreview && snapshot.canScrub) {
+          queue.seekToMs(Math.min(snapshot.compiledDurationMs, snapshot.elapsedMs + 10_000));
+        } else {
+          handleNext();
+        }
       }
     }
 
@@ -269,6 +282,7 @@ export function EpisodePlayer({
     handleTogglePlayPause,
     isActionsMenuOpen,
     isTranscriptOpen,
+    queue,
     snapshot,
   ]);
 
@@ -835,51 +849,304 @@ export function EpisodePlayer({
     }
   }
 
-  return (
-    <article aria-label={episode.title} className="mx-auto w-full md:max-w-[1120px]">
-      <div className="grid grid-cols-1 items-start lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] lg:items-stretch lg:gap-5">
-        {/* 9:16 Immersive Portrait Broadcast Frame */}
-        <div className="kuro-portrait-frame relative flex flex-col">
-          {/* Depth Plane 4 Top Overlay HUD */}
-          <div className="kuro-player-top-scrim absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-1.5 px-2 pt-[max(0.45rem,env(safe-area-inset-top))] pb-3 text-white">
-            <button
-              type="button"
-              onClick={onBack}
-              aria-label="Back"
-              className="kuro-interactive inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/45 text-sm font-bold text-white backdrop-blur-xs hover:bg-black/65"
-            >
-              <span aria-hidden="true">←</span>
-            </button>
+  const isSample = snapshot.isSamplePreview || source === "sample";
+  const styleSummaryLine = formatStudioStyleSummary(studioStyle);
 
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 px-0.5">
-              <span className="block min-w-0 flex-1 truncate whitespace-nowrap text-xs font-extrabold text-white drop-shadow-xs">
-                {episode.title}
+  return (
+    <article aria-label={episode.title} className="relative mx-auto w-full lg:max-w-[1160px]">
+      <div
+        data-kuro-player-split="true"
+        className="w-full lg:grid lg:h-[min(760px,calc(100dvh-88px))] lg:min-h-[540px] lg:grid-cols-[minmax(0,1fr)_390px] lg:items-stretch lg:overflow-hidden lg:rounded-2xl lg:border lg:border-[#FAF7F2]/10 lg:bg-[#181411] lg:shadow-[0_24px_56px_-20px_rgba(0,0,0,0.65)]"
+      >
+        {/* 9:16 Immersive Portrait Broadcast Frame inside Unified Dark Split Stage */}
+        <div className="relative w-full lg:flex lg:h-full lg:items-center lg:justify-center lg:bg-[#110F0D] lg:p-4">
+          <div className="kuro-portrait-frame relative flex flex-col lg:h-full lg:w-auto lg:aspect-[9/16] lg:max-h-full lg:max-w-full lg:rounded-2xl lg:border lg:border-[#FAF7F2]/12">
+            {/* Depth Plane 4 Mobile Top Overlay HUD */}
+            <div className="kuro-player-top-scrim absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-1.5 px-2 pt-[max(0.45rem,env(safe-area-inset-top))] pb-3 text-white lg:hidden">
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label="Back"
+                className="kuro-interactive inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/45 text-sm font-bold text-white backdrop-blur-xs hover:bg-black/65"
+              >
+                <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+              </button>
+
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 px-0.5">
+                <span className="block min-w-0 flex-1 truncate whitespace-nowrap text-xs font-extrabold text-white drop-shadow-xs">
+                  {episode.title}
+                </span>
+                {isSample ? (
+                  <span className="hidden shrink-0 rounded-full border border-amber-300/45 bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-100 min-[315px]:inline-flex">
+                    Sample
+                  </span>
+                ) : null}
+              </div>
+
+              <span className="font-mono-kuro hidden shrink-0 rounded-lg bg-black/40 px-1.5 py-1 text-[11px] font-bold text-white/90 min-[355px]:inline-flex">
+                {paddedTurn}/{paddedTotal}
               </span>
-              {snapshot.isSamplePreview || source === "sample" ? (
-                <span className="hidden shrink-0 rounded-full border border-amber-300/45 bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-100 min-[315px]:inline-flex">
+
+              <button
+                ref={transcriptTriggerRef}
+                type="button"
+                onClick={() => {
+                  setIsActionsMenuOpen(false);
+                  setIsTranscriptOpen(true);
+                }}
+                aria-expanded={isTranscriptOpen}
+                className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-white/18 bg-black/45 px-2.5 text-[11px] font-bold text-white backdrop-blur-xs hover:bg-black/65"
+              >
+                Transcript
+              </button>
+
+              <div className="relative shrink-0" data-player-actions-root="true">
+                <button
+                  type="button"
+                  onClick={() => setIsActionsMenuOpen((open) => !open)}
+                  aria-label="Episode actions"
+                  aria-haspopup="menu"
+                  aria-expanded={isActionsMenuOpen}
+                  className="kuro-interactive inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-black/45 text-white backdrop-blur-xs hover:bg-black/65"
+                >
+                  <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+                </button>
+
+                {isActionsMenuOpen ? (
+                  <div
+                    role="menu"
+                    aria-label="Episode actions"
+                    className="absolute top-12 right-0 z-40 w-56 space-y-1 rounded-2xl border border-[#FAF7F2]/14 bg-[#1E1A17] p-1.5 text-[var(--kuro-studio-ink)] shadow-xl"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!snapshot.canDownloadAudio}
+                      onClick={handleDownloadWavFromMenu}
+                      className="kuro-interactive flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <FileAudio aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
+                      <span>Download Audio (.wav)</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleDownloadTranscriptFromMenu}
+                      className="kuro-interactive flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
+                    >
+                      <FileText aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
+                      <span>Download transcript (.txt)</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isSample || !snapshot.canDownloadAudio || videoExportStatus === "exporting"}
+                      onClick={() => void handleExportVideo()}
+                      className="kuro-interactive flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <Download aria-hidden="true" className="h-4 w-4 text-[#D94B2B]" />
+                      <span>
+                        {videoExportStatus === "exporting"
+                          ? `Exporting video (${videoExportPercent}%)`
+                          : videoExportStatus === "saved"
+                            ? "Download Video (Saved ✓)"
+                            : "Download Video"}
+                      </span>
+                    </button>
+                    {!isSample && onSaveOffline ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={(!savedOffline && !snapshot.canDownloadAudio) || isSavingOffline}
+                        onClick={() => void handleToggleOfflineSave()}
+                        className="kuro-interactive flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <Check
+                          aria-hidden="true"
+                          className={`h-4 w-4 ${savedOffline ? "text-emerald-400" : "text-[#A89A8B]"}`}
+                        />
+                        <span>
+                          {isSavingOffline
+                            ? "Saving offline..."
+                            : savedOffline
+                              ? "Saved offline ✓ (remove)"
+                              : "Save offline"}
+                        </span>
+                      </button>
+                    ) : null}
+                    {onOpenEpisodes ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsActionsMenuOpen(false);
+                          onOpenEpisodes();
+                        }}
+                        className="kuro-interactive flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
+                      >
+                        <ArrowLeft aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
+                        <span>Episodes</span>
+                      </button>
+                    ) : null}
+                    {onCreateAnother ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsActionsMenuOpen(false);
+                          onCreateAnother();
+                        }}
+                        className="kuro-interactive flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
+                      >
+                        <Plus aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
+                        <span>Create another episode</span>
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Desktop Quiet Top-Right Turn Counter Inside 9:16 Stage */}
+            <div className="hidden lg:flex lg:items-center lg:gap-1.5 lg:absolute lg:top-3 lg:right-3 lg:z-30">
+              {isSample ? (
+                <span className="rounded-lg border border-amber-300/45 bg-amber-500/20 px-2 py-1 text-[10.5px] font-bold text-amber-100 backdrop-blur-xs">
                   Sample
                 </span>
               ) : null}
+              <span className="font-mono-kuro rounded-lg border border-[#FAF7F2]/12 bg-[#141210]/75 px-2.5 py-1 text-[11px] font-bold text-[#FAF7F2]/85 backdrop-blur-sm">
+                {paddedTurn}/{paddedTotal}
+              </span>
             </div>
 
-            <span className="font-mono-kuro hidden shrink-0 rounded-lg bg-black/40 px-1.5 py-1 text-[11px] font-bold text-white/90 min-[355px]:inline-flex">
-              {paddedTurn}/{paddedTotal}
-            </span>
+            {actionStatusMessage ? (
+              <p role="status" aria-live="polite" className="sr-only">
+                {actionStatusMessage}
+              </p>
+            ) : null}
 
-            <button
-              ref={transcriptTriggerRef}
-              type="button"
-              onClick={() => {
-                setIsActionsMenuOpen(false);
-                setIsTranscriptOpen(true);
-              }}
-              aria-expanded={isTranscriptOpen}
-              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-white/18 bg-black/45 px-2.5 text-[11px] font-bold text-white backdrop-blur-xs hover:bg-black/65 lg:hidden"
-            >
-              Transcript
-            </button>
+            {/* Depth Planes 1–3: Directed Broadcast Studio Stage */}
+            <PodcastStage
+              episode={episode}
+              currentSegment={currentSegment}
+              status={snapshot.playbackStatus}
+              shotDecision={shotDecision}
+              isSilentFallback={snapshot.isSamplePreview}
+              isInPadding={effectiveIsInPadding}
+              isPreparingAudio={snapshot.isBufferingAtBoundary}
+              studioStyle={studioStyle}
+              reducedMotion={prefersReducedMotion}
+              stageRef={stageRef}
+              speechByHostId={
+                isSpeechTimerRunning &&
+                speechScheduleState &&
+                speechScheduleState.segmentId === currentSegment.id
+                  ? speechScheduleState.byHostId
+                  : staticSpeechMap
+              }
+              quantizedElapsedSec={
+                isSpeechTimerRunning &&
+                speechScheduleState &&
+                speechScheduleState.segmentId === currentSegment.id
+                  ? speechScheduleState.quantizedSec
+                  : quantizeArtStyleTime(displayElapsedMs / 1000, studioStyle.artStyle)
+              }
+              pixelFrameKey={
+                isSpeechTimerRunning &&
+                speechScheduleState &&
+                speechScheduleState.segmentId === currentSegment.id
+                  ? speechScheduleState.frameKey
+                  : `${currentSegment.id}|${snapshot.playbackStatus}|${prefersReducedMotion ? "rm" : "full"}`
+              }
+              turnProgress={turnProgress}
+              disableTurbulence={perfDegraded}
+              perfGuardState={perfDegraded ? "degraded" : "normal"}
+            />
 
-            <div className="relative shrink-0">
+            {/* Depth Plane 4: Conditional Recovery + 1–2 Line Subtitles + Circular Seek Transport */}
+            <div className="kuro-player-bottom-dock relative z-25 shrink-0 pt-2 pb-[max(0.55rem,env(safe-area-inset-bottom))]">
+              {videoExportStatus === "exporting" ? (
+                <div
+                  data-kuro-video-export-progress="mobile"
+                  className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/75 px-3 py-1.5 text-xs text-white backdrop-blur-xs lg:hidden"
+                >
+                  <span className="kuro-tabular font-mono-kuro truncate">
+                    Exporting 9:16 video… {videoExportPercent}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCancelVideoExport}
+                    className="kuro-interactive inline-flex min-h-11 shrink-0 items-center rounded-lg border border-white/20 px-2.5 text-xs font-bold text-white hover:bg-white/15"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : null}
+
+              <AudioStatusBar
+                snapshot={snapshot}
+                onResumeAutoplay={queue.play}
+                onRetryFailedTurns={queue.retryFailedTurns}
+                onBackToForm={onBack}
+              />
+
+              <CaptionPanel
+                activeHost={resolvedActiveHost}
+                currentSegment={currentSegment}
+                activeCue={activeCue}
+                status={snapshot.playbackStatus}
+                onReplay={handleReplay}
+              />
+
+              <PlaybackControls
+                status={snapshot.playbackStatus}
+                isSamplePreview={snapshot.isSamplePreview}
+                isBufferingAtBoundary={snapshot.isBufferingAtBoundary}
+                canPlay={snapshot.canPlay}
+                canScrub={snapshot.canScrub}
+                elapsedMs={displayElapsedMs}
+                compiledDurationMs={snapshot.compiledDurationMs}
+                fullDurationMs={snapshot.fullDurationMs}
+                currentSegmentIndex={resolvedActiveSegmentIndex}
+                totalSegments={snapshot.totalTurns}
+                canPrev={canPrev}
+                canNext={canNext}
+                visualCueMarkers={visualCueMarkers}
+                onTogglePlayPause={handleTogglePlayPause}
+                onPrevious={handlePrevious}
+                onNext={handleNext}
+                onSeekToMs={queue.seekToMs}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Flush 390px Desktop Right Rail: Header (<- Episodes + ...) + Synchronized Transcript + 2 Bottom Buttons */}
+        <aside
+          aria-label="Episode overview and turns"
+          data-kuro-player-rail="true"
+          className="hidden min-w-0 flex-col border-l border-[#FAF7F2]/10 bg-[#1E1A17] lg:flex lg:h-full lg:min-h-0"
+        >
+          {/* Rail Header */}
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#FAF7F2]/8 px-5 pt-4 pb-3.5">
+            <div className="min-w-0">
+              <button
+                type="button"
+                onClick={onOpenEpisodes ?? onBack}
+                className="mb-1.5 inline-flex min-h-8 items-center gap-1.5 text-xs font-medium text-[#A89A8B] transition-colors hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B]"
+              >
+                <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Episodes</span>
+              </button>
+              <h1 className="font-display text-[17px] leading-snug font-bold text-[#FAF7F2] break-words">
+                {episode.title}
+              </h1>
+              <p className="mt-0.5 truncate text-xs text-[#9A8C7E]">
+                {styleSummaryLine}
+              </p>
+            </div>
+
+            <div className="relative shrink-0" data-player-actions-root="true">
               <button
                 ref={actionsTriggerRef}
                 type="button"
@@ -887,9 +1154,9 @@ export function EpisodePlayer({
                 aria-label="Episode actions"
                 aria-haspopup="menu"
                 aria-expanded={isActionsMenuOpen}
-                className="kuro-interactive inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-black/45 text-base font-extrabold text-white backdrop-blur-xs hover:bg-black/65"
+                className="kuro-interactive inline-flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-xl border border-[#FAF7F2]/10 bg-[#141210] text-[#FAF7F2]/85 hover:border-[#FAF7F2]/24 hover:bg-[#26211D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B]"
               >
-                <span aria-hidden="true">⋯</span>
+                <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
               </button>
 
               {isActionsMenuOpen ? (
@@ -897,71 +1164,27 @@ export function EpisodePlayer({
                   ref={actionsMenuRef}
                   role="menu"
                   aria-label="Episode actions"
-                  className="absolute top-12 right-0 z-40 w-56 space-y-1 rounded-2xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] p-1.5 text-[var(--kuro-studio-ink)] shadow-xl"
+                  className="absolute top-12 right-0 z-50 w-56 space-y-1 rounded-xl border border-[#FAF7F2]/14 bg-[#1E1A17] p-1.5 text-[var(--kuro-studio-ink)] shadow-[0_18px_42px_rgba(0,0,0,0.65)]"
                 >
                   <button
                     type="button"
                     role="menuitem"
                     disabled={!snapshot.canDownloadAudio}
                     onClick={handleDownloadWavFromMenu}
-                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="kuro-interactive flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#FAF7F2] hover:bg-[#FAF7F2]/8 disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    Download Audio (.wav)
+                    <FileAudio aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
+                    <span>Download Audio (.wav)</span>
                   </button>
                   <button
                     type="button"
                     role="menuitem"
                     onClick={handleDownloadTranscriptFromMenu}
-                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
+                    className="kuro-interactive flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#FAF7F2] hover:bg-[#FAF7F2]/8"
                   >
-                    Download transcript (.txt)
+                    <FileText aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
+                    <span>Download transcript (.txt)</span>
                   </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={
-                      snapshot.isSamplePreview ||
-                      source === "sample" ||
-                      !snapshot.canDownloadAudio ||
-                      videoExportStatus === "exporting"
-                    }
-                    onClick={() => void handleExportVideo()}
-                    className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {videoExportStatus === "exporting"
-                      ? `Exporting video (${videoExportPercent}%)`
-                      : videoExportStatus === "saved"
-                        ? "Download Video (Saved ✓)"
-                        : "Download Video"}
-                  </button>
-                  {!snapshot.isSamplePreview && source !== "sample" && onSaveOffline ? (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={(!savedOffline && !snapshot.canDownloadAudio) || isSavingOffline}
-                      onClick={() => void handleToggleOfflineSave()}
-                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      {isSavingOffline
-                        ? "Saving offline..."
-                        : savedOffline
-                          ? "Saved offline ✓ (remove)"
-                          : "Save offline"}
-                    </button>
-                  ) : null}
-                  {onOpenEpisodes ? (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsActionsMenuOpen(false);
-                        onOpenEpisodes();
-                      }}
-                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
-                    >
-                      Session episodes
-                    </button>
-                  ) : null}
                   {onCreateAnother ? (
                     <button
                       type="button"
@@ -970,9 +1193,10 @@ export function EpisodePlayer({
                         setIsActionsMenuOpen(false);
                         onCreateAnother();
                       }}
-                      className="kuro-interactive flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
+                      className="kuro-interactive flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#FAF7F2] hover:bg-[#FAF7F2]/8"
                     >
-                      Create another episode
+                      <Plus aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
+                      <span>Create another episode</span>
                     </button>
                   ) : null}
                 </div>
@@ -980,313 +1204,171 @@ export function EpisodePlayer({
             </div>
           </div>
 
-          {actionStatusMessage ? (
-            <p role="status" aria-live="polite" className="sr-only">
-              {actionStatusMessage}
-            </p>
-          ) : null}
+          {/* Synchronized Scrollable Transcript */}
+          <ol className="kuro-studio-scroll mt-2.5 min-h-0 flex-1 space-y-1.5 overflow-y-auto px-4 pb-3">
+            {episode.segments.map((segment, index) => {
+              const host = resolvedHostMap.get(segment.speakerId);
+              const isActive = index === resolvedActiveSegmentIndex;
+              const compiledSeg = snapshot.timeline[index];
+              const canJumpToTurn =
+                !snapshot.isSamplePreview &&
+                snapshot.canScrub &&
+                compiledSeg !== undefined &&
+                compiledSeg.speechStartMs <= snapshot.playableRangeMs;
 
-          {/* Depth Planes 1–3: Directed Broadcast Studio Stage */}
-          <PodcastStage
-            episode={episode}
-            currentSegment={currentSegment}
-            status={snapshot.playbackStatus}
-            shotDecision={shotDecision}
-            isSilentFallback={snapshot.isSamplePreview}
-            isInPadding={effectiveIsInPadding}
-            isPreparingAudio={snapshot.isBufferingAtBoundary}
-            studioStyle={studioStyle}
-            reducedMotion={prefersReducedMotion}
-            stageRef={stageRef}
-            speechByHostId={
-              isSpeechTimerRunning &&
-              speechScheduleState &&
-              speechScheduleState.segmentId === currentSegment.id
-                ? speechScheduleState.byHostId
-                : staticSpeechMap
-            }
-            quantizedElapsedSec={
-              isSpeechTimerRunning &&
-              speechScheduleState &&
-              speechScheduleState.segmentId === currentSegment.id
-                ? speechScheduleState.quantizedSec
-                : quantizeArtStyleTime(displayElapsedMs / 1000, studioStyle.artStyle)
-            }
-            pixelFrameKey={
-              isSpeechTimerRunning &&
-              speechScheduleState &&
-              speechScheduleState.segmentId === currentSegment.id
-                ? speechScheduleState.frameKey
-                : `${currentSegment.id}|${snapshot.playbackStatus}|${prefersReducedMotion ? "rm" : "full"}`
-            }
-            turnProgress={turnProgress}
-            disableTurbulence={perfDegraded}
-            perfGuardState={perfDegraded ? "degraded" : "normal"}
-          />
+              const turnInner = (
+                <>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span
+                      className="font-display text-xs font-bold"
+                      style={{ color: isActive ? host?.accentColor : "#D6C7B6" }}
+                    >
+                      {host?.name ?? segment.speakerId}
+                    </span>
+                    <span className="font-mono-kuro text-[10.5px] tabular-nums text-[#8D7E70]">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <p
+                    className={`text-[13px] leading-[1.48] ${
+                      isActive ? "text-[#FAF7F2]" : "text-[#A89A8B]"
+                    }`}
+                  >
+                    {segment.text}
+                  </p>
+                </>
+              );
 
-          {/* Depth Plane 4: Conditional Recovery + 1–2 Line Subtitles + Compact Scrubber/Controls */}
-          <div className="kuro-player-bottom-dock relative z-25 shrink-0 pt-2 pb-[max(0.55rem,env(safe-area-inset-bottom))]">
+              return (
+                <li key={segment.id}>
+                  {canJumpToTurn ? (
+                    <button
+                      type="button"
+                      onClick={() => queue.seekToMs(compiledSeg.speechStartMs)}
+                      className={`w-full rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B] ${
+                        isActive
+                          ? "border-[#FAF7F2]/14 bg-[#2A241F]"
+                          : "border-transparent hover:bg-[#FAF7F2]/5"
+                      }`}
+                    >
+                      {turnInner}
+                    </button>
+                  ) : (
+                    <div
+                      className={`rounded-xl border px-3 py-2.5 text-left ${
+                        isActive
+                          ? "border-[#FAF7F2]/14 bg-[#2A241F]"
+                          : "border-transparent opacity-80"
+                      }`}
+                    >
+                      {turnInner}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+
+          {/* Clean Flush Bottom Action Bar: Save offline + Coral Download Video ONLY */}
+          <div className="shrink-0 space-y-2 border-t border-[#FAF7F2]/8 bg-[#191512] p-4">
             {videoExportStatus === "exporting" ? (
               <div
-                data-kuro-video-export-progress="mobile"
-                className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/75 px-3 py-1.5 text-xs text-white backdrop-blur-xs lg:hidden"
+                data-kuro-video-export-progress="true"
+                className="flex items-center gap-2 rounded-xl border border-[#FAF7F2]/14 bg-[#141210] px-3 py-2"
               >
-                <span className="kuro-tabular font-mono-kuro truncate">
-                  Exporting 9:16 video… {videoExportPercent}%
-                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#FAF7F2]">
+                    <span>{videoExportLabel}</span>
+                    <span className="kuro-tabular font-mono-kuro">{videoExportPercent}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full bg-[#D94B2B] transition-[width] duration-150"
+                      style={{ width: `${Math.max(4, videoExportPercent)}%` }}
+                    />
+                  </div>
+                </div>
                 <button
                   type="button"
+                  data-kuro-video-export-cancel="true"
                   onClick={handleCancelVideoExport}
-                  className="kuro-interactive inline-flex min-h-11 shrink-0 items-center rounded-lg border border-white/20 px-2.5 text-xs font-bold text-white hover:bg-white/15"
+                  className="kuro-interactive min-h-10 shrink-0 rounded-lg border border-[#FAF7F2]/14 bg-[#1E1A17] px-3 text-xs font-bold text-[#FAF7F2] hover:border-[#D94B2B]/60"
                 >
                   Cancel
                 </button>
               </div>
+            ) : videoExportError ? (
+              <p
+                role="alert"
+                className="rounded-xl border border-[var(--kuro-studio-danger-border)] bg-[var(--kuro-studio-danger-bg)] px-3 py-2 text-xs text-[var(--kuro-studio-danger-ink)]"
+              >
+                {videoExportError}
+              </p>
             ) : null}
 
-            <AudioStatusBar
-              snapshot={snapshot}
-              onResumeAutoplay={queue.play}
-              onRetryFailedTurns={queue.retryFailedTurns}
-              onBackToForm={onBack}
-            />
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                data-kuro-player-save-offline="true"
+                disabled={
+                  isSample ||
+                  !onSaveOffline ||
+                  (!savedOffline && !snapshot.canDownloadAudio) ||
+                  isSavingOffline
+                }
+                onClick={() => void handleToggleOfflineSave()}
+                aria-pressed={savedOffline}
+                aria-label={
+                  isSample
+                    ? "Save offline unavailable in Sample Preview"
+                    : savedOffline
+                      ? "Saved offline ✓"
+                      : "Save offline"
+                }
+                className={`kuro-interactive inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B] ${
+                  savedOffline
+                    ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/20"
+                    : "border-[#FAF7F2]/12 bg-[#1E1A17] text-[#FAF7F2]/85 hover:bg-[#28221D]"
+                } disabled:cursor-not-allowed disabled:opacity-45`}
+              >
+                {isSavingOffline ? (
+                  <span>Saving...</span>
+                ) : savedOffline ? (
+                  <>
+                    <span>Saved offline ✓</span>
+                  </>
+                ) : (
+                  <span>Save offline</span>
+                )}
+              </button>
 
-            <CaptionPanel
-              activeHost={resolvedActiveHost}
-              currentSegment={currentSegment}
-              activeCue={activeCue}
-              status={snapshot.playbackStatus}
-              onReplay={handleReplay}
-            />
-
-            <PlaybackControls
-              status={snapshot.playbackStatus}
-              isSamplePreview={snapshot.isSamplePreview}
-              isBufferingAtBoundary={snapshot.isBufferingAtBoundary}
-              canPlay={snapshot.canPlay}
-              canScrub={snapshot.canScrub}
-              elapsedMs={displayElapsedMs}
-              compiledDurationMs={snapshot.compiledDurationMs}
-              fullDurationMs={snapshot.fullDurationMs}
-              currentSegmentIndex={resolvedActiveSegmentIndex}
-              totalSegments={snapshot.totalTurns}
-              canPrev={canPrev}
-              canNext={canNext}
-              visualCueMarkers={visualCueMarkers}
-              onTogglePlayPause={handleTogglePlayPause}
-              onPrevious={handlePrevious}
-              onNext={handleNext}
-              onSeekToMs={queue.seekToMs}
-            />
-          </div>
-        </div>
-
-        {/* Desktop Theater Companion Rail (Transcript & Exports flush with 9:16 portrait height on lg+) */}
-        <aside
-          aria-label="Episode overview and turns"
-          className="hidden min-w-0 lg:flex lg:h-[min(86dvh,780px)] lg:min-h-[460px] lg:flex-col lg:gap-3"
-        >
-          <div className="kuro-console p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono-kuro text-xs font-semibold capitalize text-[var(--kuro-studio-muted)]">
-                {episode.tone} · {episode.length} · {episode.hosts.length} Kuromates ·{" "}
-                {episode.segments.length} turns
-              </p>
-              {onOpenEpisodes ? (
-                <button
-                  type="button"
-                  onClick={onOpenEpisodes}
-                  className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3 py-1.5 text-xs font-bold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)]"
-                >
-                  Session episodes
-                </button>
-              ) : null}
-            </div>
-
-            <h1 className="font-display mt-1 text-xl font-extrabold leading-snug text-[var(--kuro-studio-ink)] break-words">
-              {episode.title}
-            </h1>
-            <p className="mt-1.5 text-pretty-kuro text-xs leading-relaxed text-[var(--kuro-studio-muted)] break-words sm:text-sm">
-              <span className="font-bold text-[var(--kuro-studio-ink)]">Topic:</span> {episode.topic}
-            </p>
-          </div>
-
-          <div className="kuro-console flex min-h-0 flex-1 flex-col p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-sm font-extrabold text-[var(--kuro-studio-ink)]">
-                Turn transcript
-              </h2>
-              <span className="font-mono-kuro text-xs font-semibold text-[var(--kuro-studio-muted)]">
-                Turn {paddedTurn} / {paddedTotal}
-              </span>
-            </div>
-
-            <ol className="kuro-studio-scroll mt-2.5 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1.5">
-              {episode.segments.map((segment, index) => {
-                const host = resolvedHostMap.get(segment.speakerId);
-                const isActive = index === resolvedActiveSegmentIndex;
-                const compiledSeg = snapshot.timeline[index];
-                const canJumpToTurn =
-                  !snapshot.isSamplePreview &&
-                  snapshot.canScrub &&
-                  compiledSeg !== undefined &&
-                  compiledSeg.speechStartMs <= snapshot.playableRangeMs;
-
-                return (
-                  <li key={segment.id}>
-                    {canJumpToTurn ? (
-                      <button
-                        type="button"
-                        onClick={() => queue.seekToMs(compiledSeg.speechStartMs)}
-                        className={`kuro-interactive min-h-11 w-full rounded-xl border px-3 py-2 text-left text-xs ${
-                          isActive
-                            ? "border-[var(--kuro-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
-                            : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)]"
-                        }`}
-                      >
-                        <span className="font-mono-kuro mr-1.5 font-bold text-[var(--kuro-studio-accent-ink)]">
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
-                        <span className="font-bold">{host?.name ?? segment.speakerId}:</span>{" "}
-                        <span className="text-[var(--kuro-studio-muted)]">{segment.text}</span>
-                      </button>
-                    ) : (
-                      <div
-                        className={`rounded-xl border px-3 py-2 text-xs ${
-                          isActive
-                            ? "border-[var(--kuro-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
-                            : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 text-[var(--kuro-studio-muted)]"
-                        }`}
-                      >
-                        <span className="font-mono-kuro mr-1.5 font-bold text-[var(--kuro-studio-ink)]">
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
-                        <span className="font-bold text-[var(--kuro-studio-ink)]">
-                          {host?.name ?? segment.speakerId}:
-                        </span>{" "}
-                        <span>{segment.text}</span>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-
-            <div className="mt-3 shrink-0 space-y-2 border-t border-[var(--kuro-studio-border)] pt-3">
-              {videoExportStatus === "exporting" ? (
-                <div
-                  data-kuro-video-export-progress="true"
-                  className="flex items-center gap-2 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-bg)] px-3 py-1.5"
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--kuro-studio-ink)]">
-                      <span>{videoExportLabel}</span>
-                      <span className="kuro-tabular font-mono-kuro">{videoExportPercent}%</span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                      <div
-                        className="h-full bg-[var(--kuro-studio-accent)] transition-[width] duration-150"
-                        style={{ width: `${Math.max(4, videoExportPercent)}%` }}
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    data-kuro-video-export-cancel="true"
-                    onClick={handleCancelVideoExport}
-                    className="kuro-interactive min-h-11 shrink-0 rounded-lg border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3 text-xs font-bold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)]"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : videoExportError ? (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-[var(--kuro-studio-danger-border)] bg-[var(--kuro-studio-danger-bg)] px-3 py-2 text-xs text-[var(--kuro-studio-danger-ink)]"
-                >
-                  {videoExportError}
-                </p>
-              ) : null}
-
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  disabled={!snapshot.canDownloadAudio}
-                  onClick={() => {
-                    const res = queue.downloadAudio();
-                    if (res) {
-                      setActionStatusMessage(`Audio downloaded (${res.filename})`);
-                    }
-                  }}
-                  aria-label={
-                    snapshot.canDownloadAudio
-                      ? "Download Audio (.wav)"
-                      : snapshot.isSamplePreview
-                        ? "Download Audio disabled in Sample Preview"
-                        : "Download Audio available after full episode compilation"
-                  }
-                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)]/60 hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:border-[var(--kuro-studio-border)] disabled:bg-[var(--kuro-studio-surface)] disabled:text-[var(--kuro-studio-muted)] disabled:opacity-55"
-                >
-                  Download Audio (.wav)
-                </button>
-
-                <button
-                  type="button"
-                  data-kuro-download-video="true"
-                  disabled={
-                    snapshot.isSamplePreview ||
-                    source === "sample" ||
-                    !snapshot.canDownloadAudio ||
-                    videoExportStatus === "exporting"
-                  }
-                  onClick={() => void handleExportVideo()}
-                  aria-label={
-                    snapshot.isSamplePreview || source === "sample"
-                      ? "Download Video disabled in Sample Preview"
-                      : !snapshot.canDownloadAudio
-                        ? "Download Video available after full episode compilation"
-                        : "Download Video"
-                  }
-                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)]/60 hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:border-[var(--kuro-studio-border)] disabled:bg-[var(--kuro-studio-surface)] disabled:text-[var(--kuro-studio-muted)] disabled:opacity-55"
-                >
+              <button
+                type="button"
+                data-kuro-download-video="true"
+                disabled={
+                  isSample ||
+                  !snapshot.canDownloadAudio ||
+                  videoExportStatus === "exporting"
+                }
+                onClick={() => void handleExportVideo()}
+                aria-label={
+                  isSample
+                    ? "Download Video disabled in Sample Preview"
+                    : !snapshot.canDownloadAudio
+                      ? "Download Video available after full episode compilation"
+                      : "Download Video"
+                }
+                className="kuro-interactive inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#D94B2B] px-4 py-2 text-[13.5px] font-semibold text-[#FAF7F2] whitespace-nowrap transition-colors hover:bg-[#E25A3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
+              >
+                <Download aria-hidden="true" className="h-4 w-4 shrink-0" />
+                <span>
                   {videoExportStatus === "exporting"
                     ? `Exporting ${videoExportPercent}%`
                     : videoExportStatus === "saved"
                       ? "Saved ✓"
                       : "Download Video"}
-                </button>
-              </div>
-
-              {!snapshot.isSamplePreview && source !== "sample" && onSaveOffline ? (
-                <button
-                  type="button"
-                  data-kuro-player-save-offline="true"
-                  disabled={(!savedOffline && !snapshot.canDownloadAudio) || isSavingOffline}
-                  onClick={() => void handleToggleOfflineSave()}
-                  aria-pressed={savedOffline}
-                  className={`kuro-interactive min-h-11 w-full rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
-                    savedOffline
-                      ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/22"
-                      : "border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)]/60 hover:bg-[var(--kuro-studio-surface-hi)]"
-                  } disabled:cursor-not-allowed disabled:opacity-50`}
-                >
-                  {isSavingOffline
-                    ? "Saving offline..."
-                    : savedOffline
-                      ? "Saved offline ✓"
-                      : "Save offline"}
-                </button>
-              ) : null}
-
-              {onCreateAnother ? (
-                <button
-                  type="button"
-                  onClick={onCreateAnother}
-                  className="kuro-interactive min-h-11 w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)]"
-                >
-                  Create another episode
-                </button>
-              ) : null}
+                </span>
+              </button>
             </div>
           </div>
         </aside>

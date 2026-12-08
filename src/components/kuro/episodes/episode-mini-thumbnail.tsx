@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useId } from "react";
+import { Play, RotateCcw, WifiOff } from "lucide-react";
 import type { Host } from "@contracts/episode.schema";
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import { StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
@@ -24,37 +25,6 @@ const IDLE_THUMBNAIL_SPEECH: SpeechFrameSample = {
   eyebrowState: "neutral",
 };
 
-function ThumbPlayGlyph({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      className={`${className} translate-x-[0.5px]`}
-      fill="currentColor"
-    >
-      <path d="M4.25 3.1a.6.6 0 0 1 .9-.52l8.1 4.9a.6.6 0 0 1 0 1.04l-8.1 4.9a.6.6 0 0 1-.9-.52V3.1Z" />
-    </svg>
-  );
-}
-
-function ThumbReplayGlyph({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 18 18"
-      aria-hidden="true"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4.2 6.6A5.6 5.6 0 1 1 3.7 10.8" />
-      <path d="M4.1 3.5v3.3h3.3" />
-    </svg>
-  );
-}
-
 export interface EpisodeMiniThumbnailProps {
   hosts: readonly Host[];
   studioStyle?: StudioStyleConfig;
@@ -63,7 +33,9 @@ export interface EpisodeMiniThumbnailProps {
   progressPercent?: number;
   ctaMode?: "continue" | "replay";
   isSample?: boolean;
-  variant?: "featured" | "grid" | "compact";
+  savedOffline?: boolean;
+  offlineBlocked?: boolean;
+  variant?: "featured" | "hero-split" | "grid" | "compact";
 }
 
 function EpisodeMiniThumbnailInner({
@@ -74,12 +46,15 @@ function EpisodeMiniThumbnailInner({
   progressPercent = 0,
   ctaMode = "continue",
   isSample = false,
+  savedOffline = false,
+  offlineBlocked = false,
   variant = "grid",
 }: EpisodeMiniThumbnailProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const defsUid = `mini-thumb-${uid}`;
   const clampedProgress = Math.max(0, Math.min(100, Math.round(progressPercent)));
   const isFeatured = variant === "featured";
+  const isHeroSplit = variant === "hero-split";
   const isCompact = variant === "compact";
   const isPixel = studioStyle.artStyle === "pixel-art";
   const cast = hosts.slice(0, 3);
@@ -100,12 +75,14 @@ function EpisodeMiniThumbnailInner({
       data-cast-style={studioStyle.castStyle}
       data-studio-backdrop={studioStyle.backdrop}
       data-host-names={resolvedNames.join("|")}
-      className={`relative isolate overflow-hidden border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] ${
+      className={`relative isolate overflow-hidden bg-[var(--kuro-studio-bg)] ${
         isCompact
-          ? "h-[64px] w-24 shrink-0 rounded-lg"
-          : isFeatured
-            ? "aspect-video max-h-[208px] w-full rounded-xl sm:max-h-[256px]"
-            : "aspect-video w-full rounded-xl"
+          ? "h-[64px] w-24 shrink-0 rounded-lg border border-[var(--kuro-studio-border)]"
+          : isHeroSplit
+            ? "aspect-video w-full border-b border-[#FAF7F2]/8 sm:aspect-auto sm:h-full sm:min-h-[188px] sm:border-r sm:border-b-0"
+            : isFeatured
+              ? "aspect-video max-h-[208px] w-full rounded-xl border border-[var(--kuro-studio-border)] sm:max-h-[256px]"
+              : "aspect-video w-full rounded-xl border border-[var(--kuro-studio-border)]"
       }`}
     >
       {/* Pure inline SVG live studio scene — zero animations, zero timers, zero HTML canvas nodes */}
@@ -204,57 +181,89 @@ function EpisodeMiniThumbnailInner({
         />
       </svg>
 
-      {/* Bottom ambient contrast vignette so duration stamp stays readable on light/cream scenes */}
+      {/* Top contrast scrim & layered corner badges (top scrim z-10 strictly behind z-20 badges) */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/82 via-black/48 to-transparent ${
+          isFeatured ? "h-24" : isCompact ? "h-7" : "h-12"
+        }`}
+      />
+
+      {!isCompact ? (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2.5 sm:p-3">
+          {isFeatured ? (
+            <span className="kuro-clamp-2 min-w-0 flex-1 font-display text-[15px] leading-snug font-semibold tracking-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] sm:text-xl">
+              {title}
+            </span>
+          ) : (
+            <span className="min-w-0">
+              {savedOffline ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-[#0D1A15]/88 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+                  <span>Saved offline ✓</span>
+                </span>
+              ) : isSample ? (
+                <span className="inline-flex items-center rounded-full border border-[var(--kuro-studio-gold)]/45 bg-[#141210]/88 px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--kuro-studio-gold)] backdrop-blur-xs">
+                  Sample Preview
+                </span>
+              ) : null}
+            </span>
+          )}
+
+          {isFeatured && isSample ? (
+            <span className="shrink-0 rounded-full border border-[var(--kuro-studio-gold)]/35 bg-black/65 px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--kuro-studio-gold)] backdrop-blur-xs">
+              Sample Preview
+            </span>
+          ) : !isFeatured ? (
+            <span className="kuro-tabular font-mono-kuro shrink-0 rounded-md bg-[#0E0C0B]/85 px-2 py-0.5 text-[10.5px] font-medium text-[#FAF7F2]/90">
+              {durationLabel}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Featured hero center Play emblem */}
+      {isFeatured ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
+        >
+          <span className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-black/62 text-white shadow-[0_10px_28px_-10px_rgba(0,0,0,0.85)] backdrop-blur-xs transition-transform duration-150 group-hover:scale-105">
+            {ctaMode === "replay" ? (
+              <RotateCcw aria-hidden="true" className="h-5 w-5" strokeWidth={2} />
+            ) : (
+              <Play aria-hidden="true" className="h-5 w-5 translate-x-[0.5px] fill-current" />
+            )}
+          </span>
+        </span>
+      ) : null}
+
+      {/* Offline unavailable center badge */}
+      {offlineBlocked && !isCompact ? (
+        <div className="pointer-events-none absolute inset-0 z-25 flex items-center justify-center bg-[#141210]/40 backdrop-blur-[1.2px]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FAF7F2]/24 bg-[#1A1613]/92 px-3 py-1 text-[11.5px] font-semibold text-[#FAF7F2]">
+            <WifiOff aria-hidden="true" className="h-3.5 w-3.5 text-[#A89A8B]" />
+            <span>Reconnect to play</span>
+          </span>
+        </div>
+      ) : null}
+
+      {/* Bottom ambient contrast vignette + duration stamp ONLY on featured/compact */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-14 bg-gradient-to-t from-black/75 via-black/30 to-transparent"
       />
 
-      {/* Featured hero top contrast scrim, title, Sample badge & center Play emblem */}
-      {isFeatured ? (
-        <>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/82 via-black/48 to-transparent"
-          />
-
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 sm:p-4">
-            <span className="kuro-clamp-2 min-w-0 flex-1 font-display text-[15px] leading-snug font-semibold tracking-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] sm:text-xl">
-              {title}
-            </span>
-
-            {isSample ? (
-              <span className="shrink-0 rounded-full border border-[var(--kuro-studio-gold)]/35 bg-black/65 px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--kuro-studio-gold)] backdrop-blur-xs">
-                Sample Preview
-              </span>
-            ) : null}
-          </div>
-
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
-          >
-            <span className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-black/62 text-white shadow-[0_10px_28px_-10px_rgba(0,0,0,0.85)] backdrop-blur-xs transition-transform duration-150 group-hover:scale-105">
-              {ctaMode === "replay" ? (
-                <ThumbReplayGlyph className="h-5 w-5" />
-              ) : (
-                <ThumbPlayGlyph className="h-5 w-5" />
-              )}
-            </span>
-          </span>
-        </>
+      {isCompact || isFeatured ? (
+        <span
+          className={`kuro-tabular font-mono-kuro pointer-events-none absolute z-20 rounded bg-black/78 font-medium text-[#FAF7F2] ${
+            isCompact
+              ? "right-1 bottom-1 px-1 py-0.5 text-[9.5px]"
+              : "right-2.5 bottom-2.5 px-2 py-0.5 text-[11px]"
+          }`}
+        >
+          {durationLabel}
+        </span>
       ) : null}
-
-      {/* Bottom-right tabular duration stamp */}
-      <span
-        className={`kuro-tabular font-mono-kuro pointer-events-none absolute z-20 rounded bg-black/78 font-medium text-[#FAF7F2] ${
-          isCompact
-            ? "right-1 bottom-1 px-1 py-0.5 text-[9.5px]"
-            : "right-2.5 bottom-2.5 px-2 py-0.5 text-[11px]"
-        }`}
-      >
-        {durationLabel}
-      </span>
 
       {/* 3px terracotta progress line along bottom edge ONLY when real progress > 0 */}
       {clampedProgress > 0 ? (

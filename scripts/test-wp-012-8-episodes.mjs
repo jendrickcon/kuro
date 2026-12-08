@@ -412,14 +412,15 @@ const featuredSection = episodesSrc.slice(
 );
 const previewButtonMatch = featuredSection.match(/<button[\s\S]*?<EpisodeMiniThumbnail[\s\S]*?<\/button>/);
 check(
-  "13. Featured preview renders Continue Watching / Recently Created priority with EpisodeMiniThumbnail, Sample badge inside frame, clamped progress, and zero external Play buttons",
+  "13. Featured preview renders horizontal split Continue Watching / Recently Created hero with EpisodeMiniThumbnail and zero external Play buttons inside thumbnail",
   thumbSrc.includes("EpisodeMiniThumbnail") &&
     Boolean(previewButtonMatch) &&
     (previewButtonMatch[0].match(/<button\b/g) ?? []).length === 1 &&
+    episodesSrc.includes('data-kuro-episodes-hero-split="true"') &&
+    episodesSrc.includes("sm:grid-cols-[300px_minmax(0,1fr)]") &&
     episodesSrc.includes('"Continue Watching"') &&
     episodesSrc.includes('"Recently Created"') &&
     episodesSrc.includes("Sample Preview") &&
-    featuredSection.includes("isSample") &&
     featuredSection.includes("EpisodeOverflowMenu") &&
     episodesSrc.includes("Remove from session") &&
     !/Play sample/i.test(featuredSection) &&
@@ -462,12 +463,13 @@ check(
 );
 
 check(
-  "17. More Episodes grid deduplicated with empty/populated copy, Sample Preview Explore shelf placement, and truncation/tabular/dark outline styles verified",
+  "17. More Episodes grid includes Sample Preview poster card, removes Explore Kuro, and verifies truncation/tabular/dark outline styles",
   episodesSrc.includes("More Episodes") &&
     episodesSrc.includes("Your generated episodes will appear here.") &&
-    episodesSrc.includes("Your other generated episodes will appear here.") &&
-    episodesSrc.includes('data-kuro-episodes-explore="true"') &&
-    /\{hasSessionEpisodes\s*\?\s*\(\s*<section[\s\S]*aria-label="Explore Kuro"/.test(episodesSrc) &&
+    episodesSrc.includes('data-kuro-sample-poster-card="true"') &&
+    episodesSrc.includes("isSample") &&
+    !/Explore Kuro/i.test(episodesSrc) &&
+    !episodesSrc.includes('data-kuro-episodes-explore="true"') &&
     episodesSrc.includes("kuro-clamp-2") &&
     /-webkit-line-clamp:\s*2/.test(cssSrc) &&
     /font-variant-numeric:\s*tabular-nums/.test(cssSrc) &&

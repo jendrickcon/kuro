@@ -77,13 +77,13 @@ export function FactCardVisual({
       </div>
 
       <div className="min-w-0 flex-1">
-        <h3 className="truncate text-[10.5px] font-bold tracking-wide text-[var(--kuro-studio-accent-ink)]">
+        <h3 className="whitespace-normal break-words text-[10.5px] leading-snug font-bold tracking-wide text-[var(--kuro-studio-accent-ink)]">
           {resolved.label}
         </h3>
-        <p className="font-mono-kuro truncate text-base font-extrabold tracking-tight text-[var(--kuro-studio-ink)] sm:text-lg">
+        <p className="font-mono-kuro whitespace-normal break-words text-base leading-snug font-extrabold tracking-tight text-[var(--kuro-studio-ink)] sm:text-lg">
           {displayedHeroValue}
         </p>
-        <p className="truncate text-[10.5px] leading-snug font-medium text-[var(--kuro-studio-muted)]">
+        <p className="whitespace-normal break-words text-[10.5px] leading-snug font-medium text-[var(--kuro-studio-muted)]">
           {resolved.supportingLine}
         </p>
       </div>

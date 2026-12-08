@@ -667,5 +667,28 @@ check(
     panelSrc.indexOf("Studio Backdrop") < panelSrc.indexOf("Kuromate Names"),
 );
 
+check(
+  "14. Part C: horizontal split hero, zero Explore Kuro, Sample Preview poster card, Player 390px rail + overflow menu + 2 bottom buttons, +/-10s seek, non-truncating visuals",
+  episodesSrc.includes('data-kuro-episodes-hero-split="true"') &&
+    episodesSrc.includes("sm:grid-cols-[300px_minmax(0,1fr)]") &&
+    episodesSrc.includes('data-kuro-sample-poster-card="true"') &&
+    !/Explore Kuro|data-kuro-episodes-explore/.test(episodesSrc) &&
+    playerSrc.includes("lg:grid-cols-[minmax(0,1fr)_390px]") &&
+    playerSrc.includes('data-kuro-player-split="true"') &&
+    playerSrc.includes('data-kuro-player-rail="true"') &&
+    playerSrc.includes('data-kuro-player-save-offline="true"') &&
+    playerSrc.includes('data-kuro-download-video="true"') &&
+    controlsSrc.includes('data-kuro-seek-back="true"') &&
+    controlsSrc.includes('data-kuro-seek-forward="true"') &&
+    controlsSrc.includes("SEEK_STEP_MS = 10_000") &&
+    controlsSrc.includes("onSeekToMs") &&
+    ![
+      read("src/components/kuro/visuals/comparison-visual.tsx"),
+      read("src/components/kuro/visuals/fact-card-visual.tsx"),
+      read("src/components/kuro/visuals/process-visual.tsx"),
+      read("src/components/kuro/visuals/timeline-visual.tsx"),
+    ].some((src) => /\btruncate\b/.test(src)),
+);
+
 console.log(`\nWP-013B verification tests complete: ${passed} passed, ${failed} failed.`);
 if (failed > 0) process.exit(1);

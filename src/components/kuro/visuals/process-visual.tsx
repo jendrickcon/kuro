@@ -49,7 +49,7 @@ export function ProcessVisual({
       data-active-step-count={activeCount}
       className="space-y-1.5"
     >
-      <h3 className="font-display truncate text-xs font-extrabold leading-tight text-[var(--kuro-studio-ink)] sm:text-[13px]">
+      <h3 className="font-display whitespace-normal break-words text-xs leading-snug font-extrabold text-[var(--kuro-studio-ink)] sm:text-[13px]">
         {resolved.title}
       </h3>
 
@@ -77,11 +77,11 @@ export function ProcessVisual({
                       <SymbolSvg name={step.symbol} className="h-3.5 w-3.5" />
                     </span>
                   </div>
-                  <p className="w-full truncate text-[11px] font-extrabold leading-tight text-[var(--kuro-studio-ink)]">
+                  <p className="w-full whitespace-normal break-words text-[11px] leading-snug font-extrabold text-[var(--kuro-studio-ink)]">
                     {step.label}
                   </p>
                   {step.detail ? (
-                    <p className="mt-0.5 w-full truncate text-[9.5px] leading-tight text-[var(--kuro-studio-muted)]">
+                    <p className="mt-0.5 w-full whitespace-normal break-words text-[9.5px] leading-snug text-[var(--kuro-studio-muted)]">
                       {step.detail}
                     </p>
                   ) : null}
@@ -131,14 +131,14 @@ export function ProcessVisual({
                   <SymbolSvg name={step.symbol} className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[11px] font-extrabold leading-tight text-[var(--kuro-studio-ink)]">
+                  <p className="whitespace-normal break-words text-[11px] leading-snug font-extrabold text-[var(--kuro-studio-ink)]">
                     <span className="font-mono-kuro mr-1 text-[10px] text-[var(--kuro-studio-accent-ink)]">
                       {step.order}.
                     </span>
                     {step.label}
                   </p>
                   {step.detail ? (
-                    <p className="truncate text-[9.5px] leading-tight text-[var(--kuro-studio-muted)]">
+                    <p className="whitespace-normal break-words text-[9.5px] leading-snug text-[var(--kuro-studio-muted)]">
                       {step.detail}
                     </p>
                   ) : null}

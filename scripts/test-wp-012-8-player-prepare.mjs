@@ -445,8 +445,10 @@ check(
 );
 
 check(
-  "23. PlaybackControls renders balanced 3-button transport bar with Play, Pause, and Replay SVGs (zero Restart button)",
-  controlsSrc.includes("grid-cols-3") &&
+  "23. PlaybackControls renders circular 3-button seek transport (-10s / Play-Pause-Replay / +10s) with Play, Pause, and Replay icons (zero Restart button)",
+  controlsSrc.includes('data-kuro-transport-bar="true"') &&
+    controlsSrc.includes('data-kuro-seek-back="true"') &&
+    controlsSrc.includes('data-kuro-seek-forward="true"') &&
     !/grid-cols-4/.test(controlsSrc) &&
     !/Restart episode from turn 1|>Restart</.test(controlsSrc) &&
     controlsSrc.includes('data-transport-icon="play"') &&

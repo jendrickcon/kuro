@@ -52,7 +52,7 @@ export function TimelineVisual({
       data-active-step-count={activeCount}
       className="space-y-1.5"
     >
-      <h3 className="font-display truncate text-xs font-extrabold leading-tight text-[var(--kuro-studio-ink)] sm:text-[13px]">
+      <h3 className="font-display whitespace-normal break-words text-xs leading-snug font-extrabold text-[var(--kuro-studio-ink)] sm:text-[13px]">
         {resolved.title}
       </h3>
 
@@ -119,11 +119,11 @@ export function TimelineVisual({
                 <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[var(--kuro-studio-accent-soft)] text-[var(--kuro-studio-accent-ink)]">
                   <SymbolSvg name={m.symbol} className="h-3 w-3" />
                 </span>
-                <span className="font-mono-kuro truncate text-[10px] font-extrabold text-[var(--kuro-studio-accent-ink)]">
+                <span className="font-mono-kuro whitespace-normal break-words text-[10px] leading-snug font-extrabold text-[var(--kuro-studio-accent-ink)]">
                   {m.marker}
                 </span>
               </div>
-              <p className="mt-0.5 truncate text-[10px] leading-tight font-medium text-[var(--kuro-studio-ink)]">
+              <p className="mt-0.5 whitespace-normal break-words text-[10px] leading-snug font-medium text-[var(--kuro-studio-ink)]">
                 {m.label}
               </p>
             </div>

@@ -86,7 +86,7 @@ export function ComparisonVisual({
           >
             <SymbolSvg name={entry.side.symbol} className="h-3.5 w-3.5" />
           </span>
-          <p className="truncate text-[11px] font-extrabold text-[var(--kuro-studio-ink)]">
+          <p className="whitespace-normal break-words text-[11px] leading-snug font-extrabold text-[var(--kuro-studio-ink)]">
             {entry.side.heading}
           </p>
         </div>
@@ -100,7 +100,7 @@ export function ComparisonVisual({
           {entry.side.tokens.slice(0, 3).map((token, tIdx) => (
             <li
               key={tIdx}
-              className="truncate text-[10px] leading-snug font-medium text-[var(--kuro-studio-muted)]"
+              className="whitespace-normal break-words text-[10px] leading-snug font-medium text-[var(--kuro-studio-muted)]"
             >
               {token}
             </li>
@@ -112,7 +112,7 @@ export function ComparisonVisual({
 
   return (
     <div data-visual-diagram="comparison" data-side-count="2" className="space-y-1.5">
-      <h3 className="font-display truncate text-xs font-extrabold leading-tight text-[var(--kuro-studio-ink)] sm:text-[13px]">
+      <h3 className="font-display whitespace-normal break-words text-xs leading-snug font-extrabold text-[var(--kuro-studio-ink)] sm:text-[13px]">
         {resolved.title}
       </h3>
 
