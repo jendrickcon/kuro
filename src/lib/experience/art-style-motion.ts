@@ -251,6 +251,34 @@ export function computeWideBroadcastTransform(
 }
 
 /**
+ * Converts a Wide broadcast zoom + horizontal pan% into an edge-clamped SVG `viewBox`
+ * so Pixel Art canvases render zoomed framing natively at discrete integer pixels without blurry CSS scaling.
+ */
+export function computeWideSvgViewBox(
+  baseW: number,
+  baseH: number,
+  zoom: number,
+  panXPct: number,
+  originYRatio = 0.62,
+): PanoramicViewBox {
+  const safeZoom = Number.isFinite(zoom) && zoom > 1 ? zoom : 1;
+  if (safeZoom <= 1.001) {
+    return { x: 0, y: 0, width: baseW, height: baseH };
+  }
+  const vw = baseW / safeZoom;
+  const vh = baseH / safeZoom;
+  const panOffset = (Number.isFinite(panXPct) ? panXPct / 100 : 0) * baseW;
+  const x = Math.max(0, Math.min(baseW - vw, (baseW - vw) * 0.5 - panOffset));
+  const y = Math.max(0, Math.min(baseH - vh, (baseH - vh) * originYRatio));
+  return {
+    x: Number(x.toFixed(2)),
+    y: Number(y.toFixed(2)),
+    width: Number(vw.toFixed(2)),
+    height: Number(vh.toFixed(2)),
+  };
+}
+
+/**
  * Maps donor panoramic camera framing over the 1440x960 continuous reference plane.
  */
 export function computePanoramicCameraViewBox(

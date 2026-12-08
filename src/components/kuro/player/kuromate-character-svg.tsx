@@ -210,6 +210,13 @@ export function resolveArtStyleTreatment(artStyle: StudioArtStyle): ArtStyleTrea
   return ART_STYLE_TREATMENTS[artStyle] ?? ART_STYLE_TREATMENTS["editorial-vector"];
 }
 
+export function resolveNoirSignaturePin(hostKey: KuromateVisualIdentityKey): string {
+  if (hostKey === "maya") return "#3B82F6";
+  if (hostKey === "leo") return "#F59E0B";
+  if (hostKey === "sam") return "#10B981";
+  return "#C084FC";
+}
+
 export function resolveKuromatePalette(
   hostKey: KuromateVisualIdentityKey,
   castStyle: StudioCastStyle,
@@ -217,6 +224,7 @@ export function resolveKuromatePalette(
 ): KuromatePalette {
   const isRiso = artStyle === "risograph";
   const isSketch = artStyle === "sketchbook";
+  const noirPin = resolveNoirSignaturePin(hostKey);
 
   if (isSketch) {
     if (castStyle === "noir") {
@@ -230,14 +238,14 @@ export function resolveKuromatePalette(
         outfitMain: "#E5E3DD",
         outfitShadow: "#B8B4AA",
         outfitLight: "#F3F2EE",
-        outfitAccent: "#EF4444",
+        outfitAccent: noirPin,
         shirt: "#FAF9F5",
         tieOrTrim: "#231F2B",
-        accentPin: "#EF4444",
+        accentPin: noirPin,
         eyeColor: "#1E1B24",
         rimLight: "#231F2B",
         risoPlateA: "#CBD5E1",
-        risoPlateB: "#EF4444",
+        risoPlateB: noirPin,
       };
     }
 
@@ -290,13 +298,13 @@ export function resolveKuromatePalette(
         outfitMain: RISO_PALETTE.indigo,
         outfitShadow: "#0B0D1F",
         outfitLight: "#C7BFB2",
-        outfitAccent: RISO_PALETTE.coral,
+        outfitAccent: noirPin,
         shirt: "#F3EBDC",
         tieOrTrim: RISO_PALETTE.indigo,
-        accentPin: RISO_PALETTE.coral,
+        accentPin: noirPin,
         eyeColor: RISO_PALETTE.indigo,
-        rimLight: RISO_PALETTE.coral,
-        risoPlateA: RISO_PALETTE.coral,
+        rimLight: noirPin,
+        risoPlateA: noirPin,
         risoPlateB: RISO_PALETTE.cobaltSoft,
       };
     }
@@ -402,11 +410,11 @@ export function resolveKuromatePalette(
       outfitAccent: "#3F3F49",
       shirt: "#F4F4F8",
       tieOrTrim: "#15151B",
-      accentPin: hostKey === "leo" ? "#F59E0B" : hostKey === "guest" ? "#C084FC" : "#EF4444",
+      accentPin: noirPin,
       eyeColor: "#111116",
       rimLight: "#F4F4F8",
       risoPlateA: "#52525B",
-      risoPlateB: "#EF4444",
+      risoPlateB: noirPin,
     };
   }
 

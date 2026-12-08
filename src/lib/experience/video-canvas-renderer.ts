@@ -290,6 +290,13 @@ const SEAT_SORT_ORDER: Readonly<Record<StudioSeat, number>> = {
   right: 2,
 };
 
+export function resolveNoirSignaturePinColor(identityKey: KuromateVisualIdentityKey): string {
+  if (identityKey === "maya") return "#3B82F6";
+  if (identityKey === "leo") return "#F59E0B";
+  if (identityKey === "sam") return "#10B981";
+  return "#C084FC";
+}
+
 function resolveHostPalette(
   host: Host,
   index: number,
@@ -303,12 +310,13 @@ function resolveHostPalette(
   const isNoir = studioStyle.castStyle === "noir";
   const isSketch = studioStyle.artStyle === "sketchbook";
   if (isNoir) {
+    const noirPin = resolveNoirSignaturePinColor(resolveKuromateVisualIdentityKey(host, index));
     return {
       body: isSketch ? "#D6D3CB" : "#262934",
       bodyHighlight: isSketch ? "#F3F2EE" : "#52586B",
       bodyShade: isSketch ? "#9CA3AF" : "#14161D",
       visor: "#111014",
-      accent: "#DC2626",
+      accent: noirPin,
     };
   }
   if (isSketch) {
@@ -372,7 +380,7 @@ function resolveCharacterFeatures(
       skinShadow: "#A1A6B3",
       hair: "#181A20",
       hairHighlight: "#373B47",
-      outfitAccent: "#DC2626",
+      outfitAccent: resolveNoirSignaturePinColor(identityKey),
     };
   }
   if (studioStyle.artStyle === "sketchbook") {

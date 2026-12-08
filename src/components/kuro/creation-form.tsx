@@ -297,7 +297,8 @@ export function CreationForm({
                 </p>
 
                 <div
-                  className={`relative mt-2 rounded-xl border bg-[#141210] transition-colors focus-within:border-[#D94B2B] ${
+                  data-kuro-input-shell="true"
+                  className={`relative mt-2 rounded-xl border bg-[#141210] transition-colors focus-within:border-[#D94B2B] focus-within:ring-2 focus-within:ring-[#D94B2B]/25 ${
                     fieldError
                       ? "border-[var(--kuro-studio-danger-border)]"
                       : "border-[#FAF7F2]/14"
@@ -368,8 +369,8 @@ export function CreationForm({
                   legend="Length"
                   options={[
                     { value: "quick", label: "Quick", hint: "~1 min" },
-                    { value: "detailed", label: "Detailed", hint: "~2–3 min" },
-                    { value: "deep", label: "Deep Dive", hint: "~3–4 min" },
+                    { value: "detailed", label: "Balanced", hint: "~3 min" },
+                    { value: "deep", label: "Deep Dive", hint: "~5 min" },
                   ]}
                   selected={length}
                   disabled={isSubmitting}

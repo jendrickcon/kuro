@@ -591,12 +591,11 @@ export function KuromatePreview({
           <div className={`kuro-studio-camera-rig relative ${isPixelMode ? "opacity-0" : ""}`}>
             <div className="kuro-studio-camera-fg relative flex items-end justify-center gap-6 px-4 pt-6 pb-0 sm:gap-10">
               {hosts.map((host, idx) => {
-                const elevated = hosts.length === 3 && idx === 1;
                 const isTalking = !reducedMotion && idx === effectiveActiveHostIdx;
                 return (
                   <div
                     key={host.id}
-                    className={`flex flex-col items-center ${elevated ? "-translate-y-1.5" : ""}`}
+                    className="flex flex-col items-center"
                     title={displayNames[idx]}
                   >
                     {/* Preserve legible h-9 w-11 minimum host footprint (WP-012.6 Check 6b) */}

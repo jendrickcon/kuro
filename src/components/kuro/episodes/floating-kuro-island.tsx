@@ -23,7 +23,7 @@ export function FloatingKuroIsland({
   return (
     <div
       data-kuro-floating-island="true"
-      className="pointer-events-none fixed right-4 bottom-24 z-30 flex items-center justify-end md:right-6 md:bottom-6"
+      className="pointer-events-none fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-30 flex items-center justify-end md:right-6 md:bottom-6"
     >
       <button
         type="button"

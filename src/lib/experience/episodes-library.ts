@@ -196,7 +196,7 @@ export function formatEpisodeDuration(ms: number | null): string {
 
 export function formatEpisodeLengthLabel(length: EpisodeLength): string {
   if (length === "deep") return "Deep Dive";
-  if (length === "detailed") return "Detailed";
+  if (length === "detailed") return "Balanced";
   return "Quick";
 }
 

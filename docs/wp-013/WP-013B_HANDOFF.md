@@ -30,21 +30,37 @@
 3. **Kuro Studio Reordering (`kuromate-studio-panel.tsx`, `style-button-swatches.tsx`)**
    - Ordered Studio cleanly: **Cast Style (5 cols)** -> **Art Style (3x2)** -> **Studio Backdrop (2x2)** -> **Kuromate Names (optional)** with accent-toned swatch glows and guaranteed contrast scrims.
 
-### Revision 2 — Part C: Episodes Split Hero, Sample Poster Card, Player 390px Rail & +/-10s Seek
+### Revision 2 — Part C: Episodes Split Hero, Sample Poster Card, Player 390px Rail & +/-10s Seek (`a7eb12b`)
 1. **Episodes Library Shelf (`session-episodes-screen.tsx`, `episode-mini-thumbnail.tsx`, `studio-style.ts`)**
    - Shared pure `formatStudioStyleSummary()`; upgraded populated hero to a horizontal split `Continue Watching` / `Recently Created` card (`sm:grid-cols-[300px_minmax(0,1fr)] md:grid-cols-[340px_minmax(0,1fr)]`); placed built-in Sample Preview cleanly inside `More Episodes` with a `Sample Preview` gold badge; removed `Explore Kuro` completely; replaced legacy SVG glyphs with named `lucide-react` icons while preserving IndexedDB offline states, 3D artwork framing, and `FloatingKuroIsland`.
 2. **Unified AI Studio Player Split Frame & Seek Transport (`episode-player.tsx`, `playback-controls.tsx`)**
-   - Unified Player frame (`lg:grid-cols-[minmax(0,1fr)_390px]`) pairing centered 9:16 stage with a flush `390px` desktop right rail: `<- Episodes` header, `•••` overflow menu (`Download Audio (.wav)`, `Download transcript (.txt)`, `Create another episode`), scrollable synchronized transcript (`kuro-studio-scroll`), and flush 2-button footer (`Save offline` + coral `Download Video`).
+   - Unified Player frame (`lg:grid-cols-[minmax(0,1fr)_390px]`) pairing centered 9:16 stage with a flush `390px` desktop right rail: `<- Episodes` header, `•••` overflow menu, scrollable synchronized transcript (`kuro-studio-scroll`), and flush 2-button footer (`Save offline` + coral `Download Video`).
    - Upgraded transport bar to centered circular `-10s` (`RotateCcw` + `10`), coral Play/Pause/Replay, and `+10s` (`RotateCw` + `10`) wired to real `queue.seekToMs` (with `ArrowLeft`/`ArrowRight` ±10s shortcuts and turn fallback in Sample Preview).
 3. **Non-Truncating Visual Monitor Cards (`src/components/kuro/visuals/{comparison,fact-card,process,timeline}-visual.tsx`)**
    - Replaced `truncate` with `whitespace-normal break-words leading-snug` across all Visual Monitor titles, headings, tokens, steps, and milestone labels while preserving zero internal scroll.
 
+### Final Polish Pass (Before Owner PR Merge)
+1. **Episodes Full-Bleed Poster Shelf, Natural Subtext & Offline Cap `15` (`offline-episode-db.ts`, `studio-style.ts`, `episodes-library.ts`, `episode-mini-thumbnail.tsx`, `session-episodes-screen.tsx`)**
+   - Raised `MAX_OFFLINE_EPISODES = 15` (preserving `OFFLINE_DB_VERSION = 1`).
+   - Added pure `formatEpisodeCardSubtext({ length, hostNames })` (`A quick / balanced / deep dive podcast with Maya & Leo`), replaced technical metadata lines across Episodes hero and `More Episodes` cards, switched `grid` thumbnails to edge-to-edge full bleed (`p-0`), and removed `"Play sample"` so Sample Preview and episode cards click directly.
+2. **Create Length Labels, Sleek `Custom Names` & Single Coral Focus (`creation-form.tsx`, `kuromate-studio-panel.tsx`, `globals.css`)**
+   - Updated length labels to `Quick (~1 min)`, `Balanced (~3 min)` (`"detailed"` enum), `Deep Dive (~5 min)`.
+   - Renamed section to `Custom Names` (`Optional`), moved colored dots (`Maya #3B82F6`, `Leo #F59E0B`, `Sam #10B981`) inside dark input pills (`[data-kuro-input-shell="true"]`), simplified placeholders (`Maya`/`Leo`/`Sam`), and suppressed the legacy inner cyan outline so Topic textarea & Custom Names show one crisp coral focus ring.
+3. **Error Card Alignment & Dismiss `X`, Mobile Leo Seating & Noir Pin Colors (`form-error.tsx`, `kuro-app-shell.tsx`, `kuromate-preview.tsx`, `kuromate-character-svg.tsx`, `video-canvas-renderer.ts`)**
+   - Aligned `RecoverableErrorCard` flush with Create (`max-w-[1040px]`), refined glass-crimson border, added `onDismiss` `X` button (`data-kuro-error-dismiss="true"`), and stacked mobile actions cleanly (`flex-col sm:flex-row`).
+   - Removed middle-host `-translate-y-1.5` (and `baseY - 12` thumbnail lift) so Maya, Leo, and Sam sit flush on the desk across mobile & card previews.
+   - Mapped Noir signature fedora feather & pin colors deterministically (`Maya #3B82F6`, `Leo #F59E0B`, `Sam #10B981`, `Guest #C084FC`) across all 6 Art Styles (including Sketchbook) and MP4 Canvas exports.
+4. **Player Viewport Fit, Playing Crispness, Menu Cleanup & Floating Island Nav (`episode-player.tsx`, `podcast-stage.tsx`, `studio-portrait-stage.tsx`, `kuromate-host.tsx`, `pixel-art-canvas.tsx`, `art-style-motion.ts`, `app-navigation.tsx`, `floating-kuro-island.tsx`, `globals.css`)**
+   - Overrode `.kuro-portrait-frame` cleanly inside `[data-kuro-player-split="true"]` at `lg` (`100%` height, `aspect-[9/16]`) so circular `-10s / Play / +10s` and rail footer buttons never clip at `1280x720` or `1280x800`.
+   - Fixed playback vs. paused blur by adding `computeWideSvgViewBox` (native SVG `viewBox` Wide zoom without CSS `scale()` over `<PixelArtCanvas>`), omitting blurred `.kuromate-stage-light`/`.kuromate-desk-shadow` in Pixel Art mode, sizing cell-mode SVGs natively without CSS `scale3d`, and replacing fractional speaking `scale()` with integer translation.
+   - Removed `Episodes` & `Create another episode` from desktop/mobile Player `•••` menus, and styled `AppNavigation` as floating glass pill islands (`data-kuro-nav-island="desktop"` / `"mobile"`) with `FloatingKuroIsland` cleared cleanly above mobile dock.
+
 ## 2. Verification Performed
 
 All TypeScript, ESLint, 19 deterministic Node test suites, and production build passed cleanly (`0` failures):
-- `npm run typecheck` — **PASS**
-- `npm run lint` — **PASS** (`0` errors, `0` warnings — including Part A/A2/B/C files)
-- `npm run build` — **PASS** (`.next/static/chunks/*.js`: `13` files, `2,024,383` bytes vs `1,997,419` bytes baseline, `+26.33 KB`)
+- `npm run typecheck` — **PASS** (`0` errors)
+- `npm run lint` — **PASS** (`0` errors, `0` warnings)
+- `npm run build` — **PASS**
 - `npm run test:schema` — **PASS** (`15` checks)
 - `npm run test:wav` — **PASS** (`21` checks)
 - `npm run test:audio-queue` — **PASS**
@@ -56,17 +72,15 @@ All TypeScript, ESLint, 19 deterministic Node test suites, and production build 
 - `npm run test:wp-012-7` — **PASS** (`19` checks)
 - `npm run test:wp-012-8` — **PASS** (`23` checks)
 - `npm run test:wp-012-8:create-studio` — **PASS** (`29` checks)
-- `npm run test:wp-012-8:mascot-parity` — **PASS**
+- `npm run test:wp-012-8:mascot-parity` — **PASS** (`50` checks)
 - `npm run test:wp-012-8:slice3` — **PASS** (`24` checks)
-- `npm run test:wp-016` — **PASS**
+- `npm run test:wp-016` — **PASS** (`8` checks)
 - `npm run test:wp-014` — **PASS**
-- `npm run test:wp-016-5:offline` — **PASS** (`6` checks)
+- `npm run test:wp-016-5:offline` — **PASS** (`6` checks, updated cap `15` & `Balanced ~3/~5 min`)
 - `npm run test:wp-016-5:video` — **PASS** (`7` checks)
 - `npm run test:wp-013a` — **PASS** (`9` checks)
-- `npm run test:wp-013b` — **PASS** (`14` checks, including Part A/B/C parity & 240-combo MP4 Canvas matrix)
+- `npm run test:wp-013b` — **PASS** (`15` checks, including Final Polish invariants & 240-combo MP4 Canvas matrix)
 
 **Built-Production Headless Chromium QA (`next start -p 3086`, mocked `/api/episodes` & `/api/tts` PCM WAV):**
-- Tested desktop `1280x800`, mobile `390x844`, and `320x667`: `0` console errors, `0` page errors, `0` horizontal overflows (`scrollWidth <= innerWidth`).
-- Verified Create capsule bar, `kuroStudioRingPulse` & `kuroStudioOrbitSpin` animations (disabled cleanly under `prefers-reduced-motion: reduce`), internal textarea counter, equal-width 3-col / 2-col idea grid, solid-white active pills, zero legacy `Use study example`/`Clear`/`Play sample`, and Studio Cast -> Art -> Backdrop -> Names ordering.
-- Verified Episodes empty & populated views: `Explore Kuro` removed, `Sample Preview` poster card rendered in `More Episodes`, and horizontal split hero active once generated.
-- Verified unified Player `390px` right rail, `•••` menu items, 2 bottom buttons (`Save offline` + coral `Download Video`), and real circular `+10s`/`-10s` seeking (`0s -> 10s -> 0s`).
+- Tested `1280x720`, `1280x800`, `390x844`, and `320x667`: `0` unexpected console errors, `0` page errors, `0` horizontal overflows (`scrollWidth <= innerWidth`), zero header overlap on mobile `#episodes`.
+- Visually inspected `01`–`13` screenshots covering: floating glass nav & bottom dock clearance, Create single coral focus ring, `RecoverableErrorCard` 1040px width & `X` dismiss, Studio `Custom Names` & Noir signature pins (Editorial Vector + Sketchbook), full-bleed Sample Preview (`Play sample` absent, natural subtext), mobile 3-host flush desk alignment, unclipped `1280x720` / `1280x800` Player transport & cleaned `•••` menus, and crisp Paused vs. Mid-Play rendering for both Pixel Art and Editorial Vector.

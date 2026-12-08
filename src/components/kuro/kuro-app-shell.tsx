@@ -486,7 +486,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
         <main
           className={
             isImmersivePlayer
-              ? "relative z-10 mx-auto w-full p-0 md:max-w-[1160px] md:px-6 md:pt-5 md:pb-8"
+              ? "relative z-10 mx-auto w-full p-0 md:max-w-[1160px] md:px-6 md:pt-3.5 md:pb-5"
               : isStudioScreen
                 ? `relative z-10 w-full ${screen === "episodes" && showMobileNavPadding ? "pb-24 md:pb-0" : "pb-0"}`
                 : `relative z-10 mx-auto w-full max-w-[1160px] px-3 pt-4 sm:px-6 sm:pt-6 ${
@@ -507,17 +507,20 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
         {screen === "create" ? (
           <div className="space-y-4">
             {requestError ? (
-              <RecoverableErrorCard
-                message={requestError.message}
-                retryable={requestError.retryable}
-                containerRef={errorCardRef}
-                onRetry={handleSubmit}
-                onEdit={() => {
-                  setRequestError(null);
-                  focusTextarea();
-                }}
-                onTrySample={handleTrySample}
-              />
+              <div className="mx-auto w-full max-w-[1040px]">
+                <RecoverableErrorCard
+                  message={requestError.message}
+                  retryable={requestError.retryable}
+                  containerRef={errorCardRef}
+                  onRetry={handleSubmit}
+                  onEdit={() => {
+                    setRequestError(null);
+                    focusTextarea();
+                  }}
+                  onTrySample={handleTrySample}
+                  onDismiss={() => setRequestError(null)}
+                />
+              </div>
             ) : null}
             <CreationForm
               input={input}

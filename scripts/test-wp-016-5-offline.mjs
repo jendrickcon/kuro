@@ -95,7 +95,7 @@ await runCheck("EpisodeLengthSchema & EpisodeSchema enforce quick (8-10), detail
 });
 
 // 2. Create UI renders 3 minute-based options without "turns" hints
-await runCheck("Create UI shows Quick (~1 min), Detailed (~2–3 min), Deep Dive (~3–4 min) with zero turns jargon", async () => {
+await runCheck("Create UI shows Quick (~1 min), Balanced (~3 min), Deep Dive (~5 min) with zero turns jargon", async () => {
   const creationFormSrc = fs.readFileSync(
     path.join(root, "src/components/kuro/creation-form.tsx"),
     "utf8",
@@ -105,20 +105,22 @@ await runCheck("Create UI shows Quick (~1 min), Detailed (~2–3 min), Deep Dive
     "utf8",
   );
   assert.ok(creationFormSrc.includes('"~1 min"'));
-  assert.ok(creationFormSrc.includes('"~2–3 min"'));
-  assert.ok(creationFormSrc.includes('"~3–4 min"'));
+  assert.ok(creationFormSrc.includes('"~3 min"'));
+  assert.ok(creationFormSrc.includes('"~5 min"'));
+  assert.ok(creationFormSrc.includes('"Balanced"'));
   assert.ok(creationFormSrc.includes('"Deep Dive"'));
   assert.ok(!/turns/i.test(creationFormSrc.slice(creationFormSrc.indexOf('legend="Length"'), creationFormSrc.indexOf('legend="Length"') + 450)));
   assert.ok(selectorSrc.includes("grid-cols-3"));
+  assert.equal(libraryMod.formatEpisodeLengthLabel("detailed"), "Balanced");
   assert.equal(libraryMod.formatEpisodeLengthLabel("deep"), "Deep Dive");
 });
 
 // 3. Offline IndexedDB adapter behavior (injectable in-memory adapter + error fallback)
-await runCheck("OfflineEpisodeDb persists metadata & WAV bundles, enforces 10-episode cap, and fails safely", async () => {
+await runCheck("OfflineEpisodeDb persists metadata & WAV bundles, enforces 15-episode cap, and fails safely", async () => {
   assert.equal(offlineDbMod.OFFLINE_DB_NAME, "kuro_offline_episodes_v1");
-  assert.equal(offlineDbMod.MAX_OFFLINE_EPISODES, 10);
+  assert.equal(offlineDbMod.MAX_OFFLINE_EPISODES, 15);
 
-  const db = offlineDbMod.createInMemoryOfflineEpisodeDb({ maxEpisodes: 10 });
+  const db = offlineDbMod.createInMemoryOfflineEpisodeDb({ maxEpisodes: 15 });
   const dummyPcm = new Uint8Array(2400 * 2);
   const stitched = wavStitcherMod.stitchSegmentsToWav(
     [
@@ -137,7 +139,7 @@ await runCheck("OfflineEpisodeDb persists metadata & WAV bundles, enforces 10-ep
     { startOffsetSamples: 0, isEpisodeTail: true },
   );
 
-  // Save #1 as saved offline, then fill 10 more unsaved metadata entries -> #1 must survive eviction!
+  // Save #1 as saved offline, then fill 15 more unsaved metadata entries -> #1 must survive eviction!
   await db.saveMetadata({
     entryId: "saved_first",
     episode: { ...baseQuick, id: "ep_saved_1" },
@@ -155,7 +157,7 @@ await runCheck("OfflineEpisodeDb persists metadata & WAV bundles, enforces 10-ep
   });
   assert.equal(bundleRes.ok, true);
 
-  for (let i = 0; i < 10; i += 1) {
+  for (let i = 0; i < 15; i += 1) {
     await db.saveMetadata({
       entryId: `unsaved_${i}`,
       episode: { ...baseQuick, id: `ep_unsaved_${i}` },
@@ -169,7 +171,7 @@ await runCheck("OfflineEpisodeDb persists metadata & WAV bundles, enforces 10-ep
   }
 
   const list = await db.listEpisodes();
-  assert.equal(list.length, 10);
+  assert.equal(list.length, 15);
   assert.ok(list.some((item) => item.entryId === "saved_first" && item.savedOffline));
   const retrievedBundle = await db.getOfflineBundle("saved_first");
   assert.ok(retrievedBundle);

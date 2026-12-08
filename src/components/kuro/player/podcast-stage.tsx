@@ -26,6 +26,7 @@ import type {
 } from "@/lib/experience/editorial-shot-selector";
 import {
   computeWideBroadcastTransform,
+  computeWideSvgViewBox,
   resolveWideTransformTransition,
 } from "@/lib/experience/art-style-motion";
 import {
@@ -281,21 +282,26 @@ export function PodcastStage({
         ? "stacked-3"
         : "split-vertical";
 
+  const wideStepProgress = turnProgress >= 0.12 ? 1 : 0;
   const wideTransform =
     camLayout === "wide" && !reducedMotion
-      ? computeWideBroadcastTransform(activeSpeakerKey, hostCount, turnProgress)
+      ? computeWideBroadcastTransform(activeSpeakerKey, hostCount, wideStepProgress)
       : { zoom: 1, panXPct: 0 };
 
+  const pixelWideBox =
+    isPixelMode && camLayout === "wide"
+      ? computeWideSvgViewBox(540, 840, wideTransform.zoom, wideTransform.panXPct, 0.62)
+      : { x: 0, y: 0, width: 540, height: 840 };
+
   const wideStageStyle: CSSProperties =
-    camLayout === "wide"
+    camLayout === "wide" && !isPixelMode
       ? {
           transform: `scale(${wideTransform.zoom}) translateX(${wideTransform.panXPct}%)`,
           transformOrigin: "50% 62%",
           transition: resolveWideTransformTransition(studioStyle.artStyle, reducedMotion),
         }
       : {
-          transform: "scale(1) translateX(0%)",
-          transformOrigin: "50% 62%",
+          transform: "none",
         };
 
   const rawCameraInstruction = resolveEditorialCameraInstruction(shotDecision, studioStyle.artStyle);
@@ -396,7 +402,7 @@ export function PodcastStage({
     ? resolveSeatForHost(focusedHost, focusedGlobalIdx)
     : shotDecision.speakerStudioSeat;
 
-  const pixelCompositeKey = `${studioStyle.artStyle}|${studioStyle.backdrop}|${studioStyle.castStyle}|${camLayout}|${focusedSeat}|${currentSegment.id}|${status}|${pixelFrameKey}`;
+  const pixelCompositeKey = `${studioStyle.artStyle}|${studioStyle.backdrop}|${studioStyle.castStyle}|${camLayout}|${focusedSeat}|${currentSegment.id}|${status}|${pixelWideBox.x},${pixelWideBox.y},${pixelWideBox.width}|${pixelFrameKey}`;
 
   return (
     <section
@@ -447,7 +453,7 @@ export function PodcastStage({
           <svg
             ref={pixelSvgRef}
             aria-hidden="true"
-            viewBox="0 0 540 840"
+            viewBox={`${pixelWideBox.x} ${pixelWideBox.y} ${pixelWideBox.width} ${pixelWideBox.height}`}
             className="pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0"
           >
             <ArtStyleDefs
@@ -705,7 +711,6 @@ export function PodcastStage({
               data-wide-camera-layer={camLayout === "wide" ? "true" : undefined}
               data-wide-camera-zoom={camLayout === "wide" ? wideTransform.zoom : undefined}
               data-wide-camera-pan={camLayout === "wide" ? wideTransform.panXPct : undefined}
-              style={wideStageStyle}
               className="h-full w-full"
             >
               <PixelArtCanvas

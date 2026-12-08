@@ -65,6 +65,7 @@ const compiledMod = await import("@/lib/experience/compiled-playback");
 const rendererMod = await import("@/lib/experience/video-canvas-renderer");
 const audioEnvMod = await import("@/lib/experience/audio-envelope");
 const visemeMod = await import("@/lib/experience/speech-visemes");
+const offlineDbMod = await import("@/lib/experience/offline-episode-db");
 const { getFixtureByHostCount } = await import("@/lib/episode/fixtures");
 
 function createMockCanvasContext() {
@@ -664,7 +665,60 @@ check(
     read("src/components/kuro/option-selector.tsx").includes("border-[#FAF7F2] bg-[#FAF7F2] text-[#141210]") &&
     panelSrc.indexOf("Cast Style") < panelSrc.indexOf("Art Style") &&
     panelSrc.indexOf("Art Style") < panelSrc.indexOf("Studio Backdrop") &&
-    panelSrc.indexOf("Studio Backdrop") < panelSrc.indexOf("Kuromate Names"),
+    panelSrc.indexOf("Studio Backdrop") < panelSrc.indexOf("Custom Names"),
+);
+
+const errorCardSrc = read("src/components/kuro/form-error.tsx");
+const shellSrc = read("src/components/kuro/kuro-app-shell.tsx");
+const navSrc = read("src/components/kuro/app-navigation.tsx");
+const hostCompSrc = read("src/components/kuro/player/kuromate-host.tsx");
+
+const wideSvgCrop = artMotionMod.computeWideSvgViewBox(540, 840, 1.2, 7.667, 0.62);
+const playerMenuChunks = playerSrc.match(/role="menu"[\s\S]*?<\/div>\s*\)\s*:\s*null\s*\}/g) ?? [];
+
+check(
+  "15. Final Polish: cap 15, subtext, Balanced ~3/~5m, Custom Names, single coral focus, error X width, flush Leo, Noir pins, Pixel/Player fit, floating island nav",
+  offlineDbMod.MAX_OFFLINE_EPISODES === 15 &&
+    studioStyleMod.formatEpisodeCardSubtext({ length: "quick", hostNames: ["Maya", "Leo"] }) ===
+      "A quick podcast with Maya & Leo" &&
+    studioStyleMod.formatEpisodeCardSubtext({
+      length: "detailed",
+      hostNames: ["Maya", "Leo", "Sam"],
+    }) === "A balanced podcast with Maya, Leo, & Sam" &&
+    studioStyleMod.formatEpisodeCardSubtext({ length: "deep", hostNames: ["Maya"] }) ===
+      "A deep dive podcast with Maya" &&
+    !/Play sample/i.test(episodesSrc) &&
+    episodesSrc.includes("formatEpisodeCardSubtext") &&
+    thumbSrc.includes("aspect-video w-full border-b border-[#FAF7F2]/8") &&
+    !thumbSrc.includes("baseY - 12") &&
+    !previewCompSrc.includes("-translate-y-1.5") &&
+    formSrc.includes('"Balanced"') &&
+    formSrc.includes('"~3 min"') &&
+    formSrc.includes('"~5 min"') &&
+    panelSrc.includes("Custom Names") &&
+    panelSrc.includes("Optional") &&
+    !panelSrc.includes("Default (") &&
+    cssSrc.includes('[data-kuro-input-shell="true"] .kuro-console-input:focus-visible') &&
+    errorCardSrc.includes('data-kuro-error-dismiss="true"') &&
+    /max-w-\[1040px\][\s\S]{0,120}<RecoverableErrorCard/.test(shellSrc) &&
+    charSvgSrc.includes('if (hostKey === "maya") return "#3B82F6"') &&
+    charSvgSrc.includes('if (hostKey === "leo") return "#F59E0B"') &&
+    charSvgSrc.includes('if (hostKey === "sam") return "#10B981"') &&
+    rendererSrc.includes('if (identityKey === "maya") return "#3B82F6"') &&
+    rendererSrc.includes('if (identityKey === "sam") return "#10B981"') &&
+    playerMenuChunks.length === 2 &&
+    playerMenuChunks.every(
+      (menu) => !/Episodes|Create another episode/.test(menu),
+    ) &&
+    cssSrc.includes("[data-kuro-player-split=\"true\"] .kuro-portrait-frame") &&
+    cssSrc.includes(".kuro-pixel-canvas") &&
+    hostCompSrc.includes("!hideFigureSvg ? <div aria-hidden=\"true\" className=\"kuromate-stage-light\" />") &&
+    wideSvgCrop.width === 450 &&
+    wideSvgCrop.x >= 0 &&
+    navSrc.includes('data-kuro-nav-island="desktop"') &&
+    navSrc.includes('data-kuro-nav-island="mobile"') &&
+    navSrc.includes("shouldHideMobileAppHeader") &&
+    navSrc.includes("hidden md:block"),
 );
 
 check(

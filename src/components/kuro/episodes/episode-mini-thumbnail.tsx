@@ -82,7 +82,7 @@ function EpisodeMiniThumbnailInner({
             ? "aspect-video w-full border-b border-[#FAF7F2]/8 sm:aspect-auto sm:h-full sm:min-h-[188px] sm:border-r sm:border-b-0"
             : isFeatured
               ? "aspect-video max-h-[208px] w-full rounded-xl border border-[var(--kuro-studio-border)] sm:max-h-[256px]"
-              : "aspect-video w-full rounded-xl border border-[var(--kuro-studio-border)]"
+              : "aspect-video w-full border-b border-[#FAF7F2]/8"
       }`}
     >
       {/* Pure inline SVG live studio scene — zero animations, zero timers, zero HTML canvas nodes */}
@@ -123,7 +123,7 @@ function EpisodeMiniThumbnailInner({
               : idx === 0
                 ? 116
                 : 328;
-          const y = cast.length >= 3 && idx === 1 ? baseY - 12 : baseY;
+          const y = baseY;
           const seatSide =
             cast.length >= 3
               ? idx === 0

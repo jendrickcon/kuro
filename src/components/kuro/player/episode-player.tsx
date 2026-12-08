@@ -8,7 +8,6 @@ import {
   FileAudio,
   FileText,
   MoreHorizontal,
-  Plus,
 } from "lucide-react";
 import type { Episode, EpisodeLength, Tone } from "@contracts/episode.schema";
 import type { EpisodeAudioQueueHookResult } from "@/hooks/use-episode-audio-queue";
@@ -102,7 +101,6 @@ export function EpisodePlayer({
   getAudioWavBlob,
   onBack,
   onOpenEpisodes,
-  onCreateAnother,
 }: EpisodePlayerProps) {
   const { snapshot } = queue;
 
@@ -856,10 +854,10 @@ export function EpisodePlayer({
     <article aria-label={episode.title} className="relative mx-auto w-full lg:max-w-[1160px]">
       <div
         data-kuro-player-split="true"
-        className="w-full lg:grid lg:h-[min(760px,calc(100dvh-88px))] lg:min-h-[540px] lg:grid-cols-[minmax(0,1fr)_390px] lg:items-stretch lg:overflow-hidden lg:rounded-2xl lg:border lg:border-[#FAF7F2]/10 lg:bg-[#181411] lg:shadow-[0_24px_56px_-20px_rgba(0,0,0,0.65)]"
+        className="w-full lg:grid lg:h-[min(760px,calc(100dvh-104px))] lg:min-h-[540px] lg:grid-cols-[minmax(0,1fr)_390px] lg:items-stretch lg:overflow-hidden lg:rounded-2xl lg:border lg:border-[#FAF7F2]/10 lg:bg-[#181411] lg:shadow-[0_24px_56px_-20px_rgba(0,0,0,0.65)]"
       >
         {/* 9:16 Immersive Portrait Broadcast Frame inside Unified Dark Split Stage */}
-        <div className="relative w-full lg:flex lg:h-full lg:items-center lg:justify-center lg:bg-[#110F0D] lg:p-4">
+        <div className="relative w-full lg:flex lg:h-full lg:min-h-0 lg:items-center lg:justify-center lg:overflow-hidden lg:bg-[#110F0D] lg:p-4">
           <div className="kuro-portrait-frame relative flex flex-col lg:h-full lg:w-auto lg:aspect-[9/16] lg:max-h-full lg:max-w-full lg:rounded-2xl lg:border lg:border-[#FAF7F2]/12">
             {/* Depth Plane 4 Mobile Top Overlay HUD */}
             <div className="kuro-player-top-scrim absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-1.5 px-2 pt-[max(0.45rem,env(safe-area-inset-top))] pb-3 text-white lg:hidden">
@@ -972,34 +970,6 @@ export function EpisodePlayer({
                               ? "Saved offline ✓ (remove)"
                               : "Save offline"}
                         </span>
-                      </button>
-                    ) : null}
-                    {onOpenEpisodes ? (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setIsActionsMenuOpen(false);
-                          onOpenEpisodes();
-                        }}
-                        className="kuro-interactive flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
-                      >
-                        <ArrowLeft aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
-                        <span>Episodes</span>
-                      </button>
-                    ) : null}
-                    {onCreateAnother ? (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setIsActionsMenuOpen(false);
-                          onCreateAnother();
-                        }}
-                        className="kuro-interactive flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
-                      >
-                        <Plus aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
-                        <span>Create another episode</span>
                       </button>
                     ) : null}
                   </div>
@@ -1185,20 +1155,6 @@ export function EpisodePlayer({
                     <FileText aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
                     <span>Download transcript (.txt)</span>
                   </button>
-                  {onCreateAnother ? (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsActionsMenuOpen(false);
-                        onCreateAnother();
-                      }}
-                      className="kuro-interactive flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#FAF7F2] hover:bg-[#FAF7F2]/8"
-                    >
-                      <Plus aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
-                      <span>Create another episode</span>
-                    </button>
-                  ) : null}
                 </div>
               ) : null}
             </div>

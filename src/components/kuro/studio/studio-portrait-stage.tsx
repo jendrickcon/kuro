@@ -10,6 +10,7 @@ import { StudioPanoramicRoom } from "@/components/kuro/studio/studio-panoramic-r
 import { getFixtureByHostCount } from "@/lib/episode/fixtures";
 import {
   computeWideBroadcastTransform,
+  computeWideSvgViewBox,
   resolveWideTransformTransition,
 } from "@/lib/experience/art-style-motion";
 import { resolveStudioSeat, type StudioSeat } from "@/lib/experience/editorial-shot-selector";
@@ -371,21 +372,27 @@ export function StudioPortraitStage({
   const focusSeat = activeHost ? resolveStudioSeat(fixtureEpisode, activeHost.id) : "left";
   const focusCrop = getFocusSeatCrop(focusSeat);
 
+  const wideStepProgress = turnProgress >= 0.12 ? 1 : 0;
   const wideTransform =
     reducedMotion || !isPanoramicWide
       ? { zoom: 1, panXPct: 0 }
-      : computeWideBroadcastTransform(activeSpeakerKey, hostCount, turnProgress);
+      : computeWideBroadcastTransform(activeSpeakerKey, hostCount, wideStepProgress);
 
-  const wideStageStyle: CSSProperties = isPanoramicWide
-    ? {
-        transform: `scale(${wideTransform.zoom}) translateX(${wideTransform.panXPct}%)`,
-        transformOrigin: "50% 62%",
-        transition: resolveWideTransformTransition(styleConfig.artStyle, reducedMotion),
-      }
-    : {
-        transform: "scale(1) translateX(0%)",
-        transformOrigin: "50% 62%",
-      };
+  const pixelWideBox =
+    isPixelMode && isPanoramicWide
+      ? computeWideSvgViewBox(360, 640, wideTransform.zoom, wideTransform.panXPct, 0.62)
+      : { x: 0, y: 0, width: 360, height: 640 };
+
+  const wideStageStyle: CSSProperties =
+    isPanoramicWide && !isPixelMode
+      ? {
+          transform: `scale(${wideTransform.zoom}) translateX(${wideTransform.panXPct}%)`,
+          transformOrigin: "50% 62%",
+          transition: resolveWideTransformTransition(styleConfig.artStyle, reducedMotion),
+        }
+      : {
+          transform: "none",
+        };
 
   const cameraInstruction = resolvePreviewCameraInstruction({
     preview: cameraPreview === "visual" ? "wide" : cameraPreview,
@@ -399,7 +406,7 @@ export function StudioPortraitStage({
     .map((h) => speechByHostId?.[h.id]?.viseme ?? "rest")
     .join(",");
   const pixelStep = Math.floor(elapsedSec * 9);
-  const pixelKey = `${styleConfig.artStyle}|${styleConfig.backdrop}|${styleConfig.castStyle}|${hostCount}|${cameraPreview}|${safeHostIdx}|${activeSpeechSig}|${pixelStep}`;
+  const pixelKey = `${styleConfig.artStyle}|${styleConfig.backdrop}|${styleConfig.castStyle}|${hostCount}|${cameraPreview}|${safeHostIdx}|${pixelWideBox.x},${pixelWideBox.y},${pixelWideBox.width}|${activeSpeechSig}|${pixelStep}`;
 
   return (
     <div
@@ -434,7 +441,7 @@ export function StudioPortraitStage({
           <svg
             ref={pixelSvgRef}
             aria-hidden="true"
-            viewBox="0 0 360 640"
+            viewBox={`${pixelWideBox.x} ${pixelWideBox.y} ${pixelWideBox.width} ${pixelWideBox.height}`}
             className="pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0"
           >
             <ArtStyleDefs
@@ -630,7 +637,6 @@ export function StudioPortraitStage({
               data-wide-camera-layer={isPanoramicWide ? "true" : undefined}
               data-wide-camera-zoom={isPanoramicWide ? wideTransform.zoom : undefined}
               data-wide-camera-pan={isPanoramicWide ? wideTransform.panXPct : undefined}
-              style={wideStageStyle}
               className="h-full w-full"
             >
               <PixelArtCanvas

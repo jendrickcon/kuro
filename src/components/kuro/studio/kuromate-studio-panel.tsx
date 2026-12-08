@@ -148,15 +148,26 @@ export function KuromateStudioPanel({
         </div>
       </fieldset>
 
-      {/* 4. Optional Presentation-Only Kuromate Names */}
+      {/* 4. Optional Presentation-Only Custom Names */}
       <fieldset className="min-w-0 space-y-2">
-        <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
-          Kuromate Names <span className="font-normal text-[var(--kuro-studio-muted)]">(optional)</span>
-        </legend>
-        <div className={`grid gap-2.5 sm:grid-cols-2 ${hosts.length === 3 ? "lg:grid-cols-3" : ""}`}>
+        <legend className="sr-only">Custom Names</legend>
+        <div className="flex items-baseline justify-between gap-2">
+          <span
+            aria-hidden="true"
+            className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]"
+          >
+            Custom Names
+          </span>
+          <span className="text-[11px] font-medium text-[var(--kuro-studio-muted)]">
+            Optional
+          </span>
+        </div>
+        <div className={`grid grid-cols-1 gap-2.5 ${hosts.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
           {hosts.map((host, idx) => {
             const key = resolveCanonicalKuromateKey(host, idx);
             const fallbackName = CANONICAL_KUROMATE_DEFAULTS[key];
+            const dotColor =
+              key === "maya" ? "#3B82F6" : key === "leo" ? "#F59E0B" : "#10B981";
             const val = studioStyle.displayNames[key] ?? "";
             const errMsg = namesValidation.errors[key] ?? null;
             const inputId = `kuro-studio-name-${key}`;
@@ -164,41 +175,44 @@ export function KuromateStudioPanel({
 
             return (
               <div key={host.id} className="min-w-0">
-                <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                  <label htmlFor={inputId} className="inline-flex items-center gap-1.5 font-semibold text-[var(--kuro-studio-ink)]">
-                    <span
-                      aria-hidden="true"
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: host.accentColor }}
-                    />
-                    <span>{fallbackName}</span>
-                  </label>
+                <label htmlFor={inputId} className="sr-only">
+                  {fallbackName} custom name
+                </label>
+                <div
+                  data-kuro-input-shell="true"
+                  className={`flex min-h-11 items-center gap-2.5 rounded-xl border bg-[#141210] px-3 transition-colors focus-within:border-[#D94B2B] focus-within:ring-2 focus-within:ring-[#D94B2B]/25 ${
+                    errMsg
+                      ? "border-[var(--kuro-studio-danger-border)]"
+                      : "border-[#FAF7F2]/12"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: dotColor }}
+                  />
+                  <input
+                    id={inputId}
+                    type="text"
+                    disabled={disabled}
+                    value={val}
+                    placeholder={fallbackName}
+                    aria-invalid={Boolean(errMsg)}
+                    aria-describedby={errMsg ? errorId : undefined}
+                    onChange={(event) => handleNameChange(key, event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                      }
+                    }}
+                    className="kuro-console-input min-w-0 flex-1 bg-transparent py-2 text-sm text-[var(--kuro-studio-ink)] placeholder:text-[var(--kuro-studio-muted)]/60 focus:outline-none disabled:opacity-60"
+                  />
                   {val.trim().length > 0 ? (
-                    <span className="kuro-tabular font-mono-kuro text-[11px] text-[var(--kuro-studio-muted)]">
+                    <span className="kuro-tabular font-mono-kuro shrink-0 text-[11px] text-[var(--kuro-studio-muted)]">
                       {val.trim().length}/{KUROMATE_NAME_MAX_LENGTH}
                     </span>
                   ) : null}
                 </div>
-                <input
-                  id={inputId}
-                  type="text"
-                  disabled={disabled}
-                  value={val}
-                  placeholder={`Default (${fallbackName})`}
-                  aria-invalid={Boolean(errMsg)}
-                  aria-describedby={errMsg ? errorId : undefined}
-                  onChange={(event) => handleNameChange(key, event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                    }
-                  }}
-                  className={`kuro-console-input min-h-11 w-full rounded-xl border bg-[#141210] px-3 py-2 text-sm text-[var(--kuro-studio-ink)] placeholder:text-[var(--kuro-studio-muted)]/65 disabled:opacity-60 ${
-                    errMsg
-                      ? "border-[var(--kuro-studio-danger-border)]"
-                      : "border-[#FAF7F2]/12 focus:border-[#D94B2B]"
-                  }`}
-                />
                 {errMsg ? (
                   <p
                     id={errorId}
