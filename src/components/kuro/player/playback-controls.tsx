@@ -98,7 +98,7 @@ export function PlaybackControls({
   return (
     <section
       aria-label="Playback controls"
-      className="space-y-1 px-2 pt-0.5 text-white min-[320px]:px-3"
+      className="space-y-0.5 px-2 pt-0.5 text-white min-[320px]:px-3"
     >
       <div>
         <div className="font-mono-kuro flex items-center justify-between gap-2 text-[11px] font-bold text-white/90">
@@ -110,7 +110,7 @@ export function PlaybackControls({
           </span>
         </div>
 
-        <div className="relative flex h-11 w-full items-center">
+        <div className="relative flex h-9 w-full items-center">
           <input
             type="range"
             min={0}
@@ -127,7 +127,7 @@ export function PlaybackControls({
             onChange={(event) => {
               onSeekToMs(Number(event.target.value));
             }}
-            className="relative z-10 h-11 w-full cursor-pointer accent-[#D94B2B] disabled:cursor-not-allowed disabled:opacity-45"
+            className="relative z-10 h-9 w-full cursor-pointer accent-[#D94B2B] disabled:cursor-not-allowed disabled:opacity-45"
           />
           {visualCueMarkers.length > 0 ? (
             <div

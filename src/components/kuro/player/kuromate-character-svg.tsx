@@ -909,10 +909,14 @@ export function KuromateCharacterSvg({
 
   const emphasizeRightHand = seatSide !== "right";
   const activeGesture = reducedMotion ? 0 : speech.gestureAmount;
-  const leftHandLift = isSpeaking && !emphasizeRightHand ? -activeGesture * 11 : 0;
-  const rightHandLift = isSpeaking && emphasizeRightHand ? -activeGesture * 11 : 0;
-  const leftHandRot = isSpeaking && !emphasizeRightHand ? -activeGesture * 9 : 0;
-  const rightHandRot = isSpeaking && emphasizeRightHand ? activeGesture * 9 : 0;
+  const counterLift =
+    isSpeaking && !reducedMotion
+      ? -activeGesture * 4.5 * (0.5 + 0.5 * Math.sin(steppedSec * 4.2))
+      : 0;
+  const leftHandLift = isSpeaking ? (!emphasizeRightHand ? -activeGesture * 13 : counterLift) : 0;
+  const rightHandLift = isSpeaking ? (emphasizeRightHand ? -activeGesture * 13 : counterLift) : 0;
+  const leftHandRot = isSpeaking ? (!emphasizeRightHand ? -activeGesture * 10.5 : -activeGesture * 3.2) : 0;
+  const rightHandRot = isSpeaking ? (emphasizeRightHand ? activeGesture * 10.5 : activeGesture * 3.2) : 0;
 
   const renderPaperFold = (x: number, y1: number, y2: number, opacity = 0.45) =>
     isPaper ? (

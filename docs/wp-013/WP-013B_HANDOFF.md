@@ -53,7 +53,20 @@
 4. **Player Viewport Fit, Playing Crispness, Menu Cleanup & Floating Island Nav (`episode-player.tsx`, `podcast-stage.tsx`, `studio-portrait-stage.tsx`, `kuromate-host.tsx`, `pixel-art-canvas.tsx`, `art-style-motion.ts`, `app-navigation.tsx`, `floating-kuro-island.tsx`, `globals.css`)**
    - Overrode `.kuro-portrait-frame` cleanly inside `[data-kuro-player-split="true"]` at `lg` (`100%` height, `aspect-[9/16]`) so circular `-10s / Play / +10s` and rail footer buttons never clip at `1280x720` or `1280x800`.
    - Fixed playback vs. paused blur by adding `computeWideSvgViewBox` (native SVG `viewBox` Wide zoom without CSS `scale()` over `<PixelArtCanvas>`), omitting blurred `.kuromate-stage-light`/`.kuromate-desk-shadow` in Pixel Art mode, sizing cell-mode SVGs natively without CSS `scale3d`, and replacing fractional speaking `scale()` with integer translation.
-   - Removed `Episodes` & `Create another episode` from desktop/mobile Player `•••` menus, and styled `AppNavigation` as floating glass pill islands (`data-kuro-nav-island="desktop"` / `"mobile"`) with `FloatingKuroIsland` cleared cleanly above mobile dock.
+   - Styled `AppNavigation` as floating glass pill islands (`data-kuro-nav-island="desktop"` / `"mobile"`) with `FloatingKuroIsland` cleared cleanly above mobile dock.
+
+### Commit 1 — Stage Motion, Focus Overscan, Full-Bleed Player Scrim & Episodes Header/Hover Play
+1. **Focus Shot Overscan (`studio-portrait-stage.tsx`, `podcast-stage.tsx`, `kuromate-preview.tsx`)**
+   - Expanded camera-animated Focus backdrop wrappers with `-inset-[8%]` overscan bleed so `roomRotateYDeg` (`±4.5°`) and parallax never expose vertical dark gaps on left/right edges.
+2. **Unhurried Lively Preview & Centered Visual Cut (`studio-room.ts`, `art-style-motion.ts`, `studio-camera.ts`, `speech-visemes.ts`, `kuromate-character-svg.tsx`, `kuromate-preview.tsx`, `studio-portrait-stage.tsx`)**
+   - Extended Wide preview choreography (`8.0s` for 2 hosts, `10.8s` for 3 hosts) with smoother `820ms cubic-bezier(0.22, 1, 0.36, 1)` (`720ms` stepped for Pixel Art/Claymation) zoom-focus-to-pan transitions (`0.16 -> 0.40`).
+   - Added pure `computePreviewSpeechCadence()`, phrase-level eye glances (`phraseGlance`), wider head sway (`±4.4°`), dynamic eyebrow states, and higher desk-hand gesture lift (`-activeGesture * 13` + opposing hand counter-gesture).
+   - Centered `preview === "visual"` framing (`panXPercent: 0, zoom: 1, roomRotateYDeg: 0`), suppressed Wide transform on Visual shots, and keyed shot containers to eliminate Focus→Visual horizontal jumps/twitches.
+3. **Full-Bleed 9:16 Player Scrim (`episode-player.tsx`, `podcast-stage.tsx`, `playback-controls.tsx`, `globals.css`)**
+   - Made `<PodcastStage>` full-bleed inside `.kuro-portrait-frame`, anchored Wide/Solo/Split desks at `bottom-[16%]` with a matching continuous desk apron (`[data-player-desk-apron="true"]`) beneath the bottom dark gradient scrim (`.kuro-player-bottom-dock` `absolute inset-x-0 bottom-0 z-30`), keeping Pixel Art full `540×960` height and all `-10s / Play / +10s` controls unclipped across `1280×800`, `1280×720`, and `390×844`.
+4. **Episodes Header & Hover Layered Play SVG (`session-episodes-screen.tsx`, `episode-mini-thumbnail.tsx`)**
+   - Removed the subtitle paragraph, storage disclosure sentence, and `?` tooltip button/panel below `Your Kuro Episodes`.
+   - Added a centered translucent layered Play SVG overlay (`[data-kuro-thumb-hover-play="true"]`) revealing smoothly on card hover/focus (`group-hover` / `group-focus-visible`) for playable thumbnails without nested buttons.
 
 ## 2. Verification Performed
 
@@ -79,8 +92,8 @@ All TypeScript, ESLint, 19 deterministic Node test suites, and production build 
 - `npm run test:wp-016-5:offline` — **PASS** (`6` checks, updated cap `15` & `Balanced ~3/~5 min`)
 - `npm run test:wp-016-5:video` — **PASS** (`7` checks)
 - `npm run test:wp-013a` — **PASS** (`9` checks)
-- `npm run test:wp-013b` — **PASS** (`15` checks, including Final Polish invariants & 240-combo MP4 Canvas matrix)
+- `npm run test:wp-013b` — **PASS** (`16` checks, including Commit 1 motion/overscan/scrim/hover-play invariants & 240-combo MP4 Canvas matrix)
 
 **Built-Production Headless Chromium QA (`next start -p 3086`, mocked `/api/episodes` & `/api/tts` PCM WAV):**
 - Tested `1280x720`, `1280x800`, `390x844`, and `320x667`: `0` unexpected console errors, `0` page errors, `0` horizontal overflows (`scrollWidth <= innerWidth`), zero header overlap on mobile `#episodes`.
-- Visually inspected `01`–`13` screenshots covering: floating glass nav & bottom dock clearance, Create single coral focus ring, `RecoverableErrorCard` 1040px width & `X` dismiss, Studio `Custom Names` & Noir signature pins (Editorial Vector + Sketchbook), full-bleed Sample Preview (`Play sample` absent, natural subtext), mobile 3-host flush desk alignment, unclipped `1280x720` / `1280x800` Player transport & cleaned `•••` menus, and crisp Paused vs. Mid-Play rendering for both Pixel Art and Editorial Vector.
+- Visually inspected `01`–`10` Commit 1 screenshots (`commit1-fixes/` outside repo): smooth Wide pan, zero left/right edge gap on Maya/Leo Focus overscan, centered zero-twitch Visual HUD, clean `Your Kuro Episodes` heading with hover layered Play SVG (`opacity: 1`), and full-bleed 9:16 Player scrim with unclipped `-10s / Play / +10s` across `1280x800`, `1280x720`, and `390x844`.

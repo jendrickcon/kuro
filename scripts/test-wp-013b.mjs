@@ -65,6 +65,8 @@ const compiledMod = await import("@/lib/experience/compiled-playback");
 const rendererMod = await import("@/lib/experience/video-canvas-renderer");
 const audioEnvMod = await import("@/lib/experience/audio-envelope");
 const visemeMod = await import("@/lib/experience/speech-visemes");
+const studioCameraMod = await import("@/lib/experience/studio-camera");
+const studioRoomMod = await import("@/lib/experience/studio-room");
 const offlineDbMod = await import("@/lib/experience/offline-episode-db");
 const { getFixtureByHostCount } = await import("@/lib/episode/fixtures");
 
@@ -518,8 +520,8 @@ check(
     podcastStageSrc.includes("computeWideBroadcastTransform") &&
     podcastStageSrc.includes("resolveWideTransformTransition") &&
     podcastStageSrc.includes("data-wide-camera-layer") &&
-    artMotionMod.resolveWideTransformTransition("editorial-vector", false).includes("680ms") &&
-    artMotionMod.resolveWideTransformTransition("pixel-art", false).includes("680ms") &&
+    artMotionMod.resolveWideTransformTransition("editorial-vector", false).includes("820ms") &&
+    artMotionMod.resolveWideTransformTransition("pixel-art", false).includes("720ms") &&
     previewCompSrc.includes("data-kuro-preview-host-names") &&
     previewCompSrc.includes("data-kuro-preview-metadata") &&
     !/LIVE PREVIEW|Changes update your Kuromate/i.test(previewCompSrc) &&
@@ -675,6 +677,25 @@ const hostCompSrc = read("src/components/kuro/player/kuromate-host.tsx");
 
 const wideSvgCrop = artMotionMod.computeWideSvgViewBox(540, 840, 1.2, 7.667, 0.62);
 const playerMenuChunks = playerSrc.match(/role="menu"[\s\S]*?<\/div>\s*\)\s*:\s*null\s*\}/g) ?? [];
+const visualCamCheck = studioCameraMod.resolvePreviewCameraInstruction({
+  preview: "visual",
+  hostCount: 2,
+  artStyle: "editorial-vector",
+});
+const seq2Check = studioRoomMod.getAutoDirectorPreviewSequence(2);
+const cadenceSamples = [0.1, 0.35, 0.85, 1.4].map((t) =>
+  visemeMod.computePreviewSpeechCadence(t, "explaining"),
+);
+const cadenceDistinct = new Set(cadenceSamples).size;
+const livelySample = visemeMod.computeRealAudioSpeechSample({
+  captionText: "Look at how fast memory consolidation works!",
+  captionProgress: 0.4,
+  audioEnergy: 0.85,
+  emotion: "explaining",
+  elapsedSec: 1.2,
+  isSpeaking: true,
+  isPlaying: true,
+});
 
 check(
   "15. Final Polish: cap 15, subtext, Balanced ~3/~5m, Custom Names, single coral focus, error X width, flush Leo, Noir pins, Pixel/Player fit, floating island nav",
@@ -742,6 +763,31 @@ check(
       read("src/components/kuro/visuals/process-visual.tsx"),
       read("src/components/kuro/visuals/timeline-visual.tsx"),
     ].some((src) => /\btruncate\b/.test(src)),
+);
+
+check(
+  "16. Commit 1 fixes: Focus -inset-[8%] overscan, unhurried lively preview + zero visual twitch, full-bleed player bottom scrim, clean Episodes header + hover Play overlay",
+  portraitSrc.includes("kuro-studio-camera-bg pointer-events-none absolute -inset-[8%]") &&
+    podcastStageSrc.includes("kuro-studio-camera-bg absolute -inset-[8%]") &&
+    previewCompSrc.includes("kuro-studio-camera-bg pointer-events-none absolute -inset-[8%]") &&
+    visualCamCheck.panXPercent === 0 &&
+    visualCamCheck.roomRotateYDeg === 0 &&
+    visualCamCheck.zoom === 1 &&
+    seq2Check[0]?.durationMs >= 7500 &&
+    cadenceDistinct >= 3 &&
+    livelySample.gestureAmount >= 0.85 &&
+    previewCompSrc.includes("computePreviewSpeechCadence") &&
+    previewCompSrc.includes("phraseGlance: true") &&
+    portraitSrc.includes("isWideCameraActive") &&
+    playerSrc.includes('data-kuro-player-scrim="true"') &&
+    playerSrc.includes("absolute inset-x-0 bottom-0 z-30") &&
+    podcastStageSrc.includes("resolvePlayerDeskApronColor") &&
+    podcastStageSrc.includes('data-player-desk-apron="true"') &&
+    cssSrc.includes("#0d0b0a 100%") &&
+    !episodesSrc.includes("Your latest conversations, ready to continue or replay.") &&
+    !episodesSrc.includes('id="kuro-session-disclosure-tooltip"') &&
+    thumbSrc.includes('data-kuro-thumb-hover-play="true"') &&
+    !/transition-all|transition:\s*all/.test(thumbSrc),
 );
 
 console.log(`\nWP-013B verification tests complete: ${passed} passed, ${failed} failed.`);

@@ -379,30 +379,23 @@ const cssSrc = read("src/app/globals.css");
 const pkgJson = JSON.parse(read("package.json"));
 
 check(
-  "11. Header identity shows 'Your Kuro Episodes', subtitle, and updated offline disclosure line",
+  "11. Clean Episodes header shows 'Your Kuro Episodes' without subtitle or legacy browser storage tooltip",
   episodesSrc.includes("Your Kuro Episodes") &&
-    episodesSrc.includes("Your latest conversations, ready to continue or replay.") &&
-    library.QUIET_SESSION_DISCLOSURE ===
-      "Episodes stay saved in this browser. Tap Save offline to watch without Wi-Fi.",
-);
-
-check(
-  "12. Accessible ? tooltip uses >=44px trigger, mouse-only hover, focus/Escape/outside close, and mobile-safe non-interactive panel",
-  episodesSrc.includes('aria-label="Local episode storage details"') &&
-    episodesSrc.includes('role="tooltip"') &&
-    episodesSrc.includes('id="kuro-session-disclosure-tooltip"') &&
-    episodesSrc.includes("aria-expanded={isDisclosureOpen}") &&
-    episodesSrc.includes('aria-controls="kuro-session-disclosure-tooltip"') &&
-    episodesSrc.includes('event.pointerType === "mouse"') &&
-    episodesSrc.includes('event.key === "Escape"') &&
-    episodesSrc.includes("disclosureTriggerRef.current?.focus()") &&
-    episodesSrc.includes("min-h-11 min-w-11") &&
-    episodesSrc.includes("w-full max-w-full") &&
-    episodesSrc.includes("sm:w-[360px]") &&
-    !episodesSrc.match(/id="kuro-session-disclosure-tooltip"[\s\S]{0,600}<(button|a)\b/),
+    !episodesSrc.includes("Your latest conversations, ready to continue or replay.") &&
+    !episodesSrc.includes(library.QUIET_SESSION_DISCLOSURE) &&
+    !episodesSrc.includes('aria-label="Local episode storage details"') &&
+    !episodesSrc.includes('id="kuro-session-disclosure-tooltip"'),
 );
 
 const thumbSrc = read("src/components/kuro/episodes/episode-mini-thumbnail.tsx");
+
+check(
+  "12. EpisodeMiniThumbnail adds non-interactive translucent hover Play overlay without nested buttons",
+  thumbSrc.includes('data-kuro-thumb-hover-play="true"') &&
+    thumbSrc.includes("group-hover:opacity-100") &&
+    thumbSrc.includes("backdrop-blur-sm") &&
+    !thumbSrc.includes("<button"),
+);
 const islandSrc = read("src/components/kuro/episodes/floating-kuro-island.tsx");
 const topicsSrc = read("src/components/kuro/create/suggested-topics.tsx");
 

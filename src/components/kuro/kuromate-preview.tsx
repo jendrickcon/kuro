@@ -15,9 +15,9 @@ import {
   createAdaptivePerfGuard,
   quantizeArtStyleTime,
 } from "@/lib/experience/art-style-motion";
-import { computeSampleCadenceEnergy } from "@/lib/experience/audio-envelope";
 import {
   buildQuantizedSpeechSampleKey,
+  computePreviewSpeechCadence,
   computeRealAudioSpeechSample,
   resolveLookDirection,
   type SpeechEmotion,
@@ -51,8 +51,12 @@ const PREVIEW_SAMPLE_LINES: ReadonlyArray<{ text: string; emotion: SpeechEmotion
     emotion: "curious",
   },
   {
-    text: "Boom! That pattern replays key ideas fast and locks memory in place!",
+    text: "Haha! That pattern replays key ideas fast and locks memory in place!",
     emotion: "reacting",
+  },
+  {
+    text: "Notice how short spaced sessions beat late-night cramming almost every time.",
+    emotion: "neutral",
   },
 ]);
 
@@ -311,9 +315,9 @@ export function KuromatePreview({
         const quantizedSec = quantizeArtStyleTime(totalElapsedSec, styleConfig.artStyle);
 
         // During Wide establishing shots, cycle speaking turns cleanly across hosts so
-        // computeWideBroadcastTransform holds (<0.12), zooms/pans (0.12..0.30), and glides.
+        // computeWideBroadcastTransform holds (<0.16), zooms/pans (0.16..0.40), and glides.
         const isWideTurnRotation = currentStep.mode === "wide";
-        const subTurnMs = isWideTurnRotation ? Math.max(1500, Math.floor(currentStep.durationMs / hosts.length)) : currentStep.durationMs;
+        const subTurnMs = isWideTurnRotation ? Math.max(2400, Math.floor(currentStep.durationMs / hosts.length)) : currentStep.durationMs;
         const subTurnIndex = isWideTurnRotation
           ? Math.floor(stepElapsedMs / subTurnMs) % hosts.length
           : currentStep.activeHostIndex % hosts.length;
@@ -331,7 +335,9 @@ export function KuromatePreview({
         for (let i = 0; i < hosts.length; i += 1) {
           const host = hosts[i];
           const isSpeakingHere = i === subTurnIndex;
-          const energy = isSpeakingHere ? computeSampleCadenceEnergy(subTurnElapsedMs, true) : 0;
+          const energy = isSpeakingHere
+            ? computePreviewSpeechCadence(subTurnElapsedMs / 1000, sampleLine.emotion)
+            : 0;
           const wasOpen = Boolean(mouthOpenByHostRef.current[host.id]);
           const sample = computeRealAudioSpeechSample({
             captionText: sampleLine.text,
@@ -568,7 +574,7 @@ export function KuromatePreview({
               </div>
             </>
           ) : (
-            <div className="kuro-studio-camera-bg pointer-events-none absolute inset-0">
+            <div className="kuro-studio-camera-bg pointer-events-none absolute -inset-[8%]">
               <StudioPanoramicRoom
                 backdrop={styleConfig.backdrop}
                 artStyle={styleConfig.artStyle}
@@ -612,6 +618,8 @@ export function KuromatePreview({
                           hostIndex: idx,
                           activeSpeakerIndex: effectiveActiveHostIdx,
                           hostCount,
+                          elapsedSec: effectiveElapsedSec,
+                          phraseGlance: true,
                         })}
                         elapsedSec={effectiveElapsedSec}
                         defsUid={compactDefsUid}

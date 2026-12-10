@@ -51,9 +51,9 @@ export function resolveWideTransformTransition(
   reducedMotion = false,
 ): string {
   if (reducedMotion) return "none";
-  if (artStyle === "pixel-art") return "transform 680ms steps(3, end)";
-  if (artStyle === "claymation") return "transform 680ms steps(4, end)";
-  return "transform 680ms cubic-bezier(0.22, 1, 0.36, 1)";
+  if (artStyle === "pixel-art") return "transform 720ms steps(3, end)";
+  if (artStyle === "claymation") return "transform 720ms steps(4, end)";
+  return "transform 820ms cubic-bezier(0.22, 1, 0.36, 1)";
 }
 
 export interface AdaptivePerfGuard {
@@ -232,11 +232,11 @@ export function computeWideBroadcastTransform(
   const clampedProgress = Number.isFinite(turnProgress)
     ? Math.min(1, Math.max(0, turnProgress))
     : 0;
-  if (zone === "center" || clampedProgress < 0.12) {
+  if (zone === "center" || clampedProgress < 0.16) {
     return { zoom: 1, panXPct: 0 };
   }
 
-  const ramp = Math.min(1, Math.max(0, (clampedProgress - 0.12) / 0.18));
+  const ramp = Math.min(1, Math.max(0, (clampedProgress - 0.16) / 0.24));
   const eased = 1 - Math.pow(1 - ramp, 3);
   const targetZoom = hostCount === 3 ? 1.26 : 1.2;
   const zoom = Number((1 + (targetZoom - 1) * eased).toFixed(4));

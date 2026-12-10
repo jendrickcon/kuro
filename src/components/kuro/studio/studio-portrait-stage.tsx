@@ -372,19 +372,20 @@ export function StudioPortraitStage({
   const focusSeat = activeHost ? resolveStudioSeat(fixtureEpisode, activeHost.id) : "left";
   const focusCrop = getFocusSeatCrop(focusSeat);
 
-  const wideStepProgress = turnProgress >= 0.12 ? 1 : 0;
+  const isWideCameraActive = cameraPreview === "wide";
+  const wideStepProgress = turnProgress >= 0.16 ? 1 : 0;
   const wideTransform =
-    reducedMotion || !isPanoramicWide
+    reducedMotion || !isWideCameraActive
       ? { zoom: 1, panXPct: 0 }
       : computeWideBroadcastTransform(activeSpeakerKey, hostCount, wideStepProgress);
 
   const pixelWideBox =
-    isPixelMode && isPanoramicWide
+    isPixelMode && isWideCameraActive
       ? computeWideSvgViewBox(360, 640, wideTransform.zoom, wideTransform.panXPct, 0.62)
       : { x: 0, y: 0, width: 360, height: 640 };
 
   const wideStageStyle: CSSProperties =
-    isPanoramicWide && !isPixelMode
+    isWideCameraActive && !isPixelMode
       ? {
           transform: `scale(${wideTransform.zoom}) translateX(${wideTransform.panXPct}%)`,
           transformOrigin: "50% 62%",
@@ -530,6 +531,8 @@ export function StudioPortraitStage({
                           hostIndex: idx,
                           activeSpeakerIndex: safeHostIdx,
                           hostCount,
+                          elapsedSec,
+                          phraseGlance: true,
                         })}
                         elapsedSec={elapsedSec}
                         seatSide={seat}
@@ -601,6 +604,8 @@ export function StudioPortraitStage({
                         hostIndex: idx,
                         activeSpeakerIndex: safeHostIdx,
                         hostCount,
+                        elapsedSec,
+                        phraseGlance: true,
                       })}
                       elapsedSec={elapsedSec}
                       seatSide={seat}
@@ -634,9 +639,9 @@ export function StudioPortraitStage({
           </svg>
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
             <div
-              data-wide-camera-layer={isPanoramicWide ? "true" : undefined}
-              data-wide-camera-zoom={isPanoramicWide ? wideTransform.zoom : undefined}
-              data-wide-camera-pan={isPanoramicWide ? wideTransform.panXPct : undefined}
+              data-wide-camera-layer={isWideCameraActive ? "true" : undefined}
+              data-wide-camera-zoom={isWideCameraActive ? wideTransform.zoom : undefined}
+              data-wide-camera-pan={isWideCameraActive ? wideTransform.panXPct : undefined}
               className="h-full w-full"
             >
               <PixelArtCanvas
@@ -654,6 +659,7 @@ export function StudioPortraitStage({
       {/* 1. PANORAMIC WIDE & 3-ROW STACKED VISUAL */}
       {isStackedThreeVisual ? (
         <div
+          key="stacked-3"
           data-portrait-wide-grid="true"
           data-portrait-visual-cast="true"
           className="relative z-20 grid h-full w-full grid-rows-3"
@@ -744,9 +750,10 @@ export function StudioPortraitStage({
         </div>
       ) : isPanoramicWide ? (
         <div
-          data-wide-camera-layer={!isPixelMode ? "true" : undefined}
-          data-wide-camera-zoom={wideTransform.zoom}
-          data-wide-camera-pan={wideTransform.panXPct}
+          key={`panoramic-${cameraPreview}`}
+          data-wide-camera-layer={!isPixelMode && isWideCameraActive ? "true" : undefined}
+          data-wide-camera-zoom={isWideCameraActive ? wideTransform.zoom : undefined}
+          data-wide-camera-pan={isWideCameraActive ? wideTransform.panXPct : undefined}
           style={isPixelMode ? undefined : wideStageStyle}
           className="relative z-20 h-full w-full overflow-hidden"
         >
@@ -788,6 +795,8 @@ export function StudioPortraitStage({
                       hostIndex: idx,
                       activeSpeakerIndex: safeHostIdx,
                       hostCount,
+                      elapsedSec,
+                      phraseGlance: true,
                     })}
                     isActive={isActive}
                     seat={seat}
@@ -831,13 +840,14 @@ export function StudioPortraitStage({
       {/* 2. FOCUS: Full-Frame Solo Speaker Shot */}
       {cameraPreview === "focus" && activeHost ? (
         <div
+          key="focus-solo"
           data-portrait-focus-solo="true"
           data-room-seat={focusSeat}
           data-room-crop={`${focusCrop.x},${focusCrop.y},${focusCrop.width},${focusCrop.height}`}
           className="relative z-20 flex h-full w-full flex-col justify-end overflow-hidden"
         >
           {!isPixelMode ? (
-            <div className="kuro-studio-camera-bg pointer-events-none absolute inset-0">
+            <div className="kuro-studio-camera-bg pointer-events-none absolute -inset-[8%]">
               <StudioPanoramicRoom
                 backdrop={styleConfig.backdrop}
                 artStyle={styleConfig.artStyle}

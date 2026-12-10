@@ -235,6 +235,23 @@ function EpisodeMiniThumbnailInner({
             )}
           </span>
         </span>
+      ) : !isCompact && !offlineBlocked ? (
+        <span
+          aria-hidden="true"
+          data-kuro-thumb-hover-play="true"
+          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
+        >
+          <span className="flex h-12 w-12 scale-90 items-center justify-center rounded-full border border-[#FAF7F2]/30 bg-[#141210]/55 text-[#FAF7F2] opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-[opacity,transform] duration-200 ease-out group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100">
+            {ctaMode === "replay" ? (
+              <RotateCcw aria-hidden="true" className="h-5 w-5" strokeWidth={2} />
+            ) : (
+              <Play
+                aria-hidden="true"
+                className="h-5 w-5 translate-x-[1px] fill-[#FAF7F2] text-[#FAF7F2]"
+              />
+            )}
+          </span>
+        </span>
       ) : null}
 
       {/* Offline unavailable center badge */}

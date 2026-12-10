@@ -111,6 +111,24 @@ export function extractCaptionVisemes(
 }
 
 /**
+ * Lively deterministic syllable + breath cadence curve for Create Studio preview animation
+ * matching AI Studio's multi-wave conversational rhythm.
+ */
+export function computePreviewSpeechCadence(
+  elapsedSec: number,
+  emotion: SpeechEmotion = "explaining",
+): number {
+  const t = Number.isFinite(elapsedSec) ? Math.max(0, elapsedSec) : 0;
+  const syllableRate = emotion === "reacting" ? 6.4 : 5.2;
+  const waveA = Math.max(0, Math.sin(t * syllableRate * Math.PI));
+  const waveB = 0.5 + 0.5 * Math.sin(t * 2.7 + 0.8);
+  const pauseDip = Math.sin(t * 1.65) > -0.74 ? 1 : 0.18;
+  return Number(
+    Math.max(0.1, Math.min(1, (0.24 + waveA * 0.62 + waveB * 0.2) * pauseDip)).toFixed(3),
+  );
+}
+
+/**
  * Pure eye-direction helper: focused solo hosts or active speakers look toward camera/audience,
  * while co-hosts in wide/split framing look naturally toward the active speaker seat.
  */
@@ -119,13 +137,41 @@ export function resolveLookDirection(params: {
   activeSpeakerIndex: number;
   hostCount: 2 | 3;
   isSoloFocus?: boolean;
+  elapsedSec?: number;
+  phraseGlance?: boolean;
 }): LookDirection {
-  const { hostIndex, activeSpeakerIndex, hostCount, isSoloFocus = false } = params;
-  if (isSoloFocus || hostIndex === activeSpeakerIndex) {
+  const {
+    hostIndex,
+    activeSpeakerIndex,
+    hostCount,
+    isSoloFocus = false,
+    elapsedSec = 0,
+    phraseGlance = false,
+  } = params;
+  if (isSoloFocus) {
     return "center";
   }
   if (hostIndex < 0 || activeSpeakerIndex < 0 || hostIndex >= hostCount || activeSpeakerIndex >= hostCount) {
     return "center";
+  }
+  if (hostIndex === activeSpeakerIndex) {
+    if (!phraseGlance) {
+      return "center";
+    }
+    const safeSec = Number.isFinite(elapsedSec) ? Math.max(0, elapsedSec) : 0;
+    const cycle = (safeSec * 0.42 + activeSpeakerIndex * 0.37) % 1;
+    if (cycle < 0.74) {
+      return "center";
+    }
+    const coHostIdx =
+      activeSpeakerIndex === 0
+        ? 1
+        : activeSpeakerIndex === hostCount - 1
+          ? hostCount - 2
+          : Math.floor(safeSec) % 2 === 0
+            ? 0
+            : 2;
+    return coHostIdx > hostIndex ? "right" : "left";
   }
   return activeSpeakerIndex > hostIndex ? "right" : "left";
 }
@@ -159,9 +205,9 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     const idleEyebrow: EyebrowState =
       emotion === "curious" ? "thoughtful" : emotion === "reacting" ? "happy" : "neutral";
     const calmActive = isPlaying && !reducedMotion;
-    const breatheY = calmActive ? Number((Math.sin(safeElapsed * 1.9) * 1.0).toFixed(2)) : 0;
-    const idleTilt = calmActive ? Number((Math.sin(safeElapsed * 1.1) * 1.0).toFixed(2)) : 0;
-    const idleEar = calmActive ? Number((Math.sin(safeElapsed * 1.9) * 1.0).toFixed(2)) : 0;
+    const breatheY = calmActive ? Number((Math.sin(safeElapsed * 1.9) * 1.15).toFixed(2)) : 0;
+    const idleTilt = calmActive ? Number((Math.sin(safeElapsed * 1.1) * 1.35).toFixed(2)) : 0;
+    const idleEar = calmActive ? Number((Math.sin(safeElapsed * 1.9) * 1.1).toFixed(2)) : 0;
     return {
       viseme: "rest",
       energy: 0.04,
@@ -195,12 +241,19 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     viseme = phonemeViseme;
   }
 
+  const browWave = Math.sin(safeElapsed * 1.85);
   const eyebrowState: EyebrowState =
     emotion === "reacting" || viseme === "grin-laugh"
       ? "happy"
-      : emotion === "curious" || clampedEnergy >= 0.45
-        ? "raised"
-        : "neutral";
+      : emotion === "curious"
+        ? clampedEnergy >= 0.52 || browWave > 0.25
+          ? "raised"
+          : "thoughtful"
+        : clampedEnergy >= 0.58 || (emotion === "explaining" && browWave > 0.55)
+          ? "raised"
+          : browWave < -0.62
+            ? "thoughtful"
+            : "neutral";
 
   if (reducedMotion) {
     return {
@@ -215,20 +268,20 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     };
   }
 
-  const rawBob = -clampedEnergy * 3.8 + Math.sin(safeElapsed * 3.4) * 1.0;
-  const headBobY = Number(Math.max(-4.2, Math.min(1.2, rawBob)).toFixed(2));
+  const rawBob = -clampedEnergy * 3.8 + Math.sin(safeElapsed * 3.3) * 1.15;
+  const headBobY = Number(Math.max(-4.4, Math.min(1.3, rawBob)).toFixed(2));
   const rawTilt =
     emotion === "curious"
-      ? 2.2 + Math.sin(safeElapsed * 2.4) * (1.0 + clampedEnergy * 0.6)
+      ? 2.8 + Math.sin(safeElapsed * 2.4) * (1.1 + clampedEnergy * 0.8)
       : emotion === "reacting"
-        ? Math.sin(safeElapsed * 6.8) * (1.4 + clampedEnergy * 2.4)
-        : Math.sin(safeElapsed * 3.0) * (1.1 + clampedEnergy * 2.3);
-  const headTiltDeg = Number(Math.max(-3.8, Math.min(3.8, rawTilt)).toFixed(2));
+        ? Math.sin(safeElapsed * 6.8) * (1.6 + clampedEnergy * 2.6)
+        : Math.sin(safeElapsed * 2.9) * (1.35 + clampedEnergy * 2.5);
+  const headTiltDeg = Number(Math.max(-4.4, Math.min(4.4, rawTilt)).toFixed(2));
   const gestureAmount = Number(
-    Math.min(1, 0.16 + clampedEnergy * 0.78 + (emotion === "reacting" ? 0.08 : 0)).toFixed(2),
+    Math.min(1, 0.30 + clampedEnergy * 0.66 + (emotion === "reacting" ? 0.08 : 0)).toFixed(2),
   );
   const earBounceDeg = Number(
-    (Math.sin(safeElapsed * (emotion === "reacting" ? 10.5 : 8.5)) * (2.0 + clampedEnergy * 6.5)).toFixed(2),
+    (Math.sin(safeElapsed * (emotion === "reacting" ? 10.5 : 8.5)) * (2.2 + clampedEnergy * 6.5)).toFixed(2),
   );
 
   return {

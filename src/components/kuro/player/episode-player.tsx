@@ -1033,8 +1033,11 @@ export function EpisodePlayer({
               perfGuardState={perfDegraded ? "degraded" : "normal"}
             />
 
-            {/* Depth Plane 4: Conditional Recovery + 1–2 Line Subtitles + Circular Seek Transport */}
-            <div className="kuro-player-bottom-dock relative z-25 shrink-0 pt-2 pb-[max(0.55rem,env(safe-area-inset-bottom))]">
+            {/* Depth Plane 4: Full-Bleed Gradient Scrim + Recovery + 1–2 Line Subtitles + Seek Transport */}
+            <div
+              data-kuro-player-scrim="true"
+              className="kuro-player-bottom-dock absolute inset-x-0 bottom-0 z-30 pt-9 pb-[max(0.55rem,env(safe-area-inset-bottom))]"
+            >
               {videoExportStatus === "exporting" ? (
                 <div
                   data-kuro-video-export-progress="mobile"

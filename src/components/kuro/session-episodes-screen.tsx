@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  CircleHelp,
   Download,
   FileText,
   Film,
@@ -27,13 +26,11 @@ import { exportEpisodeVideo } from "@/lib/experience/video-exporter";
 import {
   buildFeaturedPlayAriaLabel,
   deriveEpisodePlaybackMeta,
-  QUIET_SESSION_DISCLOSURE,
   SAMPLE_PREVIEW_DURATION_LABEL,
   selectFeaturedEpisode,
 } from "@/lib/experience/episodes-library";
 import {
   MAX_LOCAL_EPISODES,
-  MAX_SESSION_EPISODES,
   type SessionEpisodeRecord,
 } from "@/lib/experience/session-episode-store";
 import {
@@ -73,10 +70,6 @@ function PlusGlyph({ className = "h-4 w-4" }: { className?: string }) {
 
 function MoreGlyph({ className = "h-4 w-4" }: { className?: string }) {
   return <MoreHorizontal aria-hidden="true" className={className} strokeWidth={2} />;
-}
-
-function QuestionGlyph({ className = "h-4 w-4" }: { className?: string }) {
-  return <CircleHelp aria-hidden="true" className={className} strokeWidth={1.8} />;
 }
 
 function DownloadGlyph({ className = "h-4 w-4" }: { className?: string }) {
@@ -294,7 +287,6 @@ function EpisodeOverflowMenu({
 export function SessionEpisodesScreen({
   entries,
   activeEntryId,
-  evictedCount,
   isOnline = true,
   savingOfflineIds = {},
   onPlayEpisode,
@@ -311,14 +303,8 @@ export function SessionEpisodesScreen({
     percent: number;
     statusLabel: string;
   } | null>(null);
-  const [isDisclosureOpen, setIsDisclosureOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
-  const disclosureContainerRef = useRef<HTMLDivElement | null>(null);
-  const disclosureTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const disclosureCloseTimerRef = useRef<number | null>(null);
-  const suppressNextFocusOpenRef = useRef(false);
-  const nonMousePointerRef = useRef(false);
   const videoExportAbortRef = useRef<AbortController | null>(null);
   const videoExportCleanupsRef = useRef<Array<() => void>>([]);
 
@@ -364,9 +350,6 @@ export function SessionEpisodesScreen({
 
   useEffect(() => {
     return () => {
-      if (disclosureCloseTimerRef.current !== null) {
-        window.clearTimeout(disclosureCloseTimerRef.current);
-      }
       videoExportAbortRef.current?.abort();
       videoExportAbortRef.current = null;
       for (const dispose of videoExportCleanupsRef.current) {
@@ -375,54 +358,6 @@ export function SessionEpisodesScreen({
       videoExportCleanupsRef.current = [];
     };
   }, []);
-
-  const clearDisclosureCloseTimer = useCallback(() => {
-    if (disclosureCloseTimerRef.current !== null) {
-      window.clearTimeout(disclosureCloseTimerRef.current);
-      disclosureCloseTimerRef.current = null;
-    }
-  }, []);
-
-  const openDisclosure = useCallback(() => {
-    clearDisclosureCloseTimer();
-    setIsDisclosureOpen(true);
-  }, [clearDisclosureCloseTimer]);
-
-  const scheduleDisclosureClose = useCallback(() => {
-    clearDisclosureCloseTimer();
-    disclosureCloseTimerRef.current = window.setTimeout(() => {
-      disclosureCloseTimerRef.current = null;
-      setIsDisclosureOpen(false);
-    }, 140);
-  }, [clearDisclosureCloseTimer]);
-
-  // Disclosure Escape + outside pointerdown closing
-  useEffect(() => {
-    if (!isDisclosureOpen) return;
-
-    function handlePointerDown(event: PointerEvent) {
-      const target = event.target as Node | null;
-      if (target && disclosureContainerRef.current?.contains(target)) return;
-      clearDisclosureCloseTimer();
-      setIsDisclosureOpen(false);
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        clearDisclosureCloseTimer();
-        suppressNextFocusOpenRef.current = true;
-        setIsDisclosureOpen(false);
-        disclosureTriggerRef.current?.focus();
-      }
-    }
-
-    window.addEventListener("pointerdown", handlePointerDown);
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("pointerdown", handlePointerDown);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isDisclosureOpen, clearDisclosureCloseTimer]);
 
   // Episode overflow menu Escape + outside pointerdown closing
   useEffect(() => {
@@ -576,96 +511,11 @@ export function SessionEpisodesScreen({
       className="kuro-episodes relative min-h-[70vh] bg-transparent px-4 pt-3 pb-24 text-[var(--kuro-studio-ink)] sm:px-6 sm:pt-6 sm:pb-20"
     >
       <div className="mx-auto w-full max-w-[1040px] space-y-3 sm:space-y-6">
-        {/* A. Page Header + Inline Quiet Session Disclosure + Floating ? Tooltip */}
-        <header ref={disclosureContainerRef} className="relative space-y-0.5">
+        {/* A. Crisp Page Header */}
+        <header>
           <h1 className="font-display text-[22px] leading-[1.15] font-semibold tracking-tight text-[var(--kuro-studio-ink)] sm:text-3xl">
             Your Kuro Episodes
           </h1>
-
-          <p className="text-xs leading-[1.35] text-[var(--kuro-studio-muted)] sm:text-sm">
-            Your latest conversations, ready to continue or replay.
-          </p>
-
-          <div className="flex items-center gap-1 pt-0.5 text-xs text-[var(--kuro-studio-muted)]">
-            <p className="leading-snug">{QUIET_SESSION_DISCLOSURE}</p>
-
-            <button
-              ref={disclosureTriggerRef}
-              type="button"
-              aria-label="Local episode storage details"
-              aria-expanded={isDisclosureOpen}
-              aria-controls="kuro-session-disclosure-tooltip"
-              aria-describedby={isDisclosureOpen ? "kuro-session-disclosure-tooltip" : undefined}
-              onPointerEnter={(event) => {
-                if (event.pointerType === "mouse") {
-                  openDisclosure();
-                }
-              }}
-              onPointerLeave={(event) => {
-                if (event.pointerType === "mouse") {
-                  scheduleDisclosureClose();
-                }
-              }}
-              onPointerDown={(event) => {
-                nonMousePointerRef.current = event.pointerType !== "mouse";
-                suppressNextFocusOpenRef.current = true;
-              }}
-              onFocus={() => {
-                if (suppressNextFocusOpenRef.current) {
-                  suppressNextFocusOpenRef.current = false;
-                  return;
-                }
-                openDisclosure();
-              }}
-              onBlur={(event) => {
-                const next = event.relatedTarget as Node | null;
-                if (next && disclosureContainerRef.current?.contains(next)) return;
-                scheduleDisclosureClose();
-              }}
-              onClick={() => {
-                clearDisclosureCloseTimer();
-                if (nonMousePointerRef.current) {
-                  nonMousePointerRef.current = false;
-                  setIsDisclosureOpen((prev) => !prev);
-                } else {
-                  setIsDisclosureOpen((prev) => !prev);
-                }
-              }}
-              className="kuro-interactive -my-2.5 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-[var(--kuro-studio-muted)] hover:text-[var(--kuro-studio-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
-            >
-              <QuestionGlyph className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          {isDisclosureOpen ? (
-            <div
-              id="kuro-session-disclosure-tooltip"
-              role="tooltip"
-              onPointerEnter={(event) => {
-                if (event.pointerType === "mouse") {
-                  clearDisclosureCloseTimer();
-                }
-              }}
-              onPointerLeave={(event) => {
-                if (event.pointerType === "mouse") {
-                  scheduleDisclosureClose();
-                }
-              }}
-              className="kuro-disclosure-tooltip absolute top-full left-0 right-0 z-40 mt-1.5 w-full max-w-full rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface-hi)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--kuro-studio-ink)] shadow-[0_14px_34px_-12px_oklch(0.06_0.01_45/0.88)] sm:right-auto sm:w-[360px] sm:max-w-[360px]"
-            >
-              <p>
-                Kuro keeps your {MAX_LOCAL_EPISODES} most recent episodes in this browser so they
-                stay listed after closing the tab. Tap &ldquo;Save offline&rdquo; on any compiled
-                episode to store its audio locally for zero-Wi-Fi playback, or delete it anytime.
-              </p>
-              {evictedCount > 0 ? (
-                <p className="mt-1.5 text-[var(--kuro-studio-muted)]">
-                  {evictedCount} older episode{evictedCount === 1 ? " was" : "s were"} cleared after
-                  reaching the {MAX_SESSION_EPISODES}-controller active limit.
-                </p>
-              ) : null}
-            </div>
-          ) : null}
         </header>
 
         {!isOnline ? (

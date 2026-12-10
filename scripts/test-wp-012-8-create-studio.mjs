@@ -570,13 +570,13 @@ check(
 const seq2 = studioRoomMod.getAutoDirectorPreviewSequence(2);
 const seq3 = studioRoomMod.getAutoDirectorPreviewSequence(3);
 check(
-  "26. Pure auto-director sequence helper emits expected 2-host & 3-host sequences without timers or DOM",
+  "26. Pure auto-director sequence helper emits unhurried 2-host & 3-host sequences without timers or DOM",
   seq2.length === 4 &&
     seq2.map((s) => `${s.mode}:${s.activeHostIndex}:${s.durationMs}`).join("|") ===
-      "wide:0:4000|focus:0:3000|focus:1:3000|visual:0:4000" &&
+      "wide:0:8000|focus:0:3600|focus:1:3600|visual:0:4600" &&
     seq3.length === 5 &&
     seq3.map((s) => `${s.mode}:${s.activeHostIndex}:${s.durationMs}`).join("|") ===
-      "wide:0:4000|focus:0:2800|focus:1:2800|focus:2:2800|visual:0:4000" &&
+      "wide:0:10800|focus:0:3200|focus:1:3200|focus:2:3200|visual:0:4600" &&
     seq2.every((s) => s.activeHostIndex >= 0 && s.activeHostIndex < 2) &&
     seq3.every((s) => s.activeHostIndex >= 0 && s.activeHostIndex < 3) &&
     !/setTimeout|setInterval|window\.|document\.|useEffect|useState/.test(studioRoomSrc),

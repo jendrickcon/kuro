@@ -239,8 +239,9 @@
   background: linear-gradient(
     180deg,
     transparent 0%,
-    oklch(0.13 0.016 48 / 0.82) 18%,
-    oklch(0.11 0.015 48 / 0.96) 100%
+    rgba(13, 11, 10, 0.56) 28%,
+    rgba(13, 11, 10, 0.90) 64%,
+    #0d0b0a 100%
   );
 }
 
