@@ -19,6 +19,103 @@ export const ART_STYLE_SPEECH_HZ: Readonly<Record<StudioArtStyle, number>> = Obj
   sketchbook: 10,
 });
 
+/**
+ * Live Create preview speech cadence (`Hz`) aligned per Art Style.
+ */
+export const PREVIEW_SPEECH_HZ: Readonly<Record<StudioArtStyle, number>> = Object.freeze({
+  "editorial-vector": 12,
+  risograph: 12,
+  "paper-cutout": 12,
+  "pixel-art": 9,
+  claymation: 8,
+  sketchbook: 10,
+});
+
+/**
+ * Live Player speech scheduler rate (`Hz`): smooth 15 Hz for continuous styles and authentic stepped rates elsewhere.
+ */
+export const PLAYER_SPEECH_HZ: Readonly<Record<StudioArtStyle, number>> = Object.freeze({
+  "editorial-vector": 15,
+  risograph: 15,
+  "paper-cutout": 15,
+  "pixel-art": 9,
+  claymation: 8,
+  sketchbook: 10,
+});
+
+/**
+ * Computes the Wide camera CSS transform transition per Art Style (transform-only, respects reduced motion).
+ */
+export function resolveWideTransformTransition(
+  artStyle: StudioArtStyle,
+  reducedMotion = false,
+): string {
+  if (reducedMotion) return "none";
+  if (artStyle === "pixel-art") return "transform 720ms steps(3, end)";
+  if (artStyle === "claymation") return "transform 720ms steps(4, end)";
+  return "transform 820ms cubic-bezier(0.22, 1, 0.36, 1)";
+}
+
+export interface AdaptivePerfGuard {
+  recordSample: (intervalMs: number) => boolean;
+  isDegraded: () => boolean;
+  reset: (nextTargetIntervalMs?: number) => void;
+}
+
+/**
+ * Tracks frame-to-frame intervals over consecutive 1-second windows.
+ * When median interval exceeds `2x` the target for 3 consecutive windows,
+ * locks into degraded mode (halved rate + zero turbulence) for the rest of the session.
+ */
+export function createAdaptivePerfGuard(initialTargetIntervalMs: number): AdaptivePerfGuard {
+  let targetMs = Math.max(16, initialTargetIntervalMs);
+  let degraded = false;
+  let slowWindowStreak = 0;
+  let windowElapsedMs = 0;
+  let windowSamples: number[] = [];
+
+  const evaluateWindow = () => {
+    if (windowSamples.length === 0) return;
+    const sorted = [...windowSamples].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    if (median > targetMs * 2) {
+      slowWindowStreak += 1;
+      if (slowWindowStreak >= 3) {
+        degraded = true;
+      }
+    } else {
+      slowWindowStreak = 0;
+    }
+    windowElapsedMs = 0;
+    windowSamples = [];
+  };
+
+  return {
+    recordSample(intervalMs: number): boolean {
+      if (degraded || !Number.isFinite(intervalMs) || intervalMs <= 0) {
+        return degraded;
+      }
+      windowSamples.push(intervalMs);
+      windowElapsedMs += intervalMs;
+      if (windowElapsedMs >= 1000) {
+        evaluateWindow();
+      }
+      return degraded;
+    },
+    isDegraded: () => degraded,
+    reset(nextTargetIntervalMs?: number) {
+      if (typeof nextTargetIntervalMs === "number" && Number.isFinite(nextTargetIntervalMs)) {
+        targetMs = Math.max(16, nextTargetIntervalMs);
+      }
+      if (!degraded) {
+        slowWindowStreak = 0;
+        windowElapsedMs = 0;
+        windowSamples = [];
+      }
+    },
+  };
+}
+
 export interface ClayJitterSample {
   dx: number;
   dy: number;
@@ -111,15 +208,15 @@ export function computeThreeRowZoneViewBox(
   zone: StudioRoomZone,
 ): PanoramicViewBox {
   const xByZone: Record<StudioRoomZone, number> = {
-    left: 162,
-    center: 490,
-    right: 818,
+    left: 40,
+    center: 310,
+    right: 580,
   };
   return {
     x: xByZone[zone],
-    y: 146,
-    width: 460,
-    height: 230,
+    y: 132,
+    width: 820,
+    height: 310,
   };
 }
 
@@ -135,11 +232,11 @@ export function computeWideBroadcastTransform(
   const clampedProgress = Number.isFinite(turnProgress)
     ? Math.min(1, Math.max(0, turnProgress))
     : 0;
-  if (zone === "center" || clampedProgress < 0.12) {
+  if (zone === "center" || clampedProgress < 0.16) {
     return { zoom: 1, panXPct: 0 };
   }
 
-  const ramp = Math.min(1, Math.max(0, (clampedProgress - 0.12) / 0.18));
+  const ramp = Math.min(1, Math.max(0, (clampedProgress - 0.16) / 0.24));
   const eased = 1 - Math.pow(1 - ramp, 3);
   const targetZoom = hostCount === 3 ? 1.26 : 1.2;
   const zoom = Number((1 + (targetZoom - 1) * eased).toFixed(4));
@@ -150,6 +247,34 @@ export function computeWideBroadcastTransform(
   return {
     zoom,
     panXPct: Number(signedPan.toFixed(3)),
+  };
+}
+
+/**
+ * Converts a Wide broadcast zoom + horizontal pan% into an edge-clamped SVG `viewBox`
+ * so Pixel Art canvases render zoomed framing natively at discrete integer pixels without blurry CSS scaling.
+ */
+export function computeWideSvgViewBox(
+  baseW: number,
+  baseH: number,
+  zoom: number,
+  panXPct: number,
+  originYRatio = 0.62,
+): PanoramicViewBox {
+  const safeZoom = Number.isFinite(zoom) && zoom > 1 ? zoom : 1;
+  if (safeZoom <= 1.001) {
+    return { x: 0, y: 0, width: baseW, height: baseH };
+  }
+  const vw = baseW / safeZoom;
+  const vh = baseH / safeZoom;
+  const panOffset = (Number.isFinite(panXPct) ? panXPct / 100 : 0) * baseW;
+  const x = Math.max(0, Math.min(baseW - vw, (baseW - vw) * 0.5 - panOffset));
+  const y = Math.max(0, Math.min(baseH - vh, (baseH - vh) * originYRatio));
+  return {
+    x: Number(x.toFixed(2)),
+    y: Number(y.toFixed(2)),
+    width: Number(vw.toFixed(2)),
+    height: Number(vh.toFixed(2)),
   };
 }
 

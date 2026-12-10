@@ -215,6 +215,17 @@
   }
 }
 
+@media (min-width: 1024px) {
+  [data-kuro-player-split="true"] .kuro-portrait-frame {
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 9 / 16;
+  }
+}
+
 .kuro-player-top-scrim {
   background: linear-gradient(
     180deg,
@@ -228,8 +239,9 @@
   background: linear-gradient(
     180deg,
     transparent 0%,
-    oklch(0.13 0.016 48 / 0.82) 18%,
-    oklch(0.11 0.015 48 / 0.96) 100%
+    rgba(13, 11, 10, 0.56) 28%,
+    rgba(13, 11, 10, 0.90) 64%,
+    #0d0b0a 100%
   );
 }
 
@@ -1770,13 +1782,18 @@
 }
 
 .kuro-console-input {
-  caret-color: var(--kuro-studio-cyan);
+  caret-color: var(--kuro-studio-accent);
 }
 
 .kuro-console-input:focus-visible {
-  outline: 2px solid var(--kuro-studio-cyan);
+  outline: 2px solid var(--kuro-studio-accent);
   outline-offset: 2px;
-  border-color: var(--kuro-studio-cyan);
+  border-color: var(--kuro-studio-accent);
+}
+
+[data-kuro-input-shell="true"] .kuro-console-input:focus-visible {
+  outline: none;
+  border-color: transparent;
 }
 
 /* Segmented control rails inside the console keep a dark rail with a warm selected pill. */
@@ -2313,7 +2330,7 @@
 
 /* Semi-transparent frosted broadcast HUD visuals so Panoramic Studio stays alive behind visuals */
 .kuro-visual-hud {
-  background-color: oklch(0.14 0.02 50 / 0.54);
+  background-color: oklch(0.14 0.02 50 / 0.88);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -2365,8 +2382,16 @@
 }
 
 .kuro-visual-hud--sketchbook {
-  border-color: rgba(250, 247, 240, 0.72);
-  box-shadow: 3px 3px 0 #1b1b24;
+  --kuro-studio-ink: #1e1b24;
+  --kuro-studio-muted: #4a443b;
+  --kuro-studio-surface: #faf6eb;
+  --kuro-studio-border: rgba(30, 27, 36, 0.28);
+  --kuro-studio-accent-ink: #1e5f74;
+  --kuro-studio-accent-soft: rgba(30, 95, 116, 0.14);
+  background-color: rgba(250, 246, 235, 0.92);
+  border-color: rgba(30, 27, 36, 0.82);
+  box-shadow: 3px 3px 0 #1e1b24;
+  color: #1e1b24;
 }
 
 /* Redesigned Kuromate SVG sizing inside outer accessible seat wrapper */
@@ -2442,11 +2467,10 @@
 .kuromate-seat[data-state="speaking"] .kuromate-body,
 .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-body {
   transform: translate3d(
-      0,
-      calc(var(--kuro-audio-energy, 0) * -4px),
-      0
-    )
-    scale(calc(1 + var(--kuro-audio-energy, 0) * 0.025));
+    0,
+    calc(var(--kuro-audio-energy, 0) * -4px),
+    0
+  );
   transition-property: transform;
   transition-duration: 90ms;
   transition-timing-function: ease-out;
@@ -2516,6 +2540,17 @@
   box-shadow: inset 1px 0 0 oklch(1 0 0 / 0.1);
 }
 
+.kuro-pixel-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.kuro-studio-stage[data-art-style="pixel-art"],
+.kuro-portrait-stage[data-art-style="pixel-art"] {
+  perspective: none;
+  transform-style: flat;
+}
+
 .kuromate-seat[data-layout-mode="cell"] {
   position: relative;
   left: auto;
@@ -2523,6 +2558,20 @@
   transform: none;
   z-index: 6;
   animation: none;
+}
+
+.kuromate-seat[data-layout-mode="cell"] .kuromate-figure {
+  width: auto;
+  transform: none;
+}
+
+.kuromate-seat[data-layout-mode="cell"] .kuromate-svg-figure {
+  width: calc(136px * var(--figure-scale, 1));
+  height: calc(168px * var(--figure-scale, 1));
+}
+
+.kuromate-seat[data-layout-mode="cell"][data-audio-owner="true"] .kuromate-figure {
+  transform: translateY(-2px);
 }
 
 .kuromate-seat[data-layout-mode="cell"] .kuromate-floating-label {
@@ -2556,6 +2605,43 @@
 .kuromate-seat[data-layout-mode="cell"][data-audio-owner="true"] {
   --speaking-boost: 1.05;
   z-index: 8;
+}
+
+/* WP-013B Parity: Panoramic Wide side-by-side hosts + pill-free Solo/Wide/Split framing */
+[data-player-wide-broadcast="true"] .kuromate-seat {
+  flex: 0 0 auto;
+  width: 50%;
+  margin: 0 -2%;
+}
+
+[data-player-wide-broadcast="true"] .kuromate-seat[data-host-count="3"] {
+  width: 39%;
+  margin: 0 -2.5%;
+}
+
+[data-player-wide-broadcast="true"] .kuromate-floating-label,
+[data-player-cam-split="true"] .kuromate-floating-label,
+[data-player-cam-cell="solo"] .kuromate-floating-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-player-cam-stacked="true"] .kuromate-seat[data-cell-variant="stacked-3"] .kuromate-floating-label {
+  left: 10px;
+  bottom: 8px;
+  transform: none;
+  font-size: 10.5px;
+  padding: 2px 7px;
+  background-color: rgba(13, 11, 10, 0.72);
 }
 
 @media (max-width: 400px) {
@@ -2812,5 +2898,84 @@ svg[data-animate-warmup="true"] .kuro-prep-planet-drift {
 .kuro-episode-offline-unavailable {
   opacity: 0.45;
   filter: grayscale(0.65);
+}
+
+/* WP-013B Studio sparkle trigger, Floating Island & Scrubber visual-cue markers */
+@keyframes kuro-sparkle-orb-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(56, 232, 255, 0.18), 0 0 14px -2px rgba(56, 232, 255, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(56, 232, 255, 0.1), 0 0 18px 0 rgba(255, 122, 77, 0.26);
+  }
+}
+
+@keyframes kuroStudioRingPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.62;
+  }
+  50% {
+    transform: scale(1.13);
+    opacity: 0.14;
+  }
+}
+
+@keyframes kuroStudioOrbitSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.kuro-studio-ring-pulse {
+  animation: kuroStudioRingPulse 2.4s ease-in-out infinite;
+}
+
+.kuro-studio-orbit-glow {
+  background: conic-gradient(
+    from 0deg,
+    rgba(217, 75, 43, 0.95) 0deg,
+    rgba(245, 190, 88, 0.92) 95deg,
+    rgba(56, 232, 255, 0.72) 180deg,
+    rgba(217, 75, 43, 0.18) 270deg,
+    rgba(217, 75, 43, 0.95) 360deg
+  );
+  animation: kuroStudioOrbitSpin 4.4s linear infinite;
+}
+
+.kuro-studio-sparkle-orb {
+  animation: kuro-sparkle-orb-pulse 3.4s ease-in-out infinite;
+}
+
+.kuro-scrubber-cue-marker {
+  background-color: rgba(56, 232, 255, 0.78);
+  box-shadow: 0 0 0 1px rgba(17, 16, 20, 0.72);
+}
+
+.kuro-floating-island-btn {
+  transition-property: transform, border-color, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kuro-floating-island-btn:hover {
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kuro-studio-ring-pulse,
+  .kuro-studio-orbit-glow,
+  .kuro-studio-sparkle-orb {
+    animation: none;
+  }
+
+  .kuro-floating-island-btn:hover {
+    transform: none;
+  }
 }
 

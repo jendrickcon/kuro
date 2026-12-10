@@ -3,6 +3,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -156,13 +157,11 @@ function createSilentWavBlob(durationMs = 2000) {
   return new Blob([wav], { type: "audio/wav" });
 }
 
-// 1. Dependency allowlist (only mediabunny added: 7 deps, 9 devDeps, zero banned pkgs) & SPEC budget
-await runCheck("Only mediabunny added (7 deps, 9 devDeps), banned packages absent, SPEC < 180 lines", () => {
+// 1. Dependency allowlist & SPEC budget
+await runCheck("Approved runtime dependencies (including mediabunny & lucide-react), banned packages absent, SPEC < 180 lines", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-  assert.equal(Object.keys(pkg.dependencies).length, 7);
-  assert.equal(Object.keys(pkg.devDependencies).length, 9);
-  assert.ok(pkg.dependencies.mediabunny, "mediabunny must be installed");
-  for (const banned of ["mp4-muxer", "ffmpeg.wasm", "@ffmpeg/ffmpeg", "mp4box", "lucide-react", "remotion"]) {
+  assertRuntimeDependencies(pkg);
+  for (const banned of ["mp4-muxer", "ffmpeg.wasm", "@ffmpeg/ffmpeg", "mp4box", "remotion"]) {
     assert.equal(Boolean(pkg.dependencies[banned] || pkg.devDependencies[banned]), false, `${banned} is banned`);
   }
 
@@ -306,10 +305,11 @@ await runCheck("Compatibility fallback & filename hygiene emit strictly one veri
   );
 });
 
-// 4. Vector symbol library (all 21 symbols on 24x24, deterministic keyword resolution, zero emoji)
-await runCheck("Vector symbol library covers 21 geometric SVG/Path2D symbols with deterministic resolver", () => {
-  const { VISUAL_SYMBOL_NAMES, VISUAL_SYMBOLS, resolveVisualSymbol } = iconsMod;
-  assert.equal(VISUAL_SYMBOL_NAMES.length, 21);
+// 4. Vector symbol library (all 36 symbols on 24x24, "earth"->"globe" alias, deterministic keyword resolution, zero emoji)
+await runCheck("Vector symbol library covers 36 geometric SVG/Path2D symbols with earth alias & deterministic resolver", () => {
+  const { VISUAL_SYMBOL_NAMES, VISUAL_SYMBOLS, resolveVisualSymbol, normalizeVisualSymbolName } = iconsMod;
+  assert.equal(VISUAL_SYMBOL_NAMES.length, 36);
+  assert.equal(normalizeVisualSymbolName("earth"), "globe");
 
   for (const name of VISUAL_SYMBOL_NAMES) {
     const def = VISUAL_SYMBOLS[name];
@@ -329,6 +329,9 @@ await runCheck("Vector symbol library covers 21 geometric SVG/Path2D symbols wit
   assert.equal(resolveVisualSymbol("Subway commute vs transit rail"), "train");
   assert.equal(resolveVisualSymbol("Highway car drive traffic"), "car");
   assert.equal(resolveVisualSymbol("mRNA vaccine immune clinic"), "medical");
+  assert.equal(resolveVisualSymbol("Double helix genome DNA"), "dna");
+  assert.equal(resolveVisualSymbol("Neural memory brain pathways"), "brain");
+  assert.equal(resolveVisualSymbol("Saturn planet cosmos orbit"), "planet");
   assert.equal(resolveVisualSymbol("Cardiac pulse wellness"), "heart");
   assert.equal(resolveVisualSymbol("Kitten and feline behavior"), "cat");
   assert.equal(resolveVisualSymbol("Canine training puppy"), "dog");

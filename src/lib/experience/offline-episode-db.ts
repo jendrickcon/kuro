@@ -9,7 +9,7 @@ import type { CompiledTimelineSegment } from "@/lib/tts/wav-stitcher";
 export const OFFLINE_DB_NAME = "kuro_offline_episodes_v1";
 export const OFFLINE_DB_VERSION = 1;
 export const OFFLINE_STORE_NAME = "episodes";
-export const MAX_OFFLINE_EPISODES = 10;
+export const MAX_OFFLINE_EPISODES = 15;
 
 export interface OfflineRequestedOptions {
   tone: Tone;

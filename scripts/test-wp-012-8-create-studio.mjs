@@ -4,6 +4,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let passed = 0;
@@ -339,7 +340,7 @@ check(
   !/Back to Home/.test(formSrc) &&
     formSrc.indexOf("<KuromatePreview") < formSrc.indexOf('data-kuro-workspace-bar="true"') &&
     (formSrc.match(/type="submit"/g) ?? []).length === 1 &&
-    formSrc.includes('aria-label="Open Kuromate Studio"') &&
+    formSrc.includes('aria-label="Open Kuro Studio"') &&
     formSrc.includes('aria-label="Return to episode creation"') &&
     formSrc.includes('disabled={!readiness.canSubmit || isSubmitting}') &&
     formSrc.includes("LockGlyph"),
@@ -389,9 +390,7 @@ check(
       read("src/lib/experience/studio-style.ts") +
       read("src/lib/experience/studio-camera.ts"),
   ) &&
-    Object.keys(pkgJson.dependencies).length === 7 &&
-    Boolean(pkgJson.dependencies.mediabunny) &&
-    Object.keys(pkgJson.devDependencies).length === 9 &&
+    assertRuntimeDependencies(pkgJson) &&
     pkgJson.scripts["test:wp-012-8:create-studio"] === "node scripts/test-wp-012-8-create-studio.mjs",
 );
 
@@ -415,12 +414,16 @@ const studioRoomSrc = read("src/lib/experience/studio-room.ts");
 const modalSrc = read("src/components/kuro/studio/studio-preview-modal.tsx");
 
 check(
-  "16. StudioPortraitStage uses StudioPanoramicRoom with stacked Wide (2/3 rows), solo Focus, and non-resizing Visual overlay",
+  "16. StudioPortraitStage uses StudioPanoramicRoom with panoramic Wide (and 3-row 3-host layout), solo Focus, and non-resizing Visual overlay",
   portraitStageSrc.includes("export function StudioPortraitStage") &&
     portraitStageSrc.includes("StudioPanoramicRoom") &&
     portraitStageSrc.includes("aspect-[9/16]") &&
-    portraitStageSrc.includes('hosts.length === 3 ? "grid-rows-3" : "grid-rows-2"') &&
-    portraitStageSrc.includes('cameraPreview === "wide" || cameraPreview === "visual"') &&
+    portraitStageSrc.includes('cameraMode="wide"') &&
+    portraitStageSrc.includes("computeWideBroadcastTransform") &&
+    portraitStageSrc.includes("data-wide-camera-layer") &&
+    portraitStageSrc.includes("grid-rows-3") &&
+    portraitStageSrc.includes('cameraPreview === "wide"') &&
+    portraitStageSrc.includes('cameraPreview === "visual"') &&
     portraitStageSrc.includes("kuro-portrait-cam-divider") &&
     portraitStageSrc.includes('data-portrait-focus-solo="true"') &&
     portraitStageSrc.includes('data-portrait-visual-display="true"') &&
@@ -567,13 +570,13 @@ check(
 const seq2 = studioRoomMod.getAutoDirectorPreviewSequence(2);
 const seq3 = studioRoomMod.getAutoDirectorPreviewSequence(3);
 check(
-  "26. Pure auto-director sequence helper emits expected 2-host & 3-host sequences without timers or DOM",
+  "26. Pure auto-director sequence helper emits unhurried 2-host & 3-host sequences without timers or DOM",
   seq2.length === 4 &&
     seq2.map((s) => `${s.mode}:${s.activeHostIndex}:${s.durationMs}`).join("|") ===
-      "wide:0:4000|focus:0:3000|focus:1:3000|visual:0:4000" &&
+      "wide:0:8000|focus:0:3600|focus:1:3600|visual:0:4600" &&
     seq3.length === 5 &&
     seq3.map((s) => `${s.mode}:${s.activeHostIndex}:${s.durationMs}`).join("|") ===
-      "wide:0:4000|focus:0:2800|focus:1:2800|focus:2:2800|visual:0:4000" &&
+      "wide:0:10800|focus:0:3200|focus:1:3200|focus:2:3200|visual:0:4600" &&
     seq2.every((s) => s.activeHostIndex >= 0 && s.activeHostIndex < 2) &&
     seq3.every((s) => s.activeHostIndex >= 0 && s.activeHostIndex < 3) &&
     !/setTimeout|setInterval|window\.|document\.|useEffect|useState/.test(studioRoomSrc),
@@ -586,13 +589,16 @@ check(
 );
 
 check(
-  "28. Studio workspace trigger uses circular 48x48 icon-only StudioSlidersGlyph (zero mic glyph or cramped text label)",
-  formSrc.includes("StudioSlidersGlyph") &&
+  "28. Studio workspace trigger uses circular 48x48 icon-only TwinSparklesGlyph and full-bleed Studio swatches (zero mic glyph or cramped text label)",
+  formSrc.includes("TwinSparklesGlyph") &&
     !/StudioMicGlyph/.test(formSrc) &&
     formSrc.includes('data-kuro-workspace-studio-trigger="true"') &&
-    formSrc.includes('aria-label="Open Kuromate Studio"') &&
+    formSrc.includes('aria-label="Open Kuro Studio"') &&
     formSrc.includes("h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full") &&
     !/>\s*Studio\s*<\/span>/.test(formSrc) &&
+    studioPanelSrc.includes("CastStyleSwatchArt") &&
+    studioPanelSrc.includes("ArtStyleSwatchArt") &&
+    studioPanelSrc.includes("BackdropSwatchArt") &&
     cssSrc.includes("grid-template-columns: minmax(0, 1fr) 48px;"),
 );
 

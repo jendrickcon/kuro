@@ -1,6 +1,12 @@
 "use client";
 
 import type { RefObject } from "react";
+import {
+  ArtStyleSwatchArt,
+  BackdropSwatchArt,
+  CastStyleSwatchArt,
+  StyleSwatchButton,
+} from "@/components/kuro/studio/style-button-swatches";
 import { getFixtureByHostCount } from "@/lib/episode/fixtures";
 import {
   CANONICAL_KUROMATE_DEFAULTS,
@@ -61,7 +67,34 @@ export function KuromateStudioPanel({
         </p>
       </div>
 
-      {/* 1. Art Style (5 active production styles) */}
+      {/* 1. Cast Style (5 character archetypes) */}
+      <fieldset className="min-w-0 space-y-1.5">
+        <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
+          Cast Style
+        </legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {STUDIO_CAST_STYLE_OPTIONS.map((option) => {
+            const isSelected = studioStyle.castStyle === option.value;
+            return (
+              <StyleSwatchButton
+                key={option.value}
+                label={option.label}
+                selected={isSelected}
+                disabled={disabled}
+                accentTone="gold"
+                onClick={() => onStyleChange({ ...studioStyle, castStyle: option.value })}
+                artwork={<CastStyleSwatchArt castStyle={option.value} />}
+                dataAttr={{
+                  "data-selected": String(isSelected),
+                  "data-cast-swatch": option.value,
+                }}
+              />
+            );
+          })}
+        </div>
+      </fieldset>
+
+      {/* 2. Art Style (6 production styles in a 3x2 grid) */}
       <fieldset className="min-w-0 space-y-1.5">
         <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
           Art Style
@@ -70,93 +103,71 @@ export function KuromateStudioPanel({
           {STUDIO_ART_STYLE_OPTIONS.map((option) => {
             const isSelected = studioStyle.artStyle === option.value;
             return (
-              <button
+              <StyleSwatchButton
                 key={option.value}
-                type="button"
+                label={option.label}
+                selected={isSelected}
                 disabled={disabled}
-                aria-pressed={isSelected}
-                data-selected={isSelected}
+                accentTone="white"
                 onClick={() => onStyleChange({ ...studioStyle, artStyle: option.value })}
-                className={`kuro-interactive min-h-11 rounded-xl border px-3 py-2 text-left text-xs font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] ${
-                  isSelected
-                    ? "border-[var(--kuro-studio-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
-                    : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:text-[var(--kuro-studio-ink)]"
-                }`}
-              >
-                <span className="block">{option.label}</span>
-              </button>
+                artwork={<ArtStyleSwatchArt artStyle={option.value} />}
+                dataAttr={{
+                  "data-selected": String(isSelected),
+                  "data-art-swatch": option.value,
+                }}
+              />
             );
           })}
         </div>
       </fieldset>
 
-      {/* 2. Studio Backdrop (5 procedural CSS/SVG rooms) */}
+      {/* 3. Studio Backdrop (4 panoramic rooms in a 2x2 grid) */}
       <fieldset className="min-w-0 space-y-1.5">
         <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
           Studio Backdrop
         </legend>
-        <div className="kuro-studio-option-strip sm:flex sm:flex-wrap sm:overflow-visible">
+        <div className="grid grid-cols-2 gap-2">
           {STUDIO_BACKDROP_OPTIONS.map((option) => {
             const isSelected = studioStyle.backdrop === option.value;
             return (
-              <button
+              <StyleSwatchButton
                 key={option.value}
-                type="button"
+                label={option.label}
+                selected={isSelected}
                 disabled={disabled}
-                aria-pressed={isSelected}
-                data-selected={isSelected}
+                accentTone="coral"
                 onClick={() => onStyleChange({ ...studioStyle, backdrop: option.value })}
-                className={`kuro-interactive min-h-11 shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap ${
-                  isSelected
-                    ? "border-[var(--kuro-studio-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
-                    : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:text-[var(--kuro-studio-ink)]"
-                }`}
-              >
-                {option.label}
-              </button>
+                artwork={<BackdropSwatchArt backdrop={option.value} />}
+                dataAttr={{
+                  "data-selected": String(isSelected),
+                  "data-backdrop-swatch": option.value,
+                }}
+              />
             );
           })}
         </div>
       </fieldset>
 
-      {/* 3. Cast Style (5 procedural placeholder styles inside data-kuro-slot) */}
-      <fieldset className="min-w-0 space-y-1.5">
-        <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
-          Cast Style
-        </legend>
-        <div className="kuro-studio-option-strip sm:flex sm:flex-wrap sm:overflow-visible">
-          {STUDIO_CAST_STYLE_OPTIONS.map((option) => {
-            const isSelected = studioStyle.castStyle === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                disabled={disabled}
-                aria-pressed={isSelected}
-                data-selected={isSelected}
-                onClick={() => onStyleChange({ ...studioStyle, castStyle: option.value })}
-                className={`kuro-interactive min-h-11 shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap ${
-                  isSelected
-                    ? "border-[var(--kuro-studio-accent)] bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
-                    : "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:text-[var(--kuro-studio-ink)]"
-                }`}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      {/* 4. Optional Presentation-Only Kuromate Names */}
+      {/* 4. Optional Presentation-Only Custom Names */}
       <fieldset className="min-w-0 space-y-2">
-        <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
-          Kuromate Names <span className="font-normal text-[var(--kuro-studio-muted)]">(optional)</span>
-        </legend>
-        <div className="grid gap-2.5 sm:grid-cols-2">
+        <legend className="sr-only">Custom Names</legend>
+        <div className="flex items-baseline justify-between gap-2">
+          <span
+            aria-hidden="true"
+            className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]"
+          >
+            Custom Names
+          </span>
+          <span className="text-[11px] font-medium text-[var(--kuro-studio-muted)]">
+            Optional
+          </span>
+        </div>
+        <div className={`grid grid-cols-1 gap-2.5 ${hosts.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
           {hosts.map((host, idx) => {
             const key = resolveCanonicalKuromateKey(host, idx);
             const fallbackName = CANONICAL_KUROMATE_DEFAULTS[key];
+            const dotColor =
+              key === "maya" ? "#3B82F6" : key === "leo" ? "#F59E0B" : "#10B981";
             const val = studioStyle.displayNames[key] ?? "";
             const errMsg = namesValidation.errors[key] ?? null;
             const inputId = `kuro-studio-name-${key}`;
@@ -164,36 +175,44 @@ export function KuromateStudioPanel({
 
             return (
               <div key={host.id} className="min-w-0">
-                <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                  <label htmlFor={inputId} className="font-semibold text-[var(--kuro-studio-ink)]">
-                    {fallbackName}
-                  </label>
+                <label htmlFor={inputId} className="sr-only">
+                  {fallbackName} custom name
+                </label>
+                <div
+                  data-kuro-input-shell="true"
+                  className={`flex min-h-11 items-center gap-2.5 rounded-xl border bg-[#141210] px-3 transition-colors focus-within:border-[#D94B2B] focus-within:ring-2 focus-within:ring-[#D94B2B]/25 ${
+                    errMsg
+                      ? "border-[var(--kuro-studio-danger-border)]"
+                      : "border-[#FAF7F2]/12"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: dotColor }}
+                  />
+                  <input
+                    id={inputId}
+                    type="text"
+                    disabled={disabled}
+                    value={val}
+                    placeholder={fallbackName}
+                    aria-invalid={Boolean(errMsg)}
+                    aria-describedby={errMsg ? errorId : undefined}
+                    onChange={(event) => handleNameChange(key, event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                      }
+                    }}
+                    className="kuro-console-input min-w-0 flex-1 bg-transparent py-2 text-sm text-[var(--kuro-studio-ink)] placeholder:text-[var(--kuro-studio-muted)]/60 focus:outline-none disabled:opacity-60"
+                  />
                   {val.trim().length > 0 ? (
-                    <span className="kuro-tabular font-mono-kuro text-[11px] text-[var(--kuro-studio-muted)]">
+                    <span className="kuro-tabular font-mono-kuro shrink-0 text-[11px] text-[var(--kuro-studio-muted)]">
                       {val.trim().length}/{KUROMATE_NAME_MAX_LENGTH}
                     </span>
                   ) : null}
                 </div>
-                <input
-                  id={inputId}
-                  type="text"
-                  disabled={disabled}
-                  value={val}
-                  placeholder={`Default (${fallbackName})`}
-                  aria-invalid={Boolean(errMsg)}
-                  aria-describedby={errMsg ? errorId : undefined}
-                  onChange={(event) => handleNameChange(key, event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                    }
-                  }}
-                  className={`kuro-console-input min-h-11 w-full rounded-xl border bg-[var(--kuro-studio-bg)] px-3 py-2 text-sm text-[var(--kuro-studio-ink)] placeholder:text-[var(--kuro-studio-muted)]/65 disabled:opacity-60 ${
-                    errMsg
-                      ? "border-[var(--kuro-studio-danger-border)]"
-                      : "border-[var(--kuro-studio-border-strong)]"
-                  }`}
-                />
                 {errMsg ? (
                   <p
                     id={errorId}

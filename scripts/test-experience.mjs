@@ -687,7 +687,7 @@ function makeCompilerHarness({ allowNoKeyError = false } = {}) {
       globalsCss.includes("max-width: 430px") &&
       globalsCss.includes("perspective: 900px") &&
       globalsCss.includes("transform-style: preserve-3d") &&
-      playerSrc.includes("lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)]") &&
+      playerSrc.includes("lg:grid-cols-[minmax(0,1fr)_390px]") &&
       appShellSrc.includes("Cancel and edit") === false &&
       !schemaText.includes("reactionHostId") &&
       !fs.existsSync(path.join(root, "src/components/kuro/player/audio-preparation-panel.tsx")),

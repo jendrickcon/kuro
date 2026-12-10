@@ -3,6 +3,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -94,7 +95,7 @@ await runCheck("EpisodeLengthSchema & EpisodeSchema enforce quick (8-10), detail
 });
 
 // 2. Create UI renders 3 minute-based options without "turns" hints
-await runCheck("Create UI shows Quick (~1 min), Detailed (~2–3 min), Deep Dive (~3–4 min) with zero turns jargon", async () => {
+await runCheck("Create UI shows Quick (~1 min), Balanced (~3 min), Deep Dive (~5 min) with zero turns jargon", async () => {
   const creationFormSrc = fs.readFileSync(
     path.join(root, "src/components/kuro/creation-form.tsx"),
     "utf8",
@@ -104,20 +105,22 @@ await runCheck("Create UI shows Quick (~1 min), Detailed (~2–3 min), Deep Dive
     "utf8",
   );
   assert.ok(creationFormSrc.includes('"~1 min"'));
-  assert.ok(creationFormSrc.includes('"~2–3 min"'));
-  assert.ok(creationFormSrc.includes('"~3–4 min"'));
+  assert.ok(creationFormSrc.includes('"~3 min"'));
+  assert.ok(creationFormSrc.includes('"~5 min"'));
+  assert.ok(creationFormSrc.includes('"Balanced"'));
   assert.ok(creationFormSrc.includes('"Deep Dive"'));
   assert.ok(!/turns/i.test(creationFormSrc.slice(creationFormSrc.indexOf('legend="Length"'), creationFormSrc.indexOf('legend="Length"') + 450)));
   assert.ok(selectorSrc.includes("grid-cols-3"));
+  assert.equal(libraryMod.formatEpisodeLengthLabel("detailed"), "Balanced");
   assert.equal(libraryMod.formatEpisodeLengthLabel("deep"), "Deep Dive");
 });
 
 // 3. Offline IndexedDB adapter behavior (injectable in-memory adapter + error fallback)
-await runCheck("OfflineEpisodeDb persists metadata & WAV bundles, enforces 10-episode cap, and fails safely", async () => {
+await runCheck("OfflineEpisodeDb persists metadata & WAV bundles, enforces 15-episode cap, and fails safely", async () => {
   assert.equal(offlineDbMod.OFFLINE_DB_NAME, "kuro_offline_episodes_v1");
-  assert.equal(offlineDbMod.MAX_OFFLINE_EPISODES, 10);
+  assert.equal(offlineDbMod.MAX_OFFLINE_EPISODES, 15);
 
-  const db = offlineDbMod.createInMemoryOfflineEpisodeDb({ maxEpisodes: 10 });
+  const db = offlineDbMod.createInMemoryOfflineEpisodeDb({ maxEpisodes: 15 });
   const dummyPcm = new Uint8Array(2400 * 2);
   const stitched = wavStitcherMod.stitchSegmentsToWav(
     [
@@ -136,7 +139,7 @@ await runCheck("OfflineEpisodeDb persists metadata & WAV bundles, enforces 10-ep
     { startOffsetSamples: 0, isEpisodeTail: true },
   );
 
-  // Save #1 as saved offline, then fill 10 more unsaved metadata entries -> #1 must survive eviction!
+  // Save #1 as saved offline, then fill 15 more unsaved metadata entries -> #1 must survive eviction!
   await db.saveMetadata({
     entryId: "saved_first",
     episode: { ...baseQuick, id: "ep_saved_1" },
@@ -154,7 +157,7 @@ await runCheck("OfflineEpisodeDb persists metadata & WAV bundles, enforces 10-ep
   });
   assert.equal(bundleRes.ok, true);
 
-  for (let i = 0; i < 10; i += 1) {
+  for (let i = 0; i < 15; i += 1) {
     await db.saveMetadata({
       entryId: `unsaved_${i}`,
       episode: { ...baseQuick, id: `ep_unsaved_${i}` },
@@ -168,7 +171,7 @@ await runCheck("OfflineEpisodeDb persists metadata & WAV bundles, enforces 10-ep
   }
 
   const list = await db.listEpisodes();
-  assert.equal(list.length, 10);
+  assert.equal(list.length, 15);
   assert.ok(list.some((item) => item.entryId === "saved_first" && item.savedOffline));
   const retrievedBundle = await db.getOfflineBundle("saved_first");
   assert.ok(retrievedBundle);
@@ -341,15 +344,13 @@ await runCheck("Episodes and Player expose offline greyed-out state, Save offlin
   assert.ok(!/indexedDB|localStorage|sessionStorage/i.test(episodesSrc + playerSrc));
 });
 
-// 6. SPEC < 180 lines and zero new npm dependencies
-await runCheck("SPEC.md < 180 lines and package.json adds 0 new npm dependencies", async () => {
+// 6. SPEC < 180 lines and approved npm dependencies
+await runCheck("SPEC.md < 180 lines and package.json matches approved dependency allowlist", async () => {
   const specLines = fs.readFileSync(path.join(root, "SPEC.md"), "utf8").split(/\r?\n/).length;
   assert.ok(specLines < 180, `SPEC.md must stay < 180 lines (got ${specLines})`);
 
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-  assert.equal(Object.keys(pkg.dependencies).length, 7);
-  assert.ok(pkg.dependencies.mediabunny);
-  assert.equal(Object.keys(pkg.devDependencies).length, 9);
+  assertRuntimeDependencies(pkg);
   assert.equal(pkg.scripts["test:wp-016-5:offline"], "node scripts/test-wp-016-5-offline.mjs");
 });
 

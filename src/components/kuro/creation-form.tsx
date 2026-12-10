@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import { Lock, Plus } from "lucide-react";
 import {
   INPUT_MAX_CHARS,
   INPUT_MIN_CHARS,
@@ -12,72 +13,23 @@ import { KuromatePreview } from "@/components/kuro/kuromate-preview";
 import { OptionSelector } from "@/components/kuro/option-selector";
 import { SuggestedTopics } from "@/components/kuro/create/suggested-topics";
 import { KuromateStudioPanel } from "@/components/kuro/studio/kuromate-studio-panel";
+import { TwinSparklesGlyph } from "@/components/kuro/studio/style-button-swatches";
 import {
   DEFAULT_STUDIO_STYLE_CONFIG,
   validateCreateDraftReadiness,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
 
-const STUDY_EXAMPLE =
-  "Explain opportunity cost using a college student choosing among studying, commuting, and part-time work.";
 const QUIET_WARNING_CHARS = 2250;
 
 export type CreateWorkspaceMode = "create" | "studio";
 
 function LockGlyph({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 18 18"
-      aria-hidden="true"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="4" y="8" width="10" height="7" rx="2" />
-      <path d="M6.25 8V6a2.75 2.75 0 0 1 5.5 0v2" />
-    </svg>
-  );
+  return <Lock aria-hidden="true" className={className} strokeWidth={1.9} />;
 }
 
 function PlusGlyph({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 18 18"
-      aria-hidden="true"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    >
-      <path d="M9 3.75v10.5M3.75 9h10.5" />
-    </svg>
-  );
-}
-
-function StudioSlidersGlyph({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 18 18"
-      aria-hidden="true"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M2.75 4.75h4M10.25 4.75h5" />
-      <circle cx="8.5" cy="4.75" r="1.75" />
-      <path d="M2.75 9h8M14.25 9h1" />
-      <circle cx="12.5" cy="9" r="1.75" />
-      <path d="M2.75 13.25h2.5M8.75 13.25h6.5" />
-      <circle cx="7" cy="13.25" r="1.75" />
-    </svg>
-  );
+  return <Plus aria-hidden="true" className={className} strokeWidth={2.1} />;
 }
 
 export interface CreationFormProps {
@@ -95,7 +47,6 @@ export interface CreationFormProps {
   onHostCountChange: (hostCount: 2 | 3) => void;
   onStudioStyleChange?: (next: StudioStyleConfig) => void;
   onSubmit: () => void;
-  onTrySample: () => void;
 }
 
 export function CreationForm({
@@ -113,7 +64,6 @@ export function CreationForm({
   onHostCountChange,
   onStudioStyleChange,
   onSubmit,
-  onTrySample,
 }: CreationFormProps) {
   const [workspaceMode, setWorkspaceMode] = useState<CreateWorkspaceMode>("create");
   const [hasSwitchedMode, setHasSwitchedMode] = useState(false);
@@ -189,7 +139,7 @@ export function CreationForm({
           Create a new episode
         </h1>
         <p className="text-pretty-kuro text-xs text-[var(--kuro-studio-muted)] sm:text-sm">
-          Enter your study topic, tune Tone, Kuromates, and Length, or open Kuromate Studio.
+          Enter your study topic, tune Tone, Kuromates, and Length, or open Kuro Studio.
         </p>
       </div>
 
@@ -207,14 +157,14 @@ export function CreationForm({
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="kuro-card kuro-console min-w-0 space-y-4 overflow-hidden p-4 sm:p-5"
+          className="kuro-card kuro-console min-w-0 space-y-4 overflow-visible rounded-2xl border border-[#FAF7F2]/10 bg-[#1E1A17] p-4 sm:p-5"
         >
-          {/* Morphing Action Bar inside top of swappable panel */}
+          {/* Morphing Dark Capsule Track inside top of swappable panel */}
           <div className="space-y-1.5">
             <div
               data-kuro-workspace-bar="true"
               data-workspace-mode={workspaceMode}
-              className={`kuro-workspace-bar grid items-center gap-2 ${
+              className={`kuro-workspace-bar grid items-center gap-2 rounded-full border border-[#FAF7F2]/10 bg-[#141210] p-1.5 ${
                 isCreateMode ? "kuro-workspace-bar--create" : "kuro-workspace-bar--studio"
               }`}
             >
@@ -224,15 +174,17 @@ export function CreationForm({
                   type="submit"
                   disabled={!readiness.canSubmit || isSubmitting}
                   data-kuro-create-submit="true"
-                  className={`kuro-interactive inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-xl px-4 text-sm font-bold ${
+                  className={`kuro-interactive inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-full px-5 font-display text-sm font-bold ${
                     readiness.canSubmit && !isSubmitting
-                      ? "bg-[var(--kuro-studio-accent)] text-[#1A0F0A] hover:bg-[var(--kuro-studio-accent-hover)]"
-                      : "cursor-not-allowed border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-muted)]"
-                  } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)]`}
+                      ? "bg-[#D94B2B] text-[#FAF7F2] shadow-[0_6px_20px_rgba(217,75,43,0.32)] hover:bg-[#E25A3B]"
+                      : "cursor-not-allowed border border-[#FAF7F2]/12 bg-[#1E1A17] text-[#A89A8B]"
+                  } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]`}
                 >
                   {!readiness.canSubmit && !isSubmitting ? (
                     <LockGlyph className="h-4 w-4 shrink-0" />
-                  ) : null}
+                  ) : (
+                    <PlusGlyph className="h-4 w-4 shrink-0" />
+                  )}
                   <span className="kuro-workspace-label truncate">
                     {isSubmitting ? "Preparing broadcast..." : "Create episode"}
                   </span>
@@ -248,31 +200,52 @@ export function CreationForm({
                   }}
                   aria-label="Return to episode creation"
                   data-kuro-workspace-return="true"
-                  className="kuro-interactive inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+                  className="kuro-interactive inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full border border-[#FAF7F2]/14 bg-[#1E1A17] text-[#D6C7B6] hover:border-[#D94B2B]/60 hover:bg-[#29231F] hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B]"
                 >
                   <PlusGlyph className="h-4 w-4" />
                 </button>
               )}
 
               {isCreateMode ? (
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => switchWorkspaceMode("studio")}
-                  aria-label="Open Kuromate Studio"
-                  data-kuro-workspace-studio-trigger="true"
-                  className="kuro-interactive inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-cyan)] hover:border-[var(--kuro-studio-cyan)] hover:bg-[var(--kuro-studio-surface-hi)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:opacity-60"
-                >
-                  <StudioSlidersGlyph className="h-4 w-4" />
-                </button>
+                <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+                  {!reducedMotion ? (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        data-kuro-studio-pulse-ring="true"
+                        className="kuro-studio-ring-pulse pointer-events-none absolute -inset-[4px] rounded-full border border-[#F5BE58]/70 shadow-[0_0_16px_rgba(217,75,43,0.55)]"
+                      />
+                      <span
+                        aria-hidden="true"
+                        data-kuro-studio-orbit-glow="true"
+                        className="kuro-studio-orbit-glow pointer-events-none absolute -inset-[1.5px] rounded-full opacity-90"
+                      />
+                    </>
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-[1.5px] rounded-full border border-[#F5BE58]/55"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => switchWorkspaceMode("studio")}
+                    aria-label="Open Kuro Studio"
+                    data-kuro-workspace-studio-trigger="true"
+                    className="kuro-interactive relative z-10 inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full bg-[#1C1714] text-[#F5BE58] transition-colors hover:bg-[#27201B] hover:text-[#FFE28A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5BE58] disabled:opacity-60"
+                  >
+                    <TwinSparklesGlyph className="h-[23px] w-[23px] text-[#F5BE58]" />
+                  </button>
+                </div>
               ) : (
                 <div
                   data-kuro-workspace-studio-pill="true"
-                  className="inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-xl border border-[var(--kuro-studio-cyan)]/45 bg-[var(--kuro-studio-surface-hi)] px-4 text-sm font-bold text-[var(--kuro-studio-ink)]"
+                  className="inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-full bg-[#FAF7F2] px-5 font-display text-sm font-bold text-[#141210] shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
                 >
-                  <StudioSlidersGlyph className="h-4 w-4 shrink-0 text-[var(--kuro-studio-cyan)]" />
+                  <TwinSparklesGlyph className="h-5 w-5 shrink-0 text-[#D94B2B]" />
                   <span className="kuro-workspace-label kuro-workspace-label--in truncate">
-                    Kuromate Studio
+                    Kuro Studio
                   </span>
                 </div>
               )}
@@ -289,7 +262,7 @@ export function CreationForm({
           </div>
 
           {/* Directional Panel Transition (`Create` <-> `Kuromate Studio`) */}
-          <div data-kuro-workspace-panels="true" className="relative">
+          <div data-kuro-workspace-panels="true" className="relative overflow-hidden">
             {/* Create Panel */}
             <div
               id="kuro-workspace-create-panel"
@@ -323,22 +296,41 @@ export function CreationForm({
                   lecture notes, a reading excerpt, or a difficult study question.
                 </p>
 
-                <textarea
-                  ref={textareaRef}
-                  id="kuro-topic-input"
-                  rows={4}
-                  value={input}
-                  disabled={isSubmitting}
-                  onChange={(e) => onInputChange(e.target.value)}
-                  placeholder="Paste lecture notes or enter a study topic..."
-                  aria-invalid={Boolean(fieldError)}
-                  aria-describedby={describedBy}
-                  className={`kuro-console-input mt-2 w-full rounded-xl border bg-[var(--kuro-studio-bg)] px-3 py-2.5 text-base text-[var(--kuro-studio-ink)] placeholder:text-[var(--kuro-studio-muted)]/70 disabled:bg-[var(--kuro-studio-surface)] ${
+                <div
+                  data-kuro-input-shell="true"
+                  className={`relative mt-2 rounded-xl border bg-[#141210] transition-colors focus-within:border-[#D94B2B] focus-within:ring-2 focus-within:ring-[#D94B2B]/25 ${
                     fieldError
                       ? "border-[var(--kuro-studio-danger-border)]"
-                      : "border-[var(--kuro-studio-border-strong)]"
+                      : "border-[#FAF7F2]/14"
                   }`}
-                />
+                >
+                  <textarea
+                    ref={textareaRef}
+                    id="kuro-topic-input"
+                    rows={4}
+                    value={input}
+                    disabled={isSubmitting}
+                    onChange={(e) => onInputChange(e.target.value)}
+                    placeholder="Paste lecture notes or enter a study topic..."
+                    aria-invalid={Boolean(fieldError)}
+                    aria-describedby={describedBy}
+                    className="kuro-console-input w-full resize-none rounded-xl bg-transparent px-3.5 pt-3 pb-8 text-base text-[#FAF7F2] placeholder:text-[#7E7266] focus:outline-none disabled:opacity-60"
+                  />
+                  <span
+                    id="kuro-char-count"
+                    data-kuro-internal-counter="true"
+                    className={`pointer-events-none absolute right-3 bottom-2 kuro-tabular font-mono-kuro text-[11.5px] font-semibold ${
+                      isOverLimit
+                        ? "text-[var(--kuro-studio-danger-ink)]"
+                        : isApproachingLimit
+                          ? "text-[var(--kuro-studio-warn-ink)]"
+                          : "text-[#8D7E70]"
+                    }`}
+                  >
+                    {trimmedLen.toLocaleString()} / {INPUT_MAX_CHARS.toLocaleString()}
+                    {isApproachingLimit ? " (near limit)" : ""}
+                  </span>
+                </div>
 
                 <div className="mt-3">
                   <SuggestedTopics
@@ -348,47 +340,10 @@ export function CreationForm({
                   />
                 </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => onInputChange(STUDY_EXAMPLE)}
-                      className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-left text-xs font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] disabled:opacity-60"
-                    >
-                      Use study example: Opportunity cost
-                    </button>
-                    {input.length > 0 ? (
-                      <button
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={() => onInputChange("")}
-                        className="kuro-interactive min-h-11 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-semibold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)] disabled:opacity-60"
-                      >
-                        Clear
-                      </button>
-                    ) : null}
-                  </div>
-
-                  <span
-                    id="kuro-char-count"
-                    className={`kuro-tabular font-mono-kuro text-xs font-semibold ${
-                      isOverLimit
-                        ? "text-[var(--kuro-studio-danger-ink)]"
-                        : isApproachingLimit
-                          ? "text-[var(--kuro-studio-warn-ink)]"
-                          : "text-[var(--kuro-studio-muted)]"
-                    }`}
-                  >
-                    {trimmedLen.toLocaleString()} / {INPUT_MAX_CHARS.toLocaleString()}
-                    {isApproachingLimit ? " (near limit)" : ""}
-                  </span>
-                </div>
-
                 <FieldError id="kuro-topic-error" message={fieldError} />
               </div>
 
-              <div className="grid gap-3.5 sm:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
+              <div className="grid grid-cols-1 gap-3.5">
                 <OptionSelector
                   legend="Tone"
                   options={[
@@ -410,34 +365,17 @@ export function CreationForm({
                   disabled={isSubmitting}
                   onSelect={onHostCountChange}
                 />
-                <div className="sm:col-span-2">
-                  <OptionSelector
-                    legend="Length"
-                    options={[
-                      { value: "quick", label: "Quick", hint: "~1 min" },
-                      { value: "detailed", label: "Detailed", hint: "~2–3 min" },
-                      { value: "deep", label: "Deep Dive", hint: "~3–4 min" },
-                    ]}
-                    selected={length}
-                    disabled={isSubmitting}
-                    onSelect={onLengthChange}
-                  />
-                </div>
-              </div>
-
-              {/* Owner decision 4: Sample Preview stays tertiary in Create mode only. */}
-              <div className="flex flex-col gap-1.5 border-t border-[var(--kuro-studio-border)] pt-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-pretty-kuro text-xs text-[var(--kuro-studio-muted)]">
-                  Not ready to generate? Try a sample episode.
-                </p>
-                <button
-                  type="button"
+                <OptionSelector
+                  legend="Length"
+                  options={[
+                    { value: "quick", label: "Quick", hint: "~1 min" },
+                    { value: "detailed", label: "Balanced", hint: "~3 min" },
+                    { value: "deep", label: "Deep Dive", hint: "~5 min" },
+                  ]}
+                  selected={length}
                   disabled={isSubmitting}
-                  onClick={onTrySample}
-                  className="kuro-interactive min-h-11 shrink-0 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-3.5 py-2 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:opacity-60"
-                >
-                  Play sample
-                </button>
+                  onSelect={onLengthChange}
+                />
               </div>
             </div>
 

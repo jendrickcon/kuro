@@ -5,7 +5,7 @@ import { ArtStyleDefs, RISO_PALETTE } from "@/components/kuro/studio/art-style-d
 import type { StudioArtStyle, StudioCastStyle } from "@/lib/experience/studio-style";
 
 const PIXEL_INK = "#111014";
-const SKETCH_INK = "#1B1B24";
+const SKETCH_INK = "#231F2B";
 
 export type StudioDeskMode = "wide" | "solo" | "split-left" | "split-right" | "strip";
 
@@ -17,6 +17,7 @@ export interface StudioDeskOverlayProps {
   isSpeakingRight?: boolean;
   defsUid?: string;
   reducedMotion?: boolean;
+  disableTurbulence?: boolean;
   embedded?: boolean;
   embeddedBox?: { x: number; y: number; width: number; height: number };
   className?: string;
@@ -36,6 +37,7 @@ export function StudioDeskOverlay({
   isSpeakingRight = false,
   defsUid,
   reducedMotion = false,
+  disableTurbulence = false,
   embedded = false,
   embeddedBox,
   className = "",
@@ -51,12 +53,12 @@ export function StudioDeskOverlay({
   const isSketch = artStyle === "sketchbook";
 
   const pxStroke = isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : "none";
-  const pxStrokeW = isPixel ? 4.2 : isSketch ? 3 : 0;
+  const pxStrokeW = isPixel ? 4.2 : isSketch ? 2.6 : 0;
 
   const deskTop = isRiso
     ? isNoir ? "#363842" : RISO_PALETTE.coral
     : isSketch
-      ? isNoir ? "#D1D5DB" : "#F3E8D2"
+      ? isNoir ? "#E4E4DF" : "#F3ECDC"
       : isNoir
         ? "#32323B"
         : isClay
@@ -65,7 +67,7 @@ export function StudioDeskOverlay({
   const deskHighlight = isRiso
     ? isNoir ? "#A1A1AA" : RISO_PALETTE.marigold
     : isSketch
-      ? isNoir ? "#F8FAFC" : "#FDE68A"
+      ? isNoir ? "#F4F4F2" : "#FAF6EC"
       : isNoir
         ? "#52525E"
         : isClay
@@ -74,35 +76,35 @@ export function StudioDeskOverlay({
   const deskBody = isRiso
     ? isNoir ? "#141418" : RISO_PALETTE.cobaltDeep
     : isSketch
-      ? isNoir ? "#94A3B8" : "#DFD3BE"
+      ? isNoir ? "#CFCFC8" : "#E5DCC9"
       : isNoir
         ? "#141418"
         : isClay
           ? "#572838"
           : "#4B2230";
-  const deskBodyDark = isRiso ? RISO_PALETTE.indigo : isSketch ? "#B8AD99" : isNoir ? "#0D0D11" : "#3A1925";
+  const deskBodyDark = isRiso ? RISO_PALETTE.indigo : isSketch ? "#C8B89A" : isNoir ? "#0D0D11" : "#3A1925";
   const mugFill = isRiso
     ? isNoir ? "#52525B" : RISO_PALETTE.marigold
     : isSketch
-      ? isNoir ? "#E5E7EB" : "#FF8A80"
+      ? isNoir ? "#ECECE8" : "#FAF6EC"
       : isNoir
         ? "#3F3F48"
         : isClay
           ? "#B45063"
           : "#9C4656";
-  const mugHighlight = isRiso ? RISO_PALETTE.paperLight : isSketch ? "#FFFFFF" : isNoir ? "#71717A" : "#DE7C8F";
+  const mugHighlight = isRiso ? RISO_PALETTE.paperLight : isSketch ? "#FAF6EC" : isNoir ? "#71717A" : "#DE7C8F";
   const laptopFill = isRiso
     ? isNoir ? "#27272F" : RISO_PALETTE.cobaltMid
     : isSketch
-      ? "#CBD5E1"
+      ? isNoir ? "#DEDED8" : "#EAE1CE"
       : isNoir
         ? "#27272F"
         : isClay
           ? "#48457E"
           : "#3A3768";
-  const micBody = isSketch ? "#27272F" : isRiso ? RISO_PALETTE.indigo : isPixel ? "#2C2B54" : "#232145";
-  const micSleeve = isRiso ? RISO_PALETTE.cobaltMid : isNoir ? "#52525E" : "#4E4D88";
-  const micLedOn = isRiso ? RISO_PALETTE.coral : isNoir ? "#EF4444" : "#FF7849";
+  const micBody = isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.indigo : isPixel ? "#2C2B54" : "#232145";
+  const micSleeve = isSketch ? "#E5DCC9" : isRiso ? RISO_PALETTE.cobaltMid : isNoir ? "#52525E" : "#4E4D88";
+  const micLedOn = isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.coral : isNoir ? "#EF4444" : "#FF7849";
 
   const isSplit = mode === "split-left" || mode === "split-right";
   const isStrip = mode === "strip";
@@ -117,8 +119,8 @@ export function StudioDeskOverlay({
         ? `url(#clay-sculpt-sm-${uid})`
         : isPaper
           ? `url(#paper-sm-${uid})`
-          : isSketch
-            ? `url(#sketch-ink-wobble-${uid})`
+          : isSketch && !disableTurbulence
+            ? `url(#sketch-wobble-${uid})`
             : undefined;
 
   // Map viewBox to full-width 540x160 or split-left / split-right independent clipped half 270x160
@@ -340,14 +342,15 @@ export function StudioDeskOverlay({
             width="86"
             height="6"
             rx={isPixel ? 0 : 3}
-            fill={isRiso ? RISO_PALETTE.marigold : isNoir ? "#71717A" : "#6461A8"}
+            fill={isSketch ? "#D5CCB8" : isRiso ? RISO_PALETTE.marigold : isNoir ? "#71717A" : "#6461A8"}
             opacity={isPixel ? 1 : 0.78}
           />
           <circle
             cx="270"
             cy="124"
             r={isClay ? 7.5 : 6.5}
-            fill={isRiso ? RISO_PALETTE.paperLight : isNoir ? "#A1A1AA" : "#8B88C9"}
+            fill={isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.paperLight : isNoir ? "#A1A1AA" : "#8B88C9"}
+            opacity={isSketch ? 0.55 : 1}
           />
         </g>
       )}
@@ -361,7 +364,9 @@ export function StudioDeskOverlay({
               ? `url(#paper-md-${uid})`
               : isClay
                 ? `url(#clay-sculpt-sm-${uid})`
-                : undefined
+                : isSketch && !disableTurbulence
+                  ? `url(#sketch-wobble-${uid})`
+                  : undefined
         }
       >
         {isRiso && <rect x="0" y="141.5" width="540" height="17" fill={RISO_PALETTE.marigold} opacity="0.52" />}
@@ -400,8 +405,8 @@ export function StudioDeskOverlay({
 
         {isSketch && (
           <>
-            <rect x="0" y="160" width="540" height="64" fill={`url(#sketch-hatch-${uid})`} opacity="0.45" />
-            <rect x="0" y="144" width="540" height="16" fill={isNoir ? "#CBD5E1" : "#FDE68A"} opacity="0.32" />
+            <rect x="0" y="160" width="540" height="64" fill={`url(#sketch-hatch-${uid})`} opacity="0.52" />
+            <rect x="0" y="144" width="540" height="16" fill={isNoir ? "#CBD5E1" : "#F9E28B"} opacity="0.24" />
           </>
         )}
 

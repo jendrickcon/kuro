@@ -32,26 +32,29 @@ export function AppNavigation({
   const showMobileNav = shouldShowMobileBottomNav(currentScreen);
   const hideMobileHeader = shouldHideMobileAppHeader(currentScreen);
   const isStudio = tone === "studio";
-  const headerClass = isStudio
-    ? "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)]/92 text-[var(--kuro-studio-ink)]"
-    : "border-[#e3d6c4] bg-[#fdf8f1]/95 text-[var(--kuro-ink)]";
+  const pillSurfaceClass = isStudio
+    ? "border-[#FAF7F2]/12 bg-[#181411]/82 text-[#FAF7F2]"
+    : "border-[#e3d6c4] bg-[#fdf8f1]/92 text-[var(--kuro-ink)]";
 
   return (
     <>
       <header
         className={`${
           hideMobileHeader ? "hidden md:block" : "block"
-        } sticky top-0 z-30 border-b backdrop-blur-xs ${headerClass}`}
+        } pointer-events-none sticky top-0 z-30 px-3 pt-3 sm:px-6`}
       >
-        <div className="mx-auto flex h-14 w-full max-w-[1160px] items-center justify-between gap-3 px-3 sm:px-6">
+        <div
+          data-kuro-nav-island="desktop"
+          className={`pointer-events-auto mx-auto flex h-13 w-full max-w-[1120px] items-center justify-between gap-3 rounded-full border px-3.5 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.48)] backdrop-blur-xl ${pillSurfaceClass}`}
+        >
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => onNavigate("home")}
               aria-label="Kuro — go to Home"
-              className={`kuro-interactive inline-flex min-h-11 items-center gap-2 rounded-lg px-2 py-1 text-left ${
+              className={`kuro-interactive inline-flex min-h-10 items-center gap-2 rounded-full px-2 py-1 text-left ${
                 isStudio
-                  ? "hover:bg-[var(--kuro-studio-surface)]"
+                  ? "hover:bg-[#FAF7F2]/8"
                   : "hover:bg-[var(--kuro-surface-muted)]"
               }`}
             >
@@ -67,7 +70,11 @@ export function AppNavigation({
                 <circle cx="11" cy="14" r="4.2" fill="var(--kuro-accent)" />
                 <circle cx="18.5" cy="14" r="3.2" fill="var(--kuro-studio-ink)" />
               </svg>
-              <span className={`font-display text-lg font-extrabold tracking-tight ${isStudio ? "text-[var(--kuro-studio-ink)]" : "text-[var(--kuro-ink)]"}`}>
+              <span
+                className={`font-display text-lg font-extrabold tracking-tight ${
+                  isStudio ? "text-[var(--kuro-studio-ink)]" : "text-[var(--kuro-ink)]"
+                }`}
+              >
                 Kuro
               </span>
             </button>
@@ -80,7 +87,7 @@ export function AppNavigation({
             </span>
           </div>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-1.5 md:flex">
+          <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
             {NAV_ITEMS.map((item) => {
               const isCurrent =
                 currentScreen === item.id ||
@@ -91,13 +98,13 @@ export function AppNavigation({
                   type="button"
                   aria-current={isCurrent ? "page" : undefined}
                   onClick={() => onNavigate(item.id)}
-                  className={`kuro-interactive inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
+                  className={`kuro-interactive inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
                     isCurrent
                       ? isStudio
-                        ? "bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
+                        ? "bg-[#2C2520] text-[#FAF7F2] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                         : "bg-[var(--kuro-studio-bg)] text-[var(--kuro-studio-ink)]"
                       : isStudio
-                        ? "text-[var(--kuro-studio-muted)] hover:bg-[var(--kuro-studio-surface)] hover:text-[var(--kuro-studio-ink)]"
+                        ? "text-[#A89A8B] hover:bg-[#FAF7F2]/6 hover:text-[#FAF7F2]"
                         : "text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
                   }`}
                 >
@@ -107,9 +114,9 @@ export function AppNavigation({
                       className={`font-mono-kuro inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
                         isCurrent
                           ? "bg-[var(--kuro-accent)] text-white"
-                            : isStudio
-                              ? "border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)]"
-                              : "border border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink)]"
+                          : isStudio
+                            ? "border border-[#FAF7F2]/14 bg-[#141210] text-[#FAF7F2]"
+                            : "border border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink)]"
                       }`}
                     >
                       {sessionCount}
@@ -125,7 +132,7 @@ export function AppNavigation({
               <span
                 className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                   isStudio
-                    ? "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)]"
+                    ? "border-[#FAF7F2]/14 bg-[#241F1B] text-[#FAF7F2]"
                     : "border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink)]"
                 }`}
               >
@@ -135,7 +142,7 @@ export function AppNavigation({
               <span
                 className={`font-mono-kuro rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                   isStudio
-                    ? "border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-muted)]"
+                    ? "border-[#FAF7F2]/12 bg-[#141210] text-[#A89A8B]"
                     : "border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink-muted)]"
                 }`}
               >
@@ -149,9 +156,10 @@ export function AppNavigation({
       {showMobileNav ? (
         <nav
           aria-label="Mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)]/97 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.9)] backdrop-blur-xs md:hidden"
+          data-kuro-nav-island="mobile"
+          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-24px)] max-w-[360px] -translate-x-1/2 rounded-full border border-[#FAF7F2]/12 bg-[#181411]/88 p-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.58)] backdrop-blur-xl md:hidden"
         >
-          <div className="mx-auto grid max-w-md grid-cols-3 gap-1">
+          <div className="grid grid-cols-3 gap-1">
             {NAV_ITEMS.map((item) => {
               const isCurrent = currentScreen === item.id;
               return (
@@ -160,11 +168,11 @@ export function AppNavigation({
                   type="button"
                   aria-current={isCurrent ? "page" : undefined}
                   onClick={() => onNavigate(item.id)}
-                  className={`kuro-interactive flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors ${
+                  className={`kuro-interactive flex min-h-11 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-bold transition-colors ${
                     isCurrent
-                      ? "bg-[var(--kuro-studio-surface-hi)] text-[var(--kuro-studio-ink)]"
+                      ? "bg-[#2C2520] text-[#FAF7F2] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                       : isStudio
-                        ? "text-[var(--kuro-studio-muted)] hover:text-[var(--kuro-studio-ink)]"
+                        ? "text-[#A89A8B] hover:text-[#FAF7F2]"
                         : "text-[var(--kuro-ink)] hover:bg-[var(--kuro-surface-muted)]"
                   }`}
                 >
@@ -173,8 +181,8 @@ export function AppNavigation({
                     <span
                       className={`font-mono-kuro rounded-full px-1.5 py-0.5 text-[10px] ${
                         isCurrent
-                          ? "bg-[var(--kuro-studio-accent)] text-[#1A0F0A]"
-                          : "bg-[var(--kuro-studio-surface)] text-[var(--kuro-studio-ink)]"
+                          ? "bg-[var(--kuro-accent)] text-white"
+                          : "bg-[#141210] text-[#FAF7F2]"
                       }`}
                     >
                       {sessionCount}

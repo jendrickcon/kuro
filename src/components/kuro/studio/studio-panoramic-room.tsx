@@ -1,7 +1,12 @@
 "use client";
 
 import { useId } from "react";
-import { RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
+import { computeThreeRowZoneViewBox } from "@/lib/experience/art-style-motion";
+import {
+  RISO_PALETTE,
+  SKETCHBOOK_PALETTE,
+  StageArtStyleDefsRoot,
+} from "@/components/kuro/studio/art-style-defs";
 import {
   STUDIO_BACKDROP_LANDMARKS,
   STUDIO_ROOM_DESK_Y,
@@ -11,7 +16,7 @@ import {
 import type { StudioArtStyle, StudioBackdrop, StudioCastStyle } from "@/lib/experience/studio-style";
 import { STUDIO_BACKDROP_PALETTES } from "@/lib/experience/visual-presentation";
 
-export type PanoramicCameraMode = "wide" | "split-left" | "split-right" | "focus" | "stacked" | "warmup";
+export type PanoramicCameraMode = "wide" | "split-left" | "split-right" | "focus" | "stacked" | "stacked-3" | "warmup";
 
 export interface StudioPanoramicRoomProps {
   backdrop: StudioBackdrop;
@@ -22,13 +27,14 @@ export interface StudioPanoramicRoomProps {
   animateWarmup?: boolean;
   defsUid?: string;
   reducedMotion?: boolean;
+  disableTurbulence?: boolean;
   embedded?: boolean;
   embeddedBox?: { x: number; y: number; width: number; height: number };
   className?: string;
 }
 
 const PIXEL_INK = "#111014";
-const SKETCH_INK = "#1B1B24";
+const SKETCH_INK = "#231F2B";
 
 function resolvePanoramicViewBoxFromCrop(
   crop: StudioRoomCrop,
@@ -37,6 +43,7 @@ function resolvePanoramicViewBoxFromCrop(
 ): string {
   if (cameraMode === "split-left") return "280 80 315 675";
   if (cameraMode === "split-right") return "845 80 315 675";
+  if (cameraMode === "wide") return "360 -253 720 1280";
   if (cameraMode === "warmup" || animateWarmup || crop.width >= 500) {
     return "240 120 960 635";
   }
@@ -45,7 +52,17 @@ function resolvePanoramicViewBoxFromCrop(
     if (crop.keyLightSide === "right") return "790 80 415 675";
     return "512 80 415 675";
   }
-  // Stacked rows (2-row / 3-row)
+  if (cameraMode === "stacked-3") {
+    const threeRow = computeThreeRowZoneViewBox(
+      crop.keyLightSide === "left"
+        ? "left"
+        : crop.keyLightSide === "right"
+          ? "right"
+          : "center",
+    );
+    return `${threeRow.x} ${threeRow.y} ${threeRow.width} ${threeRow.height}`;
+  }
+  // Stacked rows (2-row)
   if (crop.keyLightSide === "left") return "245 140 460 390";
   if (crop.keyLightSide === "right") return "735 140 460 390";
   return "490 140 460 390";
@@ -66,6 +83,7 @@ export function StudioPanoramicRoom({
   animateWarmup = false,
   defsUid,
   reducedMotion = false,
+  disableTurbulence = false,
   embedded = false,
   embeddedBox,
   className = "",
@@ -91,14 +109,15 @@ export function StudioPanoramicRoom({
 
   const viewBox = resolvePanoramicViewBoxFromCrop(crop, animateWarmup, cameraMode);
 
+  const useWobble = isSketch && !reducedMotion && !disableTurbulence;
   const surfaceMd = reducedMotion
     ? undefined
     : isPaper
       ? `url(#paper-md-${effectiveDefsUid})`
       : isClay
         ? `url(#clay-sculpt-${effectiveDefsUid})`
-        : isSketch
-          ? `url(#sketch-ink-wobble-${effectiveDefsUid})`
+        : useWobble
+          ? `url(#sketch-wobble-${effectiveDefsUid})`
           : undefined;
   const surfaceSm = reducedMotion
     ? undefined
@@ -106,8 +125,8 @@ export function StudioPanoramicRoom({
       ? `url(#paper-sm-${effectiveDefsUid})`
       : isClay
         ? `url(#clay-sculpt-sm-${effectiveDefsUid})`
-        : isSketch
-          ? `url(#sketch-ink-wobble-${effectiveDefsUid})`
+        : useWobble
+          ? `url(#sketch-wobble-${effectiveDefsUid})`
           : undefined;
   const deckleFilter = reducedMotion
     ? undefined
@@ -115,8 +134,8 @@ export function StudioPanoramicRoom({
       ? `url(#paper-deckle-${effectiveDefsUid})`
       : isClay
         ? `url(#clay-sculpt-${effectiveDefsUid})`
-        : isSketch
-          ? `url(#sketch-ink-wobble-${effectiveDefsUid})`
+        : useWobble
+          ? `url(#sketch-wobble-${effectiveDefsUid})`
           : undefined;
 
   const strokeColor = isPixel
@@ -126,7 +145,7 @@ export function StudioPanoramicRoom({
       : isPaper
         ? "rgba(255,250,240,0.4)"
         : "none";
-  const strokeW = isPixel ? 4.2 : isSketch ? 3.2 : isPaper ? 1.3 : 0;
+  const strokeW = isPixel ? 4.2 : isSketch ? 2.6 : isPaper ? 1.3 : 0;
 
   const renderFoldCrease = (x: number, y1: number, y2: number, opacity = 0.42) =>
     isPaper ? (
@@ -136,41 +155,36 @@ export function StudioPanoramicRoom({
       </g>
     ) : null;
 
-  const renderSketchMarkerWash = (x: number, y: number, w: number, h: number, color: string, opacity = 0.28) =>
-    isSketch ? (
-      <rect x={x} y={y} width={w} height={h} rx="12" fill={isNoirCast ? "#9CA3AF" : color} opacity={opacity} />
-    ) : null;
-
   const renderScene = () => {
     switch (safeBackdrop) {
       case "classic-studio": {
         const wallTop = isSketch
-          ? mono("#F7F2E7", "#E5E7EB")
+          ? mono(SKETCHBOOK_PALETTE.paper, "#ECECE8")
           : isRiso
             ? mono(RISO_PALETTE.cobaltDeep, RISO_PALETTE.charcoalDeep)
             : mono(isPixel ? "#24224A" : isPaper ? "#2A233D" : isClay ? "#262357" : "#151238", "#121215", "#3E4354");
         const wallBot = isSketch
-          ? mono("#EFE7D6", "#D1D5DB")
+          ? mono(SKETCHBOOK_PALETTE.paperShade, "#E1E1DC")
           : isRiso
             ? mono(RISO_PALETTE.cobaltMid, "#252836")
             : mono(isPixel ? "#2F2B5E" : isPaper ? "#1F1930" : isClay ? "#352F72" : "#1D194D", "#0A0A0D", "#50576C");
         const archColor = isSketch
-          ? mono("#E7DEC8", "#CBD5E1")
+          ? mono("#EFE8D8", "#DFDFDA")
           : isRiso
             ? mono("#223685", "#1F222E")
             : mono(isPixel ? "#393372" : isClay ? "#3D3485" : "#292163", "#1E1E24", "#646D85");
         const shelfWood = isSketch
-          ? mono("#F3D08A", "#9CA3AF")
+          ? mono("#EFE8D8", "#E4E4E0")
           : isRiso
             ? mono(RISO_PALETTE.indigo, "#18181B")
             : mono(isPixel ? "#8A4652" : "#6B3646", "#27272A", "#484E61");
         const plantGreen = isSketch
-          ? mono("#34D399", "#9CA3AF")
+          ? mono("#EFE8D8", "#E4E4E0")
           : isRiso
             ? mono(RISO_PALETTE.marigold, "#A1A1AA")
             : mono("#38B287", "#52525B", "#7A839B");
         const potColor = isSketch
-          ? mono("#FF8A80", "#6B7280")
+          ? mono("#E5DCC9", "#D8D8D2")
           : isRiso
             ? mono(RISO_PALETTE.coral, "#52525B")
             : mono("#C45D44", "#3F3F46", "#5E657A");
@@ -180,7 +194,7 @@ export function StudioPanoramicRoom({
             ? RISO_PALETTE.paperLight
             : mono(isPixel ? "#67E8F9" : "#7DD3FC", "#D4D4D8");
         const neonText = isSketch
-          ? mono("#FF5238", "#EF4444")
+          ? SKETCH_INK
           : isRiso
             ? mono(RISO_PALETTE.coral, "#EF4444")
             : mono("#FF5C8A", "#EF4444");
@@ -205,6 +219,32 @@ export function StudioPanoramicRoom({
               </>
             ) : (
               <rect x="0" y="-320" width="1440" height="1440" fill={`url(#wall-grad-${effectiveDefsUid})`} />
+            )}
+
+            {isSketch && (
+              <g pointerEvents="none">
+                <rect x="0" y="-320" width="1440" height="1440" fill={`url(#sketch-dot-grid-${effectiveDefsUid})`} />
+                <line
+                  x1="312"
+                  y1="-320"
+                  x2="312"
+                  y2="760"
+                  stroke={mono(SKETCHBOOK_PALETTE.marginLine, "#A1A1AA")}
+                  strokeWidth="1.8"
+                  opacity="0.45"
+                />
+                <line
+                  x1="1128"
+                  y1="-320"
+                  x2="1128"
+                  y2="760"
+                  stroke={mono(SKETCHBOOK_PALETTE.marginLine, "#A1A1AA")}
+                  strokeWidth="1.8"
+                  opacity="0.45"
+                />
+                <path d="M626 172 L814 166 L810 228 L622 232 Z" fill={mono(SKETCHBOOK_PALETTE.hlYellow, "#D4D4D8")} opacity="0.4" />
+                <path d="M930 288 L1106 282 L1102 338 L926 342 Z" fill={mono(SKETCHBOOK_PALETTE.hlCyan, "#E4E4E7")} opacity="0.32" />
+              </g>
             )}
 
             {isPaper && (
@@ -232,22 +272,21 @@ export function StudioPanoramicRoom({
             )}
 
             {/* Studio key light cones + horizontal curtain animation for warmup */}
-            <g opacity={isPixel ? "0.24" : isRiso ? "0.4" : isSketch ? "0.2" : "0.3"}>
+            <g opacity={isPixel ? "0.24" : isRiso ? "0.4" : isSketch ? "0.22" : "0.3"}>
               <polygon
                 points="360,210 470,210 580,760 260,760"
-                fill={isRiso ? `url(#riso-screen-open-${effectiveDefsUid})` : mono("#6354B8", "#52525B")}
+                fill={isSketch ? `url(#sketch-hatch-${effectiveDefsUid})` : isRiso ? `url(#riso-screen-open-${effectiveDefsUid})` : mono("#6354B8", "#52525B")}
                 className={animateWarmup ? "kuro-prep-blinds-left" : undefined}
               />
               <polygon
                 points="970,210 1080,210 1180,760 860,760"
-                fill={isRiso ? `url(#riso-screen-open-${effectiveDefsUid})` : mono("#6354B8", "#52525B")}
+                fill={isSketch ? `url(#sketch-hatch-${effectiveDefsUid})` : isRiso ? `url(#riso-screen-open-${effectiveDefsUid})` : mono("#6354B8", "#52525B")}
                 className={animateWarmup ? "kuro-prep-blinds-right" : undefined}
               />
             </g>
 
             {/* Center Zone Arch + ON AIR sign */}
             <g filter={deckleFilter}>
-              {renderSketchMarkerWash(546, 444, 348, 300, "#38BDF8", 0.2)}
               {isRiso && (
                 <path
                   d="M540 760 L540 520 Q720 400 900 520 L900 760 Z"
@@ -277,26 +316,26 @@ export function StudioPanoramicRoom({
               )}
               {isSketch && (
                 <path
-                  d="M720 460 Q810 460 900 520 L900 760 L720 760 Z"
-                  fill={`url(#sketch-hatch-${effectiveDefsUid})`}
-                  opacity="0.45"
+                  d="M540 760 L540 520 Q720 400 900 520 L900 760 Z"
+                  fill={`url(#sketch-crosshatch-${effectiveDefsUid})`}
+                  opacity="0.55"
                 />
               )}
             </g>
 
             <g filter={surfaceMd}>
-              <line x1="678" y1="-320" x2="678" y2="174" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.indigo : mono("#433878", "#3F3F46")} strokeWidth={isPixel ? 5 : 4} />
-              <line x1="762" y1="-320" x2="762" y2="174" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.indigo : mono("#433878", "#3F3F46")} strokeWidth={isPixel ? 5 : 4} />
+              <line x1="678" y1="-320" x2="678" y2="174" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.indigo : mono("#433878", "#3F3F46")} strokeWidth={isPixel ? 5 : isSketch ? 2.6 : 4} />
+              <line x1="762" y1="-320" x2="762" y2="174" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.indigo : mono("#433878", "#3F3F46")} strokeWidth={isPixel ? 5 : isSketch ? 2.6 : 4} />
               {isRiso && <rect x="646" y="177" width="154" height="54" rx="10" fill={isNoirCast ? "#52525B" : RISO_PALETTE.coral} opacity="0.72" />}
               <rect
                 x="643"
                 y="174"
                 width="154"
                 height="54"
-                rx={isPixel ? 0 : isClay ? 18 : isPaper ? 5 : 10}
-                fill={isSketch ? "#FAF7F2" : isRiso ? RISO_PALETTE.indigo : mono("#1C1744", "#111114")}
+                rx={isPixel ? 0 : isClay ? 18 : isPaper || isSketch ? 5 : 10}
+                fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? RISO_PALETTE.indigo : mono("#1C1744", "#111114")}
                 stroke={isPixel ? PIXEL_INK : neonBorder}
-                strokeWidth={isPixel ? 5 : 3.2}
+                strokeWidth={isPixel ? 5 : isSketch ? 2.8 : 3.2}
                 filter={isEditorial && !reducedMotion ? `url(#ed-neon-glow-${effectiveDefsUid})` : undefined}
               />
               {isPixel && <rect x="649" y="180" width="142" height="42" fill="none" stroke={neonBorder} strokeWidth="3.5" />}
@@ -317,109 +356,127 @@ export function StudioPanoramicRoom({
             </g>
 
             <g opacity={isPixel ? "0.95" : isRiso ? "0.82" : "0.58"}>
-              <circle cx="720" cy="340" r="28" fill="none" stroke={isSketch ? SKETCH_INK : isRiso ? mono(RISO_PALETTE.coral, "#A1A1AA") : mono("#8B5CF6", "#71717A")} strokeWidth={isPixel ? 4 : 3} strokeDasharray={isPixel ? undefined : "24 12"} />
-              <circle cx="720" cy="340" r="15" fill="none" stroke={isSketch ? mono("#FF5238", "#EF4444") : isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : mono("#7DD3FC", "#A1A1AA")} strokeWidth={isPixel ? 4 : 2.5} />
+              <circle cx="720" cy="340" r="28" fill="none" stroke={isSketch ? SKETCH_INK : isRiso ? mono(RISO_PALETTE.coral, "#A1A1AA") : mono("#8B5CF6", "#71717A")} strokeWidth={isPixel ? 4 : 2.6} strokeDasharray={isPixel ? undefined : "24 12"} />
+              <circle cx="720" cy="340" r="15" fill="none" stroke={isSketch ? SKETCH_INK : isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : mono("#7DD3FC", "#A1A1AA")} strokeWidth={isPixel ? 4 : 2.2} />
             </g>
 
             {/* Left Zone (x ≈ 415): Pendant Lamp + Wall Clock + Geometric Tile + Shelf */}
             <g filter={surfaceMd}>
-              {renderSketchMarkerWash(330, 172, 180, 74, "#FBBF24", 0.25)}
-              <line x1="418" y1="-320" x2="418" y2="178" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : mono("#4E4585", "#3F3F46")} strokeWidth={isPixel ? 5 : 4} />
-              <path d="M366 218 L394 176 L442 176 L470 218 Z" fill={isSketch ? mono("#FBBF24", "#9CA3AF") : isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#F59E0B", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              <line x1="418" y1="-320" x2="418" y2="178" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : mono("#4E4585", "#3F3F46")} strokeWidth={isPixel ? 5 : isSketch ? 2.6 : 4} />
+              <path d="M366 218 L394 176 L442 176 L470 218 Z" fill={isSketch ? "#F3ECDC" : isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#F59E0B", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              {isSketch && <path d="M418 176 L442 176 L470 218 L418 218 Z" fill={`url(#sketch-hatch-${effectiveDefsUid})`} opacity="0.78" />}
               {isPaper && (
                 <>
                   <path d="M418 176 L442 176 L470 218 L418 218 Z" fill="#120B05" opacity="0.2" />
                   {renderFoldCrease(418, 176, 218, 0.48)}
                 </>
               )}
-              <ellipse cx="418" cy="219" rx="24" ry="7" fill={isRiso ? RISO_PALETTE.marigold : mono("#FEF08A", "#E4E4E7")} stroke={isPixel || isSketch ? SKETCH_INK : "none"} strokeWidth={isPixel || isSketch ? 3 : 0} className={animateWarmup ? "kuro-prep-lamp-glow" : undefined} />
+              <ellipse cx="418" cy="219" rx="24" ry="7" fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? RISO_PALETTE.marigold : mono("#FEF08A", "#E4E4E7")} stroke={isPixel || isSketch ? SKETCH_INK : "none"} strokeWidth={isPixel ? 3 : isSketch ? 2 : 0} className={animateWarmup ? "kuro-prep-lamp-glow" : undefined} />
 
               <g transform="translate(362, 310)">
                 {isRiso && <circle cx="3" cy="-2" r="36" fill={isNoirCast ? "#52525B" : RISO_PALETTE.coral} opacity="0.65" />}
-                <circle cx="0" cy="0" r="35" fill={isRiso ? RISO_PALETTE.paperLight : mono("#FAF5EB", "#E4E4E7")} stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.indigo : mono("#4F46E5", "#27272A")} strokeWidth={isPixel ? 5 : isSketch ? 4 : 6} />
-                <path d="M0 -30 A30 30 0 0 1 0 30 L0 0 Z" fill="#000000" opacity={isPaper ? "0.1" : "0.08"} />
-                <line x1="0" y1="0" x2="0" y2="-18" stroke={PIXEL_INK} strokeWidth="4.5" strokeLinecap="round" />
-                <line x1="0" y1="0" x2="15" y2="-8" stroke={isRiso ? RISO_PALETTE.coral : mono("#EF4444", "#52525B")} strokeWidth="4" strokeLinecap="round" />
+                <circle cx="0" cy="0" r="35" fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? RISO_PALETTE.paperLight : mono("#FAF5EB", "#E4E4E7")} stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.indigo : mono("#4F46E5", "#27272A")} strokeWidth={isPixel ? 5 : isSketch ? 3 : 6} />
+                <path d="M0 -30 A30 30 0 0 1 0 30 L0 0 Z" fill={isSketch ? `url(#sketch-hatch-${effectiveDefsUid})` : "#000000"} opacity={isSketch ? "0.7" : isPaper ? "0.1" : "0.08"} />
+                <line x1="0" y1="0" x2="0" y2="-18" stroke={PIXEL_INK} strokeWidth={isSketch ? "3" : "4.5"} strokeLinecap="round" />
+                <line x1="0" y1="0" x2="15" y2="-8" stroke={isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.coral : mono("#EF4444", "#52525B")} strokeWidth={isSketch ? "2.6" : "4"} strokeLinecap="round" />
                 <circle cx="0" cy="0" r="4.5" fill={PIXEL_INK} />
               </g>
 
               <g transform="translate(446, 286)">
-                <rect width="58" height="58" rx={isPixel ? 0 : isClay ? 14 : 5} fill={isSketch ? mono("#FBBF24", "#D1D5DB") : isRiso ? mono(RISO_PALETTE.marigold, "#52525B") : mono("#F97316", "#27272A")} stroke={strokeColor} strokeWidth={strokeW} />
-                <polygon points="0,0 58,0 29,29" fill={isSketch ? mono("#FF6B6B", "#9CA3AF") : isRiso ? mono(RISO_PALETTE.coral, "#71717A") : mono("#EC4899", "#3F3F46")} />
-                <polygon points="0,58 58,58 29,29" fill={isSketch ? mono("#38BDF8", "#6B7280") : isRiso ? mono(RISO_PALETTE.cobaltDeep, "#27272A") : mono("#FB923C", "#18181B")} />
+                <rect width="58" height="58" rx={isPixel ? 0 : isClay ? 14 : 5} fill={isSketch ? "#F5EFE0" : isRiso ? mono(RISO_PALETTE.marigold, "#52525B") : mono("#F97316", "#27272A")} stroke={strokeColor} strokeWidth={strokeW} />
+                <polygon points="0,0 58,0 29,29" fill={isSketch ? `url(#sketch-hatch-${effectiveDefsUid})` : isRiso ? mono(RISO_PALETTE.coral, "#71717A") : mono("#EC4899", "#3F3F46")} stroke={isSketch ? SKETCH_INK : "none"} strokeWidth={isSketch ? 1.8 : 0} />
+                <polygon points="0,58 58,58 29,29" fill={isSketch ? `url(#sketch-crosshatch-${effectiveDefsUid})` : isRiso ? mono(RISO_PALETTE.cobaltDeep, "#27272A") : mono("#FB923C", "#18181B")} stroke={isSketch ? SKETCH_INK : "none"} strokeWidth={isSketch ? 1.8 : 0} />
                 {isPaper && renderFoldCrease(29, 0, 58, 0.5)}
               </g>
 
               <rect x="332" y="410" width="156" height={isClay ? 16 : 13} rx={isPixel ? 0 : isClay ? 8 : 4} fill={shelfWood} stroke={strokeColor} strokeWidth={strokeW} />
               <polygon points="354,380 384,380 379,410 359,410" fill={potColor} stroke={strokeColor} strokeWidth={strokeW} />
-              <path d="M369 380 C354 366 350 352 362 346 C369 354 369 368 369 380 Z M369 380 C382 364 390 352 380 344 C373 352 370 368 369 380 Z" fill={plantGreen} stroke={strokeColor} strokeWidth={isPixel || isSketch ? 3.2 : 0} />
-              <rect x="412" y="366" width="16" height="44" rx={isPixel ? 0 : isClay ? 6 : 2} fill={isSketch ? mono("#38BDF8", "#D1D5DB") : isRiso ? RISO_PALETTE.paperLight : mono("#38BDF8", "#71717A")} stroke={strokeColor} strokeWidth={strokeW} />
-              <rect x="432" y="374" width="16" height="36" rx={isPixel ? 0 : isClay ? 6 : 2} fill={isSketch ? mono("#FF6B6B", "#9CA3AF") : isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#EC4899", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              <path d="M369 380 C354 366 350 352 362 346 C369 354 369 368 369 380 Z M369 380 C382 364 390 352 380 344 C373 352 370 368 369 380 Z" fill={plantGreen} stroke={strokeColor} strokeWidth={isPixel ? 3.2 : isSketch ? 2.4 : 0} />
+              <rect x="412" y="366" width="16" height="44" rx={isPixel ? 0 : isClay ? 6 : 2} fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? RISO_PALETTE.paperLight : mono("#38BDF8", "#71717A")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="432" y="374" width="16" height="36" rx={isPixel ? 0 : isClay ? 6 : 2} fill={isSketch ? "#EAE1CE" : isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#EC4899", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
             </g>
 
             {/* Right Zone (x ≈ 1025): Sconce + Bookshelf + Monstera + Acoustic Tiles */}
             <g filter={surfaceMd}>
-              {renderSketchMarkerWash(928, 250, 185, 118, "#34D399", 0.2)}
-              <line x1="1022" y1="-320" x2="1022" y2="178" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : mono("#4E4585", "#3F3F46")} strokeWidth={isPixel ? 5 : 4} />
-              <path d="M976 218 L1000 176 L1044 176 L1068 218 Z" fill={isSketch ? mono("#38BDF8", "#9CA3AF") : isRiso ? mono(RISO_PALETTE.marigold, "#52525B") : mono("#38BDF8", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              <line x1="1022" y1="-320" x2="1022" y2="178" stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : mono("#4E4585", "#3F3F46")} strokeWidth={isPixel ? 5 : isSketch ? 2.6 : 4} />
+              <path d="M976 218 L1000 176 L1044 176 L1068 218 Z" fill={isSketch ? "#F3ECDC" : isRiso ? mono(RISO_PALETTE.marigold, "#52525B") : mono("#38BDF8", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              {isSketch && <path d="M1022 176 L1044 176 L1068 218 L1022 218 Z" fill={`url(#sketch-hatch-${effectiveDefsUid})`} opacity="0.78" />}
               {isPaper && renderFoldCrease(1022, 176, 218, 0.48)}
-              <ellipse cx="1022" cy="219" rx="22" ry="7" fill={mono("#FEF08A", "#E4E4E7")} stroke={isPixel || isSketch ? SKETCH_INK : "none"} strokeWidth={isPixel || isSketch ? 3 : 0} />
+              <ellipse cx="1022" cy="219" rx="22" ry="7" fill={isSketch ? SKETCHBOOK_PALETTE.paper : mono("#FEF08A", "#E4E4E7")} stroke={isPixel || isSketch ? SKETCH_INK : "none"} strokeWidth={isPixel ? 3 : isSketch ? 2 : 0} />
 
               <rect x="934" y="344" width="174" height={isClay ? 16 : 13} rx={isPixel ? 0 : isClay ? 8 : 4} fill={shelfWood} stroke={strokeColor} strokeWidth={strokeW} />
-              <rect x="948" y="286" width="18" height="58" rx={isPixel ? 0 : isClay ? 7 : 3} fill={isRiso ? RISO_PALETTE.paperLight : mono("#3B82F6", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
-              <rect x="970" y="294" width="18" height="50" rx={isPixel ? 0 : isClay ? 7 : 3} fill={isRiso ? mono(RISO_PALETTE.coral, "#71717A") : mono("#F97316", "#71717A")} stroke={strokeColor} strokeWidth={strokeW} />
-              <rect x="992" y="284" width="18" height="60" rx={isPixel ? 0 : isClay ? 7 : 3} fill={isRiso ? mono(RISO_PALETTE.marigold, "#3F3F46") : mono("#10B981", "#3F3F46")} stroke={strokeColor} strokeWidth={strokeW} />
-              <rect x="1016" y="290" width="17" height="54" rx={isPixel ? 0 : isClay ? 7 : 3} transform="rotate(-12 1024 316)" fill={isRiso ? mono(RISO_PALETTE.cobaltSoft, "#A1A1AA") : mono("#EC4899", "#A1A1AA")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="948" y="286" width="18" height="58" rx={isPixel ? 0 : isClay ? 7 : 3} fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? RISO_PALETTE.paperLight : mono("#3B82F6", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="970" y="294" width="18" height="50" rx={isPixel ? 0 : isClay ? 7 : 3} fill={isSketch ? "#EAE1CE" : isRiso ? mono(RISO_PALETTE.coral, "#71717A") : mono("#F97316", "#71717A")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="992" y="284" width="18" height="60" rx={isPixel ? 0 : isClay ? 7 : 3} fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? mono(RISO_PALETTE.marigold, "#3F3F46") : mono("#10B981", "#3F3F46")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="1016" y="290" width="17" height="54" rx={isPixel ? 0 : isClay ? 7 : 3} transform="rotate(-12 1024 316)" fill={isSketch ? "#E5DAC5" : isRiso ? mono(RISO_PALETTE.cobaltSoft, "#A1A1AA") : mono("#EC4899", "#A1A1AA")} stroke={strokeColor} strokeWidth={strokeW} />
 
               <polygon points="1050,308 1094,308 1088,344 1056,344" fill={potColor} stroke={strokeColor} strokeWidth={strokeW} />
-              <path d="M1072 308 C1054 290 1048 266 1064 252 C1072 268 1072 288 1072 308 Z M1072 308 C1088 288 1098 268 1084 252 C1076 268 1073 288 1072 308 Z M1072 308 C1066 278 1067 244 1072 232 C1077 244 1078 278 1072 308 Z" fill={plantGreen} stroke={strokeColor} strokeWidth={isPixel || isSketch ? 3.2 : 0} />
+              <path d="M1072 308 C1054 290 1048 266 1064 252 C1072 268 1072 288 1072 308 Z M1072 308 C1088 288 1098 268 1084 252 C1076 268 1073 288 1072 308 Z M1072 308 C1066 278 1067 244 1072 232 C1077 244 1078 278 1072 308 Z" fill={plantGreen} stroke={strokeColor} strokeWidth={isPixel ? 3.2 : isSketch ? 2.4 : 0} />
 
               <g transform="translate(954, 384)">
-                <rect width="64" height="56" rx={isPixel ? 0 : isClay ? 14 : 5} fill={isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#F43F5E", "#27272A")} stroke={strokeColor} strokeWidth={strokeW} />
-                <polygon points="0,0 64,56 0,56" fill={isRiso ? mono(RISO_PALETTE.marigold, "#71717A") : mono("#F59E0B", "#3F3F46")} />
+                <rect width="64" height="56" rx={isPixel ? 0 : isClay ? 14 : 5} fill={isSketch ? "#F5EFE0" : isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#F43F5E", "#27272A")} stroke={strokeColor} strokeWidth={strokeW} />
+                <polygon points="0,0 64,56 0,56" fill={isSketch ? `url(#sketch-hatch-${effectiveDefsUid})` : isRiso ? mono(RISO_PALETTE.marigold, "#71717A") : mono("#F59E0B", "#3F3F46")} stroke={isSketch ? SKETCH_INK : "none"} strokeWidth={isSketch ? 1.8 : 0} />
                 {isPaper && renderFoldCrease(32, 0, 56, 0.45)}
               </g>
               <g transform="translate(1030, 384)">
-                <rect width="64" height="56" rx={isPixel ? 0 : isClay ? 14 : 5} fill={isRiso ? mono(RISO_PALETTE.cobaltDeep, "#27272A") : mono("#3B2B78", "#222227")} stroke={strokeColor} strokeWidth={strokeW} />
+                <rect width="64" height="56" rx={isPixel ? 0 : isClay ? 14 : 5} fill={isSketch ? "#EFE7D6" : isRiso ? mono(RISO_PALETTE.cobaltDeep, "#27272A") : mono("#3B2B78", "#222227")} stroke={strokeColor} strokeWidth={strokeW} />
                 {[12, 26, 40, 52].map((lx) => (
-                  <rect key={lx} x={lx} y="6" width="6" height="44" fill={isRiso ? RISO_PALETTE.paperLight : mono("#6D56C2", "#52525B")} />
+                  <rect key={lx} x={lx} y="6" width="6" height="44" fill={isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.paperLight : mono("#6D56C2", "#52525B")} opacity={isSketch ? "0.45" : "1"} />
                 ))}
               </g>
             </g>
 
-            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#E7E2D8" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#1E1226", "#111114")} />
+            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#E4DBC7" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#1E1226", "#111114")} />
           </g>
         );
       }
 
       case "classroom": {
         const wallColor = isSketch
-          ? mono("#F7F2E7", "#E5E7EB")
+          ? mono(SKETCHBOOK_PALETTE.paper, "#ECECE8")
           : isRiso
             ? mono("#29417A", "#232530")
             : mono(isPaper ? "#ECE1CC" : isPixel ? "#323A52" : "#252B3B", "#1A1A1F", "#474E63");
         const wainscot = isSketch
-          ? mono("#E9E0CE", "#CBD5E1")
+          ? mono(SKETCHBOOK_PALETTE.paperShade, "#DEDED8")
           : isRiso
             ? mono("#1B2D59", "#171820")
             : mono(isPaper ? "#D8C8AB" : isPixel ? "#242A3E" : "#1C2130", "#131317", "#3A4052");
         const boardFrame = isSketch
-          ? mono("#F59E0B", "#6B7280")
+          ? mono("#EBE2CE", "#D8D8D2")
           : isRiso
             ? mono(RISO_PALETTE.coral, "#52525B")
             : mono("#C77B4A", "#3F3F46", "#6B7285");
         const boardGreen = isSketch
-          ? mono("#2D6A4F", "#374151")
+          ? mono("#F4EEE0", "#ECECE8")
           : isRiso
             ? mono(RISO_PALETTE.tealDeep, "#181A22")
             : mono("#184A42", "#141418", "#373E50");
-        const chalk = isRiso ? RISO_PALETTE.paperLight : mono("#FAF7F2", "#E4E4E7", "#F1F5F9");
+        const chalk = isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.paperLight : mono("#FAF7F2", "#E4E4E7", "#F1F5F9");
 
         return (
           <g>
             <rect x="0" y="-320" width="1440" height="1440" fill={wallColor} />
-            <rect x="0" y="545" width="1440" height="220" fill={wainscot} stroke={isPixel || isSketch ? strokeColor : "none"} strokeWidth={isPixel ? 4 : isSketch ? 2.5 : 0} />
+            <rect x="0" y="545" width="1440" height="220" fill={wainscot} stroke={isPixel || isSketch ? strokeColor : "none"} strokeWidth={isPixel ? 4 : isSketch ? 2.2 : 0} />
+            {isSketch && <rect x="0" y="545" width="1440" height="220" fill={`url(#sketch-hatch-${effectiveDefsUid})`} opacity="0.45" />}
             {isPixel && <rect x="0" y="537" width="1440" height="16" fill={`url(#pixel-sky-dither-${effectiveDefsUid})`} />}
+
+            {isSketch && (
+              <g pointerEvents="none">
+                <rect x="0" y="-320" width="1440" height="1440" fill={`url(#sketch-dot-grid-${effectiveDefsUid})`} />
+                <line
+                  x1="312"
+                  y1="-320"
+                  x2="312"
+                  y2="760"
+                  stroke={mono(SKETCHBOOK_PALETTE.marginLine, "#A1A1AA")}
+                  strokeWidth="1.8"
+                  opacity="0.45"
+                />
+                <path d="M562 204 L852 198 L848 242 L558 246 Z" fill={mono(SKETCHBOOK_PALETTE.hlYellow, "#D4D4D8")} opacity="0.4" />
+                <path d="M332 216 L496 208 L492 260 L328 266 Z" fill={mono(SKETCHBOOK_PALETTE.hlCyan, "#E4E4E7")} opacity="0.3" />
+              </g>
+            )}
 
             {isRiso && (
               <>
@@ -435,11 +492,13 @@ export function StudioPanoramicRoom({
                   <polygon
                     points="-22,0 22,0 0,38"
                     fill={
-                      i % 3 === 0
-                        ? isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#EF4444", "#52525B")
-                        : i % 3 === 1
-                          ? isRiso ? mono(RISO_PALETTE.marigold, "#71717A") : mono("#F59E0B", "#71717A")
-                          : isRiso ? mono(RISO_PALETTE.cobaltSoft, "#3F3F46") : mono("#3B82F6", "#3F3F46")
+                      isSketch
+                        ? i % 2 === 0 ? SKETCHBOOK_PALETTE.paper : "#EAE1CE"
+                        : i % 3 === 0
+                          ? isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#EF4444", "#52525B")
+                          : i % 3 === 1
+                            ? isRiso ? mono(RISO_PALETTE.marigold, "#71717A") : mono("#F59E0B", "#71717A")
+                            : isRiso ? mono(RISO_PALETTE.cobaltSoft, "#3F3F46") : mono("#3B82F6", "#3F3F46")
                     }
                     stroke={strokeColor}
                     strokeWidth={strokeW}
@@ -456,30 +515,30 @@ export function StudioPanoramicRoom({
 
             {/* Left Zone: Window + Desk Globe */}
             <g filter={surfaceMd}>
-              {renderSketchMarkerWash(330, 190, 170, 270, "#38BDF8", 0.22)}
               <rect
                 x="338"
                 y="196"
                 width="154"
                 height="258"
                 rx={isPixel ? 0 : isClay ? 18 : 6}
-                fill={isRiso ? mono(RISO_PALETTE.cobaltMid, "#3F3F46") : mono("#60A5FA", "#3F3F46")}
+                fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? mono(RISO_PALETTE.cobaltMid, "#3F3F46") : mono("#60A5FA", "#3F3F46")}
                 stroke={isPixel || isSketch ? strokeColor : boardFrame}
-                strokeWidth={isPixel ? 5 : isSketch ? 4 : 10}
+                strokeWidth={isPixel ? 5 : isSketch ? 3.2 : 10}
               />
-              <line x1="415" y1="196" x2="415" y2="454" stroke={isPixel || isSketch ? strokeColor : boardFrame} strokeWidth={isPixel ? 5 : 8} />
-              <line x1="338" y1="322" x2="492" y2="322" stroke={isPixel || isSketch ? strokeColor : boardFrame} strokeWidth={isPixel ? 5 : 8} />
-              <circle cx="464" cy="480" r="24" fill={isRiso ? mono(RISO_PALETTE.cobaltSoft, "#52525B") : mono("#2563EB", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
-              <path d="M452 470 Q466 466 474 480 Q462 490 452 482 Z" fill={isRiso ? mono(RISO_PALETTE.marigold, "#A1A1AA") : mono("#34D399", "#A1A1AA")} />
+              {isSketch && <rect x="338" y="196" width="154" height="258" fill={`url(#sketch-hatch-${effectiveDefsUid})`} opacity="0.34" />}
+              <line x1="415" y1="196" x2="415" y2="454" stroke={isPixel || isSketch ? strokeColor : boardFrame} strokeWidth={isPixel ? 5 : isSketch ? 2.8 : 8} />
+              <line x1="338" y1="322" x2="492" y2="322" stroke={isPixel || isSketch ? strokeColor : boardFrame} strokeWidth={isPixel ? 5 : isSketch ? 2.8 : 8} />
+              <circle cx="464" cy="480" r="24" fill={isSketch ? "#F4EEE0" : isRiso ? mono(RISO_PALETTE.cobaltSoft, "#52525B") : mono("#2563EB", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              <path d="M452 470 Q466 466 474 480 Q462 490 452 482 Z" fill={isSketch ? `url(#sketch-hatch-${effectiveDefsUid})` : isRiso ? mono(RISO_PALETTE.marigold, "#A1A1AA") : mono("#34D399", "#A1A1AA")} />
               <rect x="448" y="504" width="32" height="10" rx={isPixel ? 0 : 4} fill={boardFrame} stroke={strokeColor} strokeWidth={strokeW} />
             </g>
 
             {/* Center Zone: Chalkboard */}
             <g filter={deckleFilter}>
-              {renderSketchMarkerWash(540, 184, 360, 276, "#FBBF24", 0.16)}
               {isRiso && <rect x="536" y="182" width="374" height="284" rx="10" fill={isNoirCast ? "#52525B" : RISO_PALETTE.marigold} opacity="0.72" />}
               <rect x="532" y="178" width="376" height="286" rx={isPixel ? 0 : isClay ? 22 : isPaper ? 3 : 12} fill={boardFrame} stroke={strokeColor} strokeWidth={strokeW} />
-              <rect x="548" y="194" width="344" height="254" rx={isPixel ? 0 : isClay ? 14 : 4} fill={boardGreen} stroke={isPixel || isSketch ? strokeColor : "none"} strokeWidth={isPixel ? 4 : isSketch ? 2.5 : 0} />
+              <rect x="548" y="194" width="344" height="254" rx={isPixel ? 0 : isClay ? 14 : 4} fill={boardGreen} stroke={isPixel || isSketch ? strokeColor : "none"} strokeWidth={isPixel ? 4 : isSketch ? 2.2 : 0} />
+              {isSketch && <rect x="548" y="194" width="344" height="254" fill={`url(#sketch-hatch-${effectiveDefsUid})`} opacity="0.24" />}
               {isPaper && (
                 <>
                   <rect x="720" y="194" width="172" height="254" fill="#0A0603" opacity="0.14" />
@@ -493,7 +552,7 @@ export function StudioPanoramicRoom({
                 <line x1="650" y1="374" x2="704" y2="374" strokeWidth={isPixel ? 4 : 2.6} />
                 <rect x="716" y="352" width="66" height="44" rx={isPixel ? 0 : 8} strokeWidth={isPixel ? 4 : 2.6} />
               </g>
-              <rect x="610" y="454" width="26" height="9" rx={isPixel ? 0 : 3} fill="#D97706" className={animateWarmup ? "kuro-prep-chalk-eraser" : undefined} />
+              <rect x="610" y="454" width="26" height="9" rx={isPixel ? 0 : 3} fill={isSketch ? "#E4DBC7" : "#D97706"} stroke={isSketch ? SKETCH_INK : "none"} strokeWidth={isSketch ? 1.8 : 0} className={animateWarmup ? "kuro-prep-chalk-eraser" : undefined} />
               <text x="578" y="232" fill={isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : chalk} fontSize="15" fontWeight="800" letterSpacing="2" fontFamily="JetBrains Mono, monospace">
                 STUDY HALL · NOTES
               </text>
@@ -501,56 +560,55 @@ export function StudioPanoramicRoom({
 
             {/* Right Zone: Clock + Planet Poster + Bookshelf */}
             <g filter={surfaceMd}>
-              {renderSketchMarkerWash(946, 276, 160, 134, "#FF8A80", 0.2)}
               <g transform="translate(1025, 224)">
-                <circle cx="0" cy="0" r="32" fill={RISO_PALETTE.paperLight} stroke={isPixel || isSketch ? strokeColor : mono("#334155", "#27272A")} strokeWidth={isPixel ? 5 : isSketch ? 4 : 6} />
-                <line x1="0" y1="0" x2="0" y2="-16" stroke={PIXEL_INK} strokeWidth="4" strokeLinecap="round" />
-                <line x1="0" y1="0" x2="14" y2="6" stroke={isNoirCast ? "#52525B" : RISO_PALETTE.coral} strokeWidth="3.5" strokeLinecap="round" />
+                <circle cx="0" cy="0" r="32" fill={isSketch ? SKETCHBOOK_PALETTE.paper : RISO_PALETTE.paperLight} stroke={isPixel || isSketch ? strokeColor : mono("#334155", "#27272A")} strokeWidth={isPixel ? 5 : isSketch ? 3 : 6} />
+                <line x1="0" y1="0" x2="0" y2="-16" stroke={PIXEL_INK} strokeWidth={isSketch ? "3" : "4"} strokeLinecap="round" />
+                <line x1="0" y1="0" x2="14" y2="6" stroke={isSketch ? SKETCH_INK : isNoirCast ? "#52525B" : RISO_PALETTE.coral} strokeWidth={isSketch ? "2.4" : "3.5"} strokeLinecap="round" />
               </g>
-              <rect x="952" y="286" width="146" height="114" rx={isPixel ? 0 : 4} fill={isRiso ? RISO_PALETTE.paperLight : mono("#FAF5EB", "#E4E4E7")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="952" y="286" width="146" height="114" rx={isPixel ? 0 : 4} fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? RISO_PALETTE.paperLight : mono("#FAF5EB", "#E4E4E7")} stroke={strokeColor} strokeWidth={strokeW} />
               {isPaper && renderFoldCrease(1025, 286, 400, 0.4)}
-              <circle cx="1025" cy="342" r="24" fill={isRiso ? mono(RISO_PALETTE.cobaltMid, "#3F3F46") : mono("#6366F1", "#3F3F46")} stroke={isPixel ? PIXEL_INK : "none"} strokeWidth={isPixel ? 3.5 : 0} />
-              <ellipse cx="1025" cy="342" rx="44" ry="10" transform="rotate(-14 1025 342)" fill="none" stroke={isRiso ? mono(RISO_PALETTE.coral, "#71717A") : mono("#F59E0B", "#71717A")} strokeWidth="4" />
+              <circle cx="1025" cy="342" r="24" fill={isSketch ? "#EAE1CE" : isRiso ? mono(RISO_PALETTE.cobaltMid, "#3F3F46") : mono("#6366F1", "#3F3F46")} stroke={isPixel || isSketch ? strokeColor : "none"} strokeWidth={isPixel ? 3.5 : isSketch ? 2.2 : 0} />
+              <ellipse cx="1025" cy="342" rx="44" ry="10" transform="rotate(-14 1025 342)" fill="none" stroke={isSketch ? SKETCH_INK : isRiso ? mono(RISO_PALETTE.coral, "#71717A") : mono("#F59E0B", "#71717A")} strokeWidth={isSketch ? "2.6" : "4"} />
               <rect x="944" y="468" width="162" height="14" rx={isPixel ? 0 : 4} fill={boardFrame} stroke={strokeColor} strokeWidth={strokeW} />
-              <rect x="960" y="424" width="16" height="44" fill={isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#EF4444", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
-              <rect x="980" y="430" width="16" height="38" fill={isRiso ? mono(RISO_PALETTE.marigold, "#71717A") : mono("#F59E0B", "#71717A")} stroke={strokeColor} strokeWidth={strokeW} />
-              <rect x="1000" y="420" width="16" height="48" fill={isRiso ? mono(RISO_PALETTE.cobaltMid, "#3F3F46") : mono("#10B981", "#3F3F46")} stroke={strokeColor} strokeWidth={strokeW} />
-              <polygon points="1056,428 1072,428 1082,468 1046,468" fill={isRiso ? mono(RISO_PALETTE.cobaltSoft, "#A1A1AA") : mono("#38BDF8", "#A1A1AA")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="960" y="424" width="16" height="44" fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#EF4444", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="980" y="430" width="16" height="38" fill={isSketch ? "#EAE1CE" : isRiso ? mono(RISO_PALETTE.marigold, "#71717A") : mono("#F59E0B", "#71717A")} stroke={strokeColor} strokeWidth={strokeW} />
+              <rect x="1000" y="420" width="16" height="48" fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? mono(RISO_PALETTE.cobaltMid, "#3F3F46") : mono("#10B981", "#3F3F46")} stroke={strokeColor} strokeWidth={strokeW} />
+              <polygon points="1056,428 1072,428 1082,468 1046,468" fill={isSketch ? "#EFE7D6" : isRiso ? mono(RISO_PALETTE.cobaltSoft, "#A1A1AA") : mono("#38BDF8", "#A1A1AA")} stroke={strokeColor} strokeWidth={strokeW} />
             </g>
 
-            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#DDD5C4" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#1C1714", "#111114")} />
+            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#E4DBC7" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#1C1714", "#111114")} />
           </g>
         );
       }
 
       case "forest": {
         const skyTop = isSketch
-          ? mono("#F7F2E7", "#E5E7EB")
+          ? mono(SKETCHBOOK_PALETTE.paper, "#ECECE8")
           : isRiso
             ? mono(RISO_PALETTE.tealDeep, "#14161F")
             : mono(isPixel ? "#173742" : "#122B35", "#141418", "#3B4052");
         const skyBot = isSketch
-          ? mono("#E7EFEA", "#CBD5E1")
+          ? mono("#F2EBDC", "#E4E4DF")
           : isRiso
             ? mono(RISO_PALETTE.tealMid, "#252936")
             : mono(isPixel ? "#245C58" : "#1E4D4A", "#232329", "#525A70");
         const sunColor = isSketch
-          ? mono("#FBBF24", "#D1D5DB")
+          ? mono(SKETCHBOOK_PALETTE.paper, "#F4F4F2")
           : isRiso
             ? mono(RISO_PALETTE.coral, "#E4E4E7")
             : mono("#FBBF24", "#E4E4E7", "#E2E8F0");
         const farHill = isSketch
-          ? mono("#D4E7DF", "#9CA3AF")
+          ? mono("#EFE7D6", "#DFDFDA")
           : isRiso
             ? mono("#164A52", "#2C2E38")
             : mono("#1D5B52", "#2C2C33", "#495064");
         const midPine = isSketch
-          ? mono("#34D399", "#6B7280")
+          ? mono("#EBE2CE", "#D8D8D2")
           : isRiso
             ? mono(RISO_PALETTE.indigo, "#1E1E24")
             : mono("#133D39", "#1E1E24", "#33394A");
         const nearFern = isSketch
-          ? mono("#10B981", "#4B5563")
+          ? mono("#E2D8C2", "#CFCFC8")
           : isRiso
             ? mono("#0C2636", "#15161D")
             : mono("#0D2B2A", "#151519", "#2D3242");
@@ -577,11 +635,18 @@ export function StudioPanoramicRoom({
                   stroke={strokeColor}
                   strokeWidth={strokeW}
                 />
-                {(isPaper || isPixel || isSketch) && (
+                {isSketch && (
                   <path
                     d="M0 0 L56 152 L30 152 L84 300 L60 300 L112 560 L0 560 Z"
-                    fill={isSketch ? `url(#sketch-hatch-${effectiveDefsUid})` : "#090F0E"}
-                    opacity={isPixel ? "0.34" : isSketch ? "0.55" : "0.24"}
+                    fill={`url(#sketch-crosshatch-${effectiveDefsUid})`}
+                    opacity="0.72"
+                  />
+                )}
+                {(isPaper || isPixel) && (
+                  <path
+                    d="M0 0 L56 152 L30 152 L84 300 L60 300 L112 560 L0 560 Z"
+                    fill="#090F0E"
+                    opacity={isPixel ? "0.34" : "0.24"}
                   />
                 )}
                 {isPaper && renderFoldCrease(0, 0, 560, 0.58)}
@@ -611,6 +676,14 @@ export function StudioPanoramicRoom({
               <rect x="0" y="-320" width="1440" height="1440" fill={`url(#forest-sky-${effectiveDefsUid})`} />
             )}
 
+            {isSketch && (
+              <g pointerEvents="none">
+                <rect x="0" y="-320" width="1440" height="1440" fill={`url(#sketch-dot-grid-${effectiveDefsUid})`} />
+                <path d="M626 168 L820 162 L816 254 L622 258 Z" fill={mono(SKETCHBOOK_PALETTE.hlYellow, "#D4D4D8")} opacity="0.38" />
+                <path d="M960 416 L1080 410 L1076 476 L956 482 Z" fill={mono(SKETCHBOOK_PALETTE.hlCoral, "#E4E4E7")} opacity="0.28" />
+              </g>
+            )}
+
             {isRiso && (
               <>
                 <rect x="0" y="-320" width="1440" height="1080" fill={`url(#riso-screen-papertooth-${effectiveDefsUid})`} />
@@ -629,9 +702,9 @@ export function StudioPanoramicRoom({
 
             {/* Center Full Moon */}
             <g filter={surfaceSm}>
-              {renderSketchMarkerWash(630, 130, 180, 170, "#FBBF24", 0.25)}
               {isRiso && <circle cx="723" cy="212" r="82" fill={isNoirCast ? "#71717A" : RISO_PALETTE.marigold} opacity="0.82" />}
               <circle cx="720" cy="215" r="82" fill={sunColor} stroke={strokeColor} strokeWidth={strokeW} className={animateWarmup ? "kuro-prep-lamp-glow" : undefined} />
+              {isSketch && <path d="M720 133 A82 82 0 0 1 720 297 Z" fill={`url(#sketch-hatch-${effectiveDefsUid})`} opacity="0.48" />}
               {isPaper && (
                 <>
                   <path d="M720 133 A82 82 0 0 1 720 297 Z" fill="#140D05" opacity="0.14" />
@@ -644,6 +717,9 @@ export function StudioPanoramicRoom({
             {/* Continuous Mountain Ridges */}
             <g filter={deckleFilter}>
               <path d="M0 448 Q220 356 440 420 T880 398 T1440 432 L1440 760 L0 760 Z" fill={farHill} stroke={strokeColor} strokeWidth={strokeW} />
+              {isSketch && (
+                <path d="M0 448 Q220 356 440 420 T880 398 T1440 432 L1440 760 L0 760 Z" fill={`url(#sketch-hatch-${effectiveDefsUid})`} opacity="0.56" />
+              )}
               {isPaper && (
                 <>
                   <path d="M0 448 Q220 356 440 420 L440 760 L0 760 Z" fill="#FFFFFF" opacity="0.08" />
@@ -660,10 +736,10 @@ export function StudioPanoramicRoom({
               {renderPine(360, 194, 1.02, 0)}
               {renderPine(488, 280, 0.85, 380)}
               <g transform="translate(446, 356)">
-                <line x1="0" y1="-44" x2="0" y2="0" stroke={PIXEL_INK} strokeWidth="4" />
-                <rect x="-14" y="0" width="28" height="36" rx={isPixel ? 0 : 8} fill={isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : mono("#FDE047", "#E4E4E7")} stroke={strokeColor} strokeWidth={strokeW} />
-                <rect x="-18" y="-5" width="36" height="8" rx={isPixel ? 0 : 3} fill={mono("#27272A", "#18181B")} stroke={strokeColor} strokeWidth={strokeW} />
-                <rect x="-18" y="34" width="36" height="8" rx={isPixel ? 0 : 3} fill={mono("#27272A", "#18181B")} stroke={strokeColor} strokeWidth={strokeW} />
+                <line x1="0" y1="-44" x2="0" y2="0" stroke={isSketch ? SKETCH_INK : PIXEL_INK} strokeWidth={isSketch ? "2.6" : "4"} />
+                <rect x="-14" y="0" width="28" height="36" rx={isPixel ? 0 : 8} fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : mono("#FDE047", "#E4E4E7")} stroke={strokeColor} strokeWidth={strokeW} />
+                <rect x="-18" y="-5" width="36" height="8" rx={isPixel ? 0 : 3} fill={isSketch ? "#E4DBC7" : mono("#27272A", "#18181B")} stroke={strokeColor} strokeWidth={strokeW} />
+                <rect x="-18" y="34" width="36" height="8" rx={isPixel ? 0 : 3} fill={isSketch ? "#E4DBC7" : mono("#27272A", "#18181B")} stroke={strokeColor} strokeWidth={strokeW} />
               </g>
             </g>
 
@@ -672,9 +748,9 @@ export function StudioPanoramicRoom({
               {renderPine(1078, 188, 1.05, 260)}
               {renderPine(956, 286, 0.82, 620)}
               <g transform="translate(1002, 412)">
-                <rect x="-6" y="0" width="12" height="170" fill={isRiso ? mono(RISO_PALETTE.indigo, "#27272A") : mono("#6B4226", "#27272A")} stroke={strokeColor} strokeWidth={strokeW} />
-                <polygon points="-46,16 42,16 58,34 42,52 -46,52" fill={isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#A16236", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
-                <polygon points="48,66 -36,66 -52,84 -36,102 48,102" fill={isRiso ? mono(RISO_PALETTE.marigold, "#3F3F46") : mono("#854D27", "#3F3F46")} stroke={strokeColor} strokeWidth={strokeW} />
+                <rect x="-6" y="0" width="12" height="170" fill={isSketch ? "#E5DCC9" : isRiso ? mono(RISO_PALETTE.indigo, "#27272A") : mono("#6B4226", "#27272A")} stroke={strokeColor} strokeWidth={strokeW} />
+                <polygon points="-46,16 42,16 58,34 42,52 -46,52" fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? mono(RISO_PALETTE.coral, "#52525B") : mono("#A16236", "#52525B")} stroke={strokeColor} strokeWidth={strokeW} />
+                <polygon points="48,66 -36,66 -52,84 -36,102 48,102" fill={isSketch ? "#EFE7D6" : isRiso ? mono(RISO_PALETTE.marigold, "#3F3F46") : mono("#854D27", "#3F3F46")} stroke={strokeColor} strokeWidth={strokeW} />
               </g>
             </g>
 
@@ -693,36 +769,37 @@ export function StudioPanoramicRoom({
                   cx={cx}
                   cy={cy}
                   r={r}
-                  fill={isRiso ? mono(RISO_PALETTE.marigold, "#F4F4F5") : mono("#FDE68A", "#F4F4F5")}
+                  fill={isSketch ? SKETCH_INK : isRiso ? mono(RISO_PALETTE.marigold, "#F4F4F5") : mono("#FDE68A", "#F4F4F5")}
+                  opacity={isSketch ? "0.4" : "1"}
                   className={animateWarmup ? "kuro-prep-firefly" : undefined}
                   style={animateWarmup && delay ? { animationDelay: `${delay}ms` } : undefined}
                 />
               ))}
             </g>
 
-            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#DDD6C7" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#1A1310", "#111114")} />
+            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#E4DBC7" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#1A1310", "#111114")} />
           </g>
         );
       }
 
       case "observatory": {
         const nightTop = isSketch
-          ? mono("#EEF2F8", "#E5E7EB")
+          ? mono("#F3ECDC", "#E4E4E2")
           : isRiso
             ? mono(RISO_PALETTE.cobaltDeep, "#14161F")
             : mono(isPixel ? "#111A3D" : "#0A1026", "#0B0B0F", "#3B4254");
         const nightBot = isSketch
-          ? mono("#DCE5F2", "#CBD5E1")
+          ? mono(SKETCHBOOK_PALETTE.paper, "#ECECE8")
           : isRiso
             ? mono(RISO_PALETTE.cobaltSoft, "#252936")
             : mono(isPixel ? "#213670" : "#192954", "#1A1A22", "#525A72");
         const domeWall = isSketch
-          ? mono("#F7F2E7", "#D1D5DB")
+          ? mono("#EFE7D6", "#DFDFDA")
           : isRiso
             ? mono("#152054", "#1A1C26")
             : mono(isPixel ? "#2A3459" : "#222B45", "#222229", "#474E64");
         const brass = isSketch
-          ? mono("#FBBF24", "#9CA3AF")
+          ? mono("#EBE2CE", "#D4D4D8")
           : isRiso
             ? mono(RISO_PALETTE.coral, "#A1A1AA")
             : mono("#F59E0B", "#A1A1AA", "#CBD5E1");
@@ -746,6 +823,14 @@ export function StudioPanoramicRoom({
               </>
             ) : (
               <rect x="0" y="-320" width="1440" height="1440" fill={`url(#obs-sky-${effectiveDefsUid})`} />
+            )}
+
+            {isSketch && (
+              <g pointerEvents="none">
+                <rect x="0" y="-320" width="1440" height="1440" fill={`url(#sketch-dot-grid-${effectiveDefsUid})`} />
+                <path d="M582 156 L868 150 L862 230 L576 234 Z" fill={mono(SKETCHBOOK_PALETTE.hlCyan, "#D4D4D8")} opacity="0.34" />
+                <path d="M926 286 L1088 278 L1084 360 L922 368 Z" fill={mono(SKETCHBOOK_PALETTE.hlYellow, "#E4E4E7")} opacity="0.28" />
+              </g>
             )}
 
             {isRiso && (
@@ -782,6 +867,7 @@ export function StudioPanoramicRoom({
                 cy={cy}
                 r={r}
                 fill={isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.paperLight : mono("#FEF3C7", "#F4F4F5")}
+                opacity={isSketch ? "0.52" : "1"}
                 className={animateWarmup ? "kuro-prep-star-twinkle" : undefined}
                 style={animateWarmup && delay ? { animationDelay: `${delay}ms` } : undefined}
               />
@@ -789,16 +875,16 @@ export function StudioPanoramicRoom({
 
             {/* Ringed Planet */}
             <g filter={surfaceSm} className={animateWarmup ? "kuro-prep-planet-drift" : undefined}>
-              {renderSketchMarkerWash(742, 152, 98, 68, "#38BDF8", 0.25)}
               {isRiso && <circle cx="792" cy="186" r="32" fill="none" stroke={RISO_PALETTE.paperLight} strokeWidth="3.5" />}
-              <circle cx="792" cy="186" r="26" fill={isRiso ? mono(RISO_PALETTE.cobaltDeep, "#27272F") : brass} stroke={strokeColor} strokeWidth={strokeW} />
+              <circle cx="792" cy="186" r="26" fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? mono(RISO_PALETTE.cobaltDeep, "#27272F") : brass} stroke={strokeColor} strokeWidth={strokeW} />
+              {isSketch && <path d="M792 160 A26 26 0 0 1 792 212 Z" fill={`url(#sketch-hatch-${effectiveDefsUid})`} opacity="0.65" />}
               {isPaper && (
                 <>
                   <path d="M792 160 A26 26 0 0 1 792 212 Z" fill="#100A04" opacity="0.22" />
                   {renderFoldCrease(792, 160, 212, 0.48)}
                 </>
               )}
-              <ellipse cx="792" cy="186" rx="48" ry="11" transform="rotate(-16 792 186)" fill="none" stroke={isSketch ? SKETCH_INK : mono("#FDE68A", "#F4F4F5")} strokeWidth={isPixel ? 5 : 4} />
+              <ellipse cx="792" cy="186" rx="48" ry="11" transform="rotate(-16 792 186)" fill="none" stroke={isSketch ? SKETCH_INK : mono("#FDE68A", "#F4F4F5")} strokeWidth={isPixel ? 5 : isSketch ? 2.4 : 4} />
             </g>
 
             {/* Warm-up Observatory Dome Shutters */}
@@ -817,6 +903,13 @@ export function StudioPanoramicRoom({
                 stroke={strokeColor}
                 strokeWidth={strokeW}
               />
+              {isSketch && (
+                <path
+                  d="M0 -320 L1440 -320 L1440 760 L884 760 L884 268 Q884 114 720 114 Q556 114 556 268 L556 760 L0 760 Z"
+                  fill={`url(#sketch-hatch-${effectiveDefsUid})`}
+                  opacity="0.34"
+                />
+              )}
               {isRiso && (
                 <path
                   d="M0 -320 L1440 -320 L1440 760 L884 760 L884 268 Q884 114 720 114 Q556 114 556 268 L556 760 L0 760 Z"
@@ -824,34 +917,34 @@ export function StudioPanoramicRoom({
                   opacity="0.52"
                 />
               )}
-              <path d="M556 760 L556 268 Q556 114 720 114 Q884 114 884 268 L884 760" fill="none" stroke={isSketch ? SKETCH_INK : isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : brass} strokeWidth={isPixel ? 8 : 6.5} />
+              <path d="M556 760 L556 268 Q556 114 720 114 Q884 114 884 268 L884 760" fill="none" stroke={isSketch ? SKETCH_INK : isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : brass} strokeWidth={isPixel ? 8 : isSketch ? 3.2 : 6.5} />
             </g>
 
             {/* Left Zone: Brass Astrolabe + Sconce */}
             <g filter={surfaceMd}>
-              {renderSketchMarkerWash(356, 232, 124, 120, "#FBBF24", 0.24)}
               <g transform="translate(418, 290)">
-                <circle cx="0" cy="0" r="54" fill={isSketch ? "#FAF7F2" : isRiso ? mono(RISO_PALETTE.cobaltDeep, "#222229") : mono("#162140", "#18181B")} stroke={isPixel || isSketch ? strokeColor : brass} strokeWidth={isPixel ? 5 : isSketch ? 4 : 6} />
-                <circle cx="0" cy="0" r="36" fill="none" stroke={isSketch ? SKETCH_INK : brass} strokeWidth="3.5" />
-                <line x1="-50" y1="0" x2="50" y2="0" stroke={isSketch ? SKETCH_INK : brass} strokeWidth="3" />
-                <line x1="0" y1="-50" x2="0" y2="50" stroke={isSketch ? SKETCH_INK : brass} strokeWidth="3" />
-                <circle cx="0" cy="0" r="10" fill={isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : mono("#FDE047", "#E4E4E7")} />
+                <circle cx="0" cy="0" r="54" fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? mono(RISO_PALETTE.cobaltDeep, "#222229") : mono("#162140", "#18181B")} stroke={isPixel || isSketch ? strokeColor : brass} strokeWidth={isPixel ? 5 : isSketch ? 3 : 6} />
+                {isSketch && <circle cx="0" cy="0" r="54" fill={`url(#sketch-hatch-${effectiveDefsUid})`} opacity="0.45" />}
+                <circle cx="0" cy="0" r="36" fill="none" stroke={isSketch ? SKETCH_INK : brass} strokeWidth={isSketch ? "2.2" : "3.5"} />
+                <line x1="-50" y1="0" x2="50" y2="0" stroke={isSketch ? SKETCH_INK : brass} strokeWidth={isSketch ? "2" : "3"} />
+                <line x1="0" y1="-50" x2="0" y2="50" stroke={isSketch ? SKETCH_INK : brass} strokeWidth={isSketch ? "2" : "3"} />
+                <circle cx="0" cy="0" r="10" fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? mono(RISO_PALETTE.marigold, "#E4E4E7") : mono("#FDE047", "#E4E4E7")} stroke={isSketch ? SKETCH_INK : "none"} strokeWidth={isSketch ? 2.2 : 0} />
               </g>
               <rect x="336" y="380" width="24" height="58" rx={isPixel ? 0 : 12} fill={brass} stroke={strokeColor} strokeWidth={strokeW} />
-              <circle cx="348" cy="376" r="16" fill={mono("#FEF08A", "#E4E4E7")} stroke={strokeColor} strokeWidth={strokeW} />
+              <circle cx="348" cy="376" r="16" fill={isSketch ? SKETCHBOOK_PALETTE.paper : mono("#FEF08A", "#E4E4E7")} stroke={strokeColor} strokeWidth={strokeW} />
             </g>
 
             {/* Right Zone: Brass Tripod Telescope */}
             <g filter={surfaceMd}>
-              {renderSketchMarkerWash(918, 282, 178, 148, "#FF8A80", 0.22)}
               {isRiso && <path d="M926 392 L1068 286 L1088 314 L946 420 Z" transform="translate(3, -2)" fill={isNoirCast ? "#71717A" : RISO_PALETTE.marigold} opacity="0.72" />}
-              <line x1="1014" y1="364" x2="966" y2="520" stroke={isPixel || isSketch ? strokeColor : mono("#475569", "#3F3F46")} strokeWidth={isPixel ? 8 : 7} strokeLinecap="round" />
-              <line x1="1014" y1="364" x2="1064" y2="520" stroke={isPixel || isSketch ? strokeColor : mono("#475569", "#3F3F46")} strokeWidth={isPixel ? 8 : 7} strokeLinecap="round" />
+              <line x1="1014" y1="364" x2="966" y2="520" stroke={isPixel || isSketch ? strokeColor : mono("#475569", "#3F3F46")} strokeWidth={isPixel ? 8 : isSketch ? 3.2 : 7} strokeLinecap="round" />
+              <line x1="1014" y1="364" x2="1064" y2="520" stroke={isPixel || isSketch ? strokeColor : mono("#475569", "#3F3F46")} strokeWidth={isPixel ? 8 : isSketch ? 3.2 : 7} strokeLinecap="round" />
               <path d="M924 394 L1066 288 L1086 316 L944 422 Z" fill={brass} stroke={strokeColor} strokeWidth={strokeW} />
-              <circle cx="932" cy="408" r="18" fill={isRiso ? RISO_PALETTE.paperLight : mono("#60A5FA", "#D4D4D8")} stroke={strokeColor} strokeWidth={strokeW} />
+              {isSketch && <path d="M924 394 L1066 288 L1086 316 L944 422 Z" fill={`url(#sketch-crosshatch-${effectiveDefsUid})`} opacity="0.52" />}
+              <circle cx="932" cy="408" r="18" fill={isSketch ? SKETCHBOOK_PALETTE.paper : isRiso ? RISO_PALETTE.paperLight : mono("#60A5FA", "#D4D4D8")} stroke={strokeColor} strokeWidth={strokeW} />
             </g>
 
-            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#E0DFDC" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#0F172A", "#111114")} />
+            <rect x="0" y="756" width="1440" height="364" fill={isSketch ? "#E4DBC7" : isRiso ? mono(RISO_PALETTE.indigo, "#111114") : mono("#0F172A", "#111114")} />
           </g>
         );
       }
@@ -920,9 +1013,11 @@ export function StudioPanoramicRoom({
         <rect x="0" y="-320" width="1440" height="1440" fill={`url(#clay-grain-${effectiveDefsUid})`} pointerEvents="none" />
       )}
 
-      {/* Sketchbook dot-grid notebook paper texture */}
       {isSketch && (
-        <rect x="0" y="-320" width="1440" height="1440" fill={`url(#sketch-dot-grid-${effectiveDefsUid})`} pointerEvents="none" />
+        <g pointerEvents="none" opacity="0.45">
+          <line x1="0" y1="126" x2="1440" y2="126" stroke={SKETCHBOOK_PALETTE.ruleLine} strokeWidth="2" />
+          <line x1="0" y1="744" x2="1440" y2="744" stroke={SKETCH_INK} strokeWidth="2.5" />
+        </g>
       )}
 
       {/* Continuous room horizon & desk rail markers mapped onto canonical proportions */}
@@ -977,6 +1072,7 @@ export function StudioPanoramicRoom({
           artStyle={artStyle}
           isNoir={isNoirCast}
           reducedMotion={reducedMotion}
+          disableTurbulence={disableTurbulence}
         />
       ) : null}
       {innerScene}

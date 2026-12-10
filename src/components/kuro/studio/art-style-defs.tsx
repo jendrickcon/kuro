@@ -17,6 +17,20 @@ export const RISO_PALETTE = Object.freeze({
   indigo: "#121738",
 });
 
+/** Warm editorial notebook Sketchbook ink & highlighter palette */
+export const SKETCHBOOK_PALETTE = Object.freeze({
+  paper: "#FAF6EC",
+  paperShade: "#EFE7D6",
+  ink: "#231F2B",
+  inkCharcoal: "#1E1B24",
+  dot: "#BFB5A1",
+  marginLine: "#F28B82",
+  ruleLine: "#D7CEBC",
+  hlYellow: "#F9E28B",
+  hlCoral: "#F7B5A3",
+  hlCyan: "#A5E8F7",
+});
+
 export interface ArtStyleDefsProps {
   uid: string;
   artStyle: StudioArtStyle;
@@ -24,11 +38,12 @@ export interface ArtStyleDefsProps {
   accentColor?: string;
   isNoir?: boolean;
   reducedMotion?: boolean;
+  disableTurbulence?: boolean;
 }
 
 /**
- * Generates collision-safe SVG <defs> shared once at the stage root across all five Art Styles.
- * Heavy turbulence/lighting filters are disabled automatically when `reducedMotion` is true.
+ * Generates collision-safe SVG <defs> shared once at the stage root across all Art Styles.
+ * Heavy turbulence/lighting filters are disabled automatically when `reducedMotion` or `disableTurbulence` is true.
  */
 export function ArtStyleDefs({
   uid,
@@ -37,6 +52,7 @@ export function ArtStyleDefs({
   accentColor = "#2B439E",
   isNoir = false,
   reducedMotion = false,
+  disableTurbulence = false,
 }: ArtStyleDefsProps) {
   const risoDark = isNoir ? "#0E0F14" : RISO_PALETTE.indigo;
   const risoCobalt = isNoir ? "#363842" : RISO_PALETTE.cobaltMid;
@@ -389,34 +405,154 @@ export function ArtStyleDefs({
 
       {artStyle === "sketchbook" && (
         <>
-          <pattern id={`sketch-dot-grid-${uid}`} width="20" height="20" patternUnits="userSpaceOnUse">
-            <circle cx="10" cy="10" r="1.1" fill={isNoir ? "#64748B" : "#94A3B8"} opacity="0.48" />
+          <pattern id={`sketch-dot-grid-${uid}`} width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle
+              cx="11"
+              cy="11"
+              r="1.15"
+              fill={isNoir ? "#9CA3AF" : SKETCHBOOK_PALETTE.dot}
+              opacity="0.62"
+            />
           </pattern>
 
           <pattern
             id={`sketch-hatch-${uid}`}
-            width="6.5"
-            height="6.5"
+            width="8"
+            height="8"
             patternUnits="userSpaceOnUse"
-            patternTransform="rotate(35)"
+            patternTransform="rotate(34)"
           >
             <line
               x1="0"
               y1="0"
               x2="0"
-              y2="6.5"
-              stroke={isNoir ? "#18181B" : "#1B1B24"}
-              strokeWidth="1.35"
-              opacity="0.34"
+              y2="8"
+              stroke={isNoir ? "#18181B" : SKETCHBOOK_PALETTE.ink}
+              strokeWidth="1.25"
+              opacity="0.38"
             />
           </pattern>
 
-          {!reducedMotion && (
-            <filter id={`sketch-ink-wobble-${uid}`} x="-6%" y="-6%" width="112%" height="112%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="11" result="inkNoise" />
-              <feDisplacementMap in="SourceGraphic" in2="inkNoise" scale="1.4" xChannelSelector="R" yChannelSelector="G" />
-            </filter>
-          )}
+          <pattern
+            id={`sketch-crosshatch-${uid}`}
+            width="8"
+            height="8"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(28)"
+          >
+            <line
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="8"
+              stroke={isNoir ? "#18181B" : SKETCHBOOK_PALETTE.ink}
+              strokeWidth="1.2"
+              opacity="0.38"
+            />
+            <line
+              x1="0"
+              y1="4"
+              x2="8"
+              y2="4"
+              stroke={isNoir ? "#18181B" : SKETCHBOOK_PALETTE.ink}
+              strokeWidth="0.95"
+              opacity="0.26"
+            />
+          </pattern>
+
+          {!reducedMotion &&
+            (disableTurbulence ? (
+              <>
+                <filter id={`sketch-ink-${uid}`} x="0%" y="0%" width="100%" height="100%">
+                  <feMerge>
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+                <filter id={`sketch-wobble-${uid}`} x="0%" y="0%" width="100%" height="100%">
+                  <feMerge>
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </>
+            ) : (
+              <>
+                {/* Rough hand-drawn pen & graphite contour outline with subtle double-stroke sketch wobble */}
+                <filter
+                  id={`sketch-ink-${uid}`}
+                  x="-14%"
+                  y="-14%"
+                  width="128%"
+                  height="128%"
+                >
+                  <feTurbulence
+                    type="fractalNoise"
+                    baseFrequency="0.042"
+                    numOctaves="2"
+                    seed="13"
+                    result="penNoise"
+                  />
+                  <feDisplacementMap
+                    in="SourceGraphic"
+                    in2="penNoise"
+                    scale="2.1"
+                    xChannelSelector="R"
+                    yChannelSelector="G"
+                    result="wobbled"
+                  />
+                  <feMorphology
+                    in="wobbled"
+                    operator="dilate"
+                    radius="1.95"
+                    result="expanded"
+                  />
+                  <feFlood
+                    floodColor={isNoir ? "#18181B" : SKETCHBOOK_PALETTE.ink}
+                    floodOpacity="0.95"
+                    result="inkColor"
+                  />
+                  <feComposite
+                    in="inkColor"
+                    in2="expanded"
+                    operator="in"
+                    result="inkContour"
+                  />
+                  {/* Faint offset second pencil pass for loose hand-sketched overdraw */}
+                  <feOffset in="inkContour" dx="1.15" dy="-0.85" result="ghostPass" />
+                  <feComponentTransfer in="ghostPass" result="ghostFaint">
+                    <feFuncA type="linear" slope="0.32" />
+                  </feComponentTransfer>
+                  <feMerge>
+                    <feMergeNode in="ghostFaint" />
+                    <feMergeNode in="inkContour" />
+                    <feMergeNode in="wobbled" />
+                  </feMerge>
+                </filter>
+
+                {/* Loose hand-drawn graphite wobble for props & architectural lines */}
+                <filter
+                  id={`sketch-wobble-${uid}`}
+                  x="-10%"
+                  y="-10%"
+                  width="120%"
+                  height="120%"
+                >
+                  <feTurbulence
+                    type="fractalNoise"
+                    baseFrequency="0.036"
+                    numOctaves="2"
+                    seed="9"
+                    result="lineNoise"
+                  />
+                  <feDisplacementMap
+                    in="SourceGraphic"
+                    in2="lineNoise"
+                    scale="1.9"
+                    xChannelSelector="R"
+                    yChannelSelector="G"
+                  />
+                </filter>
+              </>
+            ))}
         </>
       )}
     </defs>
@@ -432,11 +568,13 @@ export function StageArtStyleDefsRoot({
   artStyle,
   isNoir = false,
   reducedMotion = false,
+  disableTurbulence = false,
 }: {
   uid: string;
   artStyle: StudioArtStyle;
   isNoir?: boolean;
   reducedMotion?: boolean;
+  disableTurbulence?: boolean;
 }) {
   return (
     <svg
@@ -445,6 +583,7 @@ export function StageArtStyleDefsRoot({
       data-defs-uid={uid}
       data-art-style={artStyle}
       data-reduced-motion={reducedMotion ? "true" : "false"}
+      data-turbulence-disabled={disableTurbulence ? "true" : "false"}
       width="0"
       height="0"
       className="pointer-events-none absolute h-0 w-0 overflow-hidden"
@@ -456,6 +595,7 @@ export function StageArtStyleDefsRoot({
         accentColor={RISO_PALETTE.coral}
         isNoir={isNoir}
         reducedMotion={reducedMotion}
+        disableTurbulence={disableTurbulence}
       />
     </svg>
   );
