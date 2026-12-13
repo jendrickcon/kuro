@@ -389,7 +389,7 @@ check(
       read("src/lib/experience/studio-style.ts") +
       read("src/lib/experience/studio-camera.ts"),
   ) &&
-    Object.keys(pkgJson.dependencies).length === 7 &&
+    Object.keys(pkgJson.dependencies).length === 9 && pkgJson.dependencies.mammoth === "1.13.1" && pkgJson.dependencies.unpdf === "3.1.0" &&
     Boolean(pkgJson.dependencies.mediabunny) &&
     Object.keys(pkgJson.devDependencies).length === 9 &&
     pkgJson.scripts["test:wp-012-8:create-studio"] === "node scripts/test-wp-012-8-create-studio.mjs",

@@ -249,7 +249,7 @@ check(
 // =========================================================================
 check(
   "14. Zero new dependencies added, test:wp-012-8:slice3 script registered, zero storage/three/canvas/provider leaks",
-  Object.keys(pkgJson.dependencies).length === 7 &&
+  Object.keys(pkgJson.dependencies).length === 9 && pkgJson.dependencies.mammoth === "1.13.1" && pkgJson.dependencies.unpdf === "3.1.0" &&
     Boolean(pkgJson.dependencies.mediabunny) &&
     Object.keys(pkgJson.devDependencies).length === 9 &&
     pkgJson.scripts["test:wp-012-8:slice3"] === "node scripts/test-wp-012-8-player-prepare.mjs" &&

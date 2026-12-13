@@ -156,10 +156,10 @@ function createSilentWavBlob(durationMs = 2000) {
   return new Blob([wav], { type: "audio/wav" });
 }
 
-// 1. Dependency allowlist (only mediabunny added: 7 deps, 9 devDeps, zero banned pkgs) & SPEC budget
-await runCheck("Only mediabunny added (7 deps, 9 devDeps), banned packages absent, SPEC < 180 lines", () => {
+// 1. Dependency allowlist (document readers approved: 9 deps, 9 devDeps, zero banned pkgs) & SPEC budget
+await runCheck("Approved dependency allowlist (9 deps, 9 devDeps), banned packages absent, SPEC < 180 lines", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-  assert.equal(Object.keys(pkg.dependencies).length, 7);
+  assert.deepEqual(Object.keys(pkg.dependencies).sort(), ["@google/genai", "mammoth", "mediabunny", "next", "react", "react-dom", "three", "unpdf", "zod"]);
   assert.equal(Object.keys(pkg.devDependencies).length, 9);
   assert.ok(pkg.dependencies.mediabunny, "mediabunny must be installed");
   for (const banned of ["mp4-muxer", "ffmpeg.wasm", "@ffmpeg/ffmpeg", "mp4box", "lucide-react", "remotion"]) {
