@@ -7,6 +7,8 @@ import {
   type EpisodeLength,
   type Tone,
 } from "@contracts/episode.schema";
+import { ModuleUpload } from "./module-upload";
+import type { ModulePlan } from "@/lib/modules/plan";
 import { FieldError } from "@/components/kuro/form-error";
 import { KuromatePreview } from "@/components/kuro/kuromate-preview";
 import { OptionSelector } from "@/components/kuro/option-selector";
@@ -81,6 +83,8 @@ function StudioSlidersGlyph({ className = "h-4 w-4" }: { className?: string }) {
 }
 
 export interface CreationFormProps {
+  plan?: ModulePlan | null;
+  onPlan?: (plan: ModulePlan | null) => void;
   input: string;
   tone: Tone;
   length: EpisodeLength;
@@ -99,12 +103,14 @@ export interface CreationFormProps {
 }
 
 export function CreationForm({
+  plan = null,
+  onPlan,
   input,
   tone,
   length,
   hostCount,
   studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
-  isSubmitting,
+  isSubmitting: submitting,
   fieldError,
   textareaRef,
   onInputChange,
@@ -115,6 +121,8 @@ export function CreationForm({
   onSubmit,
   onTrySample,
 }: CreationFormProps) {
+  const [reading, setReading] = useState(false);
+  const isSubmitting = submitting || reading;
   const [workspaceMode, setWorkspaceMode] = useState<CreateWorkspaceMode>("create");
   const [hasSwitchedMode, setHasSwitchedMode] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -311,7 +319,7 @@ export function CreationForm({
                 Episode creation controls
               </h2>
 
-              <div>
+              <ModuleUpload plan={plan} onPlan={(next) => onPlan?.(next)} busy={reading} setBusy={setReading}>
                 <label
                   htmlFor="kuro-topic-input"
                   className="block text-sm font-bold text-[var(--kuro-studio-ink)]"
@@ -385,8 +393,8 @@ export function CreationForm({
                   </span>
                 </div>
 
-                <FieldError id="kuro-topic-error" message={fieldError} />
-              </div>
+              </ModuleUpload>
+              <FieldError id="kuro-topic-error" message={fieldError} />
 
               <div className="grid gap-3.5 sm:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
                 <OptionSelector
@@ -419,7 +427,7 @@ export function CreationForm({
                       { value: "deep", label: "Deep Dive", hint: "~3–4 min" },
                     ]}
                     selected={length}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !!plan?.locked}
                     onSelect={onLengthChange}
                   />
                 </div>
