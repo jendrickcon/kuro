@@ -416,7 +416,7 @@ export function CreationForm({
                     options={[
                       { value: "quick", label: "Quick", hint: "~1 min" },
                       { value: "detailed", label: "Detailed", hint: "~2–3 min" },
-                      { value: "deep", label: "Deep Dive", hint: "~3–4 min" },
+                      { value: "deep", label: "Deep Dive", hint: "~4–5 min" },
                     ]}
                     selected={length}
                     disabled={isSubmitting}
