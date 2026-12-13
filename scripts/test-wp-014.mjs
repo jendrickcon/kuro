@@ -167,5 +167,37 @@ await asyncCheck("repeated hard name leak rejects with 502 after one repair", as
   assert.equal(result.httpStatus, 502); assert.equal(calls, 2); assert.doesNotMatch(JSON.stringify(result.response), /Maya, you spotted it/);
 });
 
+check("Deep Dive accepts saved legacy episodes and requires 22-26 new turns", () => {
+  const request = { ...validRequest, length: "deep" };
+  const episode = mockModule.createMockEpisode(request);
+  assert.equal(episode.segments.length, 24);
+  const resize = (count) => ({ ...episode, segments: Array.from({ length: count }, (_, i) => ({
+    ...episode.segments[i % 24], id: "seg_" + String(i + 1).padStart(2, "0"), order: i,
+    visualCue: { type: "none" },
+  })) });
+  for (const n of [16, 18, 20, 22, 24, 26]) assert.ok(schema.EpisodeSchema.safeParse(resize(n)).success, String(n));
+  for (const n of [15, 21, 27]) assert.ok(!schema.EpisodeSchema.safeParse(resize(n)).success);
+  assert.ok(qualityModule.validateEpisodeQuality(resize(18), request).hardFailures.some((issue) => issue.code === "deep_turns"));
+  const short = { ...episode, segments: episode.segments.map((segment) => ({ ...segment, text: "Too short." })) };
+  assert.ok(qualityModule.validateEpisodeQuality(short, request).hardFailures.some((issue) => issue.code === "word_count"));
+  assert.match(prompt.buildEpisodeUserPrompt(request), /22 to 26/);
+});
+
+const { stitchSegmentsToWav, createSilencePcm, parseWavBuffer } = await import("../src/lib/tts/wav-stitcher.ts");
+check("Deep Dive WAV sizing with 24 synthetic turns", () => {
+  const started = performance.now();
+  const output = stitchSegmentsToWav(Array.from({ length: 24 }, (_, order) => ({
+    order, segmentId: "seg_" + order, speakerId: order % 2 ? "host_leo" : "host_maya",
+    identityProfileId: order % 2 ? "kuromate_leo_v1" : "kuromate_maya_v1",
+    role: order % 2 ? "learner" : "explainer", turnKind: order % 2 ? "curious" : "explaining",
+    pcmBytes: createSilencePcm(11000),
+  })));
+  const elapsed = Math.round(performance.now() - started);
+  assert.equal(output.timeline.length, 24);
+  assert.ok(output.totalDurationMs > 240000 && output.totalDurationMs < 300000);
+  assert.equal(parseWavBuffer(output.wavBytes).pcmBytes.length + 44, output.wavBytes.length);
+  console.log("Synthetic WAV", output.totalDurationMs, "ms,", output.wavBytes.length, "bytes,", elapsed, "ms assembly");
+});
+
 console.log("WP-014 deterministic checks: " + passed.length + " passed");
 for (const name of passed) console.log("PASS " + name);

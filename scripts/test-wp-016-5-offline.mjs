@@ -62,7 +62,7 @@ async function runCheck(name, fn) {
 }
 
 // 1. Three minute-based length schema & mock-service bounds
-await runCheck("EpisodeLengthSchema & EpisodeSchema enforce quick (8-10), detailed (12-15), deep (16-20)", async () => {
+await runCheck("EpisodeLengthSchema & EpisodeSchema enforce quick (8-10), detailed (12-15), deep (22-26)", async () => {
   assert.deepEqual(schemaMod.EpisodeLengthSchema.options, ["quick", "detailed", "deep"]);
 
   const deepMock = mockServiceMod.createMockEpisode({
@@ -72,7 +72,7 @@ await runCheck("EpisodeLengthSchema & EpisodeSchema enforce quick (8-10), detail
     hostCount: 2,
   });
   assert.equal(deepMock.length, "deep");
-  assert.ok(deepMock.segments.length >= 16 && deepMock.segments.length <= 20);
+  assert.ok(deepMock.segments.length >= 22 && deepMock.segments.length <= 26);
 
   const tooShortDeep = schemaMod.EpisodeSchema.safeParse({
     ...deepMock,
@@ -94,7 +94,7 @@ await runCheck("EpisodeLengthSchema & EpisodeSchema enforce quick (8-10), detail
 });
 
 // 2. Create UI renders 3 minute-based options without "turns" hints
-await runCheck("Create UI shows Quick (~1 min), Detailed (~2–3 min), Deep Dive (~3–4 min) with zero turns jargon", async () => {
+await runCheck("Create UI shows Quick (~1 min), Detailed (~2–3 min), Deep Dive (~4–5 min) with zero turns jargon", async () => {
   const creationFormSrc = fs.readFileSync(
     path.join(root, "src/components/kuro/creation-form.tsx"),
     "utf8",
@@ -105,7 +105,7 @@ await runCheck("Create UI shows Quick (~1 min), Detailed (~2–3 min), Deep Dive
   );
   assert.ok(creationFormSrc.includes('"~1 min"'));
   assert.ok(creationFormSrc.includes('"~2–3 min"'));
-  assert.ok(creationFormSrc.includes('"~3–4 min"'));
+  assert.ok(creationFormSrc.includes('"~4–5 min"'));
   assert.ok(creationFormSrc.includes('"Deep Dive"'));
   assert.ok(!/turns/i.test(creationFormSrc.slice(creationFormSrc.indexOf('legend="Length"'), creationFormSrc.indexOf('legend="Length"') + 450)));
   assert.ok(selectorSrc.includes("grid-cols-3"));
