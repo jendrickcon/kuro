@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, JetBrains_Mono, Onest } from "next/font/google";
 import type { ReactNode } from "react";
+import { OfflineShell } from "./offline-shell";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -33,7 +34,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${bricolage.variable} ${onest.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        <OfflineShell />
+        {children}
+      </body>
     </html>
   );
 }
