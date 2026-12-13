@@ -64,7 +64,7 @@ export function buildEpisodeUserPrompt(request: CreateEpisodeRequest, boundary =
       ? "8 to 10"
       : request.length === "detailed"
         ? "12 to 15"
-        : "16 to 20";
+        : "22 to 26";
   const visualLimitNote =
     request.length === "deep"
       ? "Include up to 4 non-consecutive meaningful visualCue objects where they clarify concepts."
@@ -88,6 +88,9 @@ export function buildEpisodeUserPrompt(request: CreateEpisodeRequest, boundary =
 
   return [
     `Create a ${request.length} (${turnRange} dialogue segments) conversation with ${request.hostCount} Kuromates.`,
+    ...(request.length === "deep"
+      ? ["Aim for 640 to 720 spoken words total, about 27 to 30 words per turn for a 4 to 5 minute Deep Dive. Explain a mechanism, work through an example and test a misconception. Avoid padding."]
+      : []),
     hostGuidance,
     "Give each Kuromate a clearly distinct, intelligent voice: Maya explains the why with concrete analogies; Leo tests intuition, notices tensions, and asks sharp peer-level follow-ups without pretending to be clueless; Sam adds a distinct role-matched perspective rather than simply agreeing.",
     "Maintain strict knowledge continuity across every turn. A host who says they read, watched, or experienced something must not later ask about it as if they did not. Avoid invented personal backstories; use honest framing when comparing material instead.",

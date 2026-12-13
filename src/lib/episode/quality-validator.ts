@@ -33,6 +33,10 @@ export function validateEpisodeQuality(episode: Episode, request: CreateEpisodeR
   if (!calloutTurns) add("missing_callout", "Add one natural spoken callout to an active co-host.");
   if (calloutTurns / episode.segments.length > 0.6) add("name_spam", "Reduce co-host names repeated across turns.");
 
+  if (request.length === "deep" && (episode.segments.length < 22 || episode.segments.length > 26)) {
+    add("deep_turns", "New Deep Dive episodes require 22 to 26 turns.", true);
+  }
+
   const totalWords = episode.segments.reduce((n, segment) => n + words(segment.text).length, 0);
   const perHostWords = episode.hosts.map((host) => episode.segments.filter((s) => s.speakerId === host.id).reduce((n, s) => n + words(s.text).length, 0));
   const perHostTurns = episode.hosts.map((host) => episode.segments.filter((s) => s.speakerId === host.id).length);
@@ -43,9 +47,9 @@ export function validateEpisodeQuality(episode: Episode, request: CreateEpisodeR
     : perHostTurns.every((n) => n >= 2 && n / episode.segments.length >= 0.18) && maxTurnShare <= 0.48 && maxWordShare <= 0.52;
   if (!balanced) add("speaker_balance", "Balance turns and spoken words across all active hosts.", true);
 
-  const band = request.length === "quick" ? [90, 250] : request.length === "detailed" ? [170, 460] : [280, 740];
+  const band = request.length === "quick" ? [90, 250] : request.length === "detailed" ? [170, 460] : [580, 820];
   if (totalWords < band[0] || totalWords > band[1]) {
-    add("word_count", "Target " + band[0] + "–" + band[1] + " spoken words; current total is " + totalWords + ".");
+    add("word_count", "Target " + band[0] + "–" + band[1] + " spoken words; current total is " + totalWords + ".", request.length === "deep");
   }
   const contentTokens = episode.segments.map((s) => tokens(s.text));
   let repeated = false;
