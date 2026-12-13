@@ -80,6 +80,7 @@ export interface SessionEpisodeStore {
   toggleDemoGreeting: () => void;
   hydrateFromOfflineDb: () => Promise<void>;
   createSessionEpisode: (input: {
+    background?: boolean;
     episode: Episode;
     source: Exclude<EpisodeSourceKind, "sample">;
     usedFallback?: boolean;
@@ -393,11 +394,12 @@ export function createSessionEpisodeStore(options: {
     return record;
   }
 
-  function pickInMemoryEvictionIndex(): number {
+  function pickInMemoryEvictionIndex(background = false): number {
     for (let i = entries.length - 1; i >= 0; i -= 1) {
+      if (background && entries[i].entryId === activeEntryId) continue;
       if (!entries[i].savedOffline) return i;
     }
-    return entries.length - 1;
+    return background ? -1 : entries.length - 1;
   }
 
   return {
@@ -466,7 +468,10 @@ export function createSessionEpisodeStore(options: {
       notify();
     },
     createSessionEpisode(input) {
-      pauseAllExcept(null);
+      if (input.background && entries.length >= maxEntries && pickInMemoryEvictionIndex(true) < 0) {
+        throw new Error("No space for another background episode.");
+      }
+      if (!input.background) pauseAllExcept(null);
       const record = createManagedEntry({
         episode: input.episode,
         source: input.source,
@@ -476,7 +481,7 @@ export function createSessionEpisodeStore(options: {
       });
 
       while (entries.length >= maxEntries) {
-        const victimIdx = pickInMemoryEvictionIndex();
+        const victimIdx = pickInMemoryEvictionIndex(input.background);
         const [victim] = entries.splice(victimIdx, 1);
         if (victim) {
           evictedCount += 1;
@@ -486,7 +491,7 @@ export function createSessionEpisodeStore(options: {
       }
 
       entries = [record, ...entries];
-      activeEntryId = record.entryId;
+      if (!input.background) activeEntryId = record.entryId;
       if (offlineDb) {
         const meta = toMetadata(record);
         if (meta) void offlineDb.saveMetadata(meta);
