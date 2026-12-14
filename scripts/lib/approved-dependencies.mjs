@@ -8,11 +8,13 @@ import assert from "node:assert/strict";
 export const APPROVED_RUNTIME_DEPENDENCIES = Object.freeze([
   "@google/genai",
   "lucide-react",
+  "mammoth",
   "mediabunny",
   "next",
   "react",
   "react-dom",
   "three",
+  "unpdf",
   "zod",
 ]);
 
@@ -49,6 +51,10 @@ export function assertRuntimeDependencies(pkg) {
     expectedRuntime,
     `Runtime dependencies must equal [${expectedRuntime.join(", ")}], got [${actualRuntime.join(", ")}]`,
   );
+
+  for (const [name, version] of Object.entries({ "lucide-react": "1.88.0", mammoth: "1.13.1", unpdf: "3.1.0" })) {
+    assert.equal(pkg.dependencies[name], version, name + " must use the approved exact pin");
+  }
 
   const devDeps = Object.keys(pkg.devDependencies ?? {});
   assert.equal(

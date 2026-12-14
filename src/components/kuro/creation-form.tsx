@@ -14,6 +14,8 @@ import {
   type EpisodeLength,
   type Tone,
 } from "@contracts/episode.schema";
+import { ModuleUpload } from "./module-upload";
+import type { ModulePlan } from "@/lib/modules/plan";
 import { FieldError } from "@/components/kuro/form-error";
 import { KuromatePreview } from "@/components/kuro/kuromate-preview";
 import { OptionSelector } from "@/components/kuro/option-selector";
@@ -40,6 +42,8 @@ function PlusGlyph({ className = "h-4 w-4" }: { className?: string }) {
 }
 
 export interface CreationFormProps {
+  plan?: ModulePlan | null;
+  onPlan?: (plan: ModulePlan | null) => void;
   input: string;
   tone: Tone;
   length: EpisodeLength;
@@ -57,12 +61,14 @@ export interface CreationFormProps {
 }
 
 export function CreationForm({
+  plan = null,
+  onPlan,
   input,
   tone,
   length,
   hostCount,
   studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
-  isSubmitting,
+  isSubmitting: submitting,
   fieldError,
   textareaRef,
   onInputChange,
@@ -72,6 +78,8 @@ export function CreationForm({
   onStudioStyleChange,
   onSubmit,
 }: CreationFormProps) {
+  const [reading, setReading] = useState(false);
+  const isSubmitting = submitting || reading;
   const [workspaceMode, setWorkspaceMode] = useState<CreateWorkspaceMode>("create");
   const [hasSwitchedMode, setHasSwitchedMode] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -300,64 +308,84 @@ export function CreationForm({
                 Episode creation controls
               </h2>
 
-              <div>
-                <label
-                  htmlFor="kuro-topic-input"
-                  className="block text-sm font-bold text-[var(--kuro-studio-ink)]"
-                >
-                  Topic or pasted study material
-                </label>
-                <p id="kuro-topic-help" className="mt-1 text-xs text-[var(--kuro-studio-muted)]">
-                  Enter {INPUT_MIN_CHARS} to {INPUT_MAX_CHARS.toLocaleString()} characters — paste
-                  lecture notes, a reading excerpt, or a difficult study question.
-                </p>
+              <ModuleUpload
+                plan={plan}
+                onPlan={(next) => onPlan?.(next)}
+                busy={reading}
+                setBusy={setReading}
+                disabled={submitting}
+              >
+                {({ dragging, toolbar, dropOverlay, errorBanner }) => (
+                  <>
+                    <label
+                      htmlFor="kuro-topic-input"
+                      className="block text-sm font-bold text-[var(--kuro-studio-ink)]"
+                    >
+                      Topic or pasted study material
+                    </label>
+                    <p id="kuro-topic-help" className="mt-1 text-xs text-[var(--kuro-studio-muted)]">
+                      Enter {INPUT_MIN_CHARS} to {INPUT_MAX_CHARS.toLocaleString()} characters — paste
+                      lecture notes, a reading excerpt, or drop a PDF/DOCX.
+                    </p>
 
-                <div
-                  data-kuro-input-shell="true"
-                  className={`relative mt-2 rounded-xl border bg-[#141210] transition-colors focus-within:border-[#D94B2B] focus-within:ring-2 focus-within:ring-[#D94B2B]/25 ${
-                    fieldError
-                      ? "border-[var(--kuro-studio-danger-border)]"
-                      : "border-[#FAF7F2]/14"
-                  }`}
-                >
-                  <textarea
-                    ref={textareaRef}
-                    id="kuro-topic-input"
-                    rows={4}
-                    value={input}
-                    disabled={isSubmitting}
-                    onChange={(e) => onInputChange(e.target.value)}
-                    placeholder="Paste lecture notes or enter a study topic..."
-                    aria-invalid={Boolean(fieldError)}
-                    aria-describedby={describedBy}
-                    className="kuro-console-input w-full resize-none rounded-xl bg-transparent px-3.5 pt-3 pb-8 text-base text-[#FAF7F2] placeholder:text-[#7E7266] focus:outline-none disabled:opacity-60"
-                  />
-                  <span
-                    id="kuro-char-count"
-                    data-kuro-internal-counter="true"
-                    className={`pointer-events-none absolute right-3 bottom-2 kuro-tabular font-mono-kuro text-[11.5px] font-semibold ${
-                      isOverLimit
-                        ? "text-[var(--kuro-studio-danger-ink)]"
-                        : isApproachingLimit
-                          ? "text-[var(--kuro-studio-warn-ink)]"
-                          : "text-[#8D7E70]"
-                    }`}
-                  >
-                    {trimmedLen.toLocaleString()} / {INPUT_MAX_CHARS.toLocaleString()}
-                    {isApproachingLimit ? " (near limit)" : ""}
-                  </span>
-                </div>
+                    <div
+                      data-kuro-input-shell="true"
+                      data-kuro-upload-dragging={dragging ? "true" : undefined}
+                      className={`relative mt-2 flex flex-col rounded-xl border transition-colors focus-within:border-[#D94B2B] focus-within:ring-2 focus-within:ring-[#D94B2B]/25 ${
+                        dragging
+                          ? "border-dashed border-[#FFAA78] bg-[#D94B2B]/10"
+                          : fieldError
+                            ? "border-[var(--kuro-studio-danger-border)] bg-[#141210]"
+                            : "border-[#FAF7F2]/14 bg-[#141210]"
+                      }`}
+                    >
+                      <textarea
+                        ref={textareaRef}
+                        id="kuro-topic-input"
+                        rows={4}
+                        value={input}
+                        disabled={isSubmitting}
+                        onChange={(e) => onInputChange(e.target.value)}
+                        placeholder="Paste lecture notes or enter a study topic..."
+                        aria-invalid={Boolean(fieldError)}
+                        aria-describedby={describedBy}
+                        className="kuro-console-input block w-full resize-none rounded-t-xl bg-transparent px-3.5 pt-3 pb-2 text-base text-[#FAF7F2] placeholder:text-[#7E7266] focus:outline-none disabled:opacity-60"
+                      />
+                      <div className="relative flex flex-wrap items-center justify-between gap-x-2 gap-y-2 px-3 pt-1 pb-2.5">
+                        {toolbar}
+                        <span
+                          id="kuro-char-count"
+                          data-kuro-internal-counter="true"
+                          className={`pointer-events-none ml-auto shrink-0 kuro-tabular font-mono-kuro text-[11.5px] font-semibold ${
+                            isOverLimit
+                              ? "text-[var(--kuro-studio-danger-ink)]"
+                              : isApproachingLimit
+                                ? "text-[var(--kuro-studio-warn-ink)]"
+                                : "text-[#8D7E70]"
+                          }`}
+                        >
+                          {trimmedLen.toLocaleString()} / {INPUT_MAX_CHARS.toLocaleString()}
+                          {isApproachingLimit ? " (near limit)" : ""}
+                        </span>
+                      </div>
+                      {dropOverlay}
+                    </div>
+                    {errorBanner}
 
-                <div className="mt-3">
-                  <SuggestedTopics
-                    currentInput={input}
-                    disabled={isSubmitting}
-                    onApply={onInputChange}
-                  />
-                </div>
-
-                <FieldError id="kuro-topic-error" message={fieldError} />
-              </div>
+                    <div className="mt-3">
+                      <SuggestedTopics
+                        currentInput={input}
+                        disabled={isSubmitting}
+                        onApply={(val) => {
+                          onPlan?.(null);
+                          onInputChange(val);
+                        }}
+                      />
+                    </div>
+                  </>
+                )}
+              </ModuleUpload>
+              <FieldError id="kuro-topic-error" message={fieldError} />
 
               <div className="grid grid-cols-1 gap-3.5">
                 <OptionSelector
@@ -389,7 +417,7 @@ export function CreationForm({
                     { value: "deep", label: "Deep Dive", hint: "~5 min" },
                   ]}
                   selected={length}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !!plan?.locked}
                   onSelect={onLengthChange}
                 />
               </div>

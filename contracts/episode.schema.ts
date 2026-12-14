@@ -108,7 +108,13 @@ export type DialogueSegment = z.infer<typeof DialogueSegmentSchema>;
 
 const isoDateTimeRegex = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
 
+const partFields = { part: z.number().int().min(1).max(3), total: z.number().int().min(1).max(3) };
+const validPart = (value: { part: number; total: number }) => value.part <= value.total;
+const ModulePartSchema = z.object(partFields).strict().refine(validPart);
+const SeriesSchema = z.object({ id: z.string().uuid(), ...partFields }).strict().refine(validPart);
+
 export const EpisodeSchema = z.object({
+  series: SeriesSchema.optional(),
   id: nonEmptyTrimmed(64),
   title: nonEmptyTrimmed(80),
   topic: nonEmptyTrimmed(INPUT_MAX_CHARS),
@@ -116,7 +122,7 @@ export const EpisodeSchema = z.object({
   length: EpisodeLengthSchema,
   status: EpisodeStatusSchema,
   hosts: z.array(HostSchema).min(2).max(3),
-  segments: z.array(DialogueSegmentSchema).min(8).max(20),
+  segments: z.array(DialogueSegmentSchema).min(8).max(26),
   combinedAudioUrl: nonEmptyTrimmed(512).optional(),
   combinedAudio: CombinedAudioMetadataSchema.optional(),
   transcriptUrl: nonEmptyTrimmed(512).optional(),
@@ -128,8 +134,10 @@ export const EpisodeSchema = z.object({
     hostIds.add(h.id);
   });
 
-  const minSegs = ep.length === "quick" ? 8 : ep.length === "detailed" ? 12 : 16;
-  const maxSegs = ep.length === "quick" ? 10 : ep.length === "detailed" ? 15 : 20;
+  // Existing downloads use 16–20 turns. Generation enforces the new range separately.
+  const legacyDeep = ep.length === "deep" && ep.segments.length <= 20;
+  const minSegs = ep.length === "quick" ? 8 : ep.length === "detailed" ? 12 : legacyDeep ? 16 : 22;
+  const maxSegs = ep.length === "quick" ? 10 : ep.length === "detailed" ? 15 : legacyDeep ? 20 : 26;
   const maxVisuals = ep.length === "deep" ? 4 : 3;
   if (ep.segments.length < minSegs || ep.segments.length > maxSegs) {
     ctx.addIssue({ code: "custom", path: ["segments"], message: `${ep.length} episodes require ${minSegs}-${maxSegs} segments (got ${ep.segments.length})` });
@@ -202,7 +210,11 @@ export const CreateEpisodeRequestSchema = z.object({
   length: EpisodeLengthSchema.default("quick"),
   hostCount: z.union([z.literal(2), z.literal(3)]).default(2),
   hostNames: HostNamesInputSchema.optional(),
+  modulePart: ModulePartSchema.optional(),
 }).strict().superRefine((request, ctx) => {
+  if (request.modulePart && request.modulePart.total > 1 && request.length !== "deep") {
+    ctx.addIssue({ code: "custom", path: ["length"], message: "Series parts require Deep Dive." });
+  }
   const names = request.hostNames ?? {};
   for (const [key, raw] of Object.entries(names)) {
     const value = raw?.trim();

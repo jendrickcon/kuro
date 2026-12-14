@@ -22,7 +22,7 @@ Kuro is not merely an AI podcast generator. Information becomes easier to unders
 **Inputs**
 - Topic or pasted text (language inferred automatically from input)
 - Tone: `casual` (default), `serious`, or `playful`
-- Length: `quick` (~1 min, 8–10 turns, default), `detailed` (~2–3 min, 12–15 turns), or `deep` (~4–5 min; turn range set by the length-migration package `WP-016.6`, currently 16–20 turns)
+- Length: `quick` (~1 min, 8–10 turns, default), `detailed` (~2–3 min, 12–15 turns), or `deep` (~4–5 min, 22–26 turns)
 - Host count: `2` (default) or `3` hosts via `hosts[]`, with optional custom spoken host names
 - Optional PDF upload (`WP-014.5`: one episode first; `.docx` and a 3-part series only if time allows; see the Section 4 document-ingestion exception)
 
@@ -95,7 +95,7 @@ type Episode = {
 
 **Contract invariants:**
 - `hosts` holds 2 or 3 items; every `segment.speakerId` must match a `host.id`; `order` is deterministic.
-- `quick` targets 8–10 segments (max 3 visuals); `detailed` targets 12–15 segments (max 3 visuals); `deep` targets 16–20 segments (max 4 non-consecutive visuals); raise this range here and in `contracts/episode.schema.ts` together when `WP-016.6` moves `deep` to ~4–5 min.
+- `quick` targets 8–10 segments (max 3 visuals); `detailed` targets 12–15 segments (max 3 visuals); `deep` targets 22–26 segments and 580–820 spoken words (max 4 non-consecutive visuals). Saved 16–20 turn Deep Dive episodes remain playable.
 - Generated media fields (`audioUrl`, `durationMs`, `combinedAudioUrl`) remain optional so mock episodes work before live APIs.
 - **WP-003 mandatory refinement:** Replace loose `VisualCue.payload` with a strict discriminated union (`ComparisonVisualCue | TimelineVisualCue | ProcessVisualCue | FactCardVisualCue | NoVisualCue`) defining exact required fields, array bounds, max text lengths, Zod validation, valid/invalid fixtures, and frontend-safe fallback behavior before UI or Gemini integration begins.
 

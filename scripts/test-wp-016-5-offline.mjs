@@ -63,7 +63,7 @@ async function runCheck(name, fn) {
 }
 
 // 1. Three minute-based length schema & mock-service bounds
-await runCheck("EpisodeLengthSchema & EpisodeSchema enforce quick (8-10), detailed (12-15), deep (16-20)", async () => {
+await runCheck("EpisodeLengthSchema & EpisodeSchema enforce quick (8-10), detailed (12-15), deep (22-26)", async () => {
   assert.deepEqual(schemaMod.EpisodeLengthSchema.options, ["quick", "detailed", "deep"]);
 
   const deepMock = mockServiceMod.createMockEpisode({
@@ -73,7 +73,7 @@ await runCheck("EpisodeLengthSchema & EpisodeSchema enforce quick (8-10), detail
     hostCount: 2,
   });
   assert.equal(deepMock.length, "deep");
-  assert.ok(deepMock.segments.length >= 16 && deepMock.segments.length <= 20);
+  assert.ok(deepMock.segments.length >= 22 && deepMock.segments.length <= 26);
 
   const tooShortDeep = schemaMod.EpisodeSchema.safeParse({
     ...deepMock,

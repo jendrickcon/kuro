@@ -167,5 +167,114 @@ await asyncCheck("repeated hard name leak rejects with 502 after one repair", as
   assert.equal(result.httpStatus, 502); assert.equal(calls, 2); assert.doesNotMatch(JSON.stringify(result.response), /Maya, you spotted it/);
 });
 
+check("Deep Dive accepts saved legacy episodes and requires 22-26 new turns", () => {
+  const request = { ...validRequest, length: "deep" };
+  const episode = mockModule.createMockEpisode(request);
+  assert.equal(episode.segments.length, 24);
+  const resize = (count) => ({ ...episode, segments: Array.from({ length: count }, (_, i) => ({
+    ...episode.segments[i % 24], id: "seg_" + String(i + 1).padStart(2, "0"), order: i,
+    visualCue: { type: "none" },
+  })) });
+  for (const n of [16, 18, 20, 22, 24, 26]) assert.ok(schema.EpisodeSchema.safeParse(resize(n)).success, String(n));
+  for (const n of [15, 21, 27]) assert.ok(!schema.EpisodeSchema.safeParse(resize(n)).success);
+  assert.ok(qualityModule.validateEpisodeQuality(resize(18), request).hardFailures.some((issue) => issue.code === "deep_turns"));
+  const short = { ...episode, segments: episode.segments.map((segment) => ({ ...segment, text: "Too short." })) };
+  assert.ok(qualityModule.validateEpisodeQuality(short, request).hardFailures.some((issue) => issue.code === "word_count"));
+  assert.match(prompt.buildEpisodeUserPrompt(request), /22 to 26/);
+});
+
+const deepRequest = { ...validRequest, length: "deep", hostCount: 3 };
+const deep = mockModule.createMockEpisode(deepRequest);
+function inspect(change, request = deepRequest) {
+  const episode = structuredClone(deep);
+  change(episode.segments);
+  return qualityModule.validateEpisodeQuality(episode, request);
+}
+check("spoken references require exact source matches and URLs always fail", () => {
+  for (const phrase of ["https://example.org", "www.example.org", "Page 2", "as an AI", "language model", "system prompt", "JSON schema", "Kuromate"]) {
+    const append = (turns) => { turns[0].text += " " + phrase; };
+    const rejects = (input) => inspect(append, { ...deepRequest, input }).hardFailures.some((i) => i.code === "meta_or_url_leak");
+    assert.ok(rejects(requestInput + " Page 20"), phrase);
+    assert.equal(rejects(requestInput + " " + phrase), phrase.includes("example.org"));
+  }
+});
+check("three consecutive turns and sign-offs in either closing turn fail", () => {
+  for (const count of [2, 3]) {
+    const result = inspect((turns) => { for (const turn of turns.slice(0, count)) turn.speakerId = turns[0].speakerId; });
+    assert.equal(result.hardFailures.some((i) => i.code === "monologue_drift"), count === 3);
+  }
+  for (const index of [-1, -2]) {
+    const result = inspect((turns) => { turns.at(index).text += " Thanks for listening!"; });
+    assert.ok(result.hardFailures.some((i) => i.code === "closing_cliche"));
+  }
+});
+check("rhythm, visual spread and weak conclusions trigger warnings", () => {
+  const result = inspect((turns) => {
+    turns.forEach((turn, i) => {
+      if (i < 4) turn.text = "Great point! " + turn.text;
+      turn.emotion = "neutral";
+      turn.visualCue = [1, 3, 5].includes(i) ? { type: "process" } : { type: "none" };
+    });
+    turns.at(-1).text = "What comes next?";
+  });
+  for (const code of ["repetitive_opener", "flat_emotions", "bunched_visuals", "weak_closing"]) {
+    assert.ok(result.warnings.some((i) => i.code === code), code);
+  }
+  const unrelated = inspect(() => {}, { ...deepRequest, input: "Polymerase replication" });
+  assert.ok(unrelated.warnings.some((i) => i.code === "weak_closing"));
+});
+check("Deep Dive hard word limits include 580 and 820", () => {
+  for (const count of [579, 580, 820, 821]) {
+    const result = inspect((turns) => turns.forEach((turn, i) => {
+      turn.text = "word ".repeat(Math.floor(count / turns.length) + Number(i < count % turns.length));
+    }));
+    assert.equal(result.hardFailures.some((issue) => issue.code === "word_count"), count < 580 || count > 820);
+  }
+});
+check("four-act arc and bounded repair retain the Deep Dive conclusion", () => {
+  const instructions = prompt.buildEpisodeUserPrompt(deepRequest);
+  assert.match(instructions, /Act 1.*1-4.*Act 2.*5-13.*Act 3.*14-19.*Act 4.*exam-ready/s);
+  for (const length of ["quick", "detailed", "deep"]) {
+    const cap = length === "deep" ? 10000 : 4500;
+    const previous = "x".repeat(cap - 6) + "endingomitted";
+    const repair = prompt.buildRepairPrompt({ ...validRequest, length }, previous, []);
+    assert.ok(repair.includes(previous.slice(0, cap) + "..."));
+    assert.ok(!repair.includes("endingomitted"));
+  }
+});
+await asyncCheck("Deep Dive gets 28s and one 20s repair with a flexible Sam role", async () => {
+  const timeouts = [];
+  const transport = async ({ timeoutMs, systemInstruction, userPrompt }) => {
+    timeouts.push(timeoutMs);
+    assert.match(systemInstruction, /Locked active roster: .*host_sam.*skeptic.*storyteller.*specialist.*moderator/);
+    const output = draft(deep);
+    output.hosts[2].role = "specialist";
+    if (timeouts.length === 1) output.segments.at(-1).text += "?";
+    else assert.match(userPrompt, /weak_closing/);
+    return JSON.stringify(output);
+  };
+  const result = await service.generateGeminiEpisode(deepRequest, { transport, deadlineAtMs: 52_000, now: () => 0 });
+  assert.deepEqual(timeouts, [28_000, 20_000]);
+  assert.equal(result.httpStatus, 200);
+  assert.equal(result.response.episode.hosts[2].role, "specialist");
+  assert.equal(result.response.episode.hosts[2].voiceId, "kuromate_sam_v1");
+});
+
+const { stitchSegmentsToWav, createSilencePcm, parseWavBuffer } = await import("../src/lib/tts/wav-stitcher.ts");
+check("Deep Dive WAV sizing with 24 synthetic turns", () => {
+  const started = performance.now();
+  const output = stitchSegmentsToWav(Array.from({ length: 24 }, (_, order) => ({
+    order, segmentId: "seg_" + order, speakerId: order % 2 ? "host_leo" : "host_maya",
+    identityProfileId: order % 2 ? "kuromate_leo_v1" : "kuromate_maya_v1",
+    role: order % 2 ? "learner" : "explainer", turnKind: order % 2 ? "curious" : "explaining",
+    pcmBytes: createSilencePcm(11000),
+  })));
+  const elapsed = Math.round(performance.now() - started);
+  assert.equal(output.timeline.length, 24);
+  assert.ok(output.totalDurationMs > 240000 && output.totalDurationMs < 300000);
+  assert.equal(parseWavBuffer(output.wavBytes).pcmBytes.length + 44, output.wavBytes.length);
+  console.log("Synthetic WAV", output.totalDurationMs, "ms,", output.wavBytes.length, "bytes,", elapsed, "ms assembly");
+});
+
 console.log("WP-014 deterministic checks: " + passed.length + " passed");
 for (const name of passed) console.log("PASS " + name);

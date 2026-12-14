@@ -451,10 +451,11 @@ function createMockCanvasContext() {
   const errSrc = read("src/components/kuro/form-error.tsx");
   const homeSrc = read("src/components/kuro/home-screen.tsx");
   const playerSrc = read("src/components/kuro/player/episode-player.tsx");
+  const uploadSrc = read("src/components/kuro/module-upload.tsx");
   const pkgJson = JSON.parse(read("package.json"));
 
   check(
-    "07. Vicinity CSS vars, 420ms magnetic orb, inline rounded-full Length pills (zero ✓/○), rounded-full sweep, zero transition-all & exact deps===8",
+    "07. Vicinity CSS vars, 420ms magnetic orb, inline rounded-full Length pills (zero ✓/○), rounded-full sweep, zero transition-all & approved runtime deps",
     cssSrc.includes("opacity: var(--kuro-spot-alpha, 0);") &&
       cssSrc.includes("320px circle at var(--kuro-spot-x, 50%) var(--kuro-spot-y, 50%)") &&
       cssSrc.includes("transition-duration: 420ms;") &&
@@ -474,14 +475,45 @@ function createMockCanvasContext() {
       homeSrc.includes("rounded-full") &&
       playerSrc.includes("rounded-full bg-[#D94B2B]") &&
       !/transition-all|transition:\s*all/.test(
-        cssSrc + formSrc + episodesSrc + optSrc + studioPanelSrc + topicsSrc + errSrc + homeSrc + playerSrc,
+        cssSrc +
+          formSrc +
+          episodesSrc +
+          optSrc +
+          studioPanelSrc +
+          topicsSrc +
+          errSrc +
+          homeSrc +
+          playerSrc +
+          uploadSrc,
       ) &&
       assertRuntimeDependencies(pkgJson) &&
-      Object.keys(pkgJson.dependencies).length === 8 &&
       Object.keys(pkgJson.devDependencies).length === 9 &&
       studioStyleMod.STUDIO_ART_STYLE_OPTIONS.length === 6 &&
       studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 5 &&
       studioStyleMod.STUDIO_BACKDROP_OPTIONS.length === 4,
+  );
+
+  const heroArticleMatch = episodesSrc.match(
+    /<article[\s\S]*?data-kuro-episodes-hero-split="true"[\s\S]*?>/,
+  );
+  check(
+    "08. Commit 5 sync + polish: inline +->x PDF/DOCX upload pill with Kuro tooltip (no native title) and unclipped directional Episodes menu",
+    uploadSrc.includes('data-kuro-upload-toggle="true"') &&
+      uploadSrc.includes('data-kuro-upload-trigger="true"') &&
+      uploadSrc.includes('data-kuro-upload-tooltip="true"') &&
+      uploadSrc.includes('role="tooltip"') &&
+      uploadSrc.includes("4 MB · 30 pages") &&
+      uploadSrc.includes("Processed in memory. Excerpts sent only when you create.") &&
+      uploadSrc.includes("Drop PDF or DOCX here") &&
+      !/\btitle=/.test(uploadSrc) &&
+      formSrc.includes("{toolbar}") &&
+      formSrc.includes("{dropOverlay}") &&
+      formSrc.includes("disabled={isSubmitting || !!plan?.locked}") &&
+      episodesSrc.includes('placement?: "down" | "up"') &&
+      episodesSrc.includes('placement="down"') &&
+      episodesSrc.includes('placement === "down" ? "top-full mt-2" : "bottom-full mb-2"') &&
+      Boolean(heroArticleMatch) &&
+      !heroArticleMatch[0].includes("overflow-hidden"),
   );
 }
 
