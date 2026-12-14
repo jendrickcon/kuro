@@ -25,7 +25,7 @@ import { EpisodePlayer } from "@/components/kuro/player/episode-player";
 import { SessionEpisodesScreen } from "@/components/kuro/session-episodes-screen";
 import { SplashScreen } from "@/components/kuro/splash-screen";
 import { useSessionEpisodes } from "@/hooks/use-session-episodes";
-import { getSampleEpisode } from "@/lib/episode/fixtures";
+import { getFeaturedSampleEpisode } from "@/lib/episode/fixtures";
 import {
   computeHonestWarmupProgress,
   deriveBatchUnifiedLoadingView,
@@ -403,7 +403,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       store.cancelActiveUnstartedEpisode(preparingEntryId);
       setPreparingEntryId(null);
     }
-    const sample = EpisodeSchema.parse(getSampleEpisode());
+    const sample = EpisodeSchema.parse(getFeaturedSampleEpisode());
     store.openSamplePreview(sample, cloneStudioStyleConfig(studioStyle));
     navigateToScreen("player");
   }

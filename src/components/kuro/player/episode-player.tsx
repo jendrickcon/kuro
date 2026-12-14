@@ -13,6 +13,7 @@ import type { Episode, EpisodeLength, Tone } from "@contracts/episode.schema";
 import type { EpisodeAudioQueueHookResult } from "@/hooks/use-episode-audio-queue";
 import { getSegmentDurationMs } from "@/hooks/use-episode-playback";
 import { useSampleSegmentClock } from "@/hooks/use-sample-segment-clock";
+import { useShowcasePlayback } from "@/components/kuro/showcase/use-showcase-playback";
 import { AudioStatusBar } from "@/components/kuro/player/audio-status-bar";
 import { CaptionPanel } from "@/components/kuro/player/caption-panel";
 import { PlaybackControls } from "@/components/kuro/player/playback-controls";
@@ -92,7 +93,7 @@ export interface EpisodePlayerProps {
 export function EpisodePlayer({
   episode,
   source,
-  queue,
+  queue: retainedQueue,
   studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
   savedOffline = false,
   isSavingOffline = false,
@@ -102,13 +103,15 @@ export function EpisodePlayer({
   onBack,
   onOpenEpisodes,
 }: EpisodePlayerProps) {
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const showcase = useShowcasePlayback(episode, retainedQueue, prefersReducedMotion);
+  const queue = showcase?.queue ?? retainedQueue;
   const { snapshot } = queue;
 
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
   const [sampleResetNonce, setSampleResetNonce] = useState(0);
   const [actionStatusMessage, setActionStatusMessage] = useState<string | null>(null);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [perfDegraded, setPerfDegraded] = useState(false);
   const [videoExportStatus, setVideoExportStatus] = useState<
     "idle" | "exporting" | "saved" | "error"
@@ -367,11 +370,11 @@ export function EpisodePlayer({
           host.id,
           {
             ...host,
-            name: resolveKuromateDisplayName(host, studioStyle.displayNames, idx),
+            name: resolveKuromateDisplayName(host, source === "sample" ? undefined : studioStyle.displayNames, idx),
           },
         ]),
       ),
-    [episode.hosts, studioStyle.displayNames],
+    [episode.hosts, source, studioStyle.displayNames],
   );
 
   const resolvedActiveHost = useMemo(() => {
@@ -431,7 +434,7 @@ export function EpisodePlayer({
     };
   }, [sampleIntraElapsedMs, snapshotElapsedMs]);
 
-  const shouldDriveAudioEnergy =
+  const shouldDriveAudioEnergy = !showcase &&
     Boolean(snapshot?.hasStartedPodcast) &&
     snapshot?.playbackStatus === "playing" &&
     !prefersReducedMotion &&
@@ -496,7 +499,7 @@ export function EpisodePlayer({
     };
   }, [isAudioSpeaking, isSampleMode, shouldDriveAudioEnergy]);
 
-  const isSpeechTimerRunning =
+  const isSpeechTimerRunning = !showcase &&
     Boolean(snapshot?.hasStartedPodcast) &&
     snapshot?.playbackStatus === "playing" &&
     !snapshot?.isBufferingAtBoundary &&
@@ -996,7 +999,16 @@ export function EpisodePlayer({
             ) : null}
 
             {/* Depth Planes 1–3: Directed Broadcast Studio Stage */}
+            {showcase && (
+              <button type="button" aria-label={showcase.muted ? "Unmute showcase" : "Mute showcase"}
+                onClick={showcase.mute}
+                className="absolute left-3 top-[max(3.5rem,env(safe-area-inset-top))] z-40 min-h-9 rounded-full border border-white/30 bg-black/85 px-3 text-xs font-bold text-white focus-visible:outline-2 lg:top-3">
+                {showcase.muted ? "Unmute" : "Mute"}
+              </button>
+            )}
             <PodcastStage
+              showcase={showcase ? { currentTimeMs: showcase.frame.time, timing: showcase.timing,
+                isPlaying: showcase.playing, reducedMotion: prefersReducedMotion, audioEnergy: showcase.energy } : undefined}
               episode={episode}
               currentSegment={currentSegment}
               status={snapshot.playbackStatus}
@@ -1184,7 +1196,7 @@ export function EpisodePlayer({
                     >
                       {host?.name ?? segment.speakerId}
                     </span>
-                    <span className="font-mono-kuro text-[10.5px] tabular-nums text-[#8D7E70]">
+                    <span className="font-mono-kuro text-[10.5px] tabular-nums text-[#B6A89A]">
                       {String(index + 1).padStart(2, "0")}
                     </span>
                   </div>
