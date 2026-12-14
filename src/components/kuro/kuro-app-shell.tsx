@@ -394,7 +394,8 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       setPreparingEntryId(null);
     }
     const sample = EpisodeSchema.parse(getSampleEpisode());
-    store.openSamplePreview(sample, cloneStudioStyleConfig(studioStyle));
+    const preview = store.openSamplePreview(sample, cloneStudioStyleConfig(studioStyle));
+    preview.controller.startPodcast();
     navigateToScreen("player");
   }
 
@@ -519,6 +520,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
         )}
         {screen === "home" ? (
           <HomeScreen
+            onTrySample={handleTrySample}
             sessionCount={state.entries.length}
             continueEntry={continueEntry}
             onCreateNew={() => navigateToScreen("create")}

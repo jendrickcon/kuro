@@ -103,7 +103,6 @@ export const EPISODE_STARTER_TOPICS: readonly EpisodeStarterTopic[] = [
   },
 ] as const;
 
-export const SAMPLE_PREVIEW_DURATION_LABEL = "1:48";
 export const QUIET_SESSION_DISCLOSURE =
   "Episodes stay saved in this browser. Tap Save offline to watch without Wi-Fi.";
 

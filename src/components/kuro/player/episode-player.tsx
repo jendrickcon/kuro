@@ -93,7 +93,7 @@ export function EpisodePlayer({
   episode,
   source,
   queue,
-  studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
+  studioStyle: selectedStyle = DEFAULT_STUDIO_STYLE_CONFIG,
   savedOffline = false,
   isSavingOffline = false,
   onSaveOffline,
@@ -360,6 +360,11 @@ export function EpisodePlayer({
     return resolveActiveSubtitleCue(cues, timingWindow.intraElapsedMs);
   }, [compiledFrame, compiledManifest, cues, timingWindow.intraElapsedMs]);
 
+  // Keep the chosen art and backdrop, but the recorded names must match the captions.
+  const studioStyle = useMemo(
+    () => source === "sample" ? { ...selectedStyle, displayNames: {} } : selectedStyle,
+    [source, selectedStyle],
+  );
   const resolvedHostMap = useMemo(
     () =>
       new Map(
@@ -876,7 +881,7 @@ export function EpisodePlayer({
                 </span>
                 {isSample ? (
                   <span className="hidden shrink-0 rounded-full border border-amber-300/45 bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-100 min-[315px]:inline-flex">
-                    Sample
+                    {snapshot.isSamplePreview ? "Captions" : "Demo"}
                   </span>
                 ) : null}
               </div>
@@ -981,13 +986,19 @@ export function EpisodePlayer({
             <div className="hidden lg:flex lg:items-center lg:gap-1.5 lg:absolute lg:top-3 lg:right-3 lg:z-30">
               {isSample ? (
                 <span className="rounded-lg border border-amber-300/45 bg-amber-500/20 px-2 py-1 text-[10.5px] font-bold text-amber-100 backdrop-blur-xs">
-                  Sample
+                  {snapshot.isSamplePreview ? "Captions" : "AI demo"}
                 </span>
               ) : null}
               <span className="font-mono-kuro rounded-lg border border-[#FAF7F2]/12 bg-[#141210]/75 px-2.5 py-1 text-[11px] font-bold text-[#FAF7F2]/85 backdrop-blur-sm">
                 {paddedTurn}/{paddedTotal}
               </span>
             </div>
+
+            {snapshot.isSamplePreview && snapshot.playbackStatus === "paused" ? (
+              <p role="status" className="absolute inset-x-3 top-16 z-30 rounded-lg bg-black/85 px-3 py-2 text-center text-xs text-white">
+                Audio unavailable. Press play for captions or open the transcript.
+              </p>
+            ) : null}
 
             {actionStatusMessage ? (
               <p role="status" aria-live="polite" className="sr-only">
@@ -1184,7 +1195,7 @@ export function EpisodePlayer({
                     >
                       {host?.name ?? segment.speakerId}
                     </span>
-                    <span className="font-mono-kuro text-[10.5px] tabular-nums text-[#8D7E70]">
+                    <span className="font-mono-kuro text-[10.5px] tabular-nums text-[#B6A89A]">
                       {String(index + 1).padStart(2, "0")}
                     </span>
                   </div>

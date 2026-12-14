@@ -1,0 +1,160 @@
+{
+  "id": "ep_meet_kuro_v1",
+  "title": "Meet Kuro",
+  "topic": "A student on a crowded bus learns opportunity cost before a quiz.",
+  "tone": "casual",
+  "length": "quick",
+  "status": "mock",
+  "hosts": [
+    {
+      "id": "host_maya",
+      "name": "Maya",
+      "role": "explainer",
+      "voiceId": "voice_provisional_explainer_01",
+      "accentColor": "#93C5FD",
+      "avatarId": "avatar_explainer_01"
+    },
+    {
+      "id": "host_leo",
+      "name": "Leo",
+      "role": "learner",
+      "voiceId": "voice_provisional_learner_01",
+      "accentColor": "#FDBA74",
+      "avatarId": "avatar_learner_01"
+    }
+  ],
+  "segments": [
+    {
+      "id": "seg_01",
+      "order": 0,
+      "speakerId": "host_leo",
+      "text": "Maya, my bus is packed. I've got a quiz in twenty minutes and I can't even open my notes.",
+      "emotion": "curious",
+      "durationMs": 6000,
+      "visualCue": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "seg_02",
+      "order": 1,
+      "speakerId": "host_maya",
+      "text": "Then keep your hands on the rail. I'm Maya, that's Leo, and you're listening to Meet Kuro.",
+      "emotion": "neutral",
+      "durationMs": 5550,
+      "visualCue": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "seg_03",
+      "order": 2,
+      "speakerId": "host_leo",
+      "text": "Okay, my first quiz question is on opportunity cost. Is that just my bus fare?",
+      "emotion": "curious",
+      "durationMs": 5725,
+      "visualCue": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "seg_04",
+      "order": 3,
+      "speakerId": "host_maya",
+      "text": "Imagine you get to campus ten minutes early. You could grab breakfast, review your notes, or catch up with a friend.",
+      "emotion": "explaining",
+      "durationMs": 7075,
+      "visualCue": {
+        "type": "comparison",
+        "title": "Ten minutes before class",
+        "left": {
+          "label": "Breakfast",
+          "value": "Eat before the quiz"
+        },
+        "right": {
+          "label": "Review",
+          "value": "Check one tricky topic"
+        }
+      }
+    },
+    {
+      "id": "seg_05",
+      "order": 4,
+      "speakerId": "host_leo",
+      "text": "Breakfast wins. If the line were too long, I'd review my notes.",
+      "emotion": "reacting",
+      "durationMs": 4150,
+      "visualCue": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "seg_06",
+      "order": 5,
+      "speakerId": "host_maya",
+      "text": "There it is. Your opportunity cost is the value of those ten minutes of review. That's your next best option.",
+      "emotion": "explaining",
+      "durationMs": 6825,
+      "visualCue": {
+        "type": "fact-card",
+        "title": "Opportunity cost",
+        "value": "Your next best option",
+        "explanation": "If breakfast wins, the cost is the review you would have done instead."
+      }
+    },
+    {
+      "id": "seg_07",
+      "order": 6,
+      "speakerId": "host_leo",
+      "text": "So I don't add the chat with my friend?",
+      "emotion": "curious",
+      "durationMs": 2525,
+      "visualCue": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "seg_08",
+      "order": 7,
+      "speakerId": "host_maya",
+      "text": "Right. You only gave up one next best choice. Try this one. If you skip breakfast to study, what changes?",
+      "emotion": "explaining",
+      "durationMs": 6975,
+      "visualCue": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "seg_09",
+      "order": 8,
+      "speakerId": "host_leo",
+      "text": "Now it's the breakfast I'd miss. Hey, that's my stop!",
+      "emotion": "reacting",
+      "durationMs": 3500,
+      "visualCue": {
+        "type": "comparison",
+        "title": "Flip the choice",
+        "left": {
+          "label": "Choose",
+          "value": "Review your notes"
+        },
+        "right": {
+          "label": "Give up",
+          "value": "Time for breakfast"
+        }
+      }
+    },
+    {
+      "id": "seg_10",
+      "order": 9,
+      "speakerId": "host_maya",
+      "text": "One bus ride, one idea. Give Kuro a topic or your class notes, and take your next lesson with you.",
+      "emotion": "neutral",
+      "durationMs": 6675,
+      "visualCue": {
+        "type": "none"
+      }
+    }
+  ],
+  "createdAt": "2026-12-14T16:00:00.000Z"
+}

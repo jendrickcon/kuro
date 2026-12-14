@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Play } from "lucide-react";
+import { SHOWCASE_DURATION } from "@/lib/episode/fixtures";
 import type { SessionEpisodeRecord } from "@/lib/experience/session-episode-store";
 import { KuroMascot } from "@/components/kuro/mascot/kuro-mascot";
 import { SpeechBubble } from "@/components/kuro/mascot/speech-bubble";
@@ -27,6 +29,7 @@ import {
 export interface HomeScreenProps {
   sessionCount: number;
   continueEntry: SessionEpisodeRecord | null;
+  onTrySample: () => void;
   onCreateNew: () => void;
   onOpenEpisodes: () => void;
   onContinueListening: (entryId: string) => void;
@@ -56,6 +59,7 @@ const INITIAL_BUBBLE_STATE: BubbleState = {
 export function HomeScreen({
   sessionCount,
   continueEntry,
+  onTrySample,
   onCreateNew,
   onOpenEpisodes,
   onContinueListening,
@@ -279,6 +283,22 @@ export function HomeScreen({
               </span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={onTrySample}
+            className="kuro-interactive mt-3 inline-flex min-h-11 max-w-full items-center gap-3 rounded-xl px-2 text-left text-sm font-semibold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--kuro-studio-accent)] text-[#1A0F0A]">
+              <Play size={16} fill="currentColor" aria-hidden="true" />
+            </span>
+            <span>
+              Play Meet Kuro
+              <span className="block text-xs font-normal text-[var(--kuro-studio-muted)]">
+                Prerecorded demo · {SHOWCASE_DURATION} · No setup
+              </span>
+            </span>
+          </button>
 
           {continueEntry ? (
             <button
