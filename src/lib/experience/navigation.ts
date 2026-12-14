@@ -36,6 +36,8 @@ export interface ScreenNavigationInput {
   hasActivePreparation: boolean;
   hasActivePlayableSession: boolean;
   hasAnyViewableEpisode: boolean;
+  /** When true, navigating away from `#prepare` keeps background compilation running. */
+  preserveBackgroundPreparation?: boolean;
 }
 
 export interface ScreenNavigationPlan {
@@ -74,7 +76,10 @@ export function resolveScreenNavigation(input: ScreenNavigationInput): ScreenNav
   }
 
   const leavingPreparedSession =
-    currentScreen === "prepare" && targetScreen !== "prepare" && hasActivePreparation;
+    currentScreen === "prepare" &&
+    targetScreen !== "prepare" &&
+    hasActivePreparation &&
+    !input.preserveBackgroundPreparation;
   const leavingPlayer = currentScreen === "player" && targetScreen !== "player";
 
   return {

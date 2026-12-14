@@ -476,7 +476,7 @@ check(
     !/What should your next episode explore\?/i.test(episodesSrc) &&
     thumbSrc.includes("memo(") &&
     !/<canvas|indexedDB|localStorage|sessionStorage|setTimeout|setInterval/.test(thumbSrc) &&
-    islandSrc.includes("KuroMascotIdent") &&
+    islandSrc.includes("KuroMascotSvg") &&
     !/transition-all|transition:\s*all/.test(cssSrc) &&
     assertRuntimeDependencies(pkgJson),
 );

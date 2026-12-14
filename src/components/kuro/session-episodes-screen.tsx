@@ -12,7 +12,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { EpisodeMiniThumbnail } from "@/components/kuro/episodes/episode-mini-thumbnail";
-import { FloatingKuroIsland } from "@/components/kuro/episodes/floating-kuro-island";
+import {
+  FloatingKuroIsland,
+  type FloatingIslandMode,
+} from "@/components/kuro/episodes/floating-kuro-island";
 import { getSampleEpisode } from "@/lib/episode/fixtures";
 import { buildCompiledEpisodeManifest } from "@/lib/experience/compiled-playback";
 import {
@@ -45,6 +48,11 @@ export interface SessionEpisodesScreenProps {
   evictedCount: number;
   isOnline?: boolean;
   savingOfflineIds?: Readonly<Record<string, boolean>>;
+  floatingIslandMode?: FloatingIslandMode;
+  backgroundPrepHeadline?: string;
+  backgroundPrepTitle?: string;
+  backgroundPrepProgress?: number;
+  onOpenBackgroundPreparation?: () => void;
   onPlayEpisode: (entryId: string, mode: "continue" | "replay") => void;
   onSaveOffline?: (entryId: string) => Promise<{ ok: boolean; error?: string }> | void;
   onRemoveOfflineCopy?: (entryId: string) => Promise<{ ok: boolean; error?: string }> | void;
@@ -289,6 +297,11 @@ export function SessionEpisodesScreen({
   activeEntryId,
   isOnline = true,
   savingOfflineIds = {},
+  floatingIslandMode = "create",
+  backgroundPrepHeadline,
+  backgroundPrepTitle,
+  backgroundPrepProgress = 0,
+  onOpenBackgroundPreparation,
   onPlayEpisode,
   onSaveOffline,
   onRemoveOfflineCopy,
@@ -1042,7 +1055,15 @@ export function SessionEpisodesScreen({
         </section>
       </div>
 
-      <FloatingKuroIsland visible={!exportingVideoState} onCreateEpisode={onCreateAnother} />
+      <FloatingKuroIsland
+        visible={!exportingVideoState}
+        mode={floatingIslandMode === "ready" ? "create" : floatingIslandMode}
+        headline={backgroundPrepHeadline}
+        episodeTitle={backgroundPrepTitle}
+        progress={backgroundPrepProgress}
+        onOpenPreparation={onOpenBackgroundPreparation}
+        onCreateEpisode={onCreateAnother}
+      />
     </section>
   );
 }

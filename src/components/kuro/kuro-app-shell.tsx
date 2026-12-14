@@ -12,6 +12,10 @@ import {
 } from "@contracts/episode.schema";
 import { AppNavigation } from "@/components/kuro/app-navigation";
 import { CreationForm } from "@/components/kuro/creation-form";
+import {
+  FloatingKuroIsland,
+  type FloatingIslandMode,
+} from "@/components/kuro/episodes/floating-kuro-island";
 import { RecoverableErrorCard } from "@/components/kuro/form-error";
 import { GenerationStatus } from "@/components/kuro/generation-status";
 import { HomeScreen } from "@/components/kuro/home-screen";
@@ -21,6 +25,7 @@ import { SplashScreen } from "@/components/kuro/splash-screen";
 import { useSessionEpisodes } from "@/hooks/use-session-episodes";
 import { getSampleEpisode } from "@/lib/episode/fixtures";
 import {
+  computeHonestWarmupProgress,
   deriveBatchUnifiedLoadingView,
   type ScriptLoadingPhase,
 } from "@/lib/episode/unified-loading-state";
@@ -105,7 +110,11 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   });
 
   const navigateToScreen = useCallback(
-    (target: KuroScreen, pushHistory = true) => {
+    (
+      target: KuroScreen,
+      pushHistory = true,
+      options?: { preserveBackgroundPreparation?: boolean },
+    ) => {
       const liveState = store.getState();
       const liveContinue = store.getContinueListeningEntry();
       const livePreparing = preparingEntryId ? store.getEntryById(preparingEntryId) : null;
@@ -125,6 +134,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
           liveActive && liveActive.snapshot.hasStartedPodcast,
         ),
         hasAnyViewableEpisode: Boolean(liveContinue || liveState.sampleEntry),
+        preserveBackgroundPreparation: options?.preserveBackgroundPreparation ?? false,
       });
 
       if (plan.cancelActivePreparation) {
@@ -447,8 +457,63 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   }
 
   function handleNavClick(dest: KuroNavDestination) {
-    navigateToScreen(dest);
+    const isBusyBackground =
+      scriptPhase !== "idle" ||
+      (preparingEntry !== null && !preparingEntry.snapshot.hasStartedPodcast);
+    navigateToScreen(dest, true, {
+      preserveBackgroundPreparation: isBusyBackground && screen === "prepare",
+    });
   }
+
+  function handleOpenBackgroundPreparation() {
+    if (loadingView.stage === "ready_to_play" && preparingEntry && loadingView.canStartPodcast) {
+      preparingEntry.controller.startPodcast();
+      if (preparingEntry.controller.getSnapshot().hasStartedPodcast) {
+        setPreparingEntryId(null);
+        setScreen("player");
+        if (typeof window !== "undefined" && window.location.hash !== "#player") {
+          window.history.pushState({ screen: "player" }, "", "#player");
+        }
+        return;
+      }
+    }
+    navigateToScreen("prepare", true, { preserveBackgroundPreparation: true });
+  }
+
+  const isBackgroundCooking =
+    loadingView.stage === "generating_script" ||
+    loadingView.stage === "validating_script" ||
+    loadingView.stage === "compiling_quick" ||
+    loadingView.stage === "compiling_opening";
+  const isBackgroundReady =
+    loadingView.stage === "ready_to_play" &&
+    preparingEntry !== null &&
+    !preparingEntry.snapshot.hasStartedPodcast;
+  const backgroundPrepProgress = computeHonestWarmupProgress(loadingView);
+  const backgroundPrepHeadline =
+    loadingView.stage === "generating_script"
+      ? "Writing script..."
+      : loadingView.stage === "validating_script"
+        ? "Checking cues..."
+        : loadingView.stage === "compiling_quick" || loadingView.stage === "compiling_opening"
+          ? `Voices ${loadingView.voicesReadyCount}/${loadingView.voicesTargetCount}`
+          : isBackgroundReady
+            ? "Ready! Tap to watch"
+            : undefined;
+  const backgroundEpisodeTitle =
+    preparingEntry?.episode.title ?? (input.trim() || "Preparing your conversation");
+
+  // Episodes screen uses "cooking" while busy, and ALWAYS reverts to "create" when idle OR ready!
+  // Home / Create show "cooking" while busy, "ready" when ready_to_play, and "hidden" when idle.
+  const episodesFloatingMode: FloatingIslandMode = isBackgroundCooking ? "cooking" : "create";
+  const shellFloatingMode: FloatingIslandMode =
+    screen === "home" || screen === "create"
+      ? isBackgroundCooking
+        ? "cooking"
+        : isBackgroundReady
+          ? "ready"
+          : "hidden"
+      : "hidden";
 
   const showMobileNavPadding = shouldShowMobileBottomNav(screen);
   const isImmersivePlayer = screen === "player";
@@ -561,6 +626,9 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             }}
             onRetryFailedTurns={() => preparingEntry?.controller.retryFailedTurns()}
             onCancelAndEdit={handleCancelPreparation}
+            onBrowseEpisodes={() =>
+              navigateToScreen("episodes", true, { preserveBackgroundPreparation: true })
+            }
             onTrySample={handleTrySample}
           />
         ) : null}
@@ -597,16 +665,35 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             evictedCount={state.evictedCount}
             isOnline={isOnline}
             savingOfflineIds={savingOfflineIds}
+            floatingIslandMode={episodesFloatingMode}
+            backgroundPrepHeadline={backgroundPrepHeadline}
+            backgroundPrepTitle={backgroundEpisodeTitle}
+            backgroundPrepProgress={backgroundPrepProgress}
+            onOpenBackgroundPreparation={handleOpenBackgroundPreparation}
             onPlayEpisode={handleOpenSessionEpisode}
             onSaveOffline={handleSaveOffline}
             onRemoveOfflineCopy={handleRemoveOfflineCopy}
             onRemoveEpisode={(entryId) => store.removeSessionEpisode(entryId)}
-            onCreateAnother={() => navigateToScreen("create")}
+            onCreateAnother={() =>
+              navigateToScreen("create", true, { preserveBackgroundPreparation: isBackgroundCooking })
+            }
             onSelectStarterTopic={handleSelectStarterTopic}
             onTrySample={handleTrySample}
           />
         ) : null}
         </main>
+
+        {shellFloatingMode !== "hidden" ? (
+          <FloatingKuroIsland
+            visible
+            mode={shellFloatingMode}
+            headline={backgroundPrepHeadline}
+            episodeTitle={backgroundEpisodeTitle}
+            progress={backgroundPrepProgress}
+            onOpenPreparation={handleOpenBackgroundPreparation}
+            onCreateEpisode={() => navigateToScreen("create")}
+          />
+        ) : null}
       </div>
     </div>
   );
