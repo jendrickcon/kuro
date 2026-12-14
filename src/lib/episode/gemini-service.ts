@@ -460,8 +460,14 @@ export async function generateGeminiEpisode(
 
   const boundary = createStudyMaterialBoundary();
   const roster = resolveActiveHostNames(request.hostNames, request.hostCount);
-  const roles = request.hostCount === 2 ? ["explainer", "learner"] : ["explainer", "learner", "skeptic"];
-  const systemInstruction = buildEpisodeSystemInstruction(boundary) + "\nLocked active roster: " + ["maya", "leo", "sam"].slice(0, request.hostCount).map((key, i) => JSON.stringify({ id: ["host_maya", "host_leo", "host_sam"][i], name: roster[key as keyof typeof roster], role: roles[i] })).join(", ");
+  const seats = [
+    { id: "host_maya", name: roster.maya, role: "explainer" },
+    { id: "host_leo", name: roster.leo, role: "learner" },
+    { id: "host_sam", name: roster.sam, allowedRoles: ["skeptic", "storyteller", "specialist", "moderator"] },
+  ];
+  const systemInstruction = buildEpisodeSystemInstruction(boundary) +
+    "\nLocked active roster: " + JSON.stringify(seats.slice(0, request.hostCount));
+  const firstAttemptMs = request.length === "deep" ? 28_000 : 24_000;
   const jsonSchema = buildGeminiEpisodeJsonSchema(request);
 
   let activeModel: string = plan.requestedModel;
@@ -487,7 +493,7 @@ export async function generateGeminiEpisode(
     if (options.signal?.aborted) return failureResult(499, "SCRIPT_GENERATION_FAILED", "Episode generation was cancelled.", false, currentMeta());
     const remainingMs = options.deadlineAtMs === undefined ? Number.POSITIVE_INFINITY : options.deadlineAtMs - (options.now?.() ?? Date.now());
     if (remainingMs < EPISODE_MIN_ATTEMPT_BUDGET_MS) return failureResult(504, "SCRIPT_GENERATION_FAILED", "Episode generation timed out. Please try again.", true, currentMeta());
-    const perAttemptTimeout = Math.min(providerAttempts === 0 ? 24_000 : 20_000, remainingMs, timeoutMs);
+    const perAttemptTimeout = Math.min(providerAttempts === 0 ? firstAttemptMs : 20_000, remainingMs, timeoutMs);
     const userPrompt = needsRepair
       ? buildRepairPrompt(request, lastRaw, lastIssues, boundary)
       : buildEpisodeUserPrompt(request, boundary);
