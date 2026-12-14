@@ -122,7 +122,7 @@ export const EpisodeSchema = z.object({
   length: EpisodeLengthSchema,
   status: EpisodeStatusSchema,
   hosts: z.array(HostSchema).min(2).max(3),
-  segments: z.array(DialogueSegmentSchema).min(8).max(20),
+  segments: z.array(DialogueSegmentSchema).min(8).max(26),
   combinedAudioUrl: nonEmptyTrimmed(512).optional(),
   combinedAudio: CombinedAudioMetadataSchema.optional(),
   transcriptUrl: nonEmptyTrimmed(512).optional(),
@@ -134,8 +134,10 @@ export const EpisodeSchema = z.object({
     hostIds.add(h.id);
   });
 
-  const minSegs = ep.length === "quick" ? 8 : ep.length === "detailed" ? 12 : 16;
-  const maxSegs = ep.length === "quick" ? 10 : ep.length === "detailed" ? 15 : 20;
+  // Existing downloads use 16–20 turns. Generation enforces the new range separately.
+  const legacyDeep = ep.length === "deep" && ep.segments.length <= 20;
+  const minSegs = ep.length === "quick" ? 8 : ep.length === "detailed" ? 12 : legacyDeep ? 16 : 22;
+  const maxSegs = ep.length === "quick" ? 10 : ep.length === "detailed" ? 15 : legacyDeep ? 20 : 26;
   const maxVisuals = ep.length === "deep" ? 4 : 3;
   if (ep.segments.length < minSegs || ep.segments.length > maxSegs) {
     ctx.addIssue({ code: "custom", path: ["segments"], message: `${ep.length} episodes require ${minSegs}-${maxSegs} segments (got ${ep.segments.length})` });

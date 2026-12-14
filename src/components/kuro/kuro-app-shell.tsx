@@ -507,10 +507,14 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
           }
         >
         {series.progress && (
-          <div role="status" className="kuro-card mx-auto my-2 flex max-w-xl flex-wrap items-center justify-center gap-3 p-2 text-sm">
-            {series.progress.message}
-            {series.progress.failed && <button type="button" className="min-h-11 underline" onClick={series.retry}>Retry</button>}
-            <button type="button" className="min-h-11 underline" onClick={series.stop}>Stop series</button>
+          <div className="mx-auto my-3 max-w-[1040px] px-3">
+            <div role="status" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#FAF7F2]/15 bg-[#211D19]/95 px-4 py-2 text-sm text-[#FAF7F2] shadow-lg backdrop-blur-md">
+              <span className="min-w-0 flex-auto">{series.progress.message}</span>
+              {series.progress.failed && (
+                <button type="button" className="min-h-11 rounded-full bg-[#FFAA78] px-4 font-bold text-[#211D19] hover:bg-[#FFC49F]" onClick={series.retry}>Retry</button>
+              )}
+              <button type="button" className="min-h-11 rounded-full border border-white/15 bg-white/5 px-4 font-semibold hover:bg-white/10" onClick={series.stop}>Stop series</button>
+            </div>
           </div>
         )}
         {screen === "home" ? (

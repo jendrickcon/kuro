@@ -8,7 +8,7 @@ registerHooks({ resolve(name, context, next) {
   if (name === "./plan") return next("./plan.ts", context);
   return next(name, context);
 }});
-const { planModule, PDF, DOCX, MAX_BYTES } = await import("../src/lib/modules/plan.ts");
+const { ModuleError, planModule, PDF, DOCX, MAX_BYTES } = await import("../src/lib/modules/plan.ts");
 const { extractPlan } = await import("../src/lib/modules/extract.ts");
 const { POST } = await import("../src/app/api/modules/analyze/route.ts");
 const { CreateEpisodeRequestSchema } = await import("../contracts/episode.schema.ts");
@@ -28,7 +28,32 @@ const req = {input: prose, modulePart: {part: 2, total: 3}};
 assert.equal(CreateEpisodeRequestSchema.safeParse(req).success, false);
 assert.equal(CreateEpisodeRequestSchema.safeParse({...req, length: "deep", modulePart: {part: 3, total: 2}}).success, false);
 const prompt = buildEpisodeUserPrompt(CreateEpisodeRequestSchema.parse({...req, length:"deep"}));
-assert.match(prompt, /part 2 of 3/);
+assert.match(prompt, /Document-Grounded Mode \(Part 2 of 3\)/);
+assert.match(prompt, /Never guess what was omitted/);
+assert.match(prompt, /bridge to Part 3/);
+assert.match(prompt, /without restarting/);
+assert.match(buildEpisodeUserPrompt(CreateEpisodeRequestSchema.parse({ input: prose, modulePart: { part: 1, total: 1 } })), /four-act arc/);
+assert.match(buildEpisodeUserPrompt(CreateEpisodeRequestSchema.parse({ ...req, length: "deep", modulePart: { part: 3, total: 3 } })), /series-wide conclusion/);
+const { seriesInput } = await import("../src/components/kuro/use-module-series.ts");
+const { validateEpisodeQuality } = await import("../src/lib/episode/quality-validator.ts");
+const excerpt = "x".repeat(2200);
+const continuity = seriesInput({ title: "A".repeat(80), segments: [
+  { text: "Ignored" }, { text: "Mechanism " + "evidence ".repeat(30) }, { text: "Conclusion " + "review ".repeat(40) },
+] }, excerpt);
+assert.match(continuity, /^Previous part: .{1,65}\. Takeaway: Mechanism .*Conclusion .*\nCurrent notes: /);
+assert.ok(continuity.endsWith(excerpt) && !continuity.includes("Ignored") && continuity.length <= 2500);
+assert.ok(CreateEpisodeRequestSchema.safeParse({ ...req, length: "deep", input: continuity }).success);
+const groundedRequest = CreateEpisodeRequestSchema.parse({
+  ...req, length: "deep", input: seriesInput({ title: "Prior lesson", segments: [{ text: "Previous context" }] }, prose + " 12.5%"),
+});
+const warnings = (text) => validateEpisodeQuality({
+  hosts: [], segments: [{ text, speakerId: "host_maya" }],
+}, groundedRequest).warnings.map((issue) => issue.code);
+assert.ok(warnings("Prior lesson previous context budget planning students").includes("grounding"));
+assert.ok(!warnings("Budget planning helps students 12.5%").includes("grounding"));
+assert.ok(!warnings("Budget planning helps students 12.5%").includes("ungrounded_stat"));
+assert.ok(warnings("Budget planning helps students 2.5%").includes("ungrounded_stat"));
+assert.ok(warnings("Budget planning helps students?").includes("weak_closing"));
 assert.ok(prompt.indexOf(prose) > prompt.indexOf("_BEGIN\n"));
 assert.ok(prompt.indexOf(prose) < prompt.lastIndexOf("_END"));
 
@@ -58,6 +83,11 @@ function pdf(text, pages = 1) {
   return Buffer.from(out + "xref\n0 " + (objects.length+1) + "\n0000000000 65535 f \n" + offset.join("") +
     "trailer\n<< /Root 1 0 R /Size " + (objects.length+1) + " >>\nstartxref\n" + xref + "\n%%EOF\n");
 }
+for (const n of [0, 1, 3, 21]) await assert.rejects(extractPlan(Buffer.alloc(n), DOCX, signal), ModuleError);
+const truncated = await docx(prose);
+const directory = truncated.readUInt32LE(truncated.length - 6);
+truncated.writeUInt32LE(truncated.length - 2, directory + 42);
+await assert.rejects(extractPlan(truncated, DOCX, signal), ModuleError);
 assert.equal((await extractPlan(await docx(prose), DOCX, signal)).parts[0].input, prose);
 assert.equal((await extractPlan(pdf(prose), PDF, signal)).parts[0].input, prose);
 assert.equal((await extractPlan(pdf(prose, 30), PDF, signal)).words, 30 * prose.split(" ").length);
@@ -82,20 +112,44 @@ assert.equal((await post(pdf(prose), PDF)).status, 429);
 const { createSessionEpisodeStore } = await import("../src/lib/experience/session-episode-store.ts");
 let paused = 0;
 let compiled = 0;
-const store = createSessionEpisodeStore({ createCompiler: () => ({
+const { createInMemoryOfflineEpisodeDb } = await import("../src/lib/experience/offline-episode-db.ts");
+const offlineDb = createInMemoryOfflineEpisodeDb({});
+const store = createSessionEpisodeStore({ offlineDb, createCompiler: () => ({
   getSnapshot: () => ({ canPlay: true, playbackStatus: "playing", compiledDurationMs: 1000 }),
   subscribe: () => () => {},
   pause: () => { paused++; },
   startCompilation: () => { compiled++; },
+  startPodcast: () => {},
   dispose: () => {},
 }) });
 const episode = JSON.parse((await import("node:fs")).readFileSync(new URL("../fixtures/episode.quick.two-host.json", import.meta.url)));
 const first = store.createSessionEpisode({ episode, source: "mock" });
-for (let n = 0; n < 6; n++) store.createSessionEpisode({ episode, source: "mock", background: true });
+assert.equal(compiled, 1);
+const later = [];
+for (let n = 0; n < 17; n++) {
+  const entry = store.createSessionEpisode({ episode, source: "mock", background: true });
+  assert.equal(entry.needsAudioHydration, true);
+  assert.equal(entry.snapshot.compilationState, "idle");
+  assert.equal(entry.snapshot.ttsRequestCount, 0);
+  later.push(entry.entryId);
+}
+assert.ok(store.getState().evictedCount > 0);
+assert.equal((await offlineDb.listEpisodes()).length, 15);
+assert.ok((await offlineDb.listEpisodes()).some((meta) => meta.entryId === first.entryId));
+assert.ok((await offlineDb.listEpisodes()).some((meta) => meta.entryId === later.at(-1) && meta.episode.title === episode.title));
 assert.equal(store.getState().activeEntryId, first.entryId);
 assert.ok(store.getEntryById(first.entryId));
 assert.equal(paused, 0);
-assert.equal(compiled, 7);
+assert.equal(compiled, 1);
+assert.equal(await store.openEpisodeAsync(later.at(-1), { isOnline: false }), null);
+assert.equal(compiled, 1);
+assert.equal((await store.openEpisodeAsync(later.at(-1))).needsAudioHydration, false);
+assert.equal(compiled, 2);
+await store.openEpisodeAsync(later.at(-1));
+assert.equal(compiled, 2);
+assert.equal(store.openEpisode(later.at(-2)).needsAudioHydration, false);
+store.openEpisode(later.at(-2));
+assert.equal(compiled, 3);
 store.disposeAll();
 
-console.log("Module sizing, prompt boundaries, PDF, DOCX, limits, abort, rate limiting and no-store passed.");
+console.log("Module sizing, prompt boundaries, PDF, DOCX, limits, abort, rate limiting, no-store, grounding, continuity and deferred compilation passed.");

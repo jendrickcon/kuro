@@ -5,13 +5,13 @@ import {
   type Episode,
 } from "@contracts/episode.schema";
 import { resolveActiveHostNames } from "@contracts/episode.schema";
-import { validateEpisodeQuality } from "@/lib/episode/quality-validator";
+import { sourceTermsFor, validateEpisodeQuality } from "@/lib/episode/quality-validator";
 import { getFixtureByHostCount } from "@/lib/episode/fixtures";
 
 const TARGET_SEGMENTS_BY_LENGTH = {
   quick: 9,
   detailed: 13,
-  deep: 18,
+  deep: 24,
 } as const;
 
 function alignMockSegmentsToLength(
@@ -45,22 +45,89 @@ function alignMockSegmentsToLength(
 export function createMockEpisode(request: CreateEpisodeRequest): Episode {
   const base = getFixtureByHostCount(request.hostCount);
   const names = resolveActiveHostNames(request.hostNames, request.hostCount);
-  const sourceTerms = [...new Set(request.input.match(/[\p{L}\p{N}]{5,}/gu) ?? [])].slice(0, 2);
-  const distinctPhrases = ["careful comparison", "small real-world choice", "evidence in context", "cause and consequence", "a useful counterexample", "the practical implication", "a clear definition", "the broader pattern", "one important boundary", "a concrete application", "the central mechanism", "a final connection", "the key assumption", "a different perspective", "the strongest clue", "the overall result", "a meaningful distinction", "the lasting lesson"];
+  const sourceTerms = sourceTermsFor(request).filter((term) => term.length <= 48).slice(0, 4);
+  const focus = sourceTerms.slice(0, 2).join(" and ") || "the central idea";
+  const details = sourceTerms.slice(2).join(" and ");
+  const part = request.modulePart;
+  const takeaway = part && part.part < part.total
+    ? "With that foundation in place, Part " + (part.part + 1) + " moves into the next section of your notes."
+    : "To explain " + focus + ", connect the evidence to the original question and test your answer against a new example.";
+  const connections = [
+    "Which detail in the question actually decides the outcome, and which can we safely set aside?",
+    "First, put the evidence for this idea in order so that the next step follows from the last.",
+    "I would start by looking at " + focus + ". What would count as evidence for that connection?",
+    details ? "Look at " + details + " in this section. What do those terms tell us about the question?"
+      : "The example gives us something concrete to compare with our first prediction about the problem.",
+    "What if we change just one detail and leave everything else exactly as it was?",
+    "Consider the simplest version of the problem before trying to account for every detail at once.",
+    "A good explanation tells us why the answer works even when the wording of the question changes.",
+    "Imagine a classmate who picked another answer. Which part of our reasoning would they challenge first?",
+    "The clue is whether we can point to a specific reason for each step in our answer.",
+    "I can follow the explanation so far, but would the same reasoning work in a different setting?",
+    "A comparison is useful only when we know which differences matter to the original question.",
+    "Try drawing a line from each observation to the part of the explanation that depends on it.",
+    "How would you tell whether two things are actually linked or simply happen to appear together?",
+    "One trap is to assume that a familiar example tells us what will happen in every case.",
+    "Wait, could the same evidence support a different conclusion if we changed the starting conditions?",
+    "Look closely at the point where the two explanations make different predictions about the same situation.",
+    "If the evidence leaves room for both answers, we need to be honest about what remains uncertain.",
+    "What detail would you look for first if you had to decide between those two possibilities?",
+    "It helps to separate what the question actually tells us from what we bring to it ourselves.",
+    "We can test our reasoning by taking away an assumption and checking which steps still hold up.",
+    "That brings us back to " + focus + ". Which observation gives the strongest support for our answer?",
+    "For " + focus + ", the best explanation is one we can defend with evidence even when the example changes.",
+  ];
+  const examples = [
+    "Try explaining the first step to a classmate before checking your notes.",
+    "Ask how the result changes when one assumption no longer holds.",
+    "A real example gives us a way to check that explanation.",
+    "Compare two cases and identify which detail changes the outcome.",
+    "Write down a prediction and revisit it after testing the rule.",
+    "Notice where the common shortcut fails and explain the difference.",
+    "Check the evidence against a different situation you have seen.",
+    "Which observation would make you reconsider your original answer?",
+    "Separate what we measured from what we guessed about the cause.",
+    "Imagine a student trying the same method with fewer resources.",
+    "Notice how reversing the order can hide an important link.",
+    "Draw a diagram and label the change at each stage.",
+    "Now summarize the connection in one sentence without technical terms.",
+    "Look for a second example that reaches the same conclusion.",
+    "Can we identify a case where both explanations seem plausible?",
+    "Testing that possibility requires a comparison under similar conditions.",
+    "A missing detail could affect the decision more than expected.",
+    "Start with the simplest case and gradually add new constraints.",
+    "Think about who benefits and which tradeoffs they might accept.",
+    "Distinguish a reliable pattern from a coincidence in one observation.",
+    "Compare your explanation with the original question we set out to answer.",
+    "One useful exercise is to defend the opposite point of view.",
+    "Teaching someone else can expose a gap in our reasoning.",
+    "Keep a short record of what changed your mind today.",
+  ];
   const alignedSegments = alignMockSegmentsToLength(base, request.length).map((segment, i) => {
     const hostIndex = i % request.hostCount;
     const ordered = i === 0
-      ? "Let’s unpack this idea by starting with the central question and what it helps explain."
+      ? "What makes " + focus + " easier to explain when you have to apply it to an unfamiliar problem?"
       : i === TARGET_SEGMENTS_BY_LENGTH[request.length] - 1
-        ? "The key takeaway is to connect the evidence with the concept before applying it elsewhere."
-        : `${i % 2 ? "Here’s" : "Consider"} ${distinctPhrases[i % distinctPhrases.length]} ${i + 1}: ${sourceTerms.join(" ")} helps reveal a clue, and the next step shows why it matters.`;
-    const text = request.tone === "playful" ? ordered.replace("Here’s", "Plot twist:").replace("Consider", "Imagine") : ordered;
+        ? takeaway
+        : connections[i - 1];
+    const expanded = request.length === "deep" && i < TARGET_SEGMENTS_BY_LENGTH.deep - 1 ? ordered + " " + examples[i] : ordered;
+    const text = request.tone === "playful" ? expanded.replace("Consider", "Picture").replace("Wait,", "Plot twist,") : expanded;
     const callout = i === 2 ? ` ${names[hostIndex === 0 ? "leo" : "maya"]}, does that connect the pieces?` : "";
-    return { ...segment, speakerId: ["host_maya", "host_leo", "host_sam"][hostIndex], text: `${text}${callout}`.slice(0, 320) };
+    const emotion = (["explaining", "curious", "reacting", "neutral"] as const)[i % 4];
+    return { ...segment, emotion, speakerId: ["host_maya", "host_leo", "host_sam"][hostIndex], text: `${text}${callout}`.slice(0, 320) };
   });
+  const visuals = alignedSegments.map((segment) => segment.visualCue).filter((cue) => cue && cue.type !== "none");
+  if (request.length === "deep" && visuals.length >= 3) {
+    const last = alignedSegments.findLast((segment) => segment.visualCue?.type !== "none" && segment.visualCue);
+    if (last) {
+      alignedSegments[18].visualCue = last.visualCue;
+      last.visualCue = { type: "none" };
+    }
+  }
   const episode = EpisodeSchema.parse({
     ...base,
     topic: request.input,
+    title: part ? ("Study notes on " + focus).slice(0, 80) : base.title,
     tone: request.tone,
     length: request.length,
     hosts: base.hosts.map((host, index) => ({

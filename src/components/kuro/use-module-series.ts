@@ -13,6 +13,20 @@ export function labelPart(episode: Episode, plan: ModulePlan, id: string, index:
   });
 }
 
+function compact(text: string, limit: number) {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= limit) return clean;
+  return clean.slice(0, limit - 1).replace(/\s+\S*$|[\uD800-\uDBFF]$/, "") + "\u2026";
+}
+
+export function seriesInput(previous: Episode, excerpt: string) {
+  const title = compact(previous.title, 65);
+  const closing = previous.segments.slice(-2);
+  const takeaway = closing.map((turn) => compact(turn.text, 89)).join(" ");
+  // 65 + 179 + labels fits in 300 characters, leaving the entire excerpt intact.
+  return "Previous part: " + title + ". Takeaway: " + takeaway + "\nCurrent notes: " + excerpt.slice(0, 2200);
+}
+
 export function useModuleSeries(store: SessionEpisodeStore) {
   const current = useRef<AbortController | null>(null);
   const retry = useRef<(() => void) | null>(null);
@@ -40,10 +54,10 @@ export function useModuleSeries(store: SessionEpisodeStore) {
       while (index < plan.parts.length && !signal.aborted) {
         setProgress({ message: "Preparing part " + (index + 1) + " of " + plan.parts.length + " · Keep this tab open", failed: false });
         try {
-          const recap = previous.episode.segments.at(-1)?.text.slice(0, 240) ?? "";
+          const input = seriesInput(previous.episode, plan.parts[index].input);
           const response = await fetch("/api/episodes", {
             method: "POST", headers: { "Content-Type": "application/json" }, signal,
-            body: JSON.stringify({ ...request, input: "Previous takeaway: " + recap + "\nCurrent notes: " + plan.parts[index].input,
+            body: JSON.stringify({ ...request, input,
               modulePart: { part: index + 1, total: plan.parts.length } }),
           });
           const result = CreateEpisodeResponseSchema.parse(await response.json());

@@ -11,6 +11,7 @@ const pageError = "Use a document of 30 pages or fewer.";
 // encrypted entries and unusually complex archives rather than guessing sizes.
 function checkDocx(data: Buffer, signal: AbortSignal) {
   const invalid = new ModuleError("Choose a valid, unencrypted DOCX file.");
+  if (data.length < 22) throw invalid;
   const end = data.lastIndexOf(Buffer.from([80, 75, 5, 6]));
   if (data.readUInt32LE(0) !== 0x04034b50 || end < 0 || end + 22 > data.length) throw invalid;
   const count = data.readUInt16LE(end + 10);
@@ -20,6 +21,7 @@ function checkDocx(data: Buffer, signal: AbortSignal) {
   let found = false;
   for (let i = 0; i < count; i++) {
     signal.throwIfAborted();
+    if (pos + 46 > end) throw invalid;
     if (data.readUInt32LE(pos) !== 0x02014b50 || (data.readUInt16LE(pos + 8) & 1)) throw invalid;
     const method = data.readUInt16LE(pos + 10);
     const size = data.readUInt32LE(pos + 20);
@@ -27,6 +29,7 @@ function checkDocx(data: Buffer, signal: AbortSignal) {
     const local = data.readUInt32LE(pos + 42);
     const n = data.readUInt16LE(pos + 28);
     const name = data.toString("utf8", pos + 46, pos + 46 + n);
+    if (local + 30 > end) throw invalid;
     if (data.readUInt32LE(local) !== 0x04034b50 || ![0, 8].includes(method) || expanded > remaining) throw invalid;
     const start = local + 30 + data.readUInt16LE(local + 26) + data.readUInt16LE(local + 28);
     if (start + size > end) throw invalid;
