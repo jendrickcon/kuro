@@ -4,6 +4,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let passed = 0;
@@ -438,12 +439,10 @@ check(
 
 const pkg = JSON.parse(read("package.json"));
 check(
-  "19. package.json adds ONLY three and @types/three (zero banned deps) and schema/TTS remain untouched",
-  Boolean(pkg.dependencies.three) &&
+  "19. package.json contains ONLY approved runtime dependencies and schema/TTS remain untouched",
+  assertRuntimeDependencies(pkg) &&
+    Boolean(pkg.dependencies.three) &&
     Boolean(pkg.devDependencies["@types/three"]) &&
-    !pkg.dependencies["@react-three/fiber"] &&
-    !pkg.dependencies["motion"] &&
-    !pkg.dependencies["lucide-react"] &&
     !read("contracts/episode.schema.ts").includes("mascot-3d") &&
     !read("src/lib/tts/episode-batch-compiler.ts").includes("mascot-3d") &&
     typeof THREE.WebGLRenderer === "function",

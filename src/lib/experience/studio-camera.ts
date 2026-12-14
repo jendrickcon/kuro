@@ -90,12 +90,12 @@ export function resolvePreviewCameraInstruction(params: {
   if (preview === "visual") {
     return {
       shot: "visual",
-      panXPercent: -12,
-      panYPercent: 4,
-      zoom: 1.06,
-      roomRotateYDeg: -3.5,
-      foregroundParallaxPx: -6,
-      backgroundParallaxPx: 4,
+      panXPercent: 0,
+      panYPercent: 0,
+      zoom: 1,
+      roomRotateYDeg: 0,
+      foregroundParallaxPx: 0,
+      backgroundParallaxPx: 0,
       focusHostId,
       visualSide: "right",
       transitionMs: motion.transitionMs,

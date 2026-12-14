@@ -1,6 +1,10 @@
 "use client";
 
+import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import type { PlaybackStatus } from "@/hooks/use-episode-playback";
+import type { VisualCueScrubberMarker } from "@/lib/experience/visual-presentation";
+
+const SEEK_STEP_MS = 10_000;
 
 export interface PlaybackControlsProps {
   status: PlaybackStatus;
@@ -15,6 +19,7 @@ export interface PlaybackControlsProps {
   totalSegments: number;
   canPrev: boolean;
   canNext: boolean;
+  visualCueMarkers?: readonly VisualCueScrubberMarker[];
   onTogglePlayPause: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -30,7 +35,7 @@ function formatClockMs(rawMs: number): string {
 }
 
 /**
- * Compact dark-glass bottom HUD timeline scrubber and one-hand three-button transport bar.
+ * Compact dark-glass bottom HUD timeline scrubber and AI Studio circular -10s / Play / +10s transport bar.
  */
 export function PlaybackControls({
   status,
@@ -45,6 +50,7 @@ export function PlaybackControls({
   totalSegments,
   canPrev,
   canNext,
+  visualCueMarkers = [],
   onTogglePlayPause,
   onPrevious,
   onNext,
@@ -52,13 +58,6 @@ export function PlaybackControls({
 }: PlaybackControlsProps) {
   const isPlaying = status === "playing";
   const isComplete = status === "complete";
-  const primaryLabel = isBufferingAtBoundary
-    ? "Preparing…"
-    : isPlaying
-      ? "Pause"
-      : isComplete
-        ? "Replay"
-        : "Play";
   const primaryAriaLabel = isBufferingAtBoundary
     ? "Waiting for next compiled audio batch"
     : isPlaying
@@ -77,10 +76,29 @@ export function PlaybackControls({
     currentSegmentIndex + 1
   } of ${totalSegments}`;
 
+  const canSeekBack = isSamplePreview ? canPrev : canScrub && clampedElapsedMs > 0;
+  const canSeekForward = isSamplePreview ? canNext : canScrub && clampedElapsedMs < scrubberMaxMs;
+
+  const handleSeekBack = () => {
+    if (isSamplePreview) {
+      onPrevious();
+      return;
+    }
+    onSeekToMs(Math.max(0, clampedElapsedMs - SEEK_STEP_MS));
+  };
+
+  const handleSeekForward = () => {
+    if (isSamplePreview) {
+      onNext();
+      return;
+    }
+    onSeekToMs(Math.min(scrubberMaxMs, clampedElapsedMs + SEEK_STEP_MS));
+  };
+
   return (
     <section
       aria-label="Playback controls"
-      className="space-y-1 px-2 pt-0.5 text-white min-[320px]:px-3"
+      className="space-y-0.5 px-2 pt-0.5 text-white min-[320px]:px-3"
     >
       <div>
         <div className="font-mono-kuro flex items-center justify-between gap-2 text-[11px] font-bold text-white/90">
@@ -92,35 +110,63 @@ export function PlaybackControls({
           </span>
         </div>
 
-        <input
-          type="range"
-          min={0}
-          max={scrubberMaxMs}
-          step={100}
-          value={clampedElapsedMs}
-          disabled={!canScrub}
-          aria-label={
-            canScrub
-              ? `Episode timeline (${scrubberAriaText})`
-              : "Episode timeline (available after compilation)"
-          }
-          aria-valuetext={scrubberAriaText}
-          onChange={(event) => {
-            onSeekToMs(Number(event.target.value));
-          }}
-          className="h-11 w-full cursor-pointer accent-[var(--kuro-accent)] disabled:cursor-not-allowed disabled:opacity-45"
-        />
+        <div className="relative flex h-9 w-full items-center">
+          <input
+            type="range"
+            min={0}
+            max={scrubberMaxMs}
+            step={100}
+            value={clampedElapsedMs}
+            disabled={!canScrub}
+            aria-label={
+              canScrub
+                ? `Episode timeline (${scrubberAriaText})`
+                : "Episode timeline (available after compilation)"
+            }
+            aria-valuetext={scrubberAriaText}
+            onChange={(event) => {
+              onSeekToMs(Number(event.target.value));
+            }}
+            className="relative z-10 h-9 w-full cursor-pointer accent-[#D94B2B] disabled:cursor-not-allowed disabled:opacity-45"
+          />
+          {visualCueMarkers.length > 0 ? (
+            <div
+              aria-hidden="true"
+              data-kuro-scrubber-markers="true"
+              className="pointer-events-none absolute inset-x-1.5 top-1/2 z-20 -translate-y-1/2"
+            >
+              {visualCueMarkers.map((marker) => (
+                <span
+                  key={marker.id}
+                  data-kuro-scrubber-marker={marker.type}
+                  className="kuro-scrubber-cue-marker pointer-events-none absolute top-1/2 h-2.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                  style={{ left: `${marker.positionPct}%` }}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5">
+      <div
+        data-kuro-transport-bar="true"
+        className="flex items-center justify-center gap-4 pt-0.5"
+      >
         <button
           type="button"
-          disabled={!canPrev}
-          onClick={onPrevious}
-          aria-label="Previous turn"
-          className="kuro-interactive min-h-11 rounded-xl border border-white/18 bg-white/10 px-2 py-2 text-xs font-bold text-white hover:bg-white/18 disabled:cursor-not-allowed disabled:opacity-40"
+          data-kuro-seek-back="true"
+          disabled={!canSeekBack}
+          onClick={handleSeekBack}
+          aria-label={isSamplePreview ? "Previous turn" : "Seek back 10 seconds"}
+          className="kuro-interactive relative inline-flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-full border border-[#FAF7F2]/14 bg-[#1E1A17]/90 text-[#FAF7F2] hover:bg-[#2B2420] disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Prev
+          <RotateCcw aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.9} />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute translate-y-[0.5px] font-mono text-[8.5px] leading-none font-extrabold tracking-tighter"
+          >
+            10
+          </span>
         </button>
 
         <button
@@ -128,62 +174,49 @@ export function PlaybackControls({
           disabled={!canPlay}
           onClick={onTogglePlayPause}
           aria-label={primaryAriaLabel}
-          className="kuro-interactive inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--kuro-accent)] px-2.5 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[var(--kuro-accent-hover)] disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/55"
+          className="kuro-interactive inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full bg-[#D94B2B] text-[#FAF7F2] shadow-[0_8px_22px_rgba(217,75,43,0.38)] hover:bg-[#E25A3B] disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/55"
         >
-          {!isBufferingAtBoundary ? (
-            isPlaying ? (
-              <svg
-                data-transport-icon="pause"
-                width="11"
-                height="12"
-                viewBox="0 0 11 12"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <rect x="1.5" y="1.2" width="2.8" height="9.6" rx="0.8" />
-                <rect x="6.7" y="1.2" width="2.8" height="9.6" rx="0.8" />
-              </svg>
-            ) : isComplete ? (
-              <svg
-                data-transport-icon="replay"
-                width="12"
-                height="12"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M3.4 6.2A5.1 5.1 0 1 1 3 10.1" />
-                <path d="M3.2 3.1V6.4H6.5" />
-              </svg>
-            ) : (
-              <svg
-                data-transport-icon="play"
-                width="11"
-                height="12"
-                viewBox="0 0 11 12"
-                fill="currentColor"
-                aria-hidden="true"
-                className="translate-x-[0.5px]"
-              >
-                <path d="M1.5 1.2L9.8 6L1.5 10.8V1.2Z" />
-              </svg>
-            )
-          ) : null}
-          <span>{primaryLabel}</span>
+          {isBufferingAtBoundary ? (
+            <span aria-hidden="true" className="text-xs font-extrabold">
+              …
+            </span>
+          ) : isPlaying ? (
+            <Pause
+              data-transport-icon="pause"
+              aria-hidden="true"
+              className="h-5 w-5 fill-current"
+            />
+          ) : isComplete ? (
+            <RotateCcw
+              data-transport-icon="replay"
+              aria-hidden="true"
+              className="h-5 w-5"
+              strokeWidth={2.1}
+            />
+          ) : (
+            <Play
+              data-transport-icon="play"
+              aria-hidden="true"
+              className="ml-0.5 h-5 w-5 fill-current"
+            />
+          )}
         </button>
 
         <button
           type="button"
-          disabled={!canNext}
-          onClick={onNext}
-          aria-label="Next turn"
-          className="kuro-interactive min-h-11 rounded-xl border border-white/18 bg-white/10 px-2 py-2 text-xs font-bold text-white hover:bg-white/18 disabled:cursor-not-allowed disabled:opacity-40"
+          data-kuro-seek-forward="true"
+          disabled={!canSeekForward}
+          onClick={handleSeekForward}
+          aria-label={isSamplePreview ? "Next turn" : "Seek forward 10 seconds"}
+          className="kuro-interactive relative inline-flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-full border border-[#FAF7F2]/14 bg-[#1E1A17]/90 text-[#FAF7F2] hover:bg-[#2B2420] disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Next
+          <RotateCw aria-hidden="true" className="h-[19px] w-[19px]" strokeWidth={1.9} />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute translate-y-[0.5px] font-mono text-[8.5px] leading-none font-extrabold tracking-tighter"
+          >
+            10
+          </span>
         </button>
       </div>
     </section>

@@ -165,6 +165,39 @@ export const DEFAULT_STUDIO_STYLE_CONFIG: Readonly<StudioStyleConfig> = Object.f
   displayNames: Object.freeze({}),
 });
 
+export function formatEpisodeCardSubtext({
+  length,
+  hostNames,
+}: {
+  length: EpisodeLength;
+  hostNames: readonly string[];
+}): string {
+  const lengthPhrase =
+    length === "deep" ? "deep dive" : length === "detailed" ? "balanced" : "quick";
+  const cleaned = hostNames.map((name) => name.trim()).filter((name) => name.length > 0);
+  const names = cleaned.length > 0 ? cleaned : [CANONICAL_KUROMATE_DEFAULTS.maya, CANONICAL_KUROMATE_DEFAULTS.leo];
+  if (names.length === 1) {
+    return `A ${lengthPhrase} podcast with ${names[0]}`;
+  }
+  if (names.length === 2) {
+    return `A ${lengthPhrase} podcast with ${names[0]} & ${names[1]}`;
+  }
+  return `A ${lengthPhrase} podcast with ${names.slice(0, -1).join(", ")}, & ${names[names.length - 1]}`;
+}
+
+export function formatStudioStyleSummary(
+  config: Partial<StudioStyleConfig> = DEFAULT_STUDIO_STYLE_CONFIG,
+): string {
+  const normalized = cloneStudioStyleConfig(config);
+  const castLabel =
+    STUDIO_CAST_STYLE_OPTIONS.find((o) => o.value === normalized.castStyle)?.label ?? "Classic";
+  const artLabel =
+    STUDIO_ART_STYLE_OPTIONS.find((o) => o.value === normalized.artStyle)?.label ?? "Editorial Vector";
+  const backdropLabel =
+    STUDIO_BACKDROP_OPTIONS.find((o) => o.value === normalized.backdrop)?.label ?? "Classic Studio";
+  return `${castLabel} · ${artLabel} · ${backdropLabel}`;
+}
+
 export function cloneStudioStyleConfig(
   config: Partial<StudioStyleConfig> | { artStyle?: string; backdrop?: string; castStyle?: string; displayNames?: KuromateDisplayNames } = DEFAULT_STUDIO_STYLE_CONFIG,
 ): StudioStyleConfig {
@@ -400,7 +433,7 @@ export function validateCreateDraftReadiness(
   if (draft.length !== "quick" && draft.length !== "detailed" && draft.length !== "deep") {
     return {
       canSubmit: false,
-      reason: "Choose Quick, Detailed, or Deep Dive length.",
+      reason: "Choose Quick, Balanced, or Deep Dive length.",
       namesValidation,
     };
   }

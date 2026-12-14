@@ -175,7 +175,7 @@ export function PixelArtCanvas({
       data-kuro-pixel-stage="true"
       data-pixel-res={`${bufferSize.width}x${bufferSize.height}`}
       data-pixel-renders="0"
-      className={`pointer-events-none block h-full w-full ${className}`}
+      className={`kuro-pixel-canvas pointer-events-none block h-full w-full ${className}`}
       style={{ imageRendering: "pixelated" }}
     />
   );

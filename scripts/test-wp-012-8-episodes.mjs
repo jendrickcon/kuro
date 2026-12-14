@@ -4,6 +4,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let passed = 0;
@@ -378,93 +379,90 @@ const cssSrc = read("src/app/globals.css");
 const pkgJson = JSON.parse(read("package.json"));
 
 check(
-  "11. Header identity shows 'Your Kuro Episodes', subtitle, and updated offline disclosure line",
+  "11. Clean Episodes header shows 'Your Kuro Episodes' without subtitle or legacy browser storage tooltip",
   episodesSrc.includes("Your Kuro Episodes") &&
-    episodesSrc.includes("Your latest conversations, ready to continue or replay.") &&
-    library.QUIET_SESSION_DISCLOSURE ===
-      "Episodes stay saved in this browser. Tap Save offline to watch without Wi-Fi.",
+    !episodesSrc.includes("Your latest conversations, ready to continue or replay.") &&
+    !episodesSrc.includes(library.QUIET_SESSION_DISCLOSURE) &&
+    !episodesSrc.includes('aria-label="Local episode storage details"') &&
+    !episodesSrc.includes('id="kuro-session-disclosure-tooltip"'),
 );
 
+const thumbSrc = read("src/components/kuro/episodes/episode-mini-thumbnail.tsx");
+
 check(
-  "12. Accessible ? tooltip uses >=44px trigger, mouse-only hover, focus/Escape/outside close, and mobile-safe non-interactive panel",
-  episodesSrc.includes('aria-label="Local episode storage details"') &&
-    episodesSrc.includes('role="tooltip"') &&
-    episodesSrc.includes('id="kuro-session-disclosure-tooltip"') &&
-    episodesSrc.includes("aria-expanded={isDisclosureOpen}") &&
-    episodesSrc.includes('aria-controls="kuro-session-disclosure-tooltip"') &&
-    episodesSrc.includes('event.pointerType === "mouse"') &&
-    episodesSrc.includes('event.key === "Escape"') &&
-    episodesSrc.includes("disclosureTriggerRef.current?.focus()") &&
-    episodesSrc.includes("min-h-11 min-w-11") &&
-    episodesSrc.includes("w-full max-w-full") &&
-    episodesSrc.includes("sm:w-[360px]") &&
-    !episodesSrc.match(/id="kuro-session-disclosure-tooltip"[\s\S]{0,600}<(button|a)\b/),
+  "12. EpisodeMiniThumbnail adds non-interactive translucent hover Play overlay without nested buttons",
+  thumbSrc.includes('data-kuro-thumb-hover-play="true"') &&
+    thumbSrc.includes("group-hover:opacity-100") &&
+    thumbSrc.includes("backdrop-blur-sm") &&
+    !thumbSrc.includes("<button"),
 );
+const islandSrc = read("src/components/kuro/episodes/floating-kuro-island.tsx");
+const topicsSrc = read("src/components/kuro/create/suggested-topics.tsx");
 
 const featuredSection = episodesSrc.slice(
   episodesSrc.indexOf('data-kuro-episodes-featured="true"'),
-  episodesSrc.indexOf('data-kuro-episodes-create-band="true"'),
+  episodesSrc.indexOf('data-kuro-episodes-recent="true"'),
 );
-const previewButtonMatch = featuredSection.match(/<button[\s\S]*?<EpisodePoster[\s\S]*?<\/button>/);
+const previewButtonMatch = featuredSection.match(/<button[\s\S]*?<EpisodeMiniThumbnail[\s\S]*?<\/button>/);
 check(
-  "13. Featured preview renders single interactive button with EpisodePoster, Sample badge inside frame, clamped progress, and zero external Play buttons",
-  episodesSrc.includes('data-kuro-slot={isFeaturedSlot ? "episode-poster" : undefined}') &&
+  "13. Featured preview renders horizontal split Continue Watching / Recently Created hero with EpisodeMiniThumbnail and zero external Play buttons inside thumbnail",
+  thumbSrc.includes("EpisodeMiniThumbnail") &&
     Boolean(previewButtonMatch) &&
     (previewButtonMatch[0].match(/<button\b/g) ?? []).length === 1 &&
+    episodesSrc.includes('data-kuro-episodes-hero-split="true"') &&
+    episodesSrc.includes("sm:grid-cols-[300px_minmax(0,1fr)]") &&
+    episodesSrc.includes('"Continue Watching"') &&
+    episodesSrc.includes('"Recently Created"') &&
     episodesSrc.includes("Sample Preview") &&
-    featuredSection.includes("isSample") &&
     featuredSection.includes("EpisodeOverflowMenu") &&
     episodesSrc.includes("Remove from session") &&
     !/Play sample/i.test(featuredSection) &&
     episodesSrc.includes("active:scale-[0.98]") &&
-    episodesSrc.includes("Math.min(100, Math.max(0, progressPercent))"),
+    thumbSrc.includes("Math.min(100, Math.round(progressPercent))"),
 );
 
 check(
-  "14. Create band shows single dominant Create CTA, honest first/next copy, and Need an idea? label (never Genres/Filters/Categories)",
-  (episodesSrc.match(/data-kuro-episodes-primary-create="true"/g) ?? []).length === 1 &&
-    episodesSrc.includes("What should your first episode explore?") &&
-    episodesSrc.includes("What should your next episode explore?") &&
+  "14. Legacy exploration band removed; empty state and FloatingKuroIsland provide clean Create entry without Genres/Filters/Categories",
+  !/What should your next episode explore\?/i.test(episodesSrc) &&
+    !episodesSrc.includes('data-kuro-episodes-create-band="true"') &&
+    (episodesSrc.match(/data-kuro-episodes-primary-create="true"/g) ?? []).length === 1 &&
+    episodesSrc.includes("<FloatingKuroIsland") &&
+    islandSrc.includes('data-kuro-floating-island="true"') &&
     episodesSrc.includes("Create a new episode") &&
-    episodesSrc.includes("Need an idea?") &&
     !/\b(Genres|Filters|Categories)\b/i.test(episodesSrc),
 );
 
 check(
-  "15. Zero Math.random() in SessionEpisodesScreen render; client mount uses requestAnimationFrame randomization; chips route cleanly to Create",
+  "15. Zero Math.random(), timers, or <canvas> in SessionEpisodesScreen or EpisodeMiniThumbnail; starter topic chips remain cleanly wired on Create",
   !/Math\.random/.test(episodesSrc) &&
-    /useEffect\(\(\)\s*=>\s*\{[\s\S]*?pickNextStarterTopicBatch/.test(episodesSrc) &&
-    /onSelectStarterTopic/.test(episodesSrc) &&
+    !/Math\.random|<canvas|setTimeout|setInterval/.test(thumbSrc) &&
+    /useEffect\(\(\)\s*=>\s*\{[\s\S]*?pickNextStarterTopicBatch/.test(topicsSrc) &&
     /handleSelectStarterTopic/.test(shellSrc) &&
     /navigateToScreen\("create"\)/.test(shellSrc),
 );
 
 check(
-  "16. Single-row .kuro-topic-strip, truncated non-shrinking chips, 3px accessible scrollbar, pinned >=44x44 refresh button with +360deg rotation & reduced-motion guard",
-  /\.kuro-topic-strip\s*\{[\s\S]*flex-wrap:\s*nowrap;[\s\S]*overflow-x:\s*auto;[\s\S]*overscroll-behavior-inline:\s*contain;/.test(
-    cssSrc,
-  ) &&
-    !/scrollbar-width:\s*none/.test(cssSrc) &&
-    /\.kuro-topic-strip::-webkit-scrollbar\s*\{\s*height:\s*3px;/.test(cssSrc) &&
-    /\.kuro-topic-chip\s*\{[\s\S]*flex:\s*0 0 auto;[\s\S]*text-overflow:\s*ellipsis;[\s\S]*white-space:\s*nowrap;/.test(
-      cssSrc,
-    ) &&
-    episodesSrc.includes('aria-label="Show different topic ideas"') &&
-    episodesSrc.includes('data-kuro-topic-refresh="true"') &&
-    episodesSrc.includes("h-11 w-11 min-h-11 min-w-11 shrink-0") &&
-    episodesSrc.includes("setRefreshAngle((prev) => prev + 360)") &&
-    episodesSrc.includes('aria-live="polite"') &&
+  "16. Full-row equal-width topic grid (grid-cols-2 / sm:grid-cols-3), pinned >=44x44 refresh button on Create & reduced-motion guard",
+  topicsSrc.includes('data-kuro-topic-grid="true"') &&
+    topicsSrc.includes("grid min-w-0 flex-1 grid-cols-2 gap-1.5 sm:grid-cols-3") &&
+    !topicsSrc.includes("kuro-topic-strip") &&
+    topicsSrc.includes("Need an idea?") &&
+    topicsSrc.includes('aria-label="Show different topic ideas"') &&
+    topicsSrc.includes('data-kuro-create-topic-refresh="true"') &&
+    topicsSrc.includes('aria-live="polite"') &&
     /prefers-reduced-motion:\s*reduce[\s\S]*?\.kuro-topic-refresh-icon\s*\{[\s\S]*transition:\s*none\s*!important;/.test(
       cssSrc,
     ),
 );
 
 check(
-  "17. Recent empty/populated copy, Sample Preview Explore shelf placement, and truncation/tabular/dark outline styles verified",
-  episodesSrc.includes("Your generated episodes will appear here.") &&
-    episodesSrc.includes("Your other generated episodes will appear here.") &&
-    episodesSrc.includes('data-kuro-episodes-explore="true"') &&
-    /\{hasSessionEpisodes\s*\?\s*\(\s*<section[\s\S]*aria-label="Explore Kuro"/.test(episodesSrc) &&
+  "17. More Episodes grid includes Sample Preview poster card, removes Explore Kuro, and verifies truncation/tabular/dark outline styles",
+  episodesSrc.includes("More Episodes") &&
+    episodesSrc.includes("Your generated episodes will appear here.") &&
+    episodesSrc.includes('data-kuro-sample-poster-card="true"') &&
+    episodesSrc.includes("isSample") &&
+    !/Explore Kuro/i.test(episodesSrc) &&
+    !episodesSrc.includes('data-kuro-episodes-explore="true"') &&
     episodesSrc.includes("kuro-clamp-2") &&
     /-webkit-line-clamp:\s*2/.test(cssSrc) &&
     /font-variant-numeric:\s*tabular-nums/.test(cssSrc) &&
@@ -481,9 +479,7 @@ check(
     ) &&
     !/Three|CanvasTexture|webgl/i.test(episodesSrc) &&
     pkgJson.scripts["test:wp-012-8"] === "node scripts/test-wp-012-8-episodes.mjs" &&
-    Object.keys(pkgJson.dependencies).length === 7 &&
-    Boolean(pkgJson.dependencies.mediabunny) &&
-    Object.keys(pkgJson.devDependencies).length === 9,
+    assertRuntimeDependencies(pkgJson),
 );
 
 console.log(`\nWP-012.8 Episodes tests complete: ${passed} passed, ${failed} failed.`);

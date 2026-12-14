@@ -183,6 +183,83 @@ check("Deep Dive accepts saved legacy episodes and requires 22-26 new turns", ()
   assert.match(prompt.buildEpisodeUserPrompt(request), /22 to 26/);
 });
 
+const deepRequest = { ...validRequest, length: "deep", hostCount: 3 };
+const deep = mockModule.createMockEpisode(deepRequest);
+function inspect(change, request = deepRequest) {
+  const episode = structuredClone(deep);
+  change(episode.segments);
+  return qualityModule.validateEpisodeQuality(episode, request);
+}
+check("spoken references require exact source matches and URLs always fail", () => {
+  for (const phrase of ["https://example.org", "www.example.org", "Page 2", "as an AI", "language model", "system prompt", "JSON schema", "Kuromate"]) {
+    const append = (turns) => { turns[0].text += " " + phrase; };
+    const rejects = (input) => inspect(append, { ...deepRequest, input }).hardFailures.some((i) => i.code === "meta_or_url_leak");
+    assert.ok(rejects(requestInput + " Page 20"), phrase);
+    assert.equal(rejects(requestInput + " " + phrase), phrase.includes("example.org"));
+  }
+});
+check("three consecutive turns and sign-offs in either closing turn fail", () => {
+  for (const count of [2, 3]) {
+    const result = inspect((turns) => { for (const turn of turns.slice(0, count)) turn.speakerId = turns[0].speakerId; });
+    assert.equal(result.hardFailures.some((i) => i.code === "monologue_drift"), count === 3);
+  }
+  for (const index of [-1, -2]) {
+    const result = inspect((turns) => { turns.at(index).text += " Thanks for listening!"; });
+    assert.ok(result.hardFailures.some((i) => i.code === "closing_cliche"));
+  }
+});
+check("rhythm, visual spread and weak conclusions trigger warnings", () => {
+  const result = inspect((turns) => {
+    turns.forEach((turn, i) => {
+      if (i < 4) turn.text = "Great point! " + turn.text;
+      turn.emotion = "neutral";
+      turn.visualCue = [1, 3, 5].includes(i) ? { type: "process" } : { type: "none" };
+    });
+    turns.at(-1).text = "What comes next?";
+  });
+  for (const code of ["repetitive_opener", "flat_emotions", "bunched_visuals", "weak_closing"]) {
+    assert.ok(result.warnings.some((i) => i.code === code), code);
+  }
+  const unrelated = inspect(() => {}, { ...deepRequest, input: "Polymerase replication" });
+  assert.ok(unrelated.warnings.some((i) => i.code === "weak_closing"));
+});
+check("Deep Dive hard word limits include 580 and 820", () => {
+  for (const count of [579, 580, 820, 821]) {
+    const result = inspect((turns) => turns.forEach((turn, i) => {
+      turn.text = "word ".repeat(Math.floor(count / turns.length) + Number(i < count % turns.length));
+    }));
+    assert.equal(result.hardFailures.some((issue) => issue.code === "word_count"), count < 580 || count > 820);
+  }
+});
+check("four-act arc and bounded repair retain the Deep Dive conclusion", () => {
+  const instructions = prompt.buildEpisodeUserPrompt(deepRequest);
+  assert.match(instructions, /Act 1.*1-4.*Act 2.*5-13.*Act 3.*14-19.*Act 4.*exam-ready/s);
+  for (const length of ["quick", "detailed", "deep"]) {
+    const cap = length === "deep" ? 10000 : 4500;
+    const previous = "x".repeat(cap - 6) + "endingomitted";
+    const repair = prompt.buildRepairPrompt({ ...validRequest, length }, previous, []);
+    assert.ok(repair.includes(previous.slice(0, cap) + "..."));
+    assert.ok(!repair.includes("endingomitted"));
+  }
+});
+await asyncCheck("Deep Dive gets 28s and one 20s repair with a flexible Sam role", async () => {
+  const timeouts = [];
+  const transport = async ({ timeoutMs, systemInstruction, userPrompt }) => {
+    timeouts.push(timeoutMs);
+    assert.match(systemInstruction, /Locked active roster: .*host_sam.*skeptic.*storyteller.*specialist.*moderator/);
+    const output = draft(deep);
+    output.hosts[2].role = "specialist";
+    if (timeouts.length === 1) output.segments.at(-1).text += "?";
+    else assert.match(userPrompt, /weak_closing/);
+    return JSON.stringify(output);
+  };
+  const result = await service.generateGeminiEpisode(deepRequest, { transport, deadlineAtMs: 52_000, now: () => 0 });
+  assert.deepEqual(timeouts, [28_000, 20_000]);
+  assert.equal(result.httpStatus, 200);
+  assert.equal(result.response.episode.hosts[2].role, "specialist");
+  assert.equal(result.response.episode.hosts[2].voiceId, "kuromate_sam_v1");
+});
+
 const { stitchSegmentsToWav, createSilencePcm, parseWavBuffer } = await import("../src/lib/tts/wav-stitcher.ts");
 check("Deep Dive WAV sizing with 24 synthetic turns", () => {
   const started = performance.now();

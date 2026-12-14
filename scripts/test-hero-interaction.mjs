@@ -4,6 +4,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let passed = 0;
@@ -278,12 +279,13 @@ check("H22 no three.js in interaction module and no banned 3D/animation wrappers
     if (src.includes(bad)) throw new Error(`${bad} found`);
   }
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  assertRuntimeDependencies(pkg);
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
   for (const banned of [
     "@react-three/fiber",
     "@react-three/drei",
     "motion",
-    "lucide-react",
+    "framer-motion",
     "animejs",
     "express",
   ]) {
