@@ -380,3 +380,148 @@ export function normalizeVisualCue(cue: VisualCue): VisualPresentationModel {
     wasCondensed: labelRes.condensed || heroRes.condensed || supportRes.condensed,
   };
 }
+
+/**
+ * Clamps normalized turn progress strictly into [0, 1], defaulting non-finite values to 1
+ * so static or reduced-motion views always display complete state cleanly.
+ */
+export function clampTurnProgress(progress: number | undefined | null): number {
+  if (typeof progress !== "number" || !Number.isFinite(progress)) {
+    return 1;
+  }
+  return Math.max(0, Math.min(1, progress));
+}
+
+/**
+ * Computes normalized turn progress in [0, 1] directly from real compiled segment timing.
+ */
+export function computeTurnProgress(
+  segmentElapsedMs: number,
+  segmentDurationMs: number,
+): number {
+  if (!Number.isFinite(segmentDurationMs) || segmentDurationMs <= 0) {
+    return 1;
+  }
+  if (!Number.isFinite(segmentElapsedMs) || segmentElapsedMs <= 0) {
+    return 0;
+  }
+  return Math.max(0, Math.min(1, segmentElapsedMs / segmentDurationMs));
+}
+
+/**
+ * Reveals sequential process/timeline nodes deterministically across [0, 0.72] turn progress
+ * while keeping step 0 active from turn start and all nodes fully visible well before turn end.
+ */
+export function computeSequentialStepReveal(
+  totalSteps: number,
+  turnProgress: number,
+): { activeCount: number; currentIndex: number } {
+  const safeTotal = Math.max(1, Math.floor(totalSteps));
+  const clamped = clampTurnProgress(turnProgress);
+  if (safeTotal === 1) {
+    return { activeCount: 1, currentIndex: 0 };
+  }
+  const scaled = Math.min(1, clamped / 0.72);
+  const activeCount = Math.max(
+    1,
+    Math.min(safeTotal, 1 + Math.floor(scaled * (safeTotal - 0.001))),
+  );
+  return {
+    activeCount,
+    currentIndex: Math.min(safeTotal - 1, Math.max(0, activeCount - 1)),
+  };
+}
+
+/**
+ * Smoothly fills comparison meters / fact gauges up to targetPct over the first 65% of a turn.
+ */
+export function computeProgressiveBarRatio(
+  targetPct: number,
+  turnProgress: number,
+): number {
+  const safeTarget = Math.max(0, Math.min(100, targetPct));
+  const clamped = clampTurnProgress(turnProgress);
+  const ramp = Math.min(1, clamped / 0.65);
+  return Math.round(safeTarget * (0.28 + 0.72 * ramp));
+}
+
+/**
+ * Progressively animates quantitative fact-card hero numerals from ~20% to final value over [0, 0.68],
+ * leaving non-numeric labels and 4-digit calendar years intact.
+ */
+export function formatProgressiveHeroValue(
+  heroValue: string,
+  turnProgress: number,
+): string {
+  const clamped = clampTurnProgress(turnProgress);
+  if (clamped >= 0.68) {
+    return heroValue;
+  }
+  const match = heroValue.match(/^([^0-9-]*)(-?\d[\d,]*(?:\.\d+)?)(.*)$/);
+  if (!match) {
+    return heroValue;
+  }
+  const [, prefix, rawNum, suffix] = match;
+  const target = Number.parseFloat(rawNum.replace(/,/g, ""));
+  if (!Number.isFinite(target) || target === 0) {
+    return heroValue;
+  }
+  // Preserve 4-digit calendar years un-interpolated (e.g., 1969, 2026)
+  if (
+    Number.isInteger(target) &&
+    target >= 1800 &&
+    target <= 2200 &&
+    !prefix.trim() &&
+    !suffix.trim()
+  ) {
+    return heroValue;
+  }
+  const ramp = Math.min(1, clamped / 0.68);
+  const eased = 1 - Math.pow(1 - ramp, 2);
+  const scaled = target * (0.2 + 0.8 * eased);
+  const decimals = rawNum.includes(".") ? (rawNum.split(".")[1]?.length ?? 0) : 0;
+  const formatted =
+    decimals > 0
+      ? scaled.toFixed(decimals)
+      : rawNum.includes(",")
+        ? Math.round(scaled).toLocaleString("en-US")
+        : String(Math.round(scaled));
+  return `${prefix}${formatted}${suffix}`;
+}
+
+export interface VisualCueScrubberMarker {
+  id: string;
+  positionPct: number;
+  type: Exclude<VisualCue["type"], "none">;
+}
+
+/**
+ * Derives normalized [2%, 98%] visual-cue marker ticks directly from real compiled timeline
+ * boundaries so the player scrubber quietly indicates where Process/Comparison/Timeline/Fact cues appear.
+ */
+export function deriveVisualCueScrubberMarkers(
+  segments: readonly {
+    id: string;
+    startMs: number;
+    endMs: number;
+    visualCue?: VisualCue | null;
+  }[],
+  totalDurationMs: number,
+): VisualCueScrubberMarker[] {
+  if (!Number.isFinite(totalDurationMs) || totalDurationMs <= 0 || segments.length === 0) {
+    return [];
+  }
+  const markers: VisualCueScrubberMarker[] = [];
+  for (const segment of segments) {
+    const cue = segment.visualCue;
+    if (!cue || cue.type === "none") continue;
+    const rawPct = (segment.startMs / totalDurationMs) * 100;
+    const positionPct = Math.round(Math.max(2, Math.min(98, rawPct)) * 10) / 10;
+    markers.push({
+      id: segment.id,
+      positionPct,
+      type: cue.type,
+    });
+  }
+  return markers;
+}

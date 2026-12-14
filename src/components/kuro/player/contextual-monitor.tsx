@@ -8,7 +8,10 @@ import { ProcessVisual } from "@/components/kuro/visuals/process-visual";
 import { TimelineVisual } from "@/components/kuro/visuals/timeline-visual";
 import type { CameraAnchor } from "@/lib/experience/editorial-shot-selector";
 import type { StudioArtStyle } from "@/lib/experience/studio-style";
-import { normalizeVisualCue } from "@/lib/experience/visual-presentation";
+import {
+  clampTurnProgress,
+  normalizeVisualCue,
+} from "@/lib/experience/visual-presentation";
 
 const CUE_LABELS: Record<Exclude<VisualCue["type"], "none">, string> = {
   comparison: "Comparison",
@@ -23,6 +26,8 @@ export interface ContextualMonitorProps {
   priority?: "visual" | "speaker" | "cast";
   speakerAnchor?: CameraAnchor;
   artStyle?: StudioArtStyle;
+  turnProgress?: number;
+  reducedMotion?: boolean;
 }
 
 /**
@@ -36,7 +41,10 @@ export function ContextualMonitor({
   priority = "speaker",
   speakerAnchor = "closeup-center",
   artStyle = "editorial-vector",
+  turnProgress = 1,
+  reducedMotion = false,
 }: ContextualMonitorProps) {
+  const effectiveProgress = reducedMotion ? 1 : clampTurnProgress(turnProgress);
   const warnedRef = useRef(false);
   const parsed = VisualCueSchema.safeParse(visualCue);
   const safeCue: VisualCue = parsed.success ? parsed.data : { type: "none" };
@@ -88,6 +96,7 @@ export function ContextualMonitor({
       data-visual-side={visualSide}
       data-visual-static="true"
       data-art-style={artStyle}
+      data-turn-progress={effectiveProgress.toFixed(2)}
       className={`kuro-visual-card-3d kuro-visual-hud kuro-visual-hud--${artStyle} kuro-visual-hud-enter pointer-events-auto w-full rounded-[var(--kuro-radius-lg)] border p-2 shadow-lg`}
     >
       <div className="mb-1 flex items-center justify-between gap-2 px-0.5">
@@ -98,16 +107,39 @@ export function ContextualMonitor({
           />
           <span>{CUE_LABELS[safeCue.type]}</span>
         </span>
+        <span
+          aria-hidden="true"
+          className={`h-1 w-14 overflow-hidden rounded-full ${
+            artStyle === "sketchbook" ? "bg-[rgba(30,27,36,0.14)]" : "bg-white/12"
+          }`}
+        >
+          <span
+            className="block h-full rounded-full bg-[var(--active-host-accent,var(--kuro-accent))]"
+            style={{ width: `${Math.round(effectiveProgress * 100)}%` }}
+          />
+        </span>
       </div>
 
       <div
         data-kuro-visual-surface="static"
-        className="min-w-0 overflow-hidden rounded-[var(--kuro-radius-md)] border border-white/10 bg-[oklch(0.11_0.016_48/0.46)] p-2 text-[var(--kuro-studio-ink)]"
+        className={`min-w-0 overflow-hidden rounded-[var(--kuro-radius-md)] border p-2 ${
+          artStyle === "sketchbook"
+            ? "border-[rgba(30,27,36,0.22)] bg-[rgba(250,246,235,0.88)] text-[#1E1B24]"
+            : "border-white/10 bg-[oklch(0.11_0.016_48/0.52)] text-[var(--kuro-studio-ink)]"
+        }`}
       >
-        {model.kind === "comparison" ? <ComparisonVisual model={model} /> : null}
-        {model.kind === "timeline" ? <TimelineVisual model={model} /> : null}
-        {model.kind === "process" ? <ProcessVisual model={model} /> : null}
-        {model.kind === "fact-card" ? <FactCardVisual model={model} /> : null}
+        {model.kind === "comparison" ? (
+          <ComparisonVisual model={model} turnProgress={effectiveProgress} />
+        ) : null}
+        {model.kind === "timeline" ? (
+          <TimelineVisual model={model} turnProgress={effectiveProgress} />
+        ) : null}
+        {model.kind === "process" ? (
+          <ProcessVisual model={model} turnProgress={effectiveProgress} />
+        ) : null}
+        {model.kind === "fact-card" ? (
+          <FactCardVisual model={model} turnProgress={effectiveProgress} />
+        ) : null}
       </div>
     </aside>
   );

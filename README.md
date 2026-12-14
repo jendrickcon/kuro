@@ -27,7 +27,7 @@ See [SPEC.md](./SPEC.md) for the locked specification, contract, exclusions, and
 
 ## Tech Stack
 
-- **App:** Next.js (App Router), React, TypeScript, Tailwind CSS, Zod, procedural Three.js (Home mascot), `mediabunny` (MP4 export), browser IndexedDB
+- **App:** Next.js (App Router), React, TypeScript, Tailwind CSS, Zod, `lucide-react`, procedural Three.js (Home mascot), `mediabunny` (MP4 export), browser IndexedDB
 - **AI & Audio:** Gemini scripts, Deepgram Aura-2 primary TTS, Gemini TTS fallback, in-browser WAV stitching and loudness envelopes
 - **Hosting & Workflow:** Vercel, GitHub
 
