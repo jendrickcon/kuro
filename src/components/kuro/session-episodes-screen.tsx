@@ -16,7 +16,7 @@ import {
   FloatingKuroIsland,
   type FloatingIslandMode,
 } from "@/components/kuro/episodes/floating-kuro-island";
-import { getSampleEpisode } from "@/lib/episode/fixtures";
+import { getFeaturedSampleEpisode } from "@/lib/episode/fixtures";
 import { buildCompiledEpisodeManifest } from "@/lib/experience/compiled-playback";
 import {
   canDownloadEpisodeTranscript,
@@ -29,7 +29,7 @@ import { exportEpisodeVideo } from "@/lib/experience/video-exporter";
 import {
   buildFeaturedPlayAriaLabel,
   deriveEpisodePlaybackMeta,
-  SAMPLE_PREVIEW_DURATION_LABEL,
+  formatEpisodeDuration,
   selectFeaturedEpisode,
 } from "@/lib/experience/episodes-library";
 import {
@@ -343,7 +343,7 @@ export function SessionEpisodesScreen({
 
   useProximityField(episodesContainerRef, { reducedMotion });
 
-  const sampleEpisode = useMemo(() => getSampleEpisode(), []);
+  const sampleEpisode = useMemo(() => getFeaturedSampleEpisode(), []);
 
   // Deduplicate entries and implement Hero priority: Continue Watching (if in progress) else Recently Created.
   const deduplicatedEntries = useMemo(() => {
@@ -1057,7 +1057,7 @@ export function SessionEpisodesScreen({
                 <EpisodeMiniThumbnail
                   hosts={sampleEpisode.hosts}
                   studioStyle={DEFAULT_STUDIO_STYLE_CONFIG}
-                  durationLabel={SAMPLE_PREVIEW_DURATION_LABEL}
+                  durationLabel={formatEpisodeDuration(sampleEpisode.segments.reduce((total, line) => total + (line.durationMs ?? 0), 0))}
                   progressPercent={0}
                   isSample
                   variant="grid"

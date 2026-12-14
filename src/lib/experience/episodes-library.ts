@@ -103,7 +103,7 @@ export const EPISODE_STARTER_TOPICS: readonly EpisodeStarterTopic[] = [
   },
 ] as const;
 
-export { SHOWCASE_DURATION as SAMPLE_PREVIEW_DURATION_LABEL } from "@/lib/episode/fixtures";
+export const SAMPLE_PREVIEW_DURATION_LABEL = "1:48";
 export const QUIET_SESSION_DISCLOSURE =
   "Episodes stay saved in this browser. Tap Save offline to watch without Wi-Fi.";
 

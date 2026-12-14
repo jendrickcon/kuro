@@ -74,7 +74,7 @@ const interaction = await import("@/lib/experience/mascot-interaction");
 const grille = await import("@/lib/experience/mascot-grille");
 const messages = await import("@/lib/experience/mascot-messages");
 const compiled = await import("@/lib/experience/compiled-playback");
-const { getSampleEpisode, SHOWCASE_AUDIO, SHOWCASE_DURATION } = await import("@/lib/episode/fixtures");
+const { getSampleEpisode } = await import("@/lib/episode/fixtures");
 const { EpisodeSchema } = await import("@contracts/episode.schema");
 
 // ---------------------------------------------------------------- 1-4. Home/Create decisions
@@ -85,10 +85,11 @@ const createSrc = read("src/components/kuro/creation-form.tsx");
 const shellSrc = read("src/components/kuro/kuro-app-shell.tsx");
 
 check(
-  "1. WP-012.9 adds one prerecorded demo alongside the original Home actions",
-  homeSrc.includes("Play Meet Kuro") && homeSrc.includes("Prerecorded demo") &&
-    homeSrc.match(/onClick=\{onTrySample\}/g)?.length === 1 &&
-    homeSrc.includes("onClick={onCreateNew}") && homeSrc.includes("onClick={onOpenEpisodes}"),
+  "1. Home renders no Sample Preview CTA or copy",
+  !/Try a sample episode/i.test(homeSrc) &&
+    !/Play sample/i.test(homeSrc) &&
+    !/onTrySample/.test(homeSrc),
+  "Home must not mention the sample episode",
 );
 
 check(
@@ -106,8 +107,8 @@ check(
 
 const homeUsage = shellSrc.slice(shellSrc.indexOf("<HomeScreen"), shellSrc.indexOf("<HomeScreen") + 700);
 check(
-  "4. Home uses the same sample handler as the outage fallback",
-  homeUsage.includes("onTrySample={handleTrySample}"),
+  "4. Shell passes no sample handler to Home (sample only reachable from Create)",
+  !/onTrySample/.test(homeUsage),
 );
 
 check(
@@ -230,57 +231,6 @@ check(
 console.log("\n=== Compiled playback manifest ===");
 
 const episode = EpisodeSchema.parse(getSampleEpisode());
-
-// WP-012.9 uses real media time and never falls through to a hosted voice.
-{
-  const { createEpisodeBatchCompiler } = await import("@/lib/tts/episode-batch-compiler");
-  let callbacks;
-  let requests = 0;
-  let loaded;
-  const controller = createEpisodeBatchCompiler(episode, {
-    source: "sample",
-    sampleAudioUrl: SHOWCASE_AUDIO,
-    fetchSegmentAudio: async () => { requests++; throw Error("Unexpected voice request"); },
-    audioDriver: {
-      async loadAndPlay(url, offset, handlers) {
-        loaded = [url, offset];
-        callbacks = handlers;
-        handlers.onPlay();
-        return { ok: true };
-      },
-      pause: () => 0,
-      stop() {},
-      seekTo() {},
-      dispose() {},
-      getCurrentTimeSec: () => 0,
-    },
-  });
-  const snap = () => controller.getSnapshot();
-  controller.startCompilation();
-  controller.startPodcast();
-  await Promise.resolve();
-  check("Showcase starts one local recording with the measured duration",
-    episode.title === "Meet Kuro" && loaded[0] === SHOWCASE_AUDIO && loaded[1] === 0 &&
-    fs.statSync(path.join(root, "public", SHOWCASE_AUDIO)).size > 0 &&
-    snap().compiledDurationMs === 55000 && SHOWCASE_DURATION === "0:55" &&
-    snap().timeline.length === 10 && snap().batches.length === 1);
-  callbacks.onTimeUpdate(6.1);
-  check("Playback follows the recorded speaker boundary", snap().activeSegmentIndex === 1 &&
-    snap().activeSpeakerId === episode.segments[1].speakerId && snap().canScrub);
-  controller.seekToMs(49000);
-  check("Seeking lands on the closing turn", snap().activeSegmentIndex === 9);
-  callbacks.onEnded();
-  check("Showcase completes without offering generated WAVs",
-    snap().playbackStatus === "complete" && !snap().canDownloadAudio && !controller.getFullWavBlob());
-  controller.replay();
-  await Promise.resolve();
-  check("Replay starts at the beginning", snap().elapsedMs === 0 && snap().playbackStatus === "playing");
-  callbacks.onDecodeError();
-  controller.retryFailedTurns();
-  check("Missing recording leaves captions available without TTS",
-    snap().isSamplePreview && snap().playbackStatus === "paused" && requests === 0);
-  controller.dispose();
-}
 const timeline = episode.segments.map((segment, index) => {
   const speechStartMs = index * 3000 + 120;
   const speechEndMs = index * 3000 + 2120;
@@ -556,8 +506,8 @@ check(
 );
 
 check(
-  "47. One click opens and starts the sample before entering the player",
-  /store\.openSamplePreview\([^;]+;\s*preview\.controller\.startPodcast\(\);\s*navigateToScreen\("player"\)/.test(shellSrc),
+  "47. No sample CTA handler remains wired to Home in the shell",
+  !/onTrySample/.test(homeUsage),
 );
 
 console.log(

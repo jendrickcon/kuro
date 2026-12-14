@@ -13,6 +13,7 @@ import type { Episode, EpisodeLength, Tone } from "@contracts/episode.schema";
 import type { EpisodeAudioQueueHookResult } from "@/hooks/use-episode-audio-queue";
 import { getSegmentDurationMs } from "@/hooks/use-episode-playback";
 import { useSampleSegmentClock } from "@/hooks/use-sample-segment-clock";
+import { useShowcasePlayback } from "@/components/kuro/showcase/use-showcase-playback";
 import { AudioStatusBar } from "@/components/kuro/player/audio-status-bar";
 import { CaptionPanel } from "@/components/kuro/player/caption-panel";
 import { PlaybackControls } from "@/components/kuro/player/playback-controls";
@@ -92,8 +93,8 @@ export interface EpisodePlayerProps {
 export function EpisodePlayer({
   episode,
   source,
-  queue,
-  studioStyle: selectedStyle = DEFAULT_STUDIO_STYLE_CONFIG,
+  queue: retainedQueue,
+  studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
   savedOffline = false,
   isSavingOffline = false,
   onSaveOffline,
@@ -102,13 +103,15 @@ export function EpisodePlayer({
   onBack,
   onOpenEpisodes,
 }: EpisodePlayerProps) {
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const showcase = useShowcasePlayback(episode, retainedQueue, prefersReducedMotion);
+  const queue = showcase?.queue ?? retainedQueue;
   const { snapshot } = queue;
 
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
   const [sampleResetNonce, setSampleResetNonce] = useState(0);
   const [actionStatusMessage, setActionStatusMessage] = useState<string | null>(null);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [perfDegraded, setPerfDegraded] = useState(false);
   const [videoExportStatus, setVideoExportStatus] = useState<
     "idle" | "exporting" | "saved" | "error"
@@ -360,11 +363,6 @@ export function EpisodePlayer({
     return resolveActiveSubtitleCue(cues, timingWindow.intraElapsedMs);
   }, [compiledFrame, compiledManifest, cues, timingWindow.intraElapsedMs]);
 
-  // Keep the chosen art and backdrop, but the recorded names must match the captions.
-  const studioStyle = useMemo(
-    () => source === "sample" ? { ...selectedStyle, displayNames: {} } : selectedStyle,
-    [source, selectedStyle],
-  );
   const resolvedHostMap = useMemo(
     () =>
       new Map(
@@ -372,11 +370,11 @@ export function EpisodePlayer({
           host.id,
           {
             ...host,
-            name: resolveKuromateDisplayName(host, studioStyle.displayNames, idx),
+            name: resolveKuromateDisplayName(host, source === "sample" ? undefined : studioStyle.displayNames, idx),
           },
         ]),
       ),
-    [episode.hosts, studioStyle.displayNames],
+    [episode.hosts, source, studioStyle.displayNames],
   );
 
   const resolvedActiveHost = useMemo(() => {
@@ -436,7 +434,7 @@ export function EpisodePlayer({
     };
   }, [sampleIntraElapsedMs, snapshotElapsedMs]);
 
-  const shouldDriveAudioEnergy =
+  const shouldDriveAudioEnergy = !showcase &&
     Boolean(snapshot?.hasStartedPodcast) &&
     snapshot?.playbackStatus === "playing" &&
     !prefersReducedMotion &&
@@ -501,7 +499,7 @@ export function EpisodePlayer({
     };
   }, [isAudioSpeaking, isSampleMode, shouldDriveAudioEnergy]);
 
-  const isSpeechTimerRunning =
+  const isSpeechTimerRunning = !showcase &&
     Boolean(snapshot?.hasStartedPodcast) &&
     snapshot?.playbackStatus === "playing" &&
     !snapshot?.isBufferingAtBoundary &&
@@ -881,7 +879,7 @@ export function EpisodePlayer({
                 </span>
                 {isSample ? (
                   <span className="hidden shrink-0 rounded-full border border-amber-300/45 bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-100 min-[315px]:inline-flex">
-                    {snapshot.isSamplePreview ? "Captions" : "Demo"}
+                    Sample
                   </span>
                 ) : null}
               </div>
@@ -986,19 +984,13 @@ export function EpisodePlayer({
             <div className="hidden lg:flex lg:items-center lg:gap-1.5 lg:absolute lg:top-3 lg:right-3 lg:z-30">
               {isSample ? (
                 <span className="rounded-lg border border-amber-300/45 bg-amber-500/20 px-2 py-1 text-[10.5px] font-bold text-amber-100 backdrop-blur-xs">
-                  {snapshot.isSamplePreview ? "Captions" : "AI demo"}
+                  Sample
                 </span>
               ) : null}
               <span className="font-mono-kuro rounded-lg border border-[#FAF7F2]/12 bg-[#141210]/75 px-2.5 py-1 text-[11px] font-bold text-[#FAF7F2]/85 backdrop-blur-sm">
                 {paddedTurn}/{paddedTotal}
               </span>
             </div>
-
-            {snapshot.isSamplePreview && snapshot.playbackStatus === "paused" ? (
-              <p role="status" className="absolute inset-x-3 top-16 z-30 rounded-lg bg-black/85 px-3 py-2 text-center text-xs text-white">
-                Audio unavailable. Press play for captions or open the transcript.
-              </p>
-            ) : null}
 
             {actionStatusMessage ? (
               <p role="status" aria-live="polite" className="sr-only">
@@ -1007,7 +999,16 @@ export function EpisodePlayer({
             ) : null}
 
             {/* Depth Planes 1–3: Directed Broadcast Studio Stage */}
+            {showcase && (
+              <button type="button" aria-label={showcase.muted ? "Unmute showcase" : "Mute showcase"}
+                onClick={showcase.mute}
+                className="absolute left-3 top-[max(3.5rem,env(safe-area-inset-top))] z-40 min-h-9 rounded-full border border-white/30 bg-black/85 px-3 text-xs font-bold text-white focus-visible:outline-2 lg:top-3">
+                {showcase.muted ? "Unmute" : "Mute"}
+              </button>
+            )}
             <PodcastStage
+              showcase={showcase ? { currentTimeMs: showcase.frame.time, timing: showcase.timing,
+                isPlaying: showcase.playing, reducedMotion: prefersReducedMotion, audioEnergy: showcase.energy } : undefined}
               episode={episode}
               currentSegment={currentSegment}
               status={snapshot.playbackStatus}

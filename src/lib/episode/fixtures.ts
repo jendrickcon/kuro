@@ -1,6 +1,6 @@
 import { EpisodeSchema, type Episode } from "@contracts/episode.schema";
+import { createMeetKuroSampleEpisode } from "@/lib/experience/meet-kuro-showcase";
 import detailedThreeHostRaw from "@fixtures/episode.detailed.three-host.json";
-import showcaseRaw from "@fixtures/episode.meet-kuro.json";
 import quickTwoHostRaw from "@fixtures/episode.quick.two-host.json";
 
 export const QUICK_TWO_HOST_FIXTURE: Episode = EpisodeSchema.parse(quickTwoHostRaw);
@@ -12,13 +12,11 @@ export function getFixtureByHostCount(hostCount: 2 | 3): Episode {
   return structuredClone(source);
 }
 
-const showcase = EpisodeSchema.parse(showcaseRaw);
-export const SHOWCASE_ID = showcase.id;
-export const SHOWCASE_AUDIO = "/meet-kuro-v1.mp3";
-const seconds = Math.round(showcase.segments.reduce((sum, turn) => sum + (turn.durationMs ?? 0), 0) / 1000);
-export const SHOWCASE_DURATION = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+export function getFeaturedSampleEpisode(): Episode {
+  return createMeetKuroSampleEpisode();
+}
 
-/** The prerecorded showcase stays separate from editable test fixtures. */
+/** Returns the default pre-generated sample episode for instant mock preview. */
 export function getSampleEpisode(): Episode {
-  return structuredClone(showcase);
+  return structuredClone(QUICK_TWO_HOST_FIXTURE);
 }

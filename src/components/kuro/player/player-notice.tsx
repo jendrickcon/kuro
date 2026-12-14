@@ -49,10 +49,9 @@ export function PlayerNotice({
   let contextLine: string | null = null;
 
   if (isSample) {
-    summaryLabel = snapshot.isSamplePreview ? "Captions only" : "Prerecorded demo";
-    contextLine = snapshot.isSamplePreview
-      ? "Audio unavailable. Press play to follow the captions or open the transcript."
-      : "These voices were generated in advance. This sample uses no live AI calls.";
+    summaryLabel = "Sample Preview";
+    contextLine =
+      "Built-in walkthrough using timed sample pacing. Live TTS providers are not called and WAV download is disabled.";
   } else if (snapshot.hasBlockingFailure || snapshot.isConfigBlocked) {
     summaryLabel = "Compilation stopped";
     contextLine = snapshot.failureMessage;

@@ -16,7 +16,6 @@ import {
   type SessionEpisodeStore,
   type SessionStoreState,
 } from "@/lib/experience/session-episode-store";
-import { SHOWCASE_AUDIO, SHOWCASE_ID } from "@/lib/episode/fixtures";
 import { getBrowserTtsSessionCircuit } from "@/lib/tts/episode-audio-queue-engine";
 import {
   createEpisodeBatchCompiler,
@@ -43,7 +42,6 @@ export function useSessionEpisodes(minRequestIntervalMs?: number): UseSessionEpi
       createCompiler: (episode, source) =>
         createEpisodeBatchCompiler(episode, {
           source,
-          sampleAudioUrl: source === "sample" && episode.id === SHOWCASE_ID ? SHOWCASE_AUDIO : undefined,
           fetchSegmentAudio: fetchCompiledBrowserSegmentAudio,
           audioDriver: createBatchAudioDriver(),
           sessionCircuit: getBrowserTtsSessionCircuit(),

@@ -67,16 +67,6 @@ for (const path of ["/icon.svg", "/manifest.webmanifest", "/_next/static/font.wo
 for (const path of ["/api/episodes", "/api/tts", "/api/modules/analyze", "/?private=1", "https://other.test/icon.svg"]) {
   assert.equal(await dispatch("fetch", path), undefined);
 }
-const demo = "/meet-kuro-v1.mp3";
-const range = (value) => ({ mode: "cors", headers: new Headers({ range: value }) });
-const clip = await dispatch("fetch", demo, range("bytes=1-3"));
-assert.equal(clip.status, 206);
-assert.equal(clip.headers.get("content-range"), "bytes 1-3/5");
-assert.equal(await clip.text(), "sse");
-assert.equal(await (await dispatch("fetch", demo, range("bytes=3-"))).text(), "et");
-assert.equal((await dispatch("fetch", demo, range("bytes=7-"))).status, 416);
-assert.equal(await dispatch("fetch", demo + "?private=1", range("bytes=0-")), undefined);
-assert.equal(await dispatch("fetch", "/api/tts", range("bytes=0-")), undefined);
 assert.equal(await dispatch("fetch", "/", { method: "POST" }), undefined);
 assert.equal(await dispatch("fetch", "/", { mode: "cors" }), undefined);
 console.log("Cold launch, assets, interrupted update, cache isolation and network-only routes passed.");

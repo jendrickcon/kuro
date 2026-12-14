@@ -256,8 +256,6 @@ export interface EpisodeBatchCompilerOptions {
   sessionCircuit?: TtsSessionCircuit;
   minFallbackIntervalMs?: number | string | null;
   offlinePayload?: OfflineCompiledPayload;
-  /** Trusted local recording supplied only by the built-in showcase. */
-  sampleAudioUrl?: string;
   now?: () => number;
   setTimeoutFn?: (fn: () => void, ms: number) => number;
   clearTimeoutFn?: (id: number) => void;
@@ -364,12 +362,9 @@ export function createEpisodeBatchCompiler(
   options: EpisodeBatchCompilerOptions,
 ): EpisodeBatchCompilerController {
   const source: EpisodeSourceKind = options.source ?? "generated";
-  const sampleAudio = source === "sample" ? options.sampleAudioUrl : undefined;
-  // The legacy preview uses caption pacing. A voiced sample follows the media clock,
-  // while source remains "sample" for library, export and provider restrictions.
-  let isSamplePreview = source === "sample" && !sampleAudio;
-  const offlinePayload = source !== "sample" ? options.offlinePayload : undefined;
-  const hasOfflinePayload = Boolean(offlinePayload || sampleAudio);
+  const isSamplePreview = source === "sample";
+  const offlinePayload = !isSamplePreview ? options.offlinePayload : undefined;
+  const hasOfflinePayload = Boolean(offlinePayload);
   const now = options.now ?? (() => Date.now());
   const setTimer = options.setTimeoutFn ?? ((fn, ms) => globalThis.setTimeout(fn, ms) as unknown as number);
   const clearTimer = options.clearTimeoutFn ?? ((id) => globalThis.clearTimeout(id));
@@ -393,7 +388,7 @@ export function createEpisodeBatchCompiler(
     isSamplePreview || hasOfflinePayload ? "complete" : "idle";
   let playbackStatus: PlaybackStatus = "idle";
   let isAutoplayBlocked = false;
-  let hasStartedPodcast = source === "sample";
+  let hasStartedPodcast = isSamplePreview;
   let isConfigBlocked = false;
   let providerFallbackActivated = hasOfflinePayload ? false : sessionCircuit.isPrimaryOpen(now());
   let effectiveConcurrency = providerFallbackActivated ? FALLBACK_TTS_CONCURRENCY : PRIMARY_TTS_CONCURRENCY;
@@ -454,7 +449,7 @@ export function createEpisodeBatchCompiler(
       retryAfterMs: null,
       pcmBytes: null,
       sampleCount: offlineRow ? Math.max(0, offlineRow.speechEndSample - offlineRow.speechStartSample) : 0,
-      durationMs: source === "sample"
+      durationMs: isSamplePreview
         ? getSegmentDurationMs(seg)
         : offlineRow
           ? offlineRow.speechDurationMs
@@ -502,7 +497,7 @@ export function createEpisodeBatchCompiler(
         };
       });
 
-  if (source === "sample") {
+  if (isSamplePreview) {
     let cursorMs = 0;
     compiledTimeline = turns.map((t, idx) => {
       const dur = t.durationMs ?? 3000;
@@ -528,13 +523,6 @@ export function createEpisodeBatchCompiler(
     });
     compiledDurationMs = cursorMs;
     fullDurationMs = cursorMs;
-    if (sampleAudio) {
-      const batch = batches[0];
-      batch.objectUrl = sampleAudio;
-      batch.endMs = cursorMs;
-      batch.endSample = cursorMs * 24;
-      batch.timeline = compiledTimeline;
-    }
   }
 
   const listeners = new Set<(snap: EpisodeBatchCompilerSnapshot) => void>();
@@ -560,7 +548,7 @@ export function createEpisodeBatchCompiler(
 
   function isCanPlay(): boolean {
     if (disposed || cancelled || isConfigBlocked) return false;
-    if (source === "sample") return true;
+    if (isSamplePreview) return true;
     if (turns.length === 0) return false;
     if (episode.length === "quick") {
       return isAllBatchesReady() && fullWavBlob !== null;
@@ -617,7 +605,7 @@ export function createEpisodeBatchCompiler(
       .slice(0, openingCount)
       .filter((t) => t.state === "ready").length;
     const completedTurns = turns.filter((t) => t.state === "ready").length;
-    const canDownload = source !== "sample" && !disposed && !cancelled && isAllBatchesReady() && fullWavBlob !== null;
+    const canDownload = !isSamplePreview && !disposed && !cancelled && isAllBatchesReady() && fullWavBlob !== null;
     const canScrub =
       !isSamplePreview &&
       !disposed &&
@@ -721,7 +709,7 @@ export function createEpisodeBatchCompiler(
       compilationState = "cancelled";
       return;
     }
-    if (source === "sample") {
+    if (isSamplePreview) {
       compilationState = "complete";
       return;
     }
@@ -920,7 +908,6 @@ export function createEpisodeBatchCompiler(
       },
       onDecodeError() {
         if (disposed || cancelled || tokenAtStart !== sessionToken) return;
-        if (sampleAudio) isSamplePreview = true;
         playbackStatus = "paused";
         wantsToPlayAfterBoundary = false;
         emit();
@@ -954,7 +941,6 @@ export function createEpisodeBatchCompiler(
       playbackStatus = "paused";
       isAutoplayBlocked = true;
     } else if (outcome.reason !== "aborted") {
-      if (sampleAudio) isSamplePreview = true;
       playbackStatus = "paused";
     }
     recomputeCompilationStatus();
@@ -1045,7 +1031,7 @@ export function createEpisodeBatchCompiler(
   }
 
   function scheduleNextDispatch(extraDelayMs: number = 0) {
-    if (disposed || cancelled || source === "sample" || isConfigBlocked) return;
+    if (disposed || cancelled || isSamplePreview || isConfigBlocked) return;
     if (schedulerTimerId !== null) {
       clearTimer(schedulerTimerId);
       schedulerTimerId = null;
@@ -1085,7 +1071,7 @@ export function createEpisodeBatchCompiler(
   }
 
   function pumpQueue() {
-    if (disposed || cancelled || source === "sample" || isConfigBlocked) return;
+    if (disposed || cancelled || isSamplePreview || isConfigBlocked) return;
     while (activeRequests < effectiveConcurrency) {
       const nextIdx = pickNextRunnableTurnIndex();
       if (nextIdx === null) break;
