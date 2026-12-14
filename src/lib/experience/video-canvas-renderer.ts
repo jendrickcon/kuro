@@ -1971,7 +1971,13 @@ function renderKuromateNameplate(
 }
 
 interface VisualHudTheme {
+  artStyle: StudioArtStyle;
+  isNoir: boolean;
   isSketch: boolean;
+  isPixel: boolean;
+  isPaper: boolean;
+  isRiso: boolean;
+  isClay: boolean;
   cardFill: string;
   cardBorder: string;
   cardRadius: number;
@@ -1986,43 +1992,205 @@ interface VisualHudTheme {
   nodeDarkBg: string;
 }
 
-function resolveVisualHudTheme(artStyle: StudioArtStyle): VisualHudTheme {
+function resolveVisualHudTheme(
+  artStyle: StudioArtStyle,
+  castStyle: StudioCastStyle = "classic",
+): VisualHudTheme {
+  const isNoir = castStyle === "noir";
   const isSketch = artStyle === "sketchbook";
+  const isPixel = artStyle === "pixel-art";
+  const isPaper = artStyle === "paper-cutout";
+  const isRiso = artStyle === "risograph";
+  const isClay = artStyle === "claymation";
+
+  const isLightPaper = isSketch || isPaper || isRiso || isClay;
+
+  if (isNoir) {
+    if (isLightPaper) {
+      return {
+        artStyle,
+        isNoir: true,
+        isSketch,
+        isPixel: false,
+        isPaper,
+        isRiso,
+        isClay,
+        cardFill: "rgba(239, 236, 230, 0.82)",
+        cardBorder: "rgba(39, 39, 42, 0.72)",
+        cardRadius: isClay ? 22 : 12,
+        nodeFill: "rgba(250, 249, 246, 0.68)",
+        nodeBorder: "rgba(39, 39, 42, 0.34)",
+        ink: "#18181B",
+        muted: "#52525B",
+        primaryAccent: "#DC2626",
+        secondaryAccent: "#3F3F46",
+        badgeText: "#B91C1C",
+        trackBg: "rgba(24, 24, 27, 0.16)",
+        nodeDarkBg: "#F4F4F5",
+      };
+    }
+    return {
+      artStyle,
+      isNoir: true,
+      isSketch: false,
+      isPixel,
+      isPaper: false,
+      isRiso: false,
+      isClay: false,
+      cardFill: "rgba(22, 23, 28, 0.76)",
+      cardBorder: isPixel ? "#111014" : "rgba(244, 244, 245, 0.30)",
+      cardRadius: isPixel ? 0 : 18,
+      nodeFill: "rgba(39, 39, 42, 0.62)",
+      nodeBorder: "rgba(244, 244, 245, 0.22)",
+      ink: "#F4F4F5",
+      muted: "#A1A1AA",
+      primaryAccent: "#DC2626",
+      secondaryAccent: "#D4D4D8",
+      badgeText: "#F4F4F5",
+      trackBg: "rgba(244, 244, 245, 0.16)",
+      nodeDarkBg: "#18181B",
+    };
+  }
+
   if (isSketch) {
     return {
+      artStyle,
+      isNoir: false,
       isSketch: true,
-      cardFill: "rgba(250, 246, 235, 0.94)",
-      cardBorder: "rgba(30, 27, 36, 0.85)",
+      isPixel: false,
+      isPaper: false,
+      isRiso: false,
+      isClay: false,
+      cardFill: "rgba(250, 246, 236, 0.80)",
+      cardBorder: "rgba(35, 31, 43, 0.85)",
       cardRadius: 12,
-      nodeFill: "rgba(232, 224, 204, 0.72)",
-      nodeBorder: "rgba(30, 27, 36, 0.45)",
-      ink: "#1E1B24",
+      nodeFill: "rgba(252, 249, 242, 0.66)",
+      nodeBorder: "rgba(35, 31, 43, 0.38)",
+      ink: "#231F2B",
       muted: "#4A443B",
       primaryAccent: "#C24E32",
       secondaryAccent: "#1E5F74",
-      badgeText: "#1E5F74",
-      trackBg: "rgba(30, 27, 36, 0.16)",
-      nodeDarkBg: "#FAF6EB",
+      badgeText: "#9C341D",
+      trackBg: "rgba(35, 31, 43, 0.16)",
+      nodeDarkBg: "#FAF6EC",
     };
   }
+
+  if (isRiso) {
+    return {
+      artStyle,
+      isNoir: false,
+      isSketch: false,
+      isPixel: false,
+      isPaper: false,
+      isRiso: true,
+      isClay: false,
+      cardFill: "rgba(247, 238, 221, 0.82)",
+      cardBorder: "rgba(29, 37, 89, 0.55)",
+      cardRadius: 12,
+      nodeFill: "rgba(255, 251, 243, 0.64)",
+      nodeBorder: "rgba(29, 37, 89, 0.30)",
+      ink: "#1D2559",
+      muted: "#3B4A82",
+      primaryAccent: "#E03A24",
+      secondaryAccent: "#2B439E",
+      badgeText: "#C6361F",
+      trackBg: "rgba(29, 37, 89, 0.18)",
+      nodeDarkBg: "#F7EEDD",
+    };
+  }
+
+  if (isPaper) {
+    return {
+      artStyle,
+      isNoir: false,
+      isSketch: false,
+      isPixel: false,
+      isPaper: true,
+      isRiso: false,
+      isClay: false,
+      cardFill: "rgba(246, 239, 225, 0.84)",
+      cardBorder: "rgba(110, 88, 62, 0.42)",
+      cardRadius: 12,
+      nodeFill: "rgba(255, 252, 246, 0.68)",
+      nodeBorder: "rgba(110, 88, 62, 0.32)",
+      ink: "#1E1B24",
+      muted: "#4F473E",
+      primaryAccent: "#2563EB",
+      secondaryAccent: "#C24E32",
+      badgeText: "#1E3A6E",
+      trackBg: "rgba(30, 27, 36, 0.16)",
+      nodeDarkBg: "#F6EFE1",
+    };
+  }
+
+  if (isClay) {
+    return {
+      artStyle,
+      isNoir: false,
+      isSketch: false,
+      isPixel: false,
+      isPaper: false,
+      isRiso: false,
+      isClay: true,
+      cardFill: "rgba(245, 237, 224, 0.82)",
+      cardBorder: "rgba(130, 106, 78, 0.36)",
+      cardRadius: 22,
+      nodeFill: "rgba(255, 251, 245, 0.68)",
+      nodeBorder: "rgba(130, 106, 78, 0.28)",
+      ink: "#231C18",
+      muted: "#5A4C42",
+      primaryAccent: "#C44D2C",
+      secondaryAccent: "#1E6B5E",
+      badgeText: "#A83C20",
+      trackBg: "rgba(35, 28, 24, 0.15)",
+      nodeDarkBg: "#F5EDE0",
+    };
+  }
+
+  if (isPixel) {
+    return {
+      artStyle,
+      isNoir: false,
+      isSketch: false,
+      isPixel: true,
+      isPaper: false,
+      isRiso: false,
+      isClay: false,
+      cardFill: "rgba(20, 23, 46, 0.80)",
+      cardBorder: "#111014",
+      cardRadius: 0,
+      nodeFill: "rgba(30, 35, 70, 0.68)",
+      nodeBorder: "rgba(92, 225, 230, 0.38)",
+      ink: "#FAF7F2",
+      muted: "#B6C2FA",
+      primaryAccent: "#FFD166",
+      secondaryAccent: "#5CE1E6",
+      badgeText: "#FFD166",
+      trackBg: "rgba(165, 180, 252, 0.24)",
+      nodeDarkBg: "#14172E",
+    };
+  }
+
   return {
+    artStyle,
+    isNoir: false,
     isSketch: false,
-    cardFill: "rgba(18, 13, 10, 0.92)",
-    cardBorder:
-      artStyle === "risograph"
-        ? "rgba(255, 90, 54, 0.55)"
-        : artStyle === "paper-cutout"
-          ? "rgba(245, 226, 184, 0.44)"
-          : "rgba(56, 232, 255, 0.32)",
-    cardRadius: artStyle === "pixel-art" ? 0 : artStyle === "claymation" ? 18 : 16,
+    isPixel: false,
+    isPaper: false,
+    isRiso: false,
+    isClay: false,
+    cardFill: "rgba(20, 18, 22, 0.72)",
+    cardBorder: "rgba(250, 247, 242, 0.18)",
+    cardRadius: 18,
     nodeFill: "rgba(255, 255, 255, 0.06)",
-    nodeBorder: "rgba(245, 231, 208, 0.18)",
+    nodeBorder: "rgba(250, 247, 242, 0.16)",
     ink: "#FAF7F2",
     muted: "#D6C8B4",
     primaryAccent: "#FF7A4D",
     secondaryAccent: "#38E8FF",
     badgeText: "#FF9E75",
-    trackBg: "rgba(255, 255, 255, 0.14)",
+    trackBg: "rgba(255, 255, 255, 0.16)",
     nodeDarkBg: "#14100E",
   };
 }
@@ -2360,27 +2528,117 @@ function renderVisualCueHud(
   visualCue: VisualCue,
   artStyle: StudioArtStyle = "editorial-vector",
   turnProgress = 1,
+  castStyle: StudioCastStyle = "classic",
 ): void {
   const model = normalizeVisualCue(visualCue);
   if (model.kind === "none") return;
 
-  const theme = resolveVisualHudTheme(artStyle);
+  const theme = resolveVisualHudTheme(artStyle, castStyle);
   const { x: cardX, y: cardY, width: cardW } = VISUAL_HUD_BOUNDS;
   const cardH = model.kind === "fact-card" ? 142 : 168;
 
   ctx.save();
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, theme.cardRadius);
-  ctx.fillStyle = theme.cardFill;
-  ctx.fill();
-  ctx.strokeStyle = theme.cardBorder;
-  ctx.lineWidth = theme.isSketch ? 2 : 1.4;
-  ctx.stroke();
+
+  // Art-style shadow / offset plate beneath card
+  if (theme.isRiso) {
+    drawRoundedRect(ctx, cardX + 3, cardY + 3, cardW, cardH, theme.cardRadius);
+    ctx.fillStyle = theme.isNoir ? "rgba(24, 24, 27, 0.34)" : "rgba(255, 82, 56, 0.45)";
+    ctx.fill();
+  } else if (theme.isPaper) {
+    drawRoundedRect(ctx, cardX, cardY + 6, cardW, cardH, theme.cardRadius);
+    ctx.fillStyle = "rgba(16, 12, 8, 0.28)";
+    ctx.fill();
+  } else if (theme.isPixel) {
+    ctx.fillStyle = "#111014";
+    ctx.fillRect(cardX + 4, cardY + 4, cardW, cardH);
+  } else if (theme.isSketch) {
+    drawRoundedRect(ctx, cardX + 3, cardY + 3, cardW, cardH, theme.cardRadius);
+    ctx.fillStyle = "rgba(35, 31, 43, 0.72)";
+    ctx.fill();
+  }
+
+  // Main translucent card body
+  if (theme.isPixel) {
+    ctx.fillStyle = theme.cardFill;
+    ctx.fillRect(cardX, cardY, cardW, cardH);
+    ctx.strokeStyle = "#111014";
+    ctx.lineWidth = 2.4;
+    if (ctx.strokeRect) {
+      ctx.strokeRect(cardX, cardY, cardW, cardH);
+    } else {
+      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 0);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = theme.isNoir ? "#D4D4D8" : "#5CE1E6";
+    ctx.lineWidth = 1.5;
+    if (ctx.strokeRect) {
+      ctx.strokeRect(cardX + 2, cardY + 2, cardW - 4, cardH - 4);
+    } else {
+      drawRoundedRect(ctx, cardX + 2, cardY + 2, cardW - 4, cardH - 4, 0);
+      ctx.stroke();
+    }
+    ctx.fillStyle = theme.isNoir ? "#DC2626" : "#FFD166";
+    ctx.fillRect(cardX + 4, cardY + 4, 5, 5);
+    ctx.fillRect(cardX + cardW - 9, cardY + 4, 5, 5);
+    ctx.fillRect(cardX + 4, cardY + cardH - 9, 5, 5);
+    ctx.fillRect(cardX + cardW - 9, cardY + cardH - 9, 5, 5);
+  } else {
+    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, theme.cardRadius);
+    ctx.fillStyle = theme.cardFill;
+    ctx.fill();
+    ctx.strokeStyle = theme.cardBorder;
+    ctx.lineWidth = theme.isSketch ? 2 : 1.4;
+    ctx.stroke();
+  }
+
+  // Sketchbook red vertical margin + pastel highlighter sweep behind header
+  if (theme.isSketch) {
+    ctx.beginPath();
+    ctx.moveTo(cardX + 22, cardY + 6);
+    ctx.lineTo(cardX + 22, cardY + cardH - 6);
+    ctx.strokeStyle = theme.isNoir ? "rgba(113,113,122,0.38)" : "rgba(217,75,43,0.32)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = theme.isNoir ? "rgba(212,212,216,0.52)" : "rgba(253,224,71,0.44)";
+    ctx.fillRect(cardX + 14, cardY + 10, 108, 15);
+  }
+
+  // Paper Cutout diagonal translucent masking-tape strips at top corners
+  if (theme.isPaper) {
+    const tapeFill = theme.isNoir ? "rgba(228,228,231,0.74)" : "rgba(246,232,190,0.80)";
+    const tapeStroke = theme.isNoir ? "rgba(82,82,91,0.28)" : "rgba(180,152,102,0.36)";
+    // Top-left tape polygon
+    ctx.beginPath();
+    ctx.moveTo(cardX - 8, cardY + 8);
+    ctx.lineTo(cardX + 34, cardY - 6);
+    ctx.lineTo(cardX + 38, cardY + 7);
+    ctx.lineTo(cardX - 4, cardY + 20);
+    ctx.closePath();
+    ctx.fillStyle = tapeFill;
+    ctx.fill();
+    ctx.strokeStyle = tapeStroke;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Top-right tape polygon
+    ctx.beginPath();
+    ctx.moveTo(cardX + cardW - 34, cardY - 6);
+    ctx.lineTo(cardX + cardW + 8, cardY + 8);
+    ctx.lineTo(cardX + cardW + 4, cardY + 20);
+    ctx.lineTo(cardX + cardW - 38, cardY + 7);
+    ctx.closePath();
+    ctx.fillStyle = tapeFill;
+    ctx.fill();
+    ctx.strokeStyle = tapeStroke;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
 
   const innerX = cardX + 16;
   const innerW = cardW - 32;
 
   ctx.fillStyle = theme.badgeText;
-  ctx.font = "700 11px sans-serif";
+  ctx.font = theme.isPixel ? "700 11px monospace" : "700 11px sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   const badgeText =
@@ -2391,13 +2649,13 @@ function renderVisualCueHud(
         : model.kind === "process"
           ? "Process"
           : "Key Fact";
-  ctx.fillText(badgeText, innerX, cardY + 12);
+  ctx.fillText(theme.isPixel ? badgeText.toUpperCase() : badgeText, innerX, cardY + 12);
 
   if (model.kind === "fact-card") {
     renderFactDiagramHud(ctx, model, innerX, cardY + 32, innerW, cardH - 44, theme, turnProgress);
   } else {
     ctx.fillStyle = theme.ink;
-    ctx.font = "700 15px sans-serif";
+    ctx.font = theme.isPixel ? "700 14px monospace" : "700 15px sans-serif";
     ctx.fillText(model.title, innerX, cardY + 29, innerW);
 
     const bodyY = cardY + 52;
@@ -2755,7 +3013,13 @@ export function renderEpisodeVideoFrame(
 
   // Static SVG-first Visual Diagram HUD overlay when segment carries a visualCue
   if (activeSegment && activeSegment.visualCue.type !== "none") {
-    renderVisualCueHud(ctx, activeSegment.visualCue, studioStyle.artStyle, captionProgress);
+    renderVisualCueHud(
+      ctx,
+      activeSegment.visualCue,
+      studioStyle.artStyle,
+      captionProgress,
+      studioStyle.castStyle,
+    );
   }
 
   // Top broadcast header (`y = 0..64`)

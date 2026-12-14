@@ -870,7 +870,7 @@ export function EpisodePlayer({
                 type="button"
                 onClick={onBack}
                 aria-label="Back"
-                className="kuro-interactive inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/45 text-sm font-bold text-white backdrop-blur-xs hover:bg-black/65"
+                className="kuro-interactive inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-black/45 text-sm font-bold text-white backdrop-blur-xs hover:bg-black/65"
               >
                 <ArrowLeft aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -898,7 +898,7 @@ export function EpisodePlayer({
                   setIsTranscriptOpen(true);
                 }}
                 aria-expanded={isTranscriptOpen}
-                className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-white/18 bg-black/45 px-2.5 text-[11px] font-bold text-white backdrop-blur-xs hover:bg-black/65"
+                className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-white/18 bg-black/45 px-3 text-[11px] font-bold text-white backdrop-blur-xs hover:bg-black/65"
               >
                 Transcript
               </button>
@@ -910,7 +910,7 @@ export function EpisodePlayer({
                   aria-label="Episode actions"
                   aria-haspopup="menu"
                   aria-expanded={isActionsMenuOpen}
-                  className="kuro-interactive inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-black/45 text-white backdrop-blur-xs hover:bg-black/65"
+                  className="kuro-interactive inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white backdrop-blur-xs hover:bg-black/65"
                 >
                   <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
                 </button>
@@ -1060,7 +1060,7 @@ export function EpisodePlayer({
                   <button
                     type="button"
                     onClick={handleCancelVideoExport}
-                    className="kuro-interactive inline-flex min-h-11 shrink-0 items-center rounded-lg border border-white/20 px-2.5 text-xs font-bold text-white hover:bg-white/15"
+                    className="kuro-interactive inline-flex min-h-11 shrink-0 items-center rounded-full border border-white/20 px-3 text-xs font-bold text-white hover:bg-white/15"
                   >
                     Cancel
                   </button>
@@ -1138,7 +1138,7 @@ export function EpisodePlayer({
                 aria-label="Episode actions"
                 aria-haspopup="menu"
                 aria-expanded={isActionsMenuOpen}
-                className="kuro-interactive inline-flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-xl border border-[#FAF7F2]/10 bg-[#141210] text-[#FAF7F2]/85 hover:border-[#FAF7F2]/24 hover:bg-[#26211D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B]"
+                className="kuro-interactive inline-flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full border border-[#FAF7F2]/10 bg-[#141210] text-[#FAF7F2]/85 hover:border-[#FAF7F2]/24 hover:bg-[#26211D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B]"
               >
                 <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -1262,7 +1262,7 @@ export function EpisodePlayer({
                   type="button"
                   data-kuro-video-export-cancel="true"
                   onClick={handleCancelVideoExport}
-                  className="kuro-interactive min-h-10 shrink-0 rounded-lg border border-[#FAF7F2]/14 bg-[#1E1A17] px-3 text-xs font-bold text-[#FAF7F2] hover:border-[#D94B2B]/60"
+                  className="kuro-interactive min-h-10 shrink-0 rounded-full border border-[#FAF7F2]/14 bg-[#1E1A17] px-3.5 text-xs font-bold text-[#FAF7F2] hover:border-[#D94B2B]/60"
                 >
                   Cancel
                 </button>
@@ -1295,7 +1295,7 @@ export function EpisodePlayer({
                       ? "Saved offline ✓"
                       : "Save offline"
                 }
-                className={`kuro-interactive kuro-hw-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B] ${
+                className={`kuro-interactive kuro-hw-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B] ${
                   savedOffline
                     ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/20"
                     : "border-[#FAF7F2]/12 bg-[#1E1A17] text-[#FAF7F2]/85 hover:bg-[#28221D]"
@@ -1328,7 +1328,7 @@ export function EpisodePlayer({
                       ? "Download Video available after full episode compilation"
                       : "Download Video"
                 }
-                className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#D94B2B] px-4 py-2 text-[13.5px] font-semibold text-[#FAF7F2] whitespace-nowrap transition-colors hover:bg-[#E25A3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
+                className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#D94B2B] px-5 py-2 text-[13.5px] font-semibold text-[#FAF7F2] whitespace-nowrap transition-colors hover:bg-[#E25A3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
               >
                 <Download aria-hidden="true" className="h-4 w-4 shrink-0" />
                 <span>

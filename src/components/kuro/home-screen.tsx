@@ -7,6 +7,7 @@ import type { SessionEpisodeRecord } from "@/lib/experience/session-episode-stor
 import { KuroMascot } from "@/components/kuro/mascot/kuro-mascot";
 import { SpeechBubble } from "@/components/kuro/mascot/speech-bubble";
 import { KURO_MASCOT_COPY } from "@/lib/experience/kuro-mascot-identity";
+import type { KuroFinishMode } from "@/lib/experience/mascot-3d/types";
 import {
   attachHeroInteraction,
   shouldDisableMascotMotion,
@@ -65,6 +66,8 @@ export function HomeScreen({
   onContinueListening,
 }: HomeScreenProps) {
   const [bubble, setBubble] = useState<BubbleState>(INITIAL_BUBBLE_STATE);
+  const [finishMode, setFinishMode] = useState<KuroFinishMode>("plush");
+  const [poofMessage, setPoofMessage] = useState<string | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [motionEnabled, setMotionEnabled] = useState(false);
   const [eyesOnly, setEyesOnly] = useState(false);
@@ -72,6 +75,7 @@ export function HomeScreen({
   const heroRef = useRef<HTMLElement | null>(null);
   const fieldSurfaceRef = useRef<HTMLDivElement | null>(null);
   const dwellLayerRef = useRef<HTMLDivElement | null>(null);
+  const poofTimerRef = useRef<number | null>(null);
   const pointerFieldRef = useRef<HeroPointerChannel>({
     x: 0,
     y: 0,
@@ -92,6 +96,30 @@ export function HomeScreen({
         announce: true,
       };
     });
+  }, []);
+
+  // 5-click *POOF!* toggles between Fluffy Plush and Studio finish with a polite speech-bubble toast.
+  const handlePoofTransform = useCallback(() => {
+    setFinishMode((prev) => {
+      const next: KuroFinishMode = prev === "plush" ? "studio" : "plush";
+      setPoofMessage(next === "studio" ? "*Poof!* Studio finish!" : "*Poof!* Fluffy plush!");
+      if (poofTimerRef.current !== null) {
+        window.clearTimeout(poofTimerRef.current);
+      }
+      poofTimerRef.current = window.setTimeout(() => {
+        setPoofMessage(null);
+        poofTimerRef.current = null;
+      }, 2600);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (poofTimerRef.current !== null) {
+        window.clearTimeout(poofTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -265,7 +293,7 @@ export function HomeScreen({
               type="button"
               onClick={onCreateNew}
               data-kuro-home-primary-cta="true"
-              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--kuro-studio-accent)] px-5 py-2.5 text-[15px] font-bold whitespace-nowrap text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)] sm:min-h-12 sm:py-3"
+              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--kuro-studio-accent)] px-6 py-2.5 text-[15px] font-bold whitespace-nowrap text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)] sm:min-h-12 sm:py-3"
             >
               Create a new episode
               <span aria-hidden="true">→</span>
@@ -275,7 +303,7 @@ export function HomeScreen({
               type="button"
               onClick={onOpenEpisodes}
               data-kuro-home-episodes-cta="true"
-              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-studio-border)] bg-transparent px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:min-h-12 sm:py-3"
+              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--kuro-studio-border)] bg-transparent px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:min-h-12 sm:py-3"
             >
               Episodes from this session
               <span className="font-mono-kuro rounded-full bg-[var(--kuro-studio-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-studio-muted)]">
@@ -304,7 +332,7 @@ export function HomeScreen({
             <button
               type="button"
               onClick={() => onContinueListening(continueEntry.entryId)}
-              className="kuro-interactive mt-3 flex w-full max-w-sm items-center justify-between gap-3 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 px-4 py-2.5 text-left hover:border-[var(--kuro-studio-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:mt-4 sm:py-3"
+              className="kuro-interactive mt-3 flex w-full max-w-sm items-center justify-between gap-3 rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 px-5 py-2.5 text-left hover:border-[var(--kuro-studio-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:mt-4 sm:py-3"
             >
               <span className="min-w-0">
                 <span className="block text-[10px] font-bold tracking-[0.12em] text-[var(--kuro-studio-accent)] uppercase">
@@ -325,8 +353,8 @@ export function HomeScreen({
         <div className="order-1 flex min-w-0 flex-col items-center lg:order-2">
           <div className="relative flex w-full flex-col items-center">
             <SpeechBubble
-              message={bubbleMessage}
-              announce={bubble.announce}
+              message={poofMessage ?? bubbleMessage}
+              announce={Boolean(poofMessage) || bubble.announce}
               reducedMotion={prefersReducedMotion}
               tone="studio"
               className="kuro-speech-bubble mb-1 w-full max-w-[265px] sm:max-w-[330px] lg:-translate-x-6"
@@ -334,6 +362,7 @@ export function HomeScreen({
             <div className="w-full max-w-[min(220px,28dvh)] sm:max-w-[300px] lg:max-w-[min(450px,56dvh)] xl:max-w-[min(490px,60dvh)]">
               <KuroMascot
                 state={bubble.message.state}
+                finishMode={finishMode}
                 motionEnabled={motionEnabled}
                 enable3D
                 isHomeRoute
@@ -341,6 +370,7 @@ export function HomeScreen({
                 pointerFieldRef={pointerFieldRef}
                 tapSignalRef={tapSignalRef}
                 onActivate={handleActivateMascot}
+                onPoofTransform={handlePoofTransform}
                 activationLabel={KURO_MASCOT_COPY.activationLabel}
                 className="w-full"
               />

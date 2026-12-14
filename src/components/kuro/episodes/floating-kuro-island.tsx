@@ -1,45 +1,174 @@
 "use client";
 
-import { KuroMascotIdent } from "@/components/kuro/kuro-mascot-ident";
+import { ArrowUpRight, Play, Plus, Sparkles } from "lucide-react";
+import { KuroMascotSvg } from "@/components/kuro/mascot/kuro-mascot-svg";
+
+export type FloatingIslandMode = "hidden" | "cooking" | "ready" | "create";
 
 export interface FloatingKuroIslandProps {
   visible?: boolean;
+  mode?: FloatingIslandMode;
+  /** Honest real-milestone status line (e.g., "Writing script...", "Voices 2/4", "Ready! Tap to watch"). */
+  headline?: string;
+  episodeTitle?: string;
+  /** Honest progress ratio in [0, 1] derived strictly from computeHonestWarmupProgress. */
+  progress?: number;
+  reducedMotion?: boolean;
+  onOpenPreparation?: () => void;
   onCreateEpisode: () => void;
 }
 
 /**
- * Floating Kuro quick-create island shown cleanly bottom-right on idle `#episodes`.
- * Hosts Kuro's existing non-speaking studio mascot badge (`KuroMascotIdent`) ready for future
- * WP-013C plush swap without coupling to generation-status or home splash views.
+ * Unified Bottom-Right Floating Kuro Island powered by living 2.5D `KuroMascotSvg` (`WP-013C`):
+ * - Zero clipping of cat ears or floating 3D golden base ring (`overflow-visible` + top breathing room)
+ * - Background compilation (`cooking`): honest real-milestone progress (`Writing script...`, `Voices 2/4`)
+ * - Non-Episodes `ready`: `"Ready! Tap to watch"` with starry eyes
+ * - `#episodes` (idle OR finished at 100%): sleek coral `+ Create new episode` pill (NEVER `"Ready! Tap to watch"` on `#episodes`)
  */
 export function FloatingKuroIsland({
   visible = true,
+  mode = "create",
+  headline,
+  episodeTitle,
+  progress = 0,
+  reducedMotion = false,
+  onOpenPreparation,
   onCreateEpisode,
 }: FloatingKuroIslandProps) {
-  if (!visible) {
+  if (!visible || mode === "hidden") {
     return null;
+  }
+
+  const positionClass =
+    "fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-40 max-w-[calc(100vw-32px)] overflow-visible md:right-6 md:bottom-6";
+
+  if (mode === "cooking" || mode === "ready") {
+    const isReady = mode === "ready";
+    const clampedPct = Math.round(Math.max(0.04, Math.min(1, progress)) * 100);
+    const displayHeadline = headline ?? (isReady ? "Ready! Tap to watch" : "Preparing studio...");
+    const displayTitle = episodeTitle?.trim() || "Preparing your conversation";
+
+    return (
+      <div
+        data-kuro-floating-island="true"
+        data-testid="floating-kuro-island"
+        data-mode={mode}
+        className={positionClass}
+      >
+        <div className="relative overflow-visible pt-7">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-2.5 left-1 z-20 h-[74px] w-[74px] overflow-visible"
+          >
+            <KuroMascotSvg
+              state={isReady ? "ready" : "preparing"}
+              finishMode="plush"
+              eyeExpressionOverride={isReady ? "starry" : "normal"}
+              reducedMotion={reducedMotion}
+              enableParallax={!reducedMotion}
+              interactive={false}
+              className="h-full w-full drop-shadow-[0_10px_18px_rgba(0,0,0,0.52)]"
+              ariaLabel="Kuro companion monitoring episode progress"
+              testId="floating-island-kuro-svg"
+            />
+          </div>
+
+          <button
+            type="button"
+            data-testid="floating-cooking-pill"
+            onClick={onOpenPreparation ?? onCreateEpisode}
+            className={`kuro-interactive group relative z-10 w-[288px] cursor-pointer rounded-full border py-2.5 pr-4 pl-[82px] text-left shadow-[0_18px_42px_rgba(0,0,0,0.62)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B] sm:w-[316px] ${
+              isReady
+                ? "border-[#38E8FF]/55 bg-[#1D1814] hover:bg-[#261F1A]"
+                : "border-[#FAF7F2]/18 bg-[#1A1613] hover:bg-[#241E19]"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  {isReady ? (
+                    <Sparkles aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#38E8FF]" />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 shrink-0 rounded-full bg-[#D94B2B]"
+                    />
+                  )}
+                  <p className="font-display truncate text-[12.5px] font-semibold text-[#FAF7F2] tabular-nums">
+                    {displayHeadline}
+                  </p>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] text-[#A89A8B]">
+                  {displayTitle}
+                </p>
+              </div>
+
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors ${
+                  isReady
+                    ? "bg-[#D94B2B] text-[#FAF7F2] group-hover:bg-[#E25A3B]"
+                    : "bg-[#28211C] text-[#F5BE58] group-hover:bg-[#352C25]"
+                }`}
+              >
+                {isReady ? (
+                  <Play aria-hidden="true" className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                ) : (
+                  <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+                )}
+              </span>
+            </div>
+
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-[#2A231D]">
+              <div
+                className="h-full rounded-full transition-[width] duration-300"
+                style={{
+                  width: `${clampedPct}%`,
+                  backgroundColor: isReady ? "#38E8FF" : "#D94B2B",
+                }}
+              />
+            </div>
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
     <div
       data-kuro-floating-island="true"
-      className="pointer-events-none fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-30 flex items-center justify-end md:right-6 md:bottom-6"
+      data-testid="floating-kuro-island"
+      data-mode="create"
+      className={positionClass}
     >
-      <button
-        type="button"
-        onClick={onCreateEpisode}
-        aria-label="Create a new episode with Kuro"
-        data-kuro-floating-create="true"
-        className="kuro-interactive kuro-floating-island-btn pointer-events-auto inline-flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-full border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface-hi)] p-1.5 text-xs font-bold text-[var(--kuro-studio-ink)] shadow-[0_14px_34px_-12px_rgba(0,0,0,0.88)] hover:border-[var(--kuro-studio-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:pr-4 sm:pl-2 sm:py-1.5 sm:text-sm"
-      >
-        <span
+      <div className="relative overflow-visible pt-6">
+        <div
           aria-hidden="true"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] p-0.5"
+          className="pointer-events-none absolute -top-3 left-1 z-20 h-[70px] w-[70px] overflow-visible"
         >
-          <KuroMascotIdent mode="static" className="h-8 w-8" />
-        </span>
-        <span className="hidden whitespace-nowrap sm:inline">Create episode</span>
-      </button>
+          <KuroMascotSvg
+            state="idle"
+            finishMode="plush"
+            reducedMotion={reducedMotion}
+            enableParallax={!reducedMotion}
+            interactive={false}
+            className="h-full w-full drop-shadow-[0_10px_18px_rgba(0,0,0,0.48)]"
+            ariaLabel="Kuro companion inviting you to create a new episode"
+            testId="floating-island-kuro-svg"
+          />
+        </div>
+
+        <button
+          type="button"
+          data-kuro-floating-create="true"
+          data-testid="floating-create-episode-btn"
+          onClick={onCreateEpisode}
+          aria-label="Create new episode with Kuro"
+          className="kuro-interactive kuro-floating-island-btn kuro-hw-cta kuro-hw-press relative z-10 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-[#FAF7F2]/20 bg-[#D94B2B] py-2.5 pr-5 pl-[78px] font-display text-[13.5px] font-semibold whitespace-nowrap text-[#FAF7F2] shadow-[0_16px_36px_rgba(217,75,43,0.36)] transition-[background-color,transform] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
+        >
+          <Plus aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span>Create new episode</span>
+        </button>
+      </div>
     </div>
   );
 }

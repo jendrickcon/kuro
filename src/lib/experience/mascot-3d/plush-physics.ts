@@ -1,0 +1,731 @@
+﻿import type { KuroEyeExpression } from "./types";
+
+export interface SpringScalar {
+  value: number;
+  velocity: number;
+}
+
+export type WallEdge = "left" | "right" | "top" | "bottom" | null;
+export type HorizontalWallEdge = "left" | "right" | null;
+export type VerticalWallEdge = "top" | "bottom" | null;
+export type CornerName =
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right"
+  | null;
+
+export interface WallSquishState {
+  edge: WallEdge;
+  /** 0..1 continuous combined squish intensity: min(1, hypot(px, py)) */
+  amount: number;
+  /** Continuous signed horizontal wall pressure in [-1, 1] (- left, + right) */
+  px: number;
+  /** Continuous signed vertical wall pressure in [-1, 1] (- top, + bottom) */
+  py: number;
+  edgeX?: HorizontalWallEdge;
+  edgeY?: VerticalWallEdge;
+  corner?: CornerName;
+  amountX?: number;
+  amountY?: number;
+}
+
+export interface WallSquishDeformation {
+  scaleX: number;
+  scaleY: number;
+  scaleZ: number;
+  cornerTiltZ: number;
+  puffX: number;
+  puffY: number;
+}
+
+export interface RoomRoamState {
+  /** Normalized room coordinates: 0..1 inside the panoramic studio room */
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  dragging: boolean;
+  /** Which wall Kuro is currently being pressed against (if any) */
+  pressedEdge: WallEdge;
+  /** 0..1.35 wall press intensity; >= 1.0 triggers breakout pop! */
+  wallPress: number;
+}
+
+export interface PlushPhysicsState {
+  squash: SpringScalar;
+  leanX: SpringScalar;
+  leanY: SpringScalar;
+  twistZ: SpringScalar;
+  earFlop: SpringScalar;
+  ringWobbleX: SpringScalar;
+  ringWobbleZ: SpringScalar;
+  pullX: number;
+  pullY: number;
+  pullTension: number; // 0..1+ (>1 triggers breakout)
+  isPulling: boolean;
+  /** Remaining duration (sec) for > < happy squint expression after poke */
+  squintTimerSec: number;
+  /** Remaining duration (sec) for ^ ^ joyful expression after toss/bounce */
+  happyTimerSec: number;
+  /** Remaining duration (sec) for dizzy spiral eyes after circular rub */
+  dizzyTimerSec: number;
+  /** Remaining duration (sec) for shake-off recovery right after dizzy ends */
+  shakeOffTimerSec: number;
+  /** Remaining duration (sec) for celebratory starry jump */
+  celebrateTimerSec: number;
+  /** Remaining duration (sec) for 5-click *POOF!* 360Â° celebratory spin & pop */
+  poofSpinTimerSec: number;
+  /** Accumulated angular sweep (rad) from recent circular drags */
+  rubAngleAccum: number;
+  lastDragAngle: number | null;
+}
+
+export interface PoofComboState {
+  count: number;
+  lastClickMs: number;
+}
+
+export interface FreeRoamBodyState {
+  /** Viewport normalized coordinates (0.08..0.92) */
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  dragging: boolean;
+  /** Subtle spin velocity when tossed */
+  spinVel: number;
+}
+
+export interface KuroVisualExtents {
+  /** Distance (px) from actor center to outer left/right earcup tip */
+  halfW: number;
+  /** Distance (px) from actor center to top cat-ear tips */
+  topH: number;
+  /** Distance (px) from actor center to bottom of golden velour base ring */
+  bottomH: number;
+}
+
+export interface RoomNormalizedBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+export const PULL_ESCAPE_THRESHOLD_PX = 148;
+export const WALL_ESCAPE_OVERSHOOT_PX = 76;
+export const WALL_SQUISH_MAX_COMPRESS = 0.24;
+export const WALL_SQUISH_CROSS_BULGE = 0.11;
+export const DIZZY_RUB_THRESHOLD_RAD = Math.PI * 2.4;
+export const POOF_COMBO_TARGET = 5;
+export const POOF_COMBO_WINDOW_MS = 2500;
+export const POOF_SPIN_DURATION_SEC = 0.68;
+
+export function createInitialPoofComboState(): PoofComboState {
+  return { count: 0, lastClickMs: 0 };
+}
+
+/**
+ * Tracks consecutive pokes/clicks on Kuro within a 2.5s rolling window.
+ * Clicks 1-4 return rising combo steps (1..4); the 5th consecutive click
+ * triggers `*POOF!*` (`triggered: true`) and resets the combo counter cleanly.
+ */
+export function registerKuroPokeCombo(
+  state: PoofComboState,
+  nowMs: number,
+  windowMs: number = POOF_COMBO_WINDOW_MS,
+  targetCount: number = POOF_COMBO_TARGET
+): { next: PoofComboState; step: number; triggered: boolean } {
+  const withinWindow =
+    state.count > 0 && nowMs - state.lastClickMs <= windowMs;
+  const nextCount = withinWindow ? state.count + 1 : 1;
+  if (nextCount >= targetCount) {
+    return {
+      next: { count: 0, lastClickMs: nowMs },
+      step: targetCount,
+      triggered: true,
+    };
+  }
+  return {
+    next: { count: nextCount, lastClickMs: nowMs },
+    step: nextCount,
+    triggered: false,
+  };
+}
+
+/**
+ * Continuous unified 2D wall-pressure deformation formula shared by BOTH
+ * `evaluateRoomWallPress` (0px edge anchoring) and `KuroMascot3D` (3D mesh scale).
+ * Zero discrete edge/corner branches: sliding smoothly from any wall into a corner
+ * and out onto the adjacent wall interpolates scale, diagonal wedge tilt, and
+ * opposite-side room-center puff with zero snapping.
+ *
+ * @param sx Signed horizontal wall pressure in [-1, 1] (- left wall, + right wall)
+ * @param sy Signed vertical wall pressure in [-1, 1] (- top wall, + bottom wall)
+ */
+export function computeWallSquishScale(
+  sx: number,
+  sy: number
+): WallSquishDeformation {
+  const cx = Math.max(-1, Math.min(1, sx));
+  const cy = Math.max(-1, Math.min(1, sy));
+  const ax = Math.abs(cx);
+  const ay = Math.abs(cy);
+  const diag = Math.min(1, Math.hypot(cx, cy));
+
+  return {
+    scaleX: 1 - ax * WALL_SQUISH_MAX_COMPRESS + ay * WALL_SQUISH_CROSS_BULGE,
+    scaleY: 1 - ay * WALL_SQUISH_MAX_COMPRESS + ax * WALL_SQUISH_CROSS_BULGE,
+    scaleZ: 1 + diag * 0.18,
+    // Smoothly 0 on flat walls, continuously wedges diagonally in any corner, unwinds onto next wall
+    cornerTiltZ: (-cx * cy * 0.22) || 0,
+    // Opposite-side puff toward the open center of the studio room (3D +Y is up, screen +sy is bottom)
+    puffX: (-cx * ay * 0.12) || 0,
+    puffY: (cy * ax * 0.1) || 0,
+  };
+}
+
+export function createInitialPlushPhysics(): PlushPhysicsState {
+  return {
+    squash: { value: 0, velocity: 0 },
+    leanX: { value: 0, velocity: 0 },
+    leanY: { value: 0, velocity: 0 },
+    twistZ: { value: 0, velocity: 0 },
+    earFlop: { value: 0, velocity: 0 },
+    ringWobbleX: { value: 0, velocity: 0 },
+    ringWobbleZ: { value: 0, velocity: 0 },
+    pullX: 0,
+    pullY: 0,
+    pullTension: 0,
+    isPulling: false,
+    squintTimerSec: 0,
+    happyTimerSec: 0,
+    dizzyTimerSec: 0,
+    shakeOffTimerSec: 0,
+    celebrateTimerSec: 0,
+    poofSpinTimerSec: 0,
+    rubAngleAccum: 0,
+    lastDragAngle: null,
+  };
+}
+
+export function createInitialRoomRoamState(): RoomRoamState {
+  return {
+    x: 0.5,
+    y: 0.56,
+    vx: 0,
+    vy: 0,
+    dragging: false,
+    pressedEdge: null,
+    wallPress: 0,
+  };
+}
+
+/**
+ * Steps a second-order damped harmonic spring in place (zero allocations).
+ */
+export function stepSpringInPlace(
+  spring: SpringScalar,
+  target: number,
+  stiffness: number,
+  damping: number,
+  dtSec: number
+): number {
+  const dt = Math.min(Math.max(dtSec, 0.001), 0.04);
+  const force = (target - spring.value) * stiffness;
+  spring.velocity += (force - spring.velocity * damping) * dt;
+  spring.value += spring.velocity * dt;
+  return spring.value;
+}
+
+/**
+ * Triggers a plush poke squish-and-rebound impulse with > < happy squint.
+ * Consecutive clicks 1..4 softly escalate bounce & playful wobble leading up to click 5 *POOF!*.
+ */
+export function triggerPlushPoke(
+  physics: PlushPhysicsState,
+  hitOffsetX = 0,
+  comboStep = 1
+): void {
+  const safeStep = Math.max(1, Math.min(POOF_COMBO_TARGET, comboStep));
+  const boost = 1 + (safeStep - 1) * 0.14;
+  physics.squash.velocity -= 6.8 * boost;
+  physics.squash.value = Math.max(-0.28, physics.squash.value - 0.14 * Math.min(1.25, boost));
+  physics.leanX.velocity += -hitOffsetX * 3.2 * boost;
+  physics.twistZ.velocity += (safeStep % 2 === 0 ? 1 : -1) * (safeStep - 1) * 1.4;
+  physics.earFlop.velocity += 5.4 * boost;
+  physics.ringWobbleX.velocity += 4.2 * boost;
+  physics.ringWobbleZ.velocity += (hitOffsetX >= 0 ? 1 : -1) * 3.8 * boost;
+  physics.squintTimerSec = 0.72;
+}
+
+/**
+ * Triggers the 5-click `*POOF!*` transformation squash-and-360Â° celebratory spin pop!
+ */
+export function triggerPlushPoofSpin(physics: PlushPhysicsState): void {
+  physics.squash.value = -0.24;
+  physics.squash.velocity = 9.2;
+  physics.earFlop.velocity += 8.6;
+  physics.twistZ.velocity += 5.2;
+  physics.ringWobbleX.velocity -= 6.4;
+  physics.ringWobbleZ.velocity += 6.2;
+  physics.squintTimerSec = 0;
+  physics.poofSpinTimerSec = POOF_SPIN_DURATION_SEC;
+  physics.celebrateTimerSec = Math.max(physics.celebrateTimerSec, 1.45);
+}
+
+/**
+ * Triggers a joyful starry bounce (e.g. Part 1 ready or docking back in).
+ */
+export function triggerPlushCelebrate(physics: PlushPhysicsState): void {
+  physics.squash.velocity += 5.6;
+  physics.earFlop.velocity += 6.2;
+  physics.ringWobbleX.velocity -= 4.8;
+  physics.celebrateTimerSec = 1.65;
+}
+
+/**
+ * Triggers a warm ^ ^ happy bounce (e.g. soft landing on the studio desk).
+ */
+export function triggerPlushHappy(physics: PlushPhysicsState): void {
+  physics.squash.velocity -= 3.8;
+  physics.earFlop.velocity += 3.6;
+  physics.happyTimerSec = 0.85;
+}
+
+/**
+ * Feeds pointer drag deltas (relative to mascot center) to detect rapid
+ * circular rubbing -> dizzy spiral eyes + twist. Returns true when dizzy triggers.
+ */
+export function feedCircularRubSample(
+  physics: PlushPhysicsState,
+  relX: number,
+  relY: number
+): boolean {
+  const radius = Math.hypot(relX, relY);
+  if (radius < 14) return false;
+
+  const angle = Math.atan2(relY, relX);
+  if (physics.lastDragAngle === null) {
+    physics.lastDragAngle = angle;
+    return false;
+  }
+
+  let delta = angle - physics.lastDragAngle;
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+  physics.lastDragAngle = angle;
+
+  if (Math.abs(delta) > 0.03 && Math.abs(delta) < 1.35) {
+    physics.rubAngleAccum += Math.abs(delta);
+    physics.twistZ.velocity += delta * 2.8;
+    physics.earFlop.velocity += delta * 2.2;
+  }
+
+  if (physics.rubAngleAccum >= DIZZY_RUB_THRESHOLD_RAD) {
+    physics.rubAngleAccum = 0;
+    physics.dizzyTimerSec = 2.4;
+    physics.shakeOffTimerSec = 0;
+    physics.squintTimerSec = 0;
+    physics.twistZ.velocity += 4.5;
+    physics.ringWobbleZ.velocity += 5.5;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Updates pull-to-escape tension as the user drags Kuro toward any edge.
+ */
+export function evaluatePullToEscape(
+  dragDxPx: number,
+  dragDyPx: number,
+  thresholdPx: number = PULL_ESCAPE_THRESHOLD_PX
+): {
+  tension: number;
+  shouldEscape: boolean;
+  normX: number;
+  normY: number;
+} {
+  const dist = Math.hypot(dragDxPx, dragDyPx);
+  if (dist < 10) {
+    return { tension: 0, shouldEscape: false, normX: 0, normY: 0 };
+  }
+  const tension = dist / Math.max(40, thresholdPx);
+  return {
+    tension: Math.min(1.45, tension),
+    shouldEscape: dist >= thresholdPx,
+    normX: dragDxPx / dist,
+    normY: -dragDyPx / dist,
+  };
+}
+
+function normalizeVisualExtents(
+  extents: number | KuroVisualExtents
+): KuroVisualExtents {
+  if (typeof extents === "number") {
+    return {
+      halfW: extents,
+      topH: extents * 0.92,
+      bottomH: extents * 0.92,
+    };
+  }
+  return extents;
+}
+
+/**
+ * Computes exact normalized center bounds where Kuro's rendered silhouette
+ * touches the 0px inner edges of the panoramic studio room.
+ */
+export function computeRoomNormalizedBounds(
+  roomWidth: number,
+  roomHeight: number,
+  extents: number | KuroVisualExtents
+): RoomNormalizedBounds {
+  const safeW = Math.max(120, roomWidth);
+  const safeH = Math.max(120, roomHeight);
+  const { halfW, topH, bottomH } = normalizeVisualExtents(extents);
+
+  const clampedHalfW = Math.min(safeW * 0.44, Math.max(12, halfW));
+  const clampedTopH = Math.min(safeH * 0.46, Math.max(12, topH));
+  const clampedBottomH = Math.min(safeH * 0.48, Math.max(12, bottomH));
+
+  return {
+    minX: clampedHalfW / safeW,
+    maxX: (safeW - clampedHalfW) / safeW,
+    minY: clampedTopH / safeH,
+    maxY: (safeH - clampedBottomH) / safeH,
+  };
+}
+
+/**
+ * Evaluates dragging crochet Kuro inside the panoramic studio room using a continuous
+ * 2D signed wall-pressure vector (px, py) in [-1, 1]Â².
+ * Accounts smoothly for perpendicular squash bulge so sliding edge -> corner -> edge
+ * maintains exact 0px silhouette contact with ZERO positional or scale snapping,
+ * and launches along the exact push vector (px, py) / hypot(px, py) at 100% pressure.
+ */
+export function evaluateRoomWallPress(
+  pointerClientX: number,
+  pointerClientY: number,
+  roomRect: { left: number; top: number; width: number; height: number },
+  mascotExtents: number | KuroVisualExtents = 66,
+  overshootThresholdPx: number = WALL_ESCAPE_OVERSHOOT_PX
+): {
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  pressedEdge: WallEdge;
+  edgeX: HorizontalWallEdge;
+  edgeY: VerticalWallEdge;
+  corner: CornerName;
+  wallPressX: number;
+  wallPressY: number;
+  wallPress: number;
+  shouldEscape: boolean;
+  launchDir: { x: number; y: number };
+} {
+  const safeW = Math.max(120, roomRect.width);
+  const safeH = Math.max(120, roomRect.height);
+  const safeThresh = Math.max(24, overshootThresholdPx);
+  const { halfW, topH, bottomH } = normalizeVisualExtents(mascotExtents);
+
+  // Exact center offsets where Kuro's un-squished outer silhouette touches 0px wall edges
+  const effHalfW = Math.min(safeW * 0.44, Math.max(12, halfW));
+  const effTopH = Math.min(safeH * 0.46, Math.max(12, topH));
+  const effBottomH = Math.min(safeH * 0.48, Math.max(12, bottomH));
+
+  const localX = pointerClientX - roomRect.left;
+  const localY = pointerClientY - roomRect.top;
+
+  // First pass: base un-bulged overshoot on each axis independently
+  const baseLeftOver = effHalfW - localX;
+  const baseRightOver = localX - (safeW - effHalfW);
+  const baseTopOver = effTopH - localY;
+  const baseBottomOver = localY - (safeH - effBottomH);
+
+  const baseAx = Math.min(1, Math.max(baseLeftOver, baseRightOver, 0) / safeThresh);
+  const baseAy = Math.min(1, Math.max(baseTopOver, baseBottomOver, 0) / safeThresh);
+
+  // Second pass: bulge-aware contact boundaries guarantee C0 continuity across px=0 / py=0!
+  const effLeftEdge = effHalfW * (1 + baseAy * WALL_SQUISH_CROSS_BULGE);
+  const effRightEdge = safeW - effHalfW * (1 + baseAy * WALL_SQUISH_CROSS_BULGE);
+  const effTopEdge = effTopH * (1 + baseAx * WALL_SQUISH_CROSS_BULGE);
+  const effBottomEdge = safeH - effBottomH * (1 + baseAx * WALL_SQUISH_CROSS_BULGE);
+
+  const pxRaw =
+    localX < effLeftEdge
+      ? -(effLeftEdge - localX) / safeThresh
+      : localX > effRightEdge
+        ? (localX - effRightEdge) / safeThresh
+        : 0;
+  const pyRaw =
+    localY < effTopEdge
+      ? -(effTopEdge - localY) / safeThresh
+      : localY > effBottomEdge
+        ? (localY - effBottomEdge) / safeThresh
+        : 0;
+
+  const px = Math.max(-1, Math.min(1, pxRaw));
+  const py = Math.max(-1, Math.min(1, pyRaw));
+
+  const edgeX: HorizontalWallEdge =
+    px < -0.001 ? "left" : px > 0.001 ? "right" : null;
+  const edgeY: VerticalWallEdge =
+    py < -0.001 ? "top" : py > 0.001 ? "bottom" : null;
+  const corner: CornerName = edgeX && edgeY ? `${edgeY}-${edgeX}` : null;
+
+  const wallPressX = Math.abs(px);
+  const wallPressY = Math.abs(py);
+
+  let pressedEdge: WallEdge = null;
+  if (wallPressX > 0 && wallPressX >= wallPressY) {
+    pressedEdge = edgeX;
+  } else if (wallPressY > 0) {
+    pressedEdge = edgeY;
+  }
+
+  // Smooth combined radial pressure from (pxRaw, pyRaw) â€” breakout at hypot >= 1.0
+  const rawMag = Math.hypot(pxRaw, pyRaw);
+  const wallPress = Math.min(1, rawMag);
+  const shouldEscape = rawMag >= 1.0;
+
+  // Shared continuous 3D squish math pins outer silhouette flush at 0px with zero corner snap!
+  const { scaleX, scaleY } = computeWallSquishScale(px, py);
+  const liveHalfW = effHalfW * scaleX;
+  const liveTopH = effTopH * scaleY;
+  const liveBottomH = effBottomH * scaleY;
+
+  const clampedXpx = Math.max(liveHalfW, Math.min(safeW - liveHalfW, localX));
+  const clampedYpx = Math.max(liveTopH, Math.min(safeH - liveBottomH, localY));
+
+  // Exact normalized outward push vector (screen coordinates: +X right, +Y down)
+  const launchDir =
+    rawMag > 0.001
+      ? { x: pxRaw / rawMag, y: pyRaw / rawMag }
+      : { x: 0, y: -1 };
+
+  return {
+    x: clampedXpx / safeW,
+    y: clampedYpx / safeH,
+    px,
+    py,
+    pressedEdge,
+    edgeX,
+    edgeY,
+    corner,
+    wallPressX,
+    wallPressY,
+    wallPress,
+    shouldEscape,
+    launchDir,
+  };
+}
+
+/**
+ * Steps free edge-to-edge room roaming inside the panoramic studio room
+ * with soft wall & studio-desk bounces.
+ */
+export function stepRoomRoam(
+  room: RoomRoamState,
+  dtSec: number,
+  elapsedSec: number,
+  bounds?: RoomNormalizedBounds
+): { next: RoomRoamState; bouncedEdge: WallEdge } {
+  if (room.dragging) {
+    return { next: room, bouncedEdge: null };
+  }
+
+  const dt = Math.min(Math.max(dtSec, 0.001), 0.05);
+  let { x, y, vx, vy } = room;
+
+  // Cozy studio air drag + tiny buoyant drift
+  const drag = Math.exp(-2.6 * dt);
+  vx *= drag;
+  vy *= drag;
+
+  const speed = Math.hypot(vx, vy);
+  if (speed < 0.04) {
+    x += Math.sin(elapsedSec * 0.7) * 0.004 * dt;
+    y += Math.cos(elapsedSec * 1.1) * 0.006 * dt;
+  } else {
+    x += vx * dt;
+    y += vy * dt;
+  }
+
+  // Edge-to-edge inner bounds matching Kuro's visual silhouette
+  const minX = bounds?.minX ?? 0.09;
+  const maxX = bounds?.maxX ?? 0.91;
+  const minY = bounds?.minY ?? 0.24;
+  const maxY = bounds?.maxY ?? 0.74;
+
+  let bouncedEdge: WallEdge = null;
+  if (x < minX) {
+    x = minX;
+    vx = Math.abs(vx) * 0.58;
+    bouncedEdge = "left";
+  } else if (x > maxX) {
+    x = maxX;
+    vx = -Math.abs(vx) * 0.58;
+    bouncedEdge = "right";
+  }
+
+  if (y < minY) {
+    y = minY;
+    vy = Math.abs(vy) * 0.52;
+    bouncedEdge = "top";
+  } else if (y > maxY) {
+    y = maxY;
+    vy = -Math.abs(vy) * 0.52;
+    bouncedEdge = "bottom";
+  }
+
+  return {
+    next: {
+      x,
+      y,
+      vx,
+      vy,
+      dragging: false,
+      pressedEdge: null,
+      wallPress: 0,
+    },
+    bouncedEdge,
+  };
+}
+
+/**
+ * Steps all plush soft-body springs and expression timers in place.
+ */
+export function stepPlushPhysics(
+  physics: PlushPhysicsState,
+  dtSec: number,
+  reducedMotion: boolean
+): void {
+  const dt = Math.min(Math.max(dtSec, 0.001), 0.05);
+
+  if (physics.squintTimerSec > 0) {
+    physics.squintTimerSec = Math.max(0, physics.squintTimerSec - dt);
+  }
+  if (physics.happyTimerSec > 0) {
+    physics.happyTimerSec = Math.max(0, physics.happyTimerSec - dt);
+  }
+  if (physics.celebrateTimerSec > 0) {
+    physics.celebrateTimerSec = Math.max(0, physics.celebrateTimerSec - dt);
+  }
+  if (physics.poofSpinTimerSec > 0) {
+    physics.poofSpinTimerSec = Math.max(0, physics.poofSpinTimerSec - dt);
+  }
+  if (physics.dizzyTimerSec > 0) {
+    const prev = physics.dizzyTimerSec;
+    physics.dizzyTimerSec = Math.max(0, physics.dizzyTimerSec - dt);
+    if (prev > 0 && physics.dizzyTimerSec === 0) {
+      physics.shakeOffTimerSec = 0.52;
+      physics.earFlop.velocity += 7.5;
+    }
+  } else if (physics.shakeOffTimerSec > 0) {
+    physics.shakeOffTimerSec = Math.max(0, physics.shakeOffTimerSec - dt);
+  }
+
+  physics.rubAngleAccum = Math.max(0, physics.rubAngleAccum - dt * 1.4);
+
+  if (reducedMotion) {
+    physics.squash.value = 0;
+    physics.squash.velocity = 0;
+    physics.leanX.value = 0;
+    physics.leanY.value = 0;
+    physics.twistZ.value = 0;
+    physics.earFlop.value = 0;
+    physics.ringWobbleX.value = 0;
+    physics.ringWobbleZ.value = 0;
+    return;
+  }
+
+  const targetSquash = physics.isPulling ? physics.pullTension * 0.24 : 0;
+  const targetLeanX = physics.isPulling
+    ? physics.pullX * physics.pullTension * 0.42
+    : 0;
+  const targetLeanY = physics.isPulling
+    ? physics.pullY * physics.pullTension * 0.36
+    : 0;
+
+  stepSpringInPlace(physics.squash, targetSquash, 185, 11.5, dt);
+  stepSpringInPlace(physics.leanX, targetLeanX, 130, 10.5, dt);
+  stepSpringInPlace(physics.leanY, targetLeanY, 130, 10.5, dt);
+  stepSpringInPlace(physics.twistZ, 0, 115, 9.2, dt);
+  stepSpringInPlace(physics.earFlop, -physics.squash.velocity * 0.08, 105, 7.8, dt);
+  stepSpringInPlace(physics.ringWobbleX, -physics.leanY.value * 0.5, 88, 6.4, dt);
+  stepSpringInPlace(physics.ringWobbleZ, -physics.leanX.value * 0.65, 88, 6.4, dt);
+}
+
+/**
+ * Resolves the highest-priority facial eye expression from active physics
+ * triggers and any external stage/wall-squish override.
+ */
+export function resolveActiveEyeExpression(
+  physics: PlushPhysicsState,
+  override?: KuroEyeExpression
+): KuroEyeExpression {
+  if (physics.dizzyTimerSec > 0) return "dizzy";
+  if (physics.squintTimerSec > 0) return "squint";
+  if (physics.celebrateTimerSec > 0) return "starry";
+  if (physics.happyTimerSec > 0) return "happy";
+  return override ?? "normal";
+}
+
+/**
+ * Steps free-roaming escaped plush Kuro floating/toss physics with soft
+ * viewport edge bouncing.
+ */
+export function stepFreeRoamBody(
+  body: FreeRoamBodyState,
+  dtSec: number,
+  elapsedSec: number
+): FreeRoamBodyState {
+  if (body.dragging) {
+    return body;
+  }
+
+  const dt = Math.min(Math.max(dtSec, 0.001), 0.05);
+  let { x, y, vx, vy, spinVel } = body;
+
+  const drag = Math.exp(-2.1 * dt);
+  vx *= drag;
+  vy *= drag;
+  spinVel *= Math.exp(-3.2 * dt);
+
+  x += vx * dt + Math.sin(elapsedSec * 0.65) * 0.006 * dt;
+  y += vy * dt + Math.cos(elapsedSec * 1.15) * 0.009 * dt;
+
+  const minX = 0.09;
+  const maxX = 0.91;
+  const minY = 0.13;
+  const maxY = 0.84;
+
+  if (x < minX) {
+    x = minX;
+    vx = Math.abs(vx) * 0.72 + 0.04;
+  } else if (x > maxX) {
+    x = maxX;
+    vx = -Math.abs(vx) * 0.72 - 0.04;
+  }
+
+  if (y < minY) {
+    y = minY;
+    vy = Math.abs(vy) * 0.72 + 0.04;
+  } else if (y > maxY) {
+    y = maxY;
+    vy = -Math.abs(vy) * 0.72 - 0.04;
+  }
+
+  return {
+    x,
+    y,
+    vx,
+    vy,
+    dragging: false,
+    spinVel,
+  };
+}

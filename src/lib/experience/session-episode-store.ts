@@ -527,7 +527,7 @@ export function createSessionEpisodeStore(options: {
     openEpisode(entryId, opts) {
       const target = findInternalById(entryId);
       if (!target || target.disposed) return null;
-      // Saved audio must go through the asynchronous IndexedDB path.
+      // Saved audio must go through the asynchronous offline store hydration path.
       if (target.needsAudioHydration && target.savedOffline) return null;
       pauseAllExcept(target.entryId);
       activeEntryId = target.entryId;

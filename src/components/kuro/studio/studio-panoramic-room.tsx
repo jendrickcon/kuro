@@ -24,6 +24,7 @@ export interface StudioPanoramicRoomProps {
   castStyle?: StudioCastStyle;
   crop: StudioRoomCrop;
   cameraMode?: PanoramicCameraMode;
+  panoramicLandscape?: boolean;
   animateWarmup?: boolean;
   defsUid?: string;
   reducedMotion?: boolean;
@@ -40,7 +41,9 @@ function resolvePanoramicViewBoxFromCrop(
   crop: StudioRoomCrop,
   animateWarmup: boolean,
   cameraMode?: PanoramicCameraMode,
+  panoramicLandscape = false,
 ): string {
+  if (panoramicLandscape) return "220 90 1000 562.5";
   if (cameraMode === "split-left") return "365 -125 290 1030";
   if (cameraMode === "split-right") return "785 -125 290 1030";
   if (cameraMode === "wide") return "360 -253 720 1280";
@@ -80,6 +83,7 @@ export function StudioPanoramicRoom({
   castStyle = "classic",
   crop,
   cameraMode,
+  panoramicLandscape = false,
   animateWarmup = false,
   defsUid,
   reducedMotion = false,
@@ -107,7 +111,12 @@ export function StudioPanoramicRoom({
   const mono = (color: string, noirColor: string, noirPixelColor?: string) =>
     isNoirCast ? (isPixel && noirPixelColor ? noirPixelColor : noirColor) : color;
 
-  const viewBox = resolvePanoramicViewBoxFromCrop(crop, animateWarmup, cameraMode);
+  const viewBox = resolvePanoramicViewBoxFromCrop(
+    crop,
+    animateWarmup,
+    cameraMode,
+    panoramicLandscape,
+  );
 
   const useWobble = isSketch && !reducedMotion && !disableTurbulence;
   const surfaceMd = reducedMotion
@@ -1063,7 +1072,7 @@ export function StudioPanoramicRoom({
       data-cast-style={castStyle}
       data-animate-warmup={animateWarmup ? "true" : "false"}
       viewBox={viewBox}
-      preserveAspectRatio="xMidYMid slice"
+      preserveAspectRatio={panoramicLandscape ? "xMidYMax slice" : "xMidYMid slice"}
       className={`pointer-events-none absolute inset-0 h-full w-full ${className}`}
     >
       {!defsUid ? (

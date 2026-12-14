@@ -350,10 +350,10 @@ for (const hostCount of hostCounts) {
           audioEnergy: 0.55,
         });
         renderedMatrixCombos += 1;
-        if (artStyle === "sketchbook" && mock.fillStyles.includes("rgba(250, 246, 235, 0.94)")) {
+        if (artStyle === "sketchbook" && castStyle !== "noir" && mock.fillStyles.includes("rgba(250, 246, 236, 0.80)")) {
           sketchbookHudUsedCreamFill = true;
         }
-        if (artStyle === "editorial-vector" && mock.fillStyles.includes("rgba(18, 13, 10, 0.92)")) {
+        if (artStyle === "editorial-vector" && castStyle !== "noir" && mock.fillStyles.includes("rgba(20, 18, 22, 0.72)")) {
           editorialHudUsedDarkFill = true;
         }
       }
@@ -462,7 +462,8 @@ check(
     monitorSrc.includes("turnProgress={effectiveProgress}") &&
     playerSrc.includes("turnProgress={turnProgress}") &&
     cssSrc.includes(".kuro-visual-hud--sketchbook") &&
-    cssSrc.includes("background-color: rgba(250, 246, 235, 0.92);") &&
+    cssSrc.includes("background-color: rgba(250, 246, 236, 0.8);") &&
+    cssSrc.includes("backdrop-filter: blur(6px);") &&
     cssSrc.includes(".kuro-scrubber-cue-marker") &&
     controlsSrc.includes("visualCueMarkers") &&
     controlsSrc.includes('data-kuro-scrubber-markers="true"'),
@@ -476,7 +477,7 @@ check(
     !/What should your next episode explore\?/i.test(episodesSrc) &&
     thumbSrc.includes("memo(") &&
     !/<canvas|indexedDB|localStorage|sessionStorage|setTimeout|setInterval/.test(thumbSrc) &&
-    islandSrc.includes("KuroMascotIdent") &&
+    islandSrc.includes("KuroMascotSvg") &&
     !/transition-all|transition:\s*all/.test(cssSrc) &&
     assertRuntimeDependencies(pkgJson),
 );

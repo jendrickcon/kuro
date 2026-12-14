@@ -145,8 +145,8 @@ check("31. Gold ring sits strictly below the yoke and body (cy >= 255)", ringCy 
 check("32. Gold ring does not cross the body (body bottom <= 232, ring top >= 256)", ringCy - 12 > 232 && !haloGroup.includes('cy="154"'));
 
 // 33–41. Splash, Fallbacks, Small-Size & Interaction Continuity
-check("33. Splash uses KuroMascotIdent", /<KuroMascotIdent\s+mode="splash"/.test(splashSrc));
-check("34. Home SVG fallback uses KuroMascotIdent", /KuroMascotIdent\s+mode="static"/.test(boundarySrc));
+check("33. Splash uses living 2.5D KuroMascotSvg with zero Skip button", /<KuroMascotSvg\b/.test(splashSrc) && !/>Skip<|aria-label="Skip intro"/.test(splashSrc));
+check("34. Home SVG fallback uses living 2.5D KuroMascotSvg", /<KuroMascotSvg\b/.test(boundarySrc));
 check("35. No duplicate fallback mascot SVG component exists", !fs.existsSync(path.join(root, "src/components/kuro/kuro-mascot-fallback.tsx")) && !/<svg\b/.test(boundarySrc));
 check("36. Reduced-motion fallback path remains active", capabilities.evaluateWebGLCapability({ reducedMotion: true, saveData: false, webglSupported: true, isSoftwareRenderer: false }).fallbackReason === "reduced-motion");
 check("37. WebGL unavailable fallback path remains active", capabilities.evaluateWebGLCapability({ reducedMotion: false, saveData: false, webglSupported: false, isSoftwareRenderer: false }).fallbackReason === "webgl-unavailable");

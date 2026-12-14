@@ -189,16 +189,20 @@ const sampleCompilingView = loadingMod.deriveBatchUnifiedLoadingView({
   hostCount: 2,
 });
 check(
-  "09. GenerationStatus renders styled StudioPanoramicRoom warm-up without 4 checklist cards or duplicated readouts",
+  "09. GenerationStatus renders WP-013C Panoramic Loading Studio with Plush Kuro, breakout overlay, honest milestones, and zero fake speed/Skip intro controls",
   prepSrc.includes("<StudioPanoramicRoom") &&
+    prepSrc.includes("panoramicLandscape") &&
     prepSrc.includes('data-kuro-prepare-stage="true"') &&
     prepSrc.includes("resolveKuromateDisplayName") &&
-    prepSrc.includes("CastAccessoryOverlay") &&
-    !/LOADING_STEPS/.test(prepSrc) &&
+    prepSrc.includes("KuromateCharacterSvg") &&
+    prepSrc.includes("<KuroMascot") &&
+    prepSrc.includes("<KuroBreakoutOverlay") &&
+    prepSrc.includes("computeHonestWarmupProgress") &&
+    !/LOADING_STEPS|CastAccessoryOverlay|Skip intro|warmup-speed-toggle/.test(prepSrc) &&
     (prepSrc.match(/data-kuro-voice-counter="true"/g) ?? []).length === 1 &&
     prepSrc.includes("voice turns ready") &&
-    prepSrc.includes("Start podcast") &&
-    prepSrc.includes("Skip intro") &&
+    prepSrc.includes("Play the episode") &&
+    prepSrc.includes("Browse Episodes while loading") &&
     prepSrc.includes("Cancel and edit") &&
     sampleCompilingView.panelTitle === "Preparing your conversation",
 );
@@ -230,11 +234,10 @@ check(
 );
 
 check(
-  "12. ContextualMonitor and StudioPortraitStage use semi-transparent frosted HUD styling matching active artStyle",
+  "12. ContextualMonitor and StudioPortraitStage use translucent per-art-style frosted HUD styling",
   monitorSrc.includes("kuro-visual-hud") &&
     monitorSrc.includes("kuro-visual-hud--${artStyle}") &&
-    portraitSrc.includes("kuro-visual-hud") &&
-    portraitSrc.includes("kuro-visual-hud--${artStyle}") &&
+    portraitSrc.includes("<ContextualMonitor") &&
     cssSrc.includes(".kuro-visual-hud") &&
     cssSrc.includes("backdrop-filter: blur(6px);"),
 );
@@ -430,8 +433,9 @@ check(
 );
 
 check(
-  "22. StudioPanoramicRoom & GenerationStatus animate all 5 backdrops and off-screen host arrivals cleanly",
+  "22. StudioPanoramicRoom & GenerationStatus support panoramic landscape warm-up, arriving Kuromates, and interactive Kuro breakout",
   roomSrc.includes("animateWarmup") &&
+    roomSrc.includes("panoramicLandscape") &&
     roomSrc.includes("data-animate-warmup=") &&
     roomSrc.includes("kuro-prep-blinds-left") &&
     roomSrc.includes("kuro-prep-chalk-eraser") &&
@@ -440,6 +444,8 @@ check(
     roomSrc.includes("kuro-prep-dome-shutter-left") &&
     prepSrc.includes("data-arrival-side={seat.arrivalSide}") &&
     prepSrc.includes("animateWarmup={shouldAnimateWarmup}") &&
+    prepSrc.includes('data-testid="warmup-perimeter-stroke"') &&
+    prepSrc.includes('data-testid="warmup-completion-overlay"') &&
     cssSrc.includes('.kuro-warmup-host[data-arrived="false"][data-arrival-side="left"]') &&
     cssSrc.includes('.kuro-warmup-host[data-arrived="true"]'),
 );
