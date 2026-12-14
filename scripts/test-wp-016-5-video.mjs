@@ -394,10 +394,15 @@ await runCheck("Visual presentation normalizer enforces strict text budgets & li
     "src/components/kuro/visuals/fact-card-visual.tsx",
   ];
   assert.equal(/overflow-y-auto|kuro-visual-scroll/.test(monitorSrc + cssSrc), false, "No internal visual scroll classes allowed");
+  const symbolSvgSrc = fs.readFileSync(
+    path.join(root, "src/components/kuro/visuals/visual-symbol-svg.tsx"),
+    "utf8",
+  );
+  assert.match(symbolSvgSrc, /VISUAL_SYMBOLS/);
   for (const rel of visualFiles) {
     const src = fs.readFileSync(path.join(root, rel), "utf8");
     assert.match(src, /normalizeVisualCue/);
-    assert.match(src, /VISUAL_SYMBOLS/);
+    assert.match(src, /VISUAL_SYMBOLS|VisualSymbolSvg/);
     assert.equal(/overflow-y-auto|overflow-x-auto/.test(src), false, `${rel} must not scroll`);
   }
 });

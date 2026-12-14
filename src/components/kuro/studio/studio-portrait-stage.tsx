@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useRef, type CSSProperties, type ReactNode } from "react";
-import type { Host } from "@contracts/episode.schema";
+import type { Host, VisualCue } from "@contracts/episode.schema";
+import { ContextualMonitor } from "@/components/kuro/player/contextual-monitor";
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import { ArtStyleDefs, RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
 import { PixelArtCanvas } from "@/components/kuro/studio/pixel-art-canvas";
@@ -242,78 +243,38 @@ function PortraitKuromateFigure({
   );
 }
 
-function VisualStudyChartPanel({ artStyle }: { artStyle: StudioArtStyle }) {
-  const isRisograph = artStyle === "risograph";
-  const isPaper = artStyle === "paper-cutout";
-  const isPixel = artStyle === "pixel-art";
-  const isSketch = artStyle === "sketchbook";
+const PREVIEW_VISUAL_CUE: VisualCue = {
+  type: "process",
+  title: "How Ideas Stick",
+  steps: [
+    { label: "Capture", description: "Ask one sharp question" },
+    { label: "Compare", description: "Test two clear mental models" },
+    { label: "Retain", description: "Recall in plain speech" },
+  ],
+};
 
+function VisualStudyChartPanel({
+  artStyle,
+  castStyle,
+  turnProgress,
+  reducedMotion,
+}: {
+  artStyle: StudioArtStyle;
+  castStyle: StudioCastStyle;
+  turnProgress: number;
+  reducedMotion: boolean;
+}) {
   return (
-    <div
-      data-portrait-visual-display="true"
-      className={`kuro-visual-hud kuro-visual-hud--${artStyle} relative flex flex-col justify-between overflow-hidden rounded-xl border p-3`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold tracking-wider text-[var(--kuro-studio-cyan)] uppercase">
-          Key Tradeoff Model
-        </span>
-        <span className="font-mono-kuro rounded-full border border-white/15 bg-black/35 px-2 py-0.5 text-[10px] text-[var(--kuro-studio-muted)]">
-          Visual cue
-        </span>
-      </div>
-
-      <div className="my-2 grid grid-cols-3 items-end gap-2 px-1">
-        <div className="flex flex-col items-center gap-1">
-          <div
-            className={`w-full ${
-              isPixel
-                ? "h-12 border border-black bg-[#38E8FF]"
-                : isSketch
-                  ? "h-12 border-2 border-[#1B1B24] bg-[#FDE68A]"
-                  : isRisograph
-                    ? "h-12 rounded-t-md bg-[#38E8FF]/85 shadow-[2px_2px_0_rgba(255,122,77,0.6)]"
-                    : isPaper
-                      ? "h-12 rounded-t-md border border-white/25 bg-[#2563EB] shadow-[0_4px_0_rgba(0,0,0,0.35)]"
-                      : "h-12 rounded-t-md bg-[#38E8FF]/80"
-            }`}
-          />
-          <span className="text-[10px] font-medium text-[var(--kuro-studio-muted)]">Study</span>
-        </div>
-
-        <div className="flex flex-col items-center gap-1">
-          <div
-            className={`w-full ${
-              isPixel
-                ? "h-16 border border-black bg-[var(--kuro-studio-accent)]"
-                : isRisograph
-                  ? "h-16 rounded-t-md bg-[#F5BE58]/90 shadow-[2px_2px_0_rgba(56,232,255,0.5)]"
-                  : isPaper
-                    ? "h-16 rounded-t-md border border-white/25 bg-[#D97706] shadow-[0_4px_0_rgba(0,0,0,0.35)]"
-                    : "h-16 rounded-t-md bg-[var(--kuro-studio-accent)]"
-            }`}
-          />
-          <span className="text-[10px] font-medium text-[var(--kuro-studio-ink)]">Shift</span>
-        </div>
-
-        <div className="flex flex-col items-center gap-1">
-          <div
-            className={`w-full ${
-              isPixel
-                ? "h-9 border border-black bg-[#7CE3B0]"
-                : isRisograph
-                  ? "h-9 rounded-t-md bg-[#7CE3B0]/85 shadow-[2px_2px_0_rgba(255,122,77,0.5)]"
-                  : isPaper
-                    ? "h-9 rounded-t-md border border-white/25 bg-[#059669] shadow-[0_4px_0_rgba(0,0,0,0.35)]"
-                    : "h-9 rounded-t-md bg-[#7CE3B0]/80"
-            }`}
-          />
-          <span className="text-[10px] font-medium text-[var(--kuro-studio-muted)]">Rest</span>
-        </div>
-      </div>
-
-      <p className="text-[11px] leading-snug text-[var(--kuro-studio-muted)]">
-        Visual cue overlays cleanly over the live studio stage.
-      </p>
+    <div data-portrait-visual-display="true" className="w-full">
+      <ContextualMonitor
+        visualCue={PREVIEW_VISUAL_CUE}
+        isPlaying={!reducedMotion}
+        priority="visual"
+        artStyle={artStyle}
+        castStyle={castStyle}
+        turnProgress={turnProgress}
+        reducedMotion={reducedMotion}
+      />
     </div>
   );
 }
@@ -1000,13 +961,18 @@ export function StudioPortraitStage({
         </div>
       )}
 
-      {/* 3. VISUAL: Pure Frosted Broadcast HUD Overlay on top of Wide or Body-Centered Host Focus */}
+      {/* 3. VISUAL: Translucent Per-Art-Style Broadcast HUD Overlay on top of Wide or Body-Centered Host Focus */}
       {isVisualOverlayVisible ? (
         <div
           data-portrait-visual-overlay="true"
           className="pointer-events-none absolute inset-x-3 top-3.5 z-30"
         >
-          <VisualStudyChartPanel artStyle={styleConfig.artStyle} />
+          <VisualStudyChartPanel
+            artStyle={styleConfig.artStyle}
+            castStyle={styleConfig.castStyle}
+            turnProgress={turnProgress}
+            reducedMotion={reducedMotion}
+          />
         </div>
       ) : null}
 

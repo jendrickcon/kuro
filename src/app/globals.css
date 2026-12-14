@@ -2328,9 +2328,17 @@
     );
 }
 
-/* Semi-transparent frosted broadcast HUD visuals so Panoramic Studio stays alive behind visuals */
+/* Semi-transparent per-Art-Style frosted broadcast HUD visuals (WP-013C) */
 .kuro-visual-hud {
-  background-color: oklch(0.14 0.02 50 / 0.88);
+  --kuro-visual-inner-bg: rgba(12, 10, 14, 0.36);
+  --kuro-visual-inner-border: rgba(250, 247, 242, 0.12);
+  --kuro-visual-node-bg: rgba(255, 255, 255, 0.06);
+  --kuro-visual-node-active-bg: rgba(255, 255, 255, 0.11);
+  --kuro-visual-node-border: rgba(250, 247, 242, 0.14);
+  --kuro-visual-track-bg: rgba(255, 255, 255, 0.16);
+  --kuro-visual-accent: var(--active-host-accent, #ff7a4d);
+  --kuro-visual-accent-2: #38e8ff;
+  background-color: rgba(20, 18, 22, 0.72);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -2351,47 +2359,171 @@
 }
 
 .kuro-visual-hud--editorial-vector {
-  border-color: rgba(56, 232, 255, 0.28);
-  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+  background-color: rgba(20, 18, 22, 0.72);
+  border-color: rgba(250, 247, 242, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(250, 247, 242, 0.1),
+    0 12px 32px -12px rgba(0, 0, 0, 0.56);
 }
 
 .kuro-visual-hud--risograph {
-  border-color: rgba(56, 232, 255, 0.36);
+  --kuro-studio-ink: #1d2559;
+  --kuro-studio-muted: #3b4a82;
+  --kuro-studio-surface: rgba(255, 248, 236, 0.72);
+  --kuro-studio-border: rgba(29, 37, 89, 0.28);
+  --kuro-studio-accent-ink: #c6361f;
+  --kuro-studio-accent-soft: rgba(255, 82, 56, 0.14);
+  --kuro-visual-inner-bg: rgba(255, 250, 240, 0.44);
+  --kuro-visual-inner-border: rgba(29, 37, 89, 0.22);
+  --kuro-visual-node-bg: rgba(255, 251, 243, 0.62);
+  --kuro-visual-node-active-bg: rgba(255, 252, 246, 0.86);
+  --kuro-visual-node-border: rgba(29, 37, 89, 0.28);
+  --kuro-visual-track-bg: rgba(29, 37, 89, 0.18);
+  --kuro-visual-accent: #e03a24;
+  --kuro-visual-accent-2: #2b439e;
+  background-color: rgba(247, 238, 221, 0.82);
+  background-image: radial-gradient(rgba(43, 67, 158, 0.11) 0.9px, transparent 0.9px);
+  background-size: 7px 7px;
+  border-color: rgba(29, 37, 89, 0.52);
   box-shadow:
-    2px -2px 0 rgba(56, 232, 255, 0.28),
-    -2px 2px 0 rgba(255, 122, 77, 0.28);
+    2px 2px 0 rgba(255, 82, 56, 0.58),
+    -2px -2px 0 rgba(43, 67, 158, 0.3);
+  color: #1d2559;
 }
 
 .kuro-visual-hud--paper-cutout {
-  border-color: rgba(255, 255, 255, 0.24);
-  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.34);
+  --kuro-studio-ink: #1e1b24;
+  --kuro-studio-muted: #4f473e;
+  --kuro-studio-surface: rgba(255, 250, 241, 0.78);
+  --kuro-studio-border: rgba(110, 88, 62, 0.28);
+  --kuro-studio-accent-ink: #1e3a6e;
+  --kuro-studio-accent-soft: rgba(30, 58, 110, 0.11);
+  --kuro-visual-inner-bg: rgba(255, 251, 243, 0.46);
+  --kuro-visual-inner-border: rgba(110, 88, 62, 0.24);
+  --kuro-visual-node-bg: rgba(255, 252, 246, 0.68);
+  --kuro-visual-node-active-bg: rgba(255, 253, 249, 0.9);
+  --kuro-visual-node-border: rgba(110, 88, 62, 0.3);
+  --kuro-visual-track-bg: rgba(30, 27, 36, 0.15);
+  --kuro-visual-accent: #2563eb;
+  --kuro-visual-accent-2: #c24e32;
+  background-color: rgba(246, 239, 225, 0.84);
+  border-color: rgba(110, 88, 62, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 7px 0 rgba(16, 12, 8, 0.28),
+    0 14px 24px -10px rgba(0, 0, 0, 0.44);
+  color: #1e1b24;
 }
 
 .kuro-visual-hud--pixel-art {
-  border-color: #38e8ff;
+  --kuro-studio-ink: #faf7f2;
+  --kuro-studio-muted: #b6c2fa;
+  --kuro-studio-surface: rgba(30, 35, 70, 0.72);
+  --kuro-studio-border: rgba(92, 225, 230, 0.42);
+  --kuro-studio-accent-ink: #ffd166;
+  --kuro-studio-accent-soft: rgba(92, 225, 230, 0.16);
+  --kuro-visual-inner-bg: rgba(16, 19, 40, 0.56);
+  --kuro-visual-inner-border: rgba(92, 225, 230, 0.36);
+  --kuro-visual-node-bg: rgba(30, 35, 70, 0.68);
+  --kuro-visual-node-active-bg: rgba(42, 49, 94, 0.86);
+  --kuro-visual-node-border: rgba(92, 225, 230, 0.34);
+  --kuro-visual-track-bg: rgba(165, 180, 252, 0.24);
+  --kuro-visual-accent: #ffd166;
+  --kuro-visual-accent-2: #5ce1e6;
+  background-color: rgba(20, 23, 46, 0.8);
+  border-color: #111014;
   border-width: 2px;
-  border-radius: 4px;
-  box-shadow: 4px 4px 0 #111014;
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 0 1.5px #5ce1e6,
+    4px 4px 0 #111014;
+  color: #faf7f2;
 }
 
 .kuro-visual-hud--claymation {
-  border-color: rgba(255, 236, 214, 0.32);
+  --kuro-studio-ink: #231c18;
+  --kuro-studio-muted: #5a4c42;
+  --kuro-studio-surface: rgba(255, 250, 242, 0.74);
+  --kuro-studio-border: rgba(130, 106, 78, 0.28);
+  --kuro-studio-accent-ink: #a83c20;
+  --kuro-studio-accent-soft: rgba(196, 77, 44, 0.12);
+  --kuro-visual-inner-bg: rgba(255, 250, 242, 0.44);
+  --kuro-visual-inner-border: rgba(130, 106, 78, 0.22);
+  --kuro-visual-node-bg: rgba(255, 251, 245, 0.68);
+  --kuro-visual-node-active-bg: rgba(255, 253, 249, 0.9);
+  --kuro-visual-node-border: rgba(130, 106, 78, 0.26);
+  --kuro-visual-track-bg: rgba(35, 28, 24, 0.14);
+  --kuro-visual-accent: #c44d2c;
+  --kuro-visual-accent-2: #1e6b5e;
+  background-color: rgba(245, 237, 224, 0.82);
+  border-color: rgba(130, 106, 78, 0.34);
+  border-radius: 22px;
   box-shadow:
-    inset 0 2px 6px rgba(255, 246, 232, 0.16),
-    0 12px 24px -8px rgba(10, 6, 4, 0.56);
+    inset 0 3px 6px rgba(255, 255, 255, 0.56),
+    inset 0 -3px 6px rgba(120, 96, 68, 0.22),
+    0 12px 24px -8px rgba(10, 6, 4, 0.46);
+  color: #231c18;
 }
 
 .kuro-visual-hud--sketchbook {
-  --kuro-studio-ink: #1e1b24;
+  --kuro-studio-ink: #231f2b;
   --kuro-studio-muted: #4a443b;
-  --kuro-studio-surface: #faf6eb;
-  --kuro-studio-border: rgba(30, 27, 36, 0.28);
-  --kuro-studio-accent-ink: #1e5f74;
-  --kuro-studio-accent-soft: rgba(30, 95, 116, 0.14);
-  background-color: rgba(250, 246, 235, 0.92);
-  border-color: rgba(30, 27, 36, 0.82);
-  box-shadow: 3px 3px 0 #1e1b24;
-  color: #1e1b24;
+  --kuro-studio-surface: rgba(250, 246, 236, 0.74);
+  --kuro-studio-border: rgba(35, 31, 43, 0.34);
+  --kuro-studio-accent-ink: #9c341d;
+  --kuro-studio-accent-soft: rgba(245, 190, 88, 0.26);
+  --kuro-visual-inner-bg: rgba(252, 249, 241, 0.48);
+  --kuro-visual-inner-border: rgba(35, 31, 43, 0.28);
+  --kuro-visual-node-bg: rgba(252, 249, 242, 0.66);
+  --kuro-visual-node-active-bg: rgba(255, 253, 247, 0.9);
+  --kuro-visual-node-border: rgba(35, 31, 43, 0.36);
+  --kuro-visual-track-bg: rgba(35, 31, 43, 0.16);
+  --kuro-visual-accent: #c24e32;
+  --kuro-visual-accent-2: #1e5f74;
+  background-color: rgba(250, 246, 236, 0.8);
+  background-image: radial-gradient(rgba(35, 31, 43, 0.14) 0.85px, transparent 0.85px);
+  background-size: 10px 10px;
+  border-color: rgba(35, 31, 43, 0.84);
+  border-width: 1.5px;
+  box-shadow: 3px 3px 0 rgba(35, 31, 43, 0.82);
+  color: #231f2b;
+}
+
+/* Monochrome Cinema Noir Override across Dark & Light Art-Style HUDs */
+.kuro-visual-hud--noir.kuro-visual-hud--editorial-vector,
+.kuro-visual-hud--noir.kuro-visual-hud--pixel-art {
+  --kuro-studio-ink: #f4f4f5;
+  --kuro-studio-muted: #a1a1aa;
+  --kuro-studio-accent-ink: #f4f4f5;
+  --kuro-studio-accent-soft: rgba(244, 244, 245, 0.12);
+  --kuro-visual-inner-bg: rgba(14, 15, 20, 0.52);
+  --kuro-visual-inner-border: rgba(244, 244, 245, 0.2);
+  --kuro-visual-node-bg: rgba(39, 39, 42, 0.62);
+  --kuro-visual-node-active-bg: rgba(54, 54, 62, 0.82);
+  --kuro-visual-node-border: rgba(244, 244, 245, 0.22);
+  --kuro-visual-accent: #dc2626;
+  --kuro-visual-accent-2: #d4d4d8;
+  background-color: rgba(22, 23, 28, 0.76);
+  border-color: rgba(244, 244, 245, 0.3);
+}
+
+.kuro-visual-hud--noir.kuro-visual-hud--risograph,
+.kuro-visual-hud--noir.kuro-visual-hud--paper-cutout,
+.kuro-visual-hud--noir.kuro-visual-hud--claymation,
+.kuro-visual-hud--noir.kuro-visual-hud--sketchbook {
+  --kuro-studio-ink: #18181b;
+  --kuro-studio-muted: #52525b;
+  --kuro-studio-accent-ink: #b91c1c;
+  --kuro-studio-accent-soft: rgba(24, 24, 27, 0.1);
+  --kuro-visual-inner-bg: rgba(248, 247, 244, 0.48);
+  --kuro-visual-inner-border: rgba(39, 39, 42, 0.26);
+  --kuro-visual-node-bg: rgba(248, 247, 245, 0.68);
+  --kuro-visual-node-active-bg: rgba(255, 255, 255, 0.88);
+  --kuro-visual-node-border: rgba(39, 39, 42, 0.3);
+  --kuro-visual-accent: #dc2626;
+  --kuro-visual-accent-2: #3f3f46;
+  background-color: rgba(239, 236, 230, 0.82);
+  border-color: rgba(39, 39, 42, 0.68);
 }
 
 /* Redesigned Kuromate SVG sizing inside outer accessible seat wrapper */

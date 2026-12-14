@@ -490,6 +490,7 @@ export function PodcastStage({
           priority={shotDecision.visualPriority}
           speakerAnchor={shotDecision.speakerCameraAnchor}
           artStyle={studioStyle.artStyle}
+          castStyle={studioStyle.castStyle}
           turnProgress={turnProgress}
           reducedMotion={reducedMotion}
         />

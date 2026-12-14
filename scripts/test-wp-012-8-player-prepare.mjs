@@ -234,11 +234,10 @@ check(
 );
 
 check(
-  "12. ContextualMonitor and StudioPortraitStage use semi-transparent frosted HUD styling matching active artStyle",
+  "12. ContextualMonitor and StudioPortraitStage use translucent per-art-style frosted HUD styling",
   monitorSrc.includes("kuro-visual-hud") &&
     monitorSrc.includes("kuro-visual-hud--${artStyle}") &&
-    portraitSrc.includes("kuro-visual-hud") &&
-    portraitSrc.includes("kuro-visual-hud--${artStyle}") &&
+    portraitSrc.includes("<ContextualMonitor") &&
     cssSrc.includes(".kuro-visual-hud") &&
     cssSrc.includes("backdrop-filter: blur(6px);"),
 );
