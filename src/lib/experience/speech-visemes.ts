@@ -119,18 +119,18 @@ export function computePreviewSpeechCadence(
   emotion: SpeechEmotion = "explaining",
 ): number {
   const t = Number.isFinite(elapsedSec) ? Math.max(0, elapsedSec) : 0;
-  const syllableRate = emotion === "reacting" ? 6.0 : 5.4;
+  const syllableRate = emotion === "reacting" ? 4.2 : 3.8;
   const rawWave = Math.sin(t * syllableRate * 2 * Math.PI);
-  const waveB = 0.5 + 0.5 * Math.sin(t * 2.5 + 0.7);
-  const breathPause = Math.sin(t * 1.85 + 0.4) < -0.78;
+  const waveB = 0.5 + 0.5 * Math.sin(t * 2.1 + 0.7);
+  const breathPause = Math.sin(t * 1.45 + 0.4) < -0.78;
   if (breathPause) {
     return Number((0.045 + waveB * 0.025).toFixed(3));
   }
-  if (rawWave < -0.35) {
-    return Number((0.068 + ((rawWave + 1) / 0.65) * 0.02).toFixed(3));
+  if (rawWave < -0.32) {
+    return Number((0.065 + ((rawWave + 1) / 0.68) * 0.021).toFixed(3));
   }
-  const activeNorm = Math.max(0, (rawWave + 0.35) / 1.35);
-  const peak = 0.28 + activeNorm * 0.56 + waveB * 0.16;
+  const activeNorm = Math.max(0, (rawWave + 0.32) / 1.32);
+  const peak = 0.3 + activeNorm * 0.48 + waveB * 0.14;
   return Number(Math.max(0.04, Math.min(1, peak)).toFixed(3));
 }
 
@@ -191,7 +191,6 @@ export function resolveLookDirection(params: {
 export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameSample {
   const {
     captionText,
-    captionProgress,
     audioEnergy,
     emotion,
     elapsedSec,
@@ -203,17 +202,14 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
 
   const safeElapsed = Number.isFinite(elapsedSec) ? Math.max(0, elapsedSec) : 0;
   const clampedEnergy = Number.isFinite(audioEnergy) ? Math.max(0, Math.min(1, audioEnergy)) : 0;
-  const clampedProgress = Number.isFinite(captionProgress)
-    ? Math.max(0, Math.min(1, captionProgress))
-    : 0;
 
   if (!isPlaying || !isSpeaking || clampedEnergy < 0.08) {
     const idleEyebrow: EyebrowState =
       emotion === "curious" ? "thoughtful" : emotion === "reacting" ? "happy" : "neutral";
     const calmActive = isPlaying && !reducedMotion;
-    const breatheY = calmActive ? Number((Math.sin(safeElapsed * 1.9) * 1.15).toFixed(2)) : 0;
-    const idleTilt = calmActive ? Number((Math.sin(safeElapsed * 1.1) * 1.35).toFixed(2)) : 0;
-    const idleEar = calmActive ? Number((Math.sin(safeElapsed * 1.9) * 1.1).toFixed(2)) : 0;
+    const breatheY = calmActive ? Number((Math.sin(safeElapsed * 1.25) * 0.55).toFixed(2)) : 0;
+    const idleTilt = calmActive ? Number((Math.sin(safeElapsed * 0.72) * 0.75).toFixed(2)) : 0;
+    const idleEar = calmActive ? Number((Math.sin(safeElapsed * 1.1) * 0.65).toFixed(2)) : 0;
     return {
       viseme: "rest",
       energy: 0.04,
@@ -227,11 +223,9 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
   }
 
   const visemeSeq = extractCaptionVisemes(captionText, emotion);
-  const syllableRate = emotion === "reacting" ? 6.0 : 5.4;
+  const syllableRate = emotion === "reacting" ? 4.4 : 3.8;
   const syllableStep = Math.floor(safeElapsed * syllableRate);
-  const progressStep = Math.floor(clampedProgress * visemeSeq.length);
-  const visemeIdx = (syllableStep + progressStep) % visemeSeq.length;
-  const phonemeViseme = visemeSeq[visemeIdx] ?? "open-ah";
+  const phonemeViseme = visemeSeq[syllableStep % visemeSeq.length] ?? "open-ah";
   const mouthOpen = resolveMouthOpenWithHysteresis(clampedEnergy, wasMouthOpen);
 
   let viseme: VisemeShape;
@@ -245,17 +239,18 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     viseme = phonemeViseme;
   }
 
-  const browWave = Math.sin(safeElapsed * 1.85);
+  // Slow emotion + phrase waves decoupled from fast syllable energy.
+  const slowBrowWave = Math.sin(safeElapsed * 0.65);
   const eyebrowState: EyebrowState =
     emotion === "reacting" || viseme === "grin-laugh"
       ? "happy"
       : emotion === "curious"
-        ? clampedEnergy >= 0.52 || browWave > 0.25
+        ? slowBrowWave > 0.2
           ? "raised"
           : "thoughtful"
-        : clampedEnergy >= 0.58 || (emotion === "explaining" && browWave > 0.55)
+        : slowBrowWave > 0.62
           ? "raised"
-          : browWave < -0.62
+          : slowBrowWave < -0.68
             ? "thoughtful"
             : "neutral";
 
@@ -272,21 +267,22 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     };
   }
 
-  const rawBob = -clampedEnergy * 3.8 + Math.sin(safeElapsed * 3.3) * 1.15;
-  const headBobY = Number(Math.max(-4.4, Math.min(1.3, rawBob)).toFixed(2));
+  const emphasisBeat = Math.max(0, Math.sin(safeElapsed * 0.62 * 2 * Math.PI));
+  const rawBob = -0.65 - Math.sin(safeElapsed * 1.65) * 0.95 - emphasisBeat * 0.55;
+  const headBobY = Number(Math.max(-2.0, Math.min(0.9, rawBob)).toFixed(2));
   const rawTilt =
-    emotion === "curious"
-      ? 2.8 + Math.sin(safeElapsed * 2.4) * (1.1 + clampedEnergy * 0.8)
-      : emotion === "reacting"
-        ? Math.sin(safeElapsed * 6.8) * (1.6 + clampedEnergy * 2.6)
-        : Math.sin(safeElapsed * 2.9) * (1.35 + clampedEnergy * 2.5);
-  const headTiltDeg = Number(Math.max(-4.4, Math.min(4.4, rawTilt)).toFixed(2));
+    (emotion === "curious" ? 1.6 : 0) +
+    Math.sin(safeElapsed * 0.95) * (emotion === "curious" ? 0.8 : 2.1);
+  const headTiltDeg = Number(Math.max(-2.4, Math.min(2.4, rawTilt)).toFixed(2));
+
+  const phraseWave = Math.sin(safeElapsed * 0.48 * 2 * Math.PI - 2.501);
   const gestureAmount = Number(
-    Math.min(1, 0.30 + clampedEnergy * 0.66 + (emotion === "reacting" ? 0.08 : 0)).toFixed(2),
+    (phraseWave > 0
+      ? 0.12 + Math.sin(Math.min(1, phraseWave) * (Math.PI / 2)) * (emotion === "reacting" ? 0.6 : 0.56)
+      : 0.06 + (phraseWave + 1) * 0.06
+    ).toFixed(2),
   );
-  const earBounceDeg = Number(
-    (Math.sin(safeElapsed * (emotion === "reacting" ? 10.5 : 8.5)) * (2.2 + clampedEnergy * 6.5)).toFixed(2),
-  );
+  const earBounceDeg = Number((Math.sin(safeElapsed * 2.2) * 2.1).toFixed(2));
 
   return {
     viseme,

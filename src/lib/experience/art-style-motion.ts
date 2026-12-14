@@ -53,7 +53,7 @@ export function resolveWideTransformTransition(
   if (reducedMotion) return "none";
   if (artStyle === "pixel-art") return "transform 720ms steps(3, end)";
   if (artStyle === "claymation") return "transform 720ms steps(4, end)";
-  return "transform 850ms cubic-bezier(0.22, 1, 0.36, 1)";
+  return "transform 900ms cubic-bezier(0.22, 1, 0.36, 1)";
 }
 
 export interface AdaptivePerfGuard {
@@ -136,6 +136,8 @@ export interface WideBroadcastTransform {
   zoom: number;
   /** Edge-safe horizontal CSS translateX percentage strictly clamped within pan limits. */
   panXPct: number;
+  /** Gentle upward framing shift (%) keeping body-centered zoom hosts cleanly centered without bottom gap. */
+  panYPct: number;
 }
 
 export interface PixelArtBufferDimensions {
@@ -221,45 +223,69 @@ export function computeThreeRowZoneViewBox(
 }
 
 /**
- * Edge-safe Wide broadcast zoom and pan transform adapted from donor studio motion math.
+ * Body-centered Host Focus camera zoom and pan over the continuous Wide desk.
+ * Frames the speaking host's head in the center/upper-center with torso, hands, and textured
+ * studio desk below while keeping neighboring co-hosts partially visible and strictly edge-safe.
+ */
+export function computeHostFocusTransform(
+  activeSpeaker: CanonicalKuromateKey | "guest",
+  hostCount: 2 | 3,
+  panYPctOverride?: number,
+): WideBroadcastTransform {
+  const zone = resolveHostRoomZone(activeSpeaker, hostCount);
+  if (hostCount === 2) {
+    const panX = zone === "left" ? 11.8 : zone === "right" ? -11.8 : 0;
+    return {
+      zoom: 1.34,
+      panXPct: panX,
+      panYPct: panYPctOverride ?? -5.5,
+    };
+  }
+  if (zone === "center") {
+    return {
+      zoom: 1.28,
+      panXPct: 0,
+      panYPct: panYPctOverride ?? -5.2,
+    };
+  }
+  return {
+    zoom: 1.42,
+    panXPct: zone === "left" ? 13.8 : -13.8,
+    panYPct: panYPctOverride ?? -5.8,
+  };
+}
+
+/**
+ * Progress-eased zoom and pan transform over continuous Wide seating (`0..0.14` hold Wide, `0.14..0.42` ease into Host Focus).
  */
 export function computeWideBroadcastTransform(
   activeSpeaker: CanonicalKuromateKey | "guest",
   hostCount: 2 | 3,
   turnProgress: number,
 ): WideBroadcastTransform {
-  const zone = resolveHostRoomZone(activeSpeaker, hostCount);
   const clampedProgress = Number.isFinite(turnProgress)
     ? Math.min(1, Math.max(0, turnProgress))
     : 0;
   if (clampedProgress < 0.14) {
-    return { zoom: 1, panXPct: 0 };
+    return { zoom: 1, panXPct: 0, panYPct: 0 };
   }
 
   const ramp = Math.min(1, Math.max(0, (clampedProgress - 0.14) / 0.28));
   const eased = 1 - Math.pow(1 - ramp, 3);
-  if (zone === "center") {
-    if (hostCount === 3) {
-      const centerZoom = Number((1 + (1.22 - 1) * eased).toFixed(4));
-      return { zoom: centerZoom, panXPct: 0 };
-    }
-    return { zoom: 1, panXPct: 0 };
-  }
-
-  const targetZoom = hostCount === 3 ? 1.38 : 1.3;
-  const zoom = Number((1 + (targetZoom - 1) * eased).toFixed(4));
-  const maxSafePanPct = ((zoom - 1) / (2 * zoom)) * 100;
-  const desiredPct = maxSafePanPct * 0.94;
-  const signedPan = zone === "left" ? desiredPct : -desiredPct;
+  const focus = computeHostFocusTransform(activeSpeaker, hostCount);
+  const zoom = Number((1 + (focus.zoom - 1) * eased).toFixed(4));
+  const panXPct = Number((focus.panXPct * eased).toFixed(3));
+  const panYPct = Number((focus.panYPct * eased).toFixed(3));
 
   return {
     zoom,
-    panXPct: Number(signedPan.toFixed(3)),
+    panXPct,
+    panYPct,
   };
 }
 
 /**
- * Converts a Wide broadcast zoom + horizontal pan% into an edge-clamped SVG `viewBox`
+ * Converts a camera zoom + pan% into an edge-clamped SVG `viewBox`
  * so Pixel Art canvases render zoomed framing natively at discrete integer pixels without blurry CSS scaling.
  */
 export function computeWideSvgViewBox(
@@ -267,7 +293,8 @@ export function computeWideSvgViewBox(
   baseH: number,
   zoom: number,
   panXPct: number,
-  originYRatio = 0.62,
+  originYRatio = 0.82,
+  panYPct = 0,
 ): PanoramicViewBox {
   const safeZoom = Number.isFinite(zoom) && zoom > 1 ? zoom : 1;
   if (safeZoom <= 1.001) {
@@ -276,8 +303,9 @@ export function computeWideSvgViewBox(
   const vw = baseW / safeZoom;
   const vh = baseH / safeZoom;
   const panOffset = (Number.isFinite(panXPct) ? panXPct / 100 : 0) * baseW;
+  const panYOffset = (Number.isFinite(panYPct) ? panYPct / 100 : 0) * baseH;
   const x = Math.max(0, Math.min(baseW - vw, (baseW - vw) * 0.5 - panOffset));
-  const y = Math.max(0, Math.min(baseH - vh, (baseH - vh) * originYRatio));
+  const y = Math.max(0, Math.min(baseH - vh, (baseH - vh) * originYRatio - panYOffset));
   return {
     x: Number(x.toFixed(2)),
     y: Number(y.toFixed(2)),

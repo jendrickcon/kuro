@@ -905,18 +905,16 @@ export function KuromateCharacterSvg({
 
   const bobY = reducedMotion ? 0 : speech.headBobY * 0.9;
   const tiltDeg = reducedMotion ? 0 : speech.headTiltDeg;
-  const headTransform = `translate(${clayJitter.dx.toFixed(2)}, ${(bobY + clayJitter.dy).toFixed(2)}) rotate(${(tiltDeg + clayJitter.rotDeg).toFixed(2)} ${headCx} ${headCy + 42})`;
+  const headTransform = `translate(${clayJitter.dx.toFixed(2)}, ${(bobY + clayJitter.dy).toFixed(2)}) rotate(${(tiltDeg + clayJitter.rotDeg).toFixed(2)} ${headCx} ${headCy + 46})`;
 
   const emphasizeRightHand = seatSide !== "right";
   const activeGesture = reducedMotion ? 0 : speech.gestureAmount;
-  const counterLift =
-    isSpeaking && !reducedMotion
-      ? -activeGesture * 4.5 * (0.5 + 0.5 * Math.sin(steppedSec * 4.2))
-      : 0;
-  const leftHandLift = isSpeaking ? (!emphasizeRightHand ? -activeGesture * 13 : counterLift) : 0;
-  const rightHandLift = isSpeaking ? (emphasizeRightHand ? -activeGesture * 13 : counterLift) : 0;
-  const leftHandRot = isSpeaking ? (!emphasizeRightHand ? -activeGesture * 10.5 : -activeGesture * 3.2) : 0;
-  const rightHandRot = isSpeaking ? (emphasizeRightHand ? activeGesture * 10.5 : activeGesture * 3.2) : 0;
+  const primaryLift = isSpeaking ? -activeGesture * 8 : 0;
+  const primaryRot = isSpeaking ? activeGesture * 6 : 0;
+  const leftHandLift = !emphasizeRightHand ? primaryLift : 0;
+  const rightHandLift = emphasizeRightHand ? primaryLift : 0;
+  const leftHandRot = !emphasizeRightHand ? -primaryRot : 0;
+  const rightHandRot = emphasizeRightHand ? primaryRot : 0;
 
   const renderPaperFold = (x: number, y1: number, y2: number, opacity = 0.45) =>
     isPaper ? (
@@ -1600,7 +1598,7 @@ export function KuromateCharacterSvg({
       viseme === "grin-laugh";
     const clampedEnergy = Number.isFinite(speech.energy) ? Math.max(0, Math.min(1, speech.energy)) : 0;
     const mouthScaleY =
-      isDynamicOpen && !reducedMotion ? Number((0.78 + clampedEnergy * 0.42).toFixed(3)) : 1;
+      isDynamicOpen && !reducedMotion ? Number((0.88 + clampedEnergy * 0.22).toFixed(3)) : 1;
     const mouthScaleTransform =
       mouthScaleY === 1
         ? undefined
@@ -1693,10 +1691,10 @@ export function KuromateCharacterSvg({
         <g filter={surfaceSm}>
           <rect
             x="116"
-            y="178"
+            y="160"
             width="28"
-            height="32"
-            rx="12"
+            height="52"
+            rx="8"
             fill={p.skinShadow}
             stroke={shapeStroke}
             strokeWidth={isSketch ? 2.4 : shapeStrokeW}
@@ -1704,16 +1702,16 @@ export function KuromateCharacterSvg({
           {isSketch && (
             <rect
               x="116"
-              y="178"
+              y="160"
               width="28"
-              height="32"
-              rx="12"
+              height="52"
+              rx="8"
               fill={`url(#sketch-hatch-${resolvedDefsUid})`}
               opacity="0.72"
             />
           )}
           {isRiso && (
-            <rect x="116" y="178" width="28" height="32" rx="12" fill={`url(#riso-dots-heavy-${resolvedDefsUid})`} opacity="0.62" />
+            <rect x="116" y="160" width="28" height="52" rx="8" fill={`url(#riso-dots-heavy-${resolvedDefsUid})`} opacity="0.62" />
           )}
         </g>
 

@@ -520,7 +520,7 @@ check(
     podcastStageSrc.includes("computeWideBroadcastTransform") &&
     podcastStageSrc.includes("resolveWideTransformTransition") &&
     podcastStageSrc.includes("data-wide-camera-layer") &&
-    artMotionMod.resolveWideTransformTransition("editorial-vector", false).includes("850ms") &&
+    artMotionMod.resolveWideTransformTransition("editorial-vector", false).includes("900ms") &&
     artMotionMod.resolveWideTransformTransition("pixel-art", false).includes("720ms") &&
     previewCompSrc.includes("data-kuro-preview-host-names") &&
     previewCompSrc.includes("data-kuro-preview-metadata") &&
@@ -574,7 +574,7 @@ check(
     playerSrc.includes("captionText: currentSegment.text") &&
     playerSrc.includes("0.58 : 0.36") &&
     charSvgSrc.includes("data-mouth-scale-y") &&
-    charSvgSrc.includes("0.78 + clampedEnergy * 0.42"),
+    charSvgSrc.includes("0.88 + clampedEnergy * 0.22"),
 );
 
 const outfitIdx = charSvgSrc.indexOf("{renderOutfit()}");
@@ -773,12 +773,13 @@ check(
     visualCamCheck.panXPercent === 0 &&
     visualCamCheck.roomRotateYDeg === 0 &&
     visualCamCheck.zoom === 1 &&
-    seq2Check[0]?.durationMs >= 7500 &&
+    seq2Check[0]?.durationMs >= 3000 &&
     cadenceDistinct >= 3 &&
-    livelySample.gestureAmount >= 0.85 &&
+    livelySample.gestureAmount >= 0.4 &&
+    livelySample.gestureAmount <= 0.75 &&
     previewCompSrc.includes("computePreviewSpeechCadence") &&
     previewCompSrc.includes("phraseGlance: true") &&
-    portraitSrc.includes("isWideCameraActive") &&
+    portraitSrc.includes("computeHostFocusTransform") &&
     playerSrc.includes('data-kuro-player-scrim="true"') &&
     playerSrc.includes("absolute inset-x-0 bottom-0 z-30") &&
     podcastStageSrc.includes("resolvePlayerDeskApronColor") &&
@@ -843,11 +844,11 @@ check(
     articulationVisemes.has("closed-m") &&
     camHold.zoom === 1 &&
     camHold.panXPct === 0 &&
-    camPan2Left.zoom === 1.3 &&
+    camPan2Left.zoom === 1.34 &&
     Math.abs(camPan2Left.panXPct) <= maxPan2 &&
-    camPan3Left.zoom === 1.38 &&
+    camPan3Left.zoom === 1.42 &&
     Math.abs(camPan3Left.panXPct) <= maxPan3 &&
-    camPan3Center.zoom === 1.22 &&
+    camPan3Center.zoom === 1.28 &&
     camPan3Center.panXPct === 0 &&
     !portraitSrc.includes("wideStepProgress") &&
     !podcastStageSrc.includes("wideStepProgress") &&
@@ -871,6 +872,73 @@ check(
     episodesSrc.includes("kuro-shelf-card-enter") &&
     hardwareTouchedSources.every((src) => !/transition-all|transition:\s*all/.test(src)) &&
     assertRuntimeDependencies(pkgJson),
+);
+
+const calmLowEnergy = visemeMod.computeRealAudioSpeechSample({
+  captionText: "Look at how calmly cells replicate DNA.",
+  captionProgress: 0.45,
+  audioEnergy: 0.24,
+  emotion: "explaining",
+  elapsedSec: 1.5,
+  isSpeaking: true,
+  isPlaying: true,
+});
+const calmHighEnergy = visemeMod.computeRealAudioSpeechSample({
+  captionText: "Look at how calmly cells replicate DNA.",
+  captionProgress: 0.45,
+  audioEnergy: 0.92,
+  emotion: "explaining",
+  elapsedSec: 1.5,
+  isSpeaking: true,
+  isPlaying: true,
+});
+const calmTrough = visemeMod.computeRealAudioSpeechSample({
+  captionText: "Look at how calmly cells replicate DNA.",
+  captionProgress: 0.05,
+  audioEnergy: 0.6,
+  emotion: "explaining",
+  elapsedSec: 0.05,
+  isSpeaking: true,
+  isPlaying: true,
+});
+const focus2Left = artMotionMod.computeHostFocusTransform("maya", 2);
+const focus3Left = artMotionMod.computeHostFocusTransform("maya", 3);
+const focus3Center = artMotionMod.computeHostFocusTransform("leo", 3);
+const wideStatic = artMotionMod.computeWideBroadcastTransform("maya", 2, 0);
+
+check(
+  "18. Commit 3: decoupled non-twitchy body/brow/hand motion, deep neck tuck (SVG + MP4), textured extended desk & unified Wide/Body-Focus/Overlay camera",
+  calmLowEnergy.headBobY === calmHighEnergy.headBobY &&
+    calmLowEnergy.headTiltDeg === calmHighEnergy.headTiltDeg &&
+    calmLowEnergy.eyebrowState === calmHighEnergy.eyebrowState &&
+    calmLowEnergy.gestureAmount === calmHighEnergy.gestureAmount &&
+    calmLowEnergy.earBounceDeg === calmHighEnergy.earBounceDeg &&
+    calmHighEnergy.headBobY >= -2.0 &&
+    calmHighEnergy.headBobY <= 0.9 &&
+    Math.abs(calmHighEnergy.headTiltDeg) <= 2.4 &&
+    calmTrough.gestureAmount <= 0.14 &&
+    charSvgSrc.includes('y="160"') &&
+    charSvgSrc.includes('height="52"') &&
+    charSvgSrc.includes("${headCy + 46}") &&
+    rendererSrc.includes("torsoTopY - neckH * 0.92") &&
+    deskSrc.includes("data-studio-desk-texture={artStyle}") &&
+    portraitSrc.includes('data-studio-desk-apron="true"') &&
+    portraitSrc.includes('key="panoramic-continuous"') &&
+    portraitSrc.includes("showVisualOverlay") &&
+    podcastStageSrc.includes('key="player-panoramic-continuous"') &&
+    podcastStageSrc.includes("-bottom-[14%] z-[24] h-[31%]") &&
+    wideStatic.zoom === 1 &&
+    wideStatic.panXPct === 0 &&
+    wideStatic.panYPct === 0 &&
+    focus2Left.zoom === 1.34 &&
+    focus2Left.panXPct === 11.8 &&
+    focus2Left.panYPct === -5.5 &&
+    focus3Left.zoom === 1.42 &&
+    focus3Left.panXPct === 13.8 &&
+    focus3Left.panYPct === -5.8 &&
+    focus3Center.zoom === 1.28 &&
+    focus3Center.panXPct === 0 &&
+    focus3Center.panYPct === -5.2,
 );
 
 console.log(`\nWP-013B verification tests complete: ${passed} passed, ${failed} failed.`);

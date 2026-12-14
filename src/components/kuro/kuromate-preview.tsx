@@ -315,24 +315,18 @@ export function KuromatePreview({
         const totalElapsedSec = nowMs / 1000;
         const quantizedSec = quantizeArtStyleTime(totalElapsedSec, styleConfig.artStyle);
 
-        // During Wide establishing shots, hold initial establishing frame then glide seamlessly across seats.
-        const isWideTurnRotation = currentStep.mode === "wide";
-        const subTurnMs = isWideTurnRotation ? Math.max(2400, Math.floor(currentStep.durationMs / hosts.length)) : currentStep.durationMs;
-        const subTurnIndex = isWideTurnRotation
-          ? Math.floor(stepElapsedMs / subTurnMs) % hosts.length
+        const isSplitStep = currentStep.mode === "wide" && currentStep.wideVariant === "split";
+        const splitSubMs = Math.max(1600, Math.floor(currentStep.durationMs / hosts.length));
+        const subTurnIndex = isSplitStep
+          ? Math.floor(stepElapsedMs / splitSubMs) % hosts.length
           : currentStep.activeHostIndex % hosts.length;
-        const subTurnElapsedMs = isWideTurnRotation ? stepElapsedMs % subTurnMs : stepElapsedMs;
-        const rawSubTurnProgress = Math.max(0, Math.min(1, subTurnElapsedMs / Math.max(1, subTurnMs)));
-        const turnProgress =
-          isWideTurnRotation && subTurnIndex > 0
-            ? Math.max(0.45, rawSubTurnProgress)
-            : rawSubTurnProgress;
+        const turnProgress = Math.max(0, Math.min(1, stepElapsedMs / Math.max(1, currentStep.durationMs)));
         const sampleLine = PREVIEW_SAMPLE_LINES[(activeStepIndex + subTurnIndex) % PREVIEW_SAMPLE_LINES.length];
 
         const speechByHostId: Record<string, SpeechFrameSample> = {};
         const sigParts: string[] = [
           String(subTurnIndex),
-          Math.round(turnProgress * 50).toString(),
+          Math.round(turnProgress * 20).toString(),
           styleConfig.artStyle,
         ];
 
@@ -340,12 +334,12 @@ export function KuromatePreview({
           const host = hosts[i];
           const isSpeakingHere = i === subTurnIndex;
           const energy = isSpeakingHere
-            ? computePreviewSpeechCadence(subTurnElapsedMs / 1000, sampleLine.emotion)
+            ? computePreviewSpeechCadence(stepElapsedMs / 1000, sampleLine.emotion)
             : 0;
           const wasOpen = Boolean(mouthOpenByHostRef.current[host.id]);
           const sample = computeRealAudioSpeechSample({
             captionText: sampleLine.text,
-            captionProgress: rawSubTurnProgress,
+            captionProgress: turnProgress,
             audioEnergy: energy,
             emotion: sampleLine.emotion,
             elapsedSec: quantizedSec,
@@ -383,6 +377,7 @@ export function KuromatePreview({
     currentStep.activeHostIndex,
     currentStep.durationMs,
     currentStep.mode,
+    currentStep.wideVariant,
     hosts,
     isDocumentHidden,
     isInView,
@@ -454,6 +449,8 @@ export function KuromatePreview({
             hostCount={hostCount}
             styleConfig={styleConfig}
             cameraPreview={currentStep.mode}
+            wideVariant={currentStep.wideVariant}
+            showVisualOverlay={Boolean(currentStep.showVisualOverlay)}
             activeHostIndex={effectiveActiveHostIdx}
             speechByHostId={effectiveSpeechByHost}
             elapsedSec={effectiveElapsedSec}

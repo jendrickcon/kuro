@@ -25,6 +25,7 @@ import type {
   StudioSeat,
 } from "@/lib/experience/editorial-shot-selector";
 import {
+  computeHostFocusTransform,
   computeWideBroadcastTransform,
   computeWideSvgViewBox,
   resolveWideTransformTransition,
@@ -315,28 +316,37 @@ export function PodcastStage({
 
   const camLayout: PlayerCamLayout = isSoloFocusShot
     ? "solo"
-    : shotDecision.shotType === "wide-shot"
-      ? "wide"
-      : hostCount === 3 && shotDecision.shotType === "visual-explanation"
+    : shotDecision.shotType === "two-shot" ||
+        (shotDecision.shotType === "reaction-shot" && shotDecision.hostFraming.length > 1)
+      ? hostCount === 3
         ? "stacked-3"
-        : "split-vertical";
+        : "split-vertical"
+      : "wide";
 
+  const isContinuousPanoramic = camLayout === "wide" || camLayout === "solo";
   const deskApronColor = resolvePlayerDeskApronColor(studioStyle.artStyle, studioStyle.castStyle);
   const wideTransform =
-    camLayout === "wide" && !reducedMotion
-      ? computeWideBroadcastTransform(activeSpeakerKey, hostCount, turnProgress)
-      : { zoom: 1, panXPct: 0 };
+    camLayout === "solo" && !reducedMotion
+      ? computeHostFocusTransform(activeSpeakerKey, hostCount, -4.2)
+      : computeWideBroadcastTransform(activeSpeakerKey, hostCount, Math.min(0, turnProgress));
 
   const pixelWideBox =
-    isPixelMode && camLayout === "wide"
-      ? computeWideSvgViewBox(540, 960, wideTransform.zoom, wideTransform.panXPct, 0.62)
+    isPixelMode && isContinuousPanoramic
+      ? computeWideSvgViewBox(
+          540,
+          960,
+          wideTransform.zoom,
+          wideTransform.panXPct,
+          0.82,
+          wideTransform.panYPct,
+        )
       : { x: 0, y: 0, width: 540, height: 960 };
 
   const wideStageStyle: CSSProperties =
-    camLayout === "wide" && !isPixelMode
+    isContinuousPanoramic && !isPixelMode
       ? {
-          transform: `scale(${wideTransform.zoom}) translateX(${wideTransform.panXPct}%)`,
-          transformOrigin: "50% 62%",
+          transform: `scale(${wideTransform.zoom}) translate(${wideTransform.panXPct}%, ${wideTransform.panYPct}%)`,
+          transformOrigin: "50% 82%",
           transition: resolveWideTransformTransition(studioStyle.artStyle, reducedMotion),
         }
       : {
@@ -416,7 +426,6 @@ export function PodcastStage({
   }
 
   function resolveCameraAnchorForSeat(seat: StudioSeat): CameraAnchor {
-    if (camLayout === "solo") return "closeup-center";
     if (hostCount === 3) {
       return seat === "left" ? "wide-left" : seat === "center" ? "wide-center" : "wide-right";
     }
@@ -504,50 +513,7 @@ export function PodcastStage({
               reducedMotion={reducedMotion}
               disableTurbulence={disableTurbulence}
             />
-            {camLayout === "solo" && focusedHost ? (
-              <g>
-                <StudioPanoramicRoom
-                  backdrop={studioStyle.backdrop}
-                  artStyle="pixel-art"
-                  castStyle={studioStyle.castStyle}
-                  crop={getFocusSeatCrop(focusedSeat)}
-                  cameraMode="focus"
-                  defsUid={pixelDefsUid}
-                  reducedMotion={reducedMotion}
-                  disableTurbulence={disableTurbulence}
-                  embedded
-                  embeddedBox={{ x: 0, y: 0, width: 540, height: 960 }}
-                />
-                <KuromateCharacterSvg
-                  host={focusedHost}
-                  hostIndex={focusedGlobalIdx}
-                  castStyle={studioStyle.castStyle}
-                  artStyle="pixel-art"
-                  speech={speechByHostId?.[focusedHost.id] ?? DEFAULT_IDLE_SPEECH}
-                  isSpeaking={resolveHostState(focusedHost.id) === "speaking" || resolveHostState(focusedHost.id) === "captioning"}
-                  lookDirection="center"
-                  elapsedSec={quantizedElapsedSec}
-                  seatSide={focusedSeat}
-                  defsUid={pixelDefsUid}
-                  reducedMotion={reducedMotion}
-                  disableTurbulence={disableTurbulence}
-                  embedded
-                  embeddedBox={{ x: 78, y: 278, width: 384, height: 472 }}
-                />
-                <rect x="0" y="798" width="540" height="164" fill={deskApronColor} />
-                <StudioDeskOverlay
-                  artStyle="pixel-art"
-                  castStyle={studioStyle.castStyle}
-                  mode="solo"
-                  isSpeakingLeft={resolveHostState(focusedHost.id) === "speaking" || resolveHostState(focusedHost.id) === "captioning"}
-                  defsUid={pixelDefsUid}
-                  reducedMotion={reducedMotion}
-                  disableTurbulence={disableTurbulence}
-                  embedded
-                  embeddedBox={{ x: 0, y: 644, width: 540, height: 162 }}
-                />
-              </g>
-            ) : camLayout === "wide" ? (
+            {isContinuousPanoramic ? (
               <g>
                 <StudioPanoramicRoom
                   backdrop={studioStyle.backdrop}
@@ -751,9 +717,10 @@ export function PodcastStage({
             className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
           >
             <div
-              data-wide-camera-layer={camLayout === "wide" ? "true" : undefined}
-              data-wide-camera-zoom={camLayout === "wide" ? wideTransform.zoom : undefined}
-              data-wide-camera-pan={camLayout === "wide" ? wideTransform.panXPct : undefined}
+              data-wide-camera-layer={isPixelMode && isContinuousPanoramic ? "true" : undefined}
+              data-wide-camera-zoom={isContinuousPanoramic ? wideTransform.zoom : undefined}
+              data-wide-camera-pan={isContinuousPanoramic ? wideTransform.panXPct : undefined}
+              data-wide-camera-pan-y={isContinuousPanoramic ? wideTransform.panYPct : undefined}
               className="h-full w-full"
             >
               <PixelArtCanvas
@@ -770,44 +737,17 @@ export function PodcastStage({
 
       {/* Depth Planes 1 & 3: Directed Multi-Camera Studio Feeds & Accessible Host Wrappers */}
       <div className="kuro-stage-hosts-zone relative z-20 flex min-h-0 flex-1 flex-col">
-        {camLayout === "solo" && focusedHost ? (
-          <PlayerCameraFeed
-            cellId="solo"
-            seat={focusedSeat}
-            crop={getFocusSeatCrop(focusedSeat)}
-            studioStyle={studioStyle}
-            host={focusedHost}
-            hostIndex={focusedGlobalIdx}
-            hostState={resolveHostState(focusedHost.id)}
-            lookDirection="center"
-            cameraAnchor="closeup-center"
-            hostCount={hostCount}
-            sizeVariant="closeup"
-            cellVariant="solo"
-            isAudioOwner={focusedHost.id === shotDecision.audioOwnerHostId}
-            displayName={resolveKuromateDisplayName(
-              focusedHost,
-              studioStyle.displayNames,
-              focusedGlobalIdx,
-            )}
-            speechSample={speechByHostId?.[focusedHost.id] ?? DEFAULT_IDLE_SPEECH}
-            elapsedSec={quantizedElapsedSec}
-            defsUid={stageDefsUid}
-            reducedMotion={reducedMotion}
-            disableTurbulence={disableTurbulence}
-            isPixelMode={isPixelMode}
-            contentClassName="px-2 pt-14 pb-[10.5%]"
-            cameraMode="focus"
-            deskMode="solo"
-          />
-        ) : camLayout === "wide" ? (
+        {isContinuousPanoramic ? (
           <div
+            key="player-panoramic-continuous"
             data-wide-camera-layer={!isPixelMode ? "true" : undefined}
             data-player-wide-broadcast="true"
+            data-player-cam-cell={camLayout === "solo" ? "solo" : "wide"}
             data-wide-camera-zoom={wideTransform.zoom}
             data-wide-camera-pan={wideTransform.panXPct}
+            data-wide-camera-pan-y={wideTransform.panYPct}
             style={isPixelMode ? undefined : wideStageStyle}
-            className="relative flex min-h-0 w-full flex-1 flex-col justify-end overflow-hidden"
+            className="relative flex min-h-0 w-full flex-1 flex-col justify-end overflow-visible"
           >
             {!isPixelMode ? (
               <div aria-hidden="true" className="kuro-stage-architecture">
@@ -849,7 +789,7 @@ export function PodcastStage({
                         studioSeat={seat}
                         cameraAnchor={resolveCameraAnchorForSeat(seat)}
                         hostCount={hostCount}
-                        sizeVariant={sizeVariant}
+                        sizeVariant={hostCount === 3 ? "compact" : "standard"}
                         layoutMode="cell"
                         cellVariant={hostCount === 3 ? "stacked-3" : "stacked-2"}
                         isAudioOwner={host.id === shotDecision.audioOwnerHostId}
@@ -901,7 +841,7 @@ export function PodcastStage({
               <div
                 aria-hidden="true"
                 data-player-desk-apron="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-[24] h-[17%]"
+                className="pointer-events-none absolute inset-x-0 -bottom-[14%] z-[24] h-[31%]"
                 style={{ backgroundColor: deskApronColor }}
               />
             ) : null}

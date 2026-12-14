@@ -1601,17 +1601,18 @@ function renderKuromateCell(
     ctx.restore();
   }
 
-  // Sketchbook neck capsule with charcoal outline & diagonal hatch before head
-  if (isSketch || true) {
+  // Neck capsule anchored deeply behind head silhouette so bobs/tilts never expose top edge
+  {
     const neckW = Math.max(10, 14 * scaleMultiplier);
-    const neckH = Math.max(8, 12 * scaleMultiplier);
+    const neckH = Math.max(14, 22 * scaleMultiplier);
+    const neckY = torsoTopY - neckH * 0.92;
     drawRoundedRect(
       ctx,
       anchorX - neckW / 2,
-      torsoTopY - neckH * 0.65,
+      neckY,
       neckW,
       neckH,
-      4 * scaleMultiplier,
+      3 * scaleMultiplier,
     );
     ctx.fillStyle = charFeatures.skinShadow;
     ctx.fill();
@@ -1620,8 +1621,8 @@ function renderKuromateCell(
       ctx.lineWidth = Math.max(1.2, outlineWidth * 0.85);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(anchorX - neckW * 0.3, torsoTopY - neckH * 0.45);
-      ctx.lineTo(anchorX + neckW * 0.3, torsoTopY + neckH * 0.15);
+      ctx.moveTo(anchorX - neckW * 0.3, neckY + neckH * 0.25);
+      ctx.lineTo(anchorX + neckW * 0.3, neckY + neckH * 0.85);
       ctx.stroke();
     }
   }

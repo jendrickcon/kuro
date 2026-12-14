@@ -134,7 +134,10 @@ export function StudioDeskOverlay({
           : "0 48 540 162";
 
   const content = (
-    <g shapeRendering={isPixel ? "crispEdges" : undefined}>
+    <g
+      data-studio-desk-texture={artStyle}
+      shapeRendering={isPixel ? "crispEdges" : undefined}
+    >
       {!defsUid ? (
         <ArtStyleDefs
           uid={uid}
@@ -381,6 +384,7 @@ export function StudioDeskOverlay({
           strokeWidth={isPixel ? 4.2 : isSketch ? 2.8 : 0}
         />
         <rect x="0" y="144" width="540" height="4.5" fill={deskHighlight} opacity={isPixel ? 1 : 0.88} />
+        {/* Art-Style Broadcast Desk Fascia & Apron Texture */}
         <rect
           x="0"
           y="160"
@@ -391,30 +395,128 @@ export function StudioDeskOverlay({
           strokeWidth={isPixel ? 4 : isSketch ? 2.4 : 0}
         />
 
-        {isPaper && !isSplit && (
-          <>
-            <rect x="270" y="144" width="270" height="80" fill={deskBodyDark} opacity="0.34" />
-            <line x1="270" y1="144" x2="270" y2="224" stroke="#FFFFFF" strokeWidth="1.2" opacity="0.28" />
+        {/* Subtle under-lip cast shadow anchoring desktop overhang */}
+        <rect
+          x="0"
+          y="160"
+          width="540"
+          height={isPixel ? 6 : 8}
+          fill={deskBodyDark}
+          opacity={isSketch ? 0.24 : isPixel ? 0.55 : 0.48}
+        />
+
+        {/* Editorial Vector & Monochrome Noir: recessed fascia trim + acoustic wood slats */}
+        {!isRiso && !isPaper && !isPixel && !isClay && !isSketch && (
+          <g pointerEvents="none">
+            <rect
+              x="0"
+              y="172"
+              width="540"
+              height="3.5"
+              fill={isNoir ? "#09090D" : "#341520"}
+              opacity="0.72"
+            />
+            {[54, 108, 162, 216, 270, 324, 378, 432, 486].map((slatX) => (
+              <g key={slatX} opacity="0.46">
+                <line
+                  x1={slatX}
+                  y1="164"
+                  x2={slatX}
+                  y2="224"
+                  stroke={isNoir ? "#07070A" : "#2D111C"}
+                  strokeWidth="1.6"
+                />
+                <line
+                  x1={slatX + 1.6}
+                  y1="164"
+                  x2={slatX + 1.6}
+                  y2="224"
+                  stroke={deskHighlight}
+                  strokeWidth="0.9"
+                  opacity="0.32"
+                />
+              </g>
+            ))}
+            <rect
+              x="0"
+              y="204"
+              width="540"
+              height="2"
+              fill={deskHighlight}
+              opacity="0.16"
+            />
+          </g>
+        )}
+
+        {/* Pixel Art: crisp stepped bevel trim, 4px mortar seams & console vent bars */}
+        {isPixel && (
+          <g shapeRendering="crispEdges" pointerEvents="none">
+            <rect x="0" y="166" width="540" height="4" fill={deskHighlight} opacity="0.28" />
+            {[90, 180, 270, 360, 450].map((seamX) => (
+              <rect
+                key={seamX}
+                x={seamX - 2}
+                y="164"
+                width="4"
+                height="60"
+                fill={PIXEL_INK}
+                opacity="0.78"
+              />
+            ))}
+            {[36, 132, 232, 312, 408, 496].map((ventX) => (
+              <g key={ventX} opacity="0.45">
+                <rect x={ventX} y="182" width="16" height="4" fill={PIXEL_INK} />
+                <rect x={ventX} y="190" width="16" height="4" fill={PIXEL_INK} />
+              </g>
+            ))}
+          </g>
+        )}
+
+        {isPaper && (
+          <g pointerEvents="none">
+            {!isSplit && (
+              <>
+                <rect x="270" y="144" width="270" height="80" fill={deskBodyDark} opacity="0.34" />
+                <line x1="270" y1="144" x2="270" y2="224" stroke="#FFFFFF" strokeWidth="1.2" opacity="0.28" />
+              </>
+            )}
+            <line x1="0" y1="186" x2="540" y2="186" stroke="#FFFFFF" strokeWidth="1.1" opacity="0.22" />
+            <line x1="0" y1="187.5" x2="540" y2="187.5" stroke="#140D07" strokeWidth="1.4" opacity="0.32" />
             <rect x="0" y="144" width="540" height="80" fill={`url(#paper-grain-${uid})`} opacity="0.65" />
-          </>
+          </g>
         )}
 
         {isRiso && (
-          <rect x="0" y="144" width="540" height="80" fill={`url(#riso-screen-papertooth-${uid})`} opacity="0.72" />
+          <g pointerEvents="none">
+            <rect x="0" y="160" width="540" height="18" fill={`url(#riso-dots-heavy-${uid})`} opacity="0.42" />
+            <rect
+              x="0"
+              y="182"
+              width="540"
+              height="3"
+              fill={isNoir ? "#A1A1AA" : RISO_PALETTE.coral}
+              opacity="0.45"
+            />
+            <rect x="0" y="144" width="540" height="80" fill={`url(#riso-screen-papertooth-${uid})`} opacity="0.72" />
+          </g>
         )}
 
         {isSketch && (
-          <>
-            <rect x="0" y="160" width="540" height="64" fill={`url(#sketch-hatch-${uid})`} opacity="0.52" />
+          <g pointerEvents="none">
+            <line x1="0" y1="176" x2="540" y2="176" stroke={SKETCH_INK} strokeWidth="2" opacity="0.65" />
+            <line x1="0" y1="202" x2="540" y2="202" stroke={SKETCH_INK} strokeWidth="1.5" opacity="0.45" />
+            <rect x="0" y="160" width="540" height="64" fill={`url(#sketch-hatch-${uid})`} opacity="0.56" />
             <rect x="0" y="144" width="540" height="16" fill={isNoir ? "#CBD5E1" : "#F9E28B"} opacity="0.24" />
-          </>
+          </g>
         )}
 
         {isClay && (
-          <>
+          <g pointerEvents="none">
             <rect x="0" y="144" width="540" height="80" fill={`url(#clay-grain-${uid})`} opacity="0.4" />
+            <rect x="14" y="174" width="512" height="10" rx="5" fill={deskBodyDark} opacity="0.42" />
+            <rect x="16" y="184" width="508" height="2" rx="1" fill="#FFFFFF" opacity="0.16" />
             <ellipse cx={mode === "split-right" ? 405 : 140} cy="148" rx="95" ry="3" fill="#FFFFFF" opacity="0.26" />
-          </>
+          </g>
         )}
       </g>
     </g>

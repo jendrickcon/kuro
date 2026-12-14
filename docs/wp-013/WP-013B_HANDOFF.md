@@ -78,6 +78,17 @@
 3. **Warm Dark Broadcast Hardware UI Polish (`globals.css`, `kuro-app-shell.tsx`, `app-navigation.tsx`, `creation-form.tsx`, `option-selector.tsx`, `style-button-swatches.tsx`, `session-episodes-screen.tsx`, `episode-player.tsx`)**
    - Added recessed hardware wells (`kuro-hw-well`), `1px` top specular surface rims (`kuro-hw-surface`), coral CTA rim polish (`kuro-hw-cta`), tactile `0.985` tap compression (`kuro-hw-press`), `2.5%` subtle analog studio grain (`kuro-studio-grain`), staggered `More Episodes` reveal (`kuro-shelf-card-enter`), desktop-only `(hover: hover) and (pointer: fine)` poster hover lift (`kuro-poster-card-hover`), direct-DOM mouse spotlight (`kuro-spotlight-card`), clamped `±3.5px` magnetic gold Studio orb (`kuro-magnetic-orb`), and sleek mobile Transcript bottom sheet grab handle + specular top border (`.kuro-drawer-sheet`), all gated under `prefers-reduced-motion: reduce`.
 
+### Commit 3 — Decoupled Natural Host Motion, Deep Neck Anchoring, Textured Desk & Unified Wide/Body-Centered Focus/Overlay Camera
+1. **Decoupled Calm Conversational Motion (`speech-visemes.ts`, `kuromate-character-svg.tsx`)**
+   - Slowed mouth cadence to a calm `~3.8–4.4 Hz` tempo without double-adding `syllableStep + progressStep`, while preserving consonant/pause `"closed-m"` closures and subtle `0.88 + energy * 0.22` vowel stretch.
+   - Completely decoupled `headBobY` (`-2.0px..+0.9px` slow nod), `headTiltDeg` (`±2.4°` gentle sway), `eyebrowState` (`Math.sin(safeElapsed * 0.65)` slow phrase shifts), `gestureAmount` (slow ~`0.48 Hz` single-hand phrase arcs, max `-8px` lift / `±6°` rotation), and calm `earBounceDeg` (`±2.1°`) from fast syllable energy.
+2. **Deep Neck Anchoring Behind Head (`kuromate-character-svg.tsx`, `video-canvas-renderer.ts`)**
+   - Extended neck rect to `y="160" height="52" rx="8"` with pivot `${headCx} ${headCy + 46}` (mirrored in MP4 Canvas via `torsoTopY - neckH * 0.92`) so head bobs/tilts never expose the top edge of the neck across any Cast Style or Art Style.
+3. **Textured Broadcast Desk & Unified 2-Mode Camera Architecture (`art-style-motion.ts`, `studio-room.ts`, `studio-desk-overlay.tsx`, `kuromate-preview.tsx`, `studio-portrait-stage.tsx`, `podcast-stage.tsx`)**
+   - Held Wide calm at `zoom: 1, pan: 0, panY: 0` (supporting Side-by-Side Wide and 2-col / 3-row Split Wide).
+   - Mounted ONE continuous panoramic tree across Side-by-Side Wide & Body-Centered Host Focus (`computeHostFocusTransform`: `1.34× / ±11.8% / -5.5%` for 2-host; `1.42× / ±13.8% / -5.8%` outer and `1.28× / 0% / -5.2%` center Leo for 3-host; `900ms cubic-bezier(0.22, 1, 0.36, 1)` around `50% 82%`) with extended aprons (`-bottom-[15%]` / `-bottom-[14%]`) and Art-Style-matched desk fascia textures (wood slats, pixel bevel vents, cardstock fold, riso halftone shadow, clay recess, sketchbook hatch).
+   - Rendered Visualizations purely as upper-zone overlays (`showVisualOverlay`) on top of active Wide or Host Focus framing without camera jumps or resizes.
+
 ## 2. Verification Performed
 
 All TypeScript, ESLint, 19 deterministic Node test suites, and production build passed cleanly (`0` failures):
@@ -102,9 +113,8 @@ All TypeScript, ESLint, 19 deterministic Node test suites, and production build 
 - `npm run test:wp-016-5:offline` — **PASS** (`6` checks, updated cap `15` & `Balanced ~3/~5 min`)
 - `npm run test:wp-016-5:video` — **PASS** (`7` checks)
 - `npm run test:wp-013a` — **PASS** (`9` checks)
-- `npm run test:wp-013b` — **PASS** (`17` checks, including Commit 2 cadence/viseme/Wide-pan/hardware invariants & 240-combo MP4 Canvas matrix)
+- `npm run test:wp-013b` — **PASS** (`18` checks, adding Check 18 for Commit 3 decoupled motion, neck anchor, textured desk & unified 2-mode camera)
 
-**Built-Production Headless Chromium QA (`next start -p 3086`, mocked `/api/episodes` & `/api/tts` modulated PCM WAV):**
-- **Create Preview & Wide Camera Telemetry (`1280×800`):** `[data-kuromate-viseme]` cycled cleanly across `4` distinct shapes (`round-oo`, `rest`, `closed-m`, `wide-ee`) over `3.0s`; 2-host `[data-wide-camera-layer]` held `zoom: 1.0`, ramped smoothly to `1.30×` left (`+`) and glided smoothly to `1.30×` right (`-`) with zero dark border gap; 3-host tracked cleanly to `zoom: 1.38×` (`pan: +12.942%`).
-- **Live Modulated TTS Player & Pause (`1280×800`):** Mouth cycled actively (`rest`, `round-oo`, `closed-m`, `wide-ee`) against modulated speech bursts and silence gaps, then settled immediately to `["rest", "rest"]` on Pause.
-- **Responsive & Reduced Motion (`1280×800`, `390×844`, `320×667`):** Visually inspected `01`–`12` screenshots (`commit2-polish/` outside repo): Broadcast Hardware surfaces, hover lift + spotlight + Play reveal, mobile bottom sheet drawer grab handle, `0` horizontal overflow, `0` console/page errors, and zero animation under `prefers-reduced-motion: reduce`.
+**Built-Production Headless Chromium QA (`next start -p 3086`, screenshots in `commit3-motion-camera/` outside repo):**
+- **Create (`1280×800`):** Verified Wide static (`zoom: 1, pan: 0, panY: 0`), calm decoupled mouth articulation (`["rest","round-oo","closed-m","wide-ee"]`), Body-Centered Host Focus Maya (`1.34× / +11.8% / -5.5%`), Leo (`1.34× / -11.8% / -5.5%`) with Visual Monitor overlaid cleanly without camera jump, Cat + Sketchbook close-up neck check (zero exposed neck top edge), 3-host Maya (`1.42×`) / Leo (`1.28×` + Visual) / Sam, and 2-col & 3-row Split Wide.
+- **Player (`1280×800` & `390×844`):** Verified seamless Wide (`zoom: 1`) -> Body-Centered Host Focus Maya (`zoom: 1.34, pan: 11.8, panY: -4.2`) -> Visual Monitor Overlay over continuous stage, textured wood-slat desk fascia behind bottom scrim, `0` console/page errors, and `0` horizontal overflow.
