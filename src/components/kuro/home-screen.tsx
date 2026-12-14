@@ -5,6 +5,7 @@ import type { SessionEpisodeRecord } from "@/lib/experience/session-episode-stor
 import { KuroMascot } from "@/components/kuro/mascot/kuro-mascot";
 import { SpeechBubble } from "@/components/kuro/mascot/speech-bubble";
 import { KURO_MASCOT_COPY } from "@/lib/experience/kuro-mascot-identity";
+import type { KuroFinishMode } from "@/lib/experience/mascot-3d/types";
 import {
   attachHeroInteraction,
   shouldDisableMascotMotion,
@@ -61,6 +62,8 @@ export function HomeScreen({
   onContinueListening,
 }: HomeScreenProps) {
   const [bubble, setBubble] = useState<BubbleState>(INITIAL_BUBBLE_STATE);
+  const [finishMode, setFinishMode] = useState<KuroFinishMode>("plush");
+  const [poofMessage, setPoofMessage] = useState<string | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [motionEnabled, setMotionEnabled] = useState(false);
   const [eyesOnly, setEyesOnly] = useState(false);
@@ -68,6 +71,7 @@ export function HomeScreen({
   const heroRef = useRef<HTMLElement | null>(null);
   const fieldSurfaceRef = useRef<HTMLDivElement | null>(null);
   const dwellLayerRef = useRef<HTMLDivElement | null>(null);
+  const poofTimerRef = useRef<number | null>(null);
   const pointerFieldRef = useRef<HeroPointerChannel>({
     x: 0,
     y: 0,
@@ -88,6 +92,30 @@ export function HomeScreen({
         announce: true,
       };
     });
+  }, []);
+
+  // 5-click *POOF!* toggles between Fluffy Plush and Studio finish with a polite speech-bubble toast.
+  const handlePoofTransform = useCallback(() => {
+    setFinishMode((prev) => {
+      const next: KuroFinishMode = prev === "plush" ? "studio" : "plush";
+      setPoofMessage(next === "studio" ? "*Poof!* Studio finish!" : "*Poof!* Fluffy plush!");
+      if (poofTimerRef.current !== null) {
+        window.clearTimeout(poofTimerRef.current);
+      }
+      poofTimerRef.current = window.setTimeout(() => {
+        setPoofMessage(null);
+        poofTimerRef.current = null;
+      }, 2600);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (poofTimerRef.current !== null) {
+        window.clearTimeout(poofTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -305,8 +333,8 @@ export function HomeScreen({
         <div className="order-1 flex min-w-0 flex-col items-center lg:order-2">
           <div className="relative flex w-full flex-col items-center">
             <SpeechBubble
-              message={bubbleMessage}
-              announce={bubble.announce}
+              message={poofMessage ?? bubbleMessage}
+              announce={Boolean(poofMessage) || bubble.announce}
               reducedMotion={prefersReducedMotion}
               tone="studio"
               className="kuro-speech-bubble mb-1 w-full max-w-[265px] sm:max-w-[330px] lg:-translate-x-6"
@@ -314,6 +342,7 @@ export function HomeScreen({
             <div className="w-full max-w-[min(220px,28dvh)] sm:max-w-[300px] lg:max-w-[min(450px,56dvh)] xl:max-w-[min(490px,60dvh)]">
               <KuroMascot
                 state={bubble.message.state}
+                finishMode={finishMode}
                 motionEnabled={motionEnabled}
                 enable3D
                 isHomeRoute
@@ -321,6 +350,7 @@ export function HomeScreen({
                 pointerFieldRef={pointerFieldRef}
                 tapSignalRef={tapSignalRef}
                 onActivate={handleActivateMascot}
+                onPoofTransform={handlePoofTransform}
                 activationLabel={KURO_MASCOT_COPY.activationLabel}
                 className="w-full"
               />

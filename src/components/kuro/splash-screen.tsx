@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KuroMascotIdent } from "@/components/kuro/kuro-mascot-ident";
+import { KuroMascotSvg } from "@/components/kuro/mascot/kuro-mascot-svg";
 
 export interface SplashScreenProps {
   onFinish: () => void;
@@ -13,11 +13,12 @@ const SPLASH_REDUCED_DONE_MS = 380;
 
 /**
  * In-memory broadcast ident splash overlay shown once per `/` load, featuring
- * Kuro's procedural SVG/CSS-3D studio mascot bust, instant Skip / Escape dismissal,
- * and automatic cross-fade into Home.
+ * Kuro's living 2.5D SVG studio mascot, quiet click / Escape dismissal,
+ * and automatic cross-fade into Home (no visible Skip button).
  */
 export function SplashScreen({ onFinish }: SplashScreenProps) {
   const [isExiting, setIsExiting] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const dismissedRef = useRef(false);
   const timersRef = useRef<number[]>([]);
 
@@ -40,11 +41,15 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
   }, [clearScheduledTimers, onFinish]);
 
   useEffect(() => {
-    const prefersReducedMotion =
+    const reduced =
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       document.documentElement.getAttribute("data-reduced-motion") === "true";
 
-    if (prefersReducedMotion) {
+    const syncRaf = window.requestAnimationFrame(() => {
+      setPrefersReducedMotion(reduced);
+    });
+
+    if (reduced) {
       const quickTimer = window.setTimeout(() => {
         if (!dismissedRef.current) {
           dismissedRef.current = true;
@@ -74,6 +79,7 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
+      window.cancelAnimationFrame(syncRaf);
       window.removeEventListener("keydown", handleKeyDown);
       clearScheduledTimers();
     };
@@ -88,22 +94,16 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
       onClick={dismissImmediately}
       className="kuro-splash-overlay fixed inset-0 z-50 flex h-dvh w-full flex-col items-center justify-center overflow-hidden px-4 text-[var(--kuro-studio-ink)]"
     >
-      <button
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation();
-          dismissImmediately();
-        }}
-        aria-label="Skip intro"
-        className="kuro-interactive absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-xs hover:bg-white/18"
-      >
-        Skip
-      </button>
-
       <div className="flex w-full max-w-sm flex-col items-center justify-center gap-3 text-center">
-        <KuroMascotIdent
-          mode="splash"
-          className="w-[min(62vw,236px)] max-h-[46dvh]"
+        <KuroMascotSvg
+          state="idle"
+          finishMode="plush"
+          reducedMotion={prefersReducedMotion}
+          enableParallax={false}
+          interactive={false}
+          ariaLabel="Kuro studio guide mascot"
+          testId="splash-kuro-svg"
+          className="w-[min(64vw,248px)] max-h-[46dvh] aspect-[348/352]"
         />
 
         <div className="kuro-splash-wordmark space-y-1">

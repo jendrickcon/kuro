@@ -3126,3 +3126,199 @@ svg[data-animate-warmup="true"] .kuro-prep-planet-drift {
   }
 }
 
+/* WP-013C — Plush 5-Click *POOF!* Burst, Living 2.5D SVG Kuro & Loading Studio Perimeter Keyframes */
+@keyframes kuroPoofCloud {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(0px, 0px) scale(0.32);
+  }
+  18% {
+    opacity: 0.96;
+    transform: translate(-50%, -50%)
+      translate(calc(var(--poof-x) * 0.42), calc(var(--poof-y) * 0.42)) scale(1.08);
+  }
+  72% {
+    opacity: 0.78;
+    transform: translate(-50%, -50%)
+      translate(calc(var(--poof-x) * 0.94), calc(var(--poof-y) * 0.94)) scale(1.22);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--poof-x), var(--poof-y)) scale(0.76);
+  }
+}
+
+@keyframes kuroPoofSparkle {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(0px, 0px) scale(0.2) rotate(0deg);
+  }
+  24% {
+    opacity: 1;
+    transform: translate(-50%, -50%)
+      translate(calc(var(--spark-x) * 0.56), calc(var(--spark-y) * 0.56)) scale(1.18)
+      rotate(38deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--spark-x), var(--spark-y)) scale(0.28)
+      rotate(95deg);
+  }
+}
+
+@keyframes kuroPoofRing {
+  0% {
+    opacity: 0.88;
+    transform: translate(-50%, -50%) scale(0.38);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.52);
+  }
+}
+
+.kuro-poof-cloud {
+  animation: kuroPoofCloud 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.kuro-poof-sparkle {
+  animation: kuroPoofSparkle 780ms cubic-bezier(0.18, 0.96, 0.32, 1) forwards;
+}
+
+.kuro-poof-ring {
+  animation: kuroPoofRing 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes kuroPerimeterTrace {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -1000;
+  }
+}
+
+.kuro-perimeter-trace {
+  animation: kuroPerimeterTrace 4.2s linear infinite;
+}
+
+@keyframes kuro25dFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5.5px);
+  }
+}
+
+@keyframes kuro25dRingFloat {
+  0%,
+  100% {
+    transform: translateY(1.8px) scaleX(1);
+    opacity: 0.94;
+  }
+  50% {
+    transform: translateY(-2.8px) scaleX(0.95);
+    opacity: 1;
+  }
+}
+
+@keyframes kuro25dBlink {
+  0%,
+  44%,
+  49%,
+  92%,
+  97%,
+  100% {
+    transform: scaleY(1);
+  }
+  46.5%,
+  94.5% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes kuro25dSmilePulse {
+  0%,
+  100% {
+    transform: scaleY(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scaleY(1.14);
+    opacity: 1;
+  }
+}
+
+@keyframes kuro25dEqPulse {
+  0%,
+  100% {
+    transform: scaleY(0.55);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scaleY(1.22);
+    opacity: 1;
+  }
+}
+
+@keyframes kuroReadySparkFloat {
+  0%,
+  100% {
+    transform: translateY(0px) scale(0.76) rotate(0deg);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-10px) scale(1.18) rotate(22deg);
+    opacity: 1;
+  }
+}
+
+.kuro-25d-float {
+  animation: kuro25dFloat 3.4s ease-in-out infinite;
+}
+
+.kuro-25d-ring-float {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kuro25dRingFloat 3.4s ease-in-out -0.68s infinite;
+}
+
+.kuro-25d-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kuro25dBlink 5.4s ease-in-out infinite;
+}
+
+.kuro-25d-smile-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kuro25dSmilePulse 2.6s ease-in-out infinite;
+}
+
+.kuro-25d-eq-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kuro25dEqPulse 1.35s ease-in-out infinite;
+}
+
+.kuro-ready-spark {
+  animation: kuroReadySparkFloat 1.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kuro-poof-cloud,
+  .kuro-poof-sparkle,
+  .kuro-poof-ring,
+  .kuro-perimeter-trace,
+  .kuro-25d-float,
+  .kuro-25d-ring-float,
+  .kuro-25d-blink,
+  .kuro-25d-smile-pulse,
+  .kuro-25d-eq-bar,
+  .kuro-ready-spark {
+    animation: none;
+  }
+}
+
