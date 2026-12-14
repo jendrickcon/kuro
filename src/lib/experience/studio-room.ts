@@ -213,17 +213,17 @@ export const AUTO_DIRECTOR_PHASE_ITEMS: readonly {
 ]);
 
 const TWO_HOST_AUTO_SEQUENCE: readonly AutoDirectorPreviewStep[] = Object.freeze([
-  { mode: "wide", activeHostIndex: 0, durationMs: 8000, phase: "wide", label: "Wide" },
-  { mode: "focus", activeHostIndex: 0, durationMs: 3600, phase: "host-focus", label: "Host Focus" },
-  { mode: "focus", activeHostIndex: 1, durationMs: 3600, phase: "host-focus", label: "Host Focus" },
+  { mode: "wide", activeHostIndex: 0, durationMs: 11000, phase: "wide", label: "Wide" },
+  { mode: "focus", activeHostIndex: 0, durationMs: 3400, phase: "host-focus", label: "Host Focus" },
+  { mode: "focus", activeHostIndex: 1, durationMs: 3400, phase: "host-focus", label: "Host Focus" },
   { mode: "visual", activeHostIndex: 0, durationMs: 4600, phase: "visual", label: "Visual" },
 ]);
 
 const THREE_HOST_AUTO_SEQUENCE: readonly AutoDirectorPreviewStep[] = Object.freeze([
-  { mode: "wide", activeHostIndex: 0, durationMs: 10800, phase: "wide", label: "Wide" },
-  { mode: "focus", activeHostIndex: 0, durationMs: 3200, phase: "host-focus", label: "Host Focus" },
-  { mode: "focus", activeHostIndex: 1, durationMs: 3200, phase: "host-focus", label: "Host Focus" },
-  { mode: "focus", activeHostIndex: 2, durationMs: 3200, phase: "host-focus", label: "Host Focus" },
+  { mode: "wide", activeHostIndex: 0, durationMs: 13500, phase: "wide", label: "Wide" },
+  { mode: "focus", activeHostIndex: 0, durationMs: 3000, phase: "host-focus", label: "Host Focus" },
+  { mode: "focus", activeHostIndex: 1, durationMs: 3000, phase: "host-focus", label: "Host Focus" },
+  { mode: "focus", activeHostIndex: 2, durationMs: 3000, phase: "host-focus", label: "Host Focus" },
   { mode: "visual", activeHostIndex: 0, durationMs: 4600, phase: "visual", label: "Visual" },
 ]);
 

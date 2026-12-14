@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from "react";
 import { Lock, Plus } from "lucide-react";
 import {
   INPUT_MAX_CHARS,
@@ -127,6 +134,29 @@ export function CreationForm({
     onSubmit();
   }
 
+  function handleConsolePointerMove(event: ReactPointerEvent<HTMLFormElement>) {
+    if (reducedMotion || event.pointerType !== "mouse") return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty("--kuro-spot-x", `${(event.clientX - rect.left).toFixed(1)}px`);
+    event.currentTarget.style.setProperty("--kuro-spot-y", `${(event.clientY - rect.top).toFixed(1)}px`);
+  }
+
+  function handleOrbPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (reducedMotion || event.pointerType !== "mouse") return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const dx = ((event.clientX - (rect.left + rect.width / 2)) / Math.max(1, rect.width / 2)) * 3.5;
+    const dy = ((event.clientY - (rect.top + rect.height / 2)) / Math.max(1, rect.height / 2)) * 3.5;
+    const clampX = Math.max(-3.5, Math.min(3.5, dx));
+    const clampY = Math.max(-3.5, Math.min(3.5, dy));
+    event.currentTarget.style.setProperty("--kuro-mag-x", `${clampX.toFixed(2)}px`);
+    event.currentTarget.style.setProperty("--kuro-mag-y", `${clampY.toFixed(2)}px`);
+  }
+
+  function handleOrbPointerLeave(event: ReactPointerEvent<HTMLDivElement>) {
+    event.currentTarget.style.setProperty("--kuro-mag-x", "0px");
+    event.currentTarget.style.setProperty("--kuro-mag-y", "0px");
+  }
+
   const isCreateMode = workspaceMode === "create";
 
   return (
@@ -156,15 +186,16 @@ export function CreationForm({
         {/* Unified Swappable Panel */}
         <form
           onSubmit={handleSubmit}
+          onPointerMove={handleConsolePointerMove}
           noValidate
-          className="kuro-card kuro-console min-w-0 space-y-4 overflow-visible rounded-2xl border border-[#FAF7F2]/10 bg-[#1E1A17] p-4 sm:p-5"
+          className="kuro-card kuro-console kuro-hw-surface kuro-spotlight-card relative min-w-0 space-y-4 overflow-visible rounded-2xl border border-[#FAF7F2]/10 bg-[#1E1A17] p-4 sm:p-5"
         >
           {/* Morphing Dark Capsule Track inside top of swappable panel */}
           <div className="space-y-1.5">
             <div
               data-kuro-workspace-bar="true"
               data-workspace-mode={workspaceMode}
-              className={`kuro-workspace-bar grid items-center gap-2 rounded-full border border-[#FAF7F2]/10 bg-[#141210] p-1.5 ${
+              className={`kuro-workspace-bar kuro-hw-well grid items-center gap-2 rounded-full border border-[#FAF7F2]/10 bg-[#141210] p-1.5 ${
                 isCreateMode ? "kuro-workspace-bar--create" : "kuro-workspace-bar--studio"
               }`}
             >
@@ -174,9 +205,9 @@ export function CreationForm({
                   type="submit"
                   disabled={!readiness.canSubmit || isSubmitting}
                   data-kuro-create-submit="true"
-                  className={`kuro-interactive inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-full px-5 font-display text-sm font-bold ${
+                  className={`kuro-interactive kuro-hw-press inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-full px-5 font-display text-sm font-bold ${
                     readiness.canSubmit && !isSubmitting
-                      ? "bg-[#D94B2B] text-[#FAF7F2] shadow-[0_6px_20px_rgba(217,75,43,0.32)] hover:bg-[#E25A3B]"
+                      ? "kuro-hw-cta bg-[#D94B2B] text-[#FAF7F2] hover:bg-[#E25A3B]"
                       : "cursor-not-allowed border border-[#FAF7F2]/12 bg-[#1E1A17] text-[#A89A8B]"
                   } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]`}
                 >
@@ -207,7 +238,12 @@ export function CreationForm({
               )}
 
               {isCreateMode ? (
-                <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+                <div
+                  data-kuro-magnetic-orb="true"
+                  onPointerMove={handleOrbPointerMove}
+                  onPointerLeave={handleOrbPointerLeave}
+                  className="kuro-magnetic-orb relative flex h-12 w-12 shrink-0 items-center justify-center"
+                >
                   {!reducedMotion ? (
                     <>
                       <span

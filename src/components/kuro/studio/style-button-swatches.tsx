@@ -511,10 +511,10 @@ export function StyleSwatchButton({
 }) {
   const selectedBorderClass =
     accentTone === "gold"
-      ? "border-[#F5BE58] shadow-[0_0_0_1px_rgba(217,75,43,0.75),0_8px_20px_rgba(217,75,43,0.3)]"
+      ? "border-[#F5BE58] shadow-[inset_0_1px_0_rgba(250,247,242,0.18),0_0_0_1px_rgba(217,75,43,0.75),0_8px_20px_rgba(217,75,43,0.3)]"
       : accentTone === "white"
-        ? "border-[#FAF7F2] shadow-[0_0_0_1px_rgba(245,190,88,0.65),0_8px_22px_rgba(0,0,0,0.42)]"
-        : "border-[#D94B2B] shadow-[0_0_0_1px_rgba(245,190,88,0.5),0_8px_20px_rgba(217,75,43,0.28)]";
+        ? "border-[#FAF7F2] shadow-[inset_0_1px_0_rgba(250,247,242,0.18),0_0_0_1px_rgba(245,190,88,0.65),0_8px_22px_rgba(0,0,0,0.42)]"
+        : "border-[#D94B2B] shadow-[inset_0_1px_0_rgba(250,247,242,0.18),0_0_0_1px_rgba(245,190,88,0.5),0_8px_20px_rgba(217,75,43,0.28)]";
 
   const selectedDotClass =
     accentTone === "gold"
@@ -530,7 +530,7 @@ export function StyleSwatchButton({
       aria-pressed={selected}
       onClick={onClick}
       {...dataAttr}
-      className={`group relative flex min-h-[54px] w-full items-end overflow-hidden rounded-[var(--kuro-radius-md)] border text-left transition-[border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`group kuro-hw-press relative flex min-h-[54px] w-full items-end overflow-hidden rounded-[var(--kuro-radius-md)] border text-left transition-[border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${
         selected ? selectedBorderClass : "border-[#FAF7F2]/12 hover:border-[#FAF7F2]/35"
       } ${className}`}
     >

@@ -373,11 +373,10 @@ export function StudioPortraitStage({
   const focusCrop = getFocusSeatCrop(focusSeat);
 
   const isWideCameraActive = cameraPreview === "wide";
-  const wideStepProgress = turnProgress >= 0.16 ? 1 : 0;
   const wideTransform =
     reducedMotion || !isWideCameraActive
       ? { zoom: 1, panXPct: 0 }
-      : computeWideBroadcastTransform(activeSpeakerKey, hostCount, wideStepProgress);
+      : computeWideBroadcastTransform(activeSpeakerKey, hostCount, turnProgress);
 
   const pixelWideBox =
     isPixelMode && isWideCameraActive

@@ -119,13 +119,19 @@ export function computePreviewSpeechCadence(
   emotion: SpeechEmotion = "explaining",
 ): number {
   const t = Number.isFinite(elapsedSec) ? Math.max(0, elapsedSec) : 0;
-  const syllableRate = emotion === "reacting" ? 6.4 : 5.2;
-  const waveA = Math.max(0, Math.sin(t * syllableRate * Math.PI));
-  const waveB = 0.5 + 0.5 * Math.sin(t * 2.7 + 0.8);
-  const pauseDip = Math.sin(t * 1.65) > -0.74 ? 1 : 0.18;
-  return Number(
-    Math.max(0.1, Math.min(1, (0.24 + waveA * 0.62 + waveB * 0.2) * pauseDip)).toFixed(3),
-  );
+  const syllableRate = emotion === "reacting" ? 6.0 : 5.4;
+  const rawWave = Math.sin(t * syllableRate * 2 * Math.PI);
+  const waveB = 0.5 + 0.5 * Math.sin(t * 2.5 + 0.7);
+  const breathPause = Math.sin(t * 1.85 + 0.4) < -0.78;
+  if (breathPause) {
+    return Number((0.045 + waveB * 0.025).toFixed(3));
+  }
+  if (rawWave < -0.35) {
+    return Number((0.068 + ((rawWave + 1) / 0.65) * 0.02).toFixed(3));
+  }
+  const activeNorm = Math.max(0, (rawWave + 0.35) / 1.35);
+  const peak = 0.28 + activeNorm * 0.56 + waveB * 0.16;
+  return Number(Math.max(0.04, Math.min(1, peak)).toFixed(3));
 }
 
 /**
@@ -201,7 +207,7 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     ? Math.max(0, Math.min(1, captionProgress))
     : 0;
 
-  if (!isPlaying || !isSpeaking || clampedEnergy < MOUTH_REST_THRESHOLD) {
+  if (!isPlaying || !isSpeaking || clampedEnergy < 0.08) {
     const idleEyebrow: EyebrowState =
       emotion === "curious" ? "thoughtful" : emotion === "reacting" ? "happy" : "neutral";
     const calmActive = isPlaying && !reducedMotion;
@@ -221,20 +227,18 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
   }
 
   const visemeSeq = extractCaptionVisemes(captionText, emotion);
-  const progressIdx = Math.min(
-    visemeSeq.length - 1,
-    Math.floor(clampedProgress * visemeSeq.length),
-  );
-  const phonemeViseme = visemeSeq[progressIdx] ?? "open-ah";
+  const syllableRate = emotion === "reacting" ? 6.0 : 5.4;
+  const syllableStep = Math.floor(safeElapsed * syllableRate);
+  const progressStep = Math.floor(clampedProgress * visemeSeq.length);
+  const visemeIdx = (syllableStep + progressStep) % visemeSeq.length;
+  const phonemeViseme = visemeSeq[visemeIdx] ?? "open-ah";
   const mouthOpen = resolveMouthOpenWithHysteresis(clampedEnergy, wasMouthOpen);
 
   let viseme: VisemeShape;
-  if (!mouthOpen) {
+  if (!mouthOpen || clampedEnergy < 0.16) {
     viseme = "closed-m";
   } else if (clampedEnergy >= 0.78 && (emotion === "reacting" || phonemeViseme === "grin-laugh")) {
     viseme = "grin-laugh";
-  } else if (phonemeViseme === "closed-m" && clampedEnergy >= 0.56) {
-    viseme = "open-ah";
   } else if (phonemeViseme === "rest") {
     viseme = clampedEnergy >= 0.48 ? "open-ah" : "wide-ee";
   } else {

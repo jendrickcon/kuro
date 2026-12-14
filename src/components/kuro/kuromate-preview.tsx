@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Maximize2 } from "lucide-react";
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import { ArtStyleDefs, RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
@@ -123,9 +123,10 @@ export function KuromatePreview({
   const activeStepIndex = reducedMotion ? 0 : rawStepIndex % sequence.length;
   const currentStep = sequence[activeStepIndex] ?? sequence[0];
 
-  const { hosts } = getFixtureByHostCount(hostCount);
-  const displayNames = hosts.map((host, idx) =>
-    resolveKuromateDisplayName(host, styleConfig.displayNames, idx),
+  const hosts = useMemo(() => getFixtureByHostCount(hostCount).hosts, [hostCount]);
+  const displayNames = useMemo(
+    () => hosts.map((host, idx) => resolveKuromateDisplayName(host, styleConfig.displayNames, idx)),
+    [hosts, styleConfig.displayNames],
   );
 
   const styleSignature = `${styleConfig.artStyle}|${styleConfig.backdrop}|${styleConfig.castStyle}|${styleConfig.displayNames.maya ?? ""}|${styleConfig.displayNames.leo ?? ""}|${styleConfig.displayNames.sam ?? ""}`;
@@ -314,21 +315,24 @@ export function KuromatePreview({
         const totalElapsedSec = nowMs / 1000;
         const quantizedSec = quantizeArtStyleTime(totalElapsedSec, styleConfig.artStyle);
 
-        // During Wide establishing shots, cycle speaking turns cleanly across hosts so
-        // computeWideBroadcastTransform holds (<0.16), zooms/pans (0.16..0.40), and glides.
+        // During Wide establishing shots, hold initial establishing frame then glide seamlessly across seats.
         const isWideTurnRotation = currentStep.mode === "wide";
         const subTurnMs = isWideTurnRotation ? Math.max(2400, Math.floor(currentStep.durationMs / hosts.length)) : currentStep.durationMs;
         const subTurnIndex = isWideTurnRotation
           ? Math.floor(stepElapsedMs / subTurnMs) % hosts.length
           : currentStep.activeHostIndex % hosts.length;
         const subTurnElapsedMs = isWideTurnRotation ? stepElapsedMs % subTurnMs : stepElapsedMs;
-        const turnProgress = Math.max(0, Math.min(1, subTurnElapsedMs / Math.max(1, subTurnMs)));
+        const rawSubTurnProgress = Math.max(0, Math.min(1, subTurnElapsedMs / Math.max(1, subTurnMs)));
+        const turnProgress =
+          isWideTurnRotation && subTurnIndex > 0
+            ? Math.max(0.45, rawSubTurnProgress)
+            : rawSubTurnProgress;
         const sampleLine = PREVIEW_SAMPLE_LINES[(activeStepIndex + subTurnIndex) % PREVIEW_SAMPLE_LINES.length];
 
         const speechByHostId: Record<string, SpeechFrameSample> = {};
         const sigParts: string[] = [
           String(subTurnIndex),
-          Math.round(turnProgress * 20).toString(),
+          Math.round(turnProgress * 50).toString(),
           styleConfig.artStyle,
         ];
 
@@ -341,7 +345,7 @@ export function KuromatePreview({
           const wasOpen = Boolean(mouthOpenByHostRef.current[host.id]);
           const sample = computeRealAudioSpeechSample({
             captionText: sampleLine.text,
-            captionProgress: turnProgress,
+            captionProgress: rawSubTurnProgress,
             audioEnergy: energy,
             emotion: sampleLine.emotion,
             elapsedSec: quantizedSec,

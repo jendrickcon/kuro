@@ -68,6 +68,16 @@
    - Removed the subtitle paragraph, storage disclosure sentence, and `?` tooltip button/panel below `Your Kuro Episodes`.
    - Added a centered translucent layered Play SVG overlay (`[data-kuro-thumb-hover-play="true"]`) revealing smoothly on card hover/focus (`group-hover` / `group-focus-visible`) for playable thumbnails without nested buttons.
 
+### Commit 2 — Talking Mouth Cadence, Seamless Wide Zoom-Pan & Warm Dark Broadcast Hardware UI Polish
+1. **Real Talking Mouth Cadence (`speech-visemes.ts`, `art-style-motion.ts`, `kuromate-preview.tsx`)**
+   - Updated `computePreviewSpeechCadence()` so syllable valleys and periodic breath pauses dip below `MOUTH_CLOSE_THRESHOLD` (`0.09`) instead of clamping at `0.10`, opening and closing mouths continuously during speech.
+   - Combined conversational syllable rate (`5.4` / `6.0 Hz`) with `captionProgress` inside `computeRealAudioSpeechSample()`, preserved consonant `"closed-m"` beats without overwriting back to `"open-ah"`, raised `PREVIEW_SPEECH_HZ` to `15 Hz` for continuous styles, and memoized `hosts` in `KuromatePreview` so the `rAF` clock advances without per-frame restarts.
+2. **Seamless Wide → Zoom-In & Pan Choreography (`art-style-motion.ts`, `studio-room.ts`, `kuromate-preview.tsx`, `studio-portrait-stage.tsx`, `podcast-stage.tsx`)**
+   - Upgraded `computeWideBroadcastTransform()` to hold establishing Wide (`turnProgress < 0.14`) and smoothly cubic-ease (`0.14..0.42`, `850ms cubic-bezier`) into speaker-tracking zoom & edge-safe pan (`1.30×` 2-host / `1.38×` 3-host outer / `1.22×` center Leo), feeding continuous `turnProgress` instead of binary steps so co-hosts remain partially visible while cameras glide smoothly between speakers.
+   - Extended Wide preview sequences (`11s` 2-host / `13.5s` 3-host) with seamless multi-host panning.
+3. **Warm Dark Broadcast Hardware UI Polish (`globals.css`, `kuro-app-shell.tsx`, `app-navigation.tsx`, `creation-form.tsx`, `option-selector.tsx`, `style-button-swatches.tsx`, `session-episodes-screen.tsx`, `episode-player.tsx`)**
+   - Added recessed hardware wells (`kuro-hw-well`), `1px` top specular surface rims (`kuro-hw-surface`), coral CTA rim polish (`kuro-hw-cta`), tactile `0.985` tap compression (`kuro-hw-press`), `2.5%` subtle analog studio grain (`kuro-studio-grain`), staggered `More Episodes` reveal (`kuro-shelf-card-enter`), desktop-only `(hover: hover) and (pointer: fine)` poster hover lift (`kuro-poster-card-hover`), direct-DOM mouse spotlight (`kuro-spotlight-card`), clamped `±3.5px` magnetic gold Studio orb (`kuro-magnetic-orb`), and sleek mobile Transcript bottom sheet grab handle + specular top border (`.kuro-drawer-sheet`), all gated under `prefers-reduced-motion: reduce`.
+
 ## 2. Verification Performed
 
 All TypeScript, ESLint, 19 deterministic Node test suites, and production build passed cleanly (`0` failures):
@@ -92,8 +102,9 @@ All TypeScript, ESLint, 19 deterministic Node test suites, and production build 
 - `npm run test:wp-016-5:offline` — **PASS** (`6` checks, updated cap `15` & `Balanced ~3/~5 min`)
 - `npm run test:wp-016-5:video` — **PASS** (`7` checks)
 - `npm run test:wp-013a` — **PASS** (`9` checks)
-- `npm run test:wp-013b` — **PASS** (`16` checks, including Commit 1 motion/overscan/scrim/hover-play invariants & 240-combo MP4 Canvas matrix)
+- `npm run test:wp-013b` — **PASS** (`17` checks, including Commit 2 cadence/viseme/Wide-pan/hardware invariants & 240-combo MP4 Canvas matrix)
 
-**Built-Production Headless Chromium QA (`next start -p 3086`, mocked `/api/episodes` & `/api/tts` PCM WAV):**
-- Tested `1280x720`, `1280x800`, `390x844`, and `320x667`: `0` unexpected console errors, `0` page errors, `0` horizontal overflows (`scrollWidth <= innerWidth`), zero header overlap on mobile `#episodes`.
-- Visually inspected `01`–`10` Commit 1 screenshots (`commit1-fixes/` outside repo): smooth Wide pan, zero left/right edge gap on Maya/Leo Focus overscan, centered zero-twitch Visual HUD, clean `Your Kuro Episodes` heading with hover layered Play SVG (`opacity: 1`), and full-bleed 9:16 Player scrim with unclipped `-10s / Play / +10s` across `1280x800`, `1280x720`, and `390x844`.
+**Built-Production Headless Chromium QA (`next start -p 3086`, mocked `/api/episodes` & `/api/tts` modulated PCM WAV):**
+- **Create Preview & Wide Camera Telemetry (`1280×800`):** `[data-kuromate-viseme]` cycled cleanly across `4` distinct shapes (`round-oo`, `rest`, `closed-m`, `wide-ee`) over `3.0s`; 2-host `[data-wide-camera-layer]` held `zoom: 1.0`, ramped smoothly to `1.30×` left (`+`) and glided smoothly to `1.30×` right (`-`) with zero dark border gap; 3-host tracked cleanly to `zoom: 1.38×` (`pan: +12.942%`).
+- **Live Modulated TTS Player & Pause (`1280×800`):** Mouth cycled actively (`rest`, `round-oo`, `closed-m`, `wide-ee`) against modulated speech bursts and silence gaps, then settled immediately to `["rest", "rest"]` on Pause.
+- **Responsive & Reduced Motion (`1280×800`, `390×844`, `320×667`):** Visually inspected `01`–`12` screenshots (`commit2-polish/` outside repo): Broadcast Hardware surfaces, hover lift + spotlight + Play reveal, mobile bottom sheet drawer grab handle, `0` horizontal overflow, `0` console/page errors, and zero animation under `prefers-reduced-motion: reduce`.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
   Download,
   FileText,
@@ -589,7 +589,7 @@ export function SessionEpisodesScreen({
                 data-kuro-episodes-hero-split="true"
                 data-saved-offline={featuredEntry.savedOffline ? "true" : undefined}
                 data-offline-unavailable={featuredIsOfflineUnavailable ? "true" : undefined}
-                className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[#FAF7F2]/12 bg-[var(--kuro-studio-surface)] sm:grid-cols-[300px_minmax(0,1fr)] md:grid-cols-[340px_minmax(0,1fr)]"
+                className="kuro-hw-surface grid grid-cols-1 overflow-hidden rounded-2xl border border-[#FAF7F2]/12 bg-[var(--kuro-studio-surface)] sm:grid-cols-[300px_minmax(0,1fr)] md:grid-cols-[340px_minmax(0,1fr)]"
               >
                 <button
                   type="button"
@@ -705,7 +705,7 @@ export function SessionEpisodesScreen({
                       disabled={!featuredCanOpen}
                       aria-disabled={!featuredCanOpen}
                       onClick={() => onPlayEpisode(featuredEntry.entryId, featuredMeta.ctaMode)}
-                      className="kuro-interactive inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#D94B2B] px-5 py-2.5 text-sm font-semibold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
+                      className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#D94B2B] px-5 py-2.5 text-sm font-semibold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
                     >
                       {featuredMeta.ctaMode === "replay" ? (
                         <ReplayGlyph className="h-3.5 w-3.5" />
@@ -733,7 +733,7 @@ export function SessionEpisodesScreen({
               </article>
             </>
           ) : (
-            <article className="flex flex-col justify-between gap-4 rounded-2xl border border-[#FAF7F2]/12 bg-[var(--kuro-studio-surface)] p-5 sm:flex-row sm:items-center">
+            <article className="kuro-hw-surface flex flex-col justify-between gap-4 rounded-2xl border border-[#FAF7F2]/12 bg-[var(--kuro-studio-surface)] p-5 sm:flex-row sm:items-center">
               <div className="space-y-1">
                 <h2 className="font-display text-lg font-bold text-[#FAF7F2]">
                   Ready for your first episode
@@ -747,7 +747,7 @@ export function SessionEpisodesScreen({
                 type="button"
                 onClick={onCreateAnother}
                 data-kuro-episodes-primary-create="true"
-                className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#D94B2B] px-5 py-2.5 text-xs font-bold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
+                className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#D94B2B] px-5 py-2.5 text-xs font-bold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
               >
                 <PlusGlyph className="h-4 w-4" />
                 <span>Create a new episode</span>
@@ -777,7 +777,7 @@ export function SessionEpisodesScreen({
             aria-label="Session and sample episodes"
             className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3"
           >
-            {recentEntries.map((entry) => {
+            {recentEntries.map((entry, idx) => {
               const meta = deriveEpisodePlaybackMeta(entry.snapshot);
               const wavReady = canDownloadEpisodeWav(entry.snapshot);
               const transcriptReady = canDownloadEpisodeTranscript(entry.episode);
@@ -788,20 +788,29 @@ export function SessionEpisodesScreen({
                 : meta.canOpen || entry.needsAudioHydration;
               const isSavingOffline = Boolean(savingOfflineIds[entry.entryId]);
 
-              const cardHostNames = entry.episode.hosts.map((host, idx) =>
-                resolveKuromateDisplayName(host, entry.studioStyle?.displayNames, idx),
+              const cardHostNames = entry.episode.hosts.map((host, idx2) =>
+                resolveKuromateDisplayName(host, entry.studioStyle?.displayNames, idx2),
               );
               const cardSubtext = formatEpisodeCardSubtext({
                 length: entry.episode.length,
                 hostNames: cardHostNames,
               });
+              const staggerDelayMs = Math.min(idx, 5) * 45;
+              const handlePosterSpotlight = (event: ReactPointerEvent<HTMLLIElement>) => {
+                if (event.pointerType !== "mouse") return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                event.currentTarget.style.setProperty("--kuro-spot-x", `${(event.clientX - rect.left).toFixed(1)}px`);
+                event.currentTarget.style.setProperty("--kuro-spot-y", `${(event.clientY - rect.top).toFixed(1)}px`);
+              };
 
               return (
                 <li
                   key={entry.entryId}
                   data-saved-offline={entry.savedOffline ? "true" : undefined}
                   data-offline-unavailable={isOfflineUnavailable ? "true" : undefined}
-                  className="overflow-hidden rounded-2xl border border-[#FAF7F2]/10 bg-[var(--kuro-studio-surface)] p-0 transition-colors hover:border-[#FAF7F2]/24 sm:flex sm:flex-col"
+                  onPointerMove={handlePosterSpotlight}
+                  style={{ "--kuro-stagger-delay": `${staggerDelayMs}ms` } as CSSProperties}
+                  className="kuro-spotlight-card kuro-poster-card-hover kuro-shelf-card-enter relative overflow-hidden rounded-2xl border border-[#FAF7F2]/10 bg-[var(--kuro-studio-surface)] p-0 sm:flex sm:flex-col"
                 >
                   {/* Mobile compact horizontal row (< 640px) */}
                   <div className="flex items-center gap-3 p-2.5 sm:hidden">
@@ -990,7 +999,16 @@ export function SessionEpisodesScreen({
             {/* Built-in Sample Preview Poster Card inside More Episodes */}
             <li
               data-kuro-sample-poster-card="true"
-              className="overflow-hidden rounded-2xl border border-[#FAF7F2]/10 bg-[var(--kuro-studio-surface)] p-0 transition-colors hover:border-[#D94B2B]/55"
+              onPointerMove={(event) => {
+                if (event.pointerType !== "mouse") return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                event.currentTarget.style.setProperty("--kuro-spot-x", `${(event.clientX - rect.left).toFixed(1)}px`);
+                event.currentTarget.style.setProperty("--kuro-spot-y", `${(event.clientY - rect.top).toFixed(1)}px`);
+              }}
+              style={{
+                "--kuro-stagger-delay": `${Math.min(recentEntries.length, 5) * 45}ms`,
+              } as CSSProperties}
+              className="kuro-spotlight-card kuro-poster-card-hover kuro-shelf-card-enter relative overflow-hidden rounded-2xl border border-[#FAF7F2]/10 bg-[var(--kuro-studio-surface)] p-0"
             >
               <button
                 type="button"

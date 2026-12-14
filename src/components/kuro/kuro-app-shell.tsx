@@ -469,6 +469,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
         >
           <div className="kuro-ambient-studio-grid absolute inset-0" />
           <div className="kuro-ambient-studio-wash absolute inset-0" />
+          <div className="kuro-studio-grain absolute inset-0" />
         </div>
       ) : null}
 

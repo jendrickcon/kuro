@@ -854,7 +854,7 @@ export function EpisodePlayer({
     <article aria-label={episode.title} className="relative mx-auto w-full lg:max-w-[1160px]">
       <div
         data-kuro-player-split="true"
-        className="w-full lg:grid lg:h-[min(760px,calc(100dvh-104px))] lg:min-h-[540px] lg:grid-cols-[minmax(0,1fr)_390px] lg:items-stretch lg:overflow-hidden lg:rounded-2xl lg:border lg:border-[#FAF7F2]/10 lg:bg-[#181411] lg:shadow-[0_24px_56px_-20px_rgba(0,0,0,0.65)]"
+        className="kuro-hw-surface w-full lg:grid lg:h-[min(760px,calc(100dvh-104px))] lg:min-h-[540px] lg:grid-cols-[minmax(0,1fr)_390px] lg:items-stretch lg:overflow-hidden lg:rounded-2xl lg:border lg:border-[#FAF7F2]/10 lg:bg-[#181411]"
       >
         {/* 9:16 Immersive Portrait Broadcast Frame inside Unified Dark Split Stage */}
         <div className="relative w-full lg:flex lg:h-full lg:min-h-0 lg:items-center lg:justify-center lg:overflow-hidden lg:bg-[#110F0D] lg:p-4">
@@ -1284,7 +1284,7 @@ export function EpisodePlayer({
                       ? "Saved offline ✓"
                       : "Save offline"
                 }
-                className={`kuro-interactive inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B] ${
+                className={`kuro-interactive kuro-hw-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B] ${
                   savedOffline
                     ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/20"
                     : "border-[#FAF7F2]/12 bg-[#1E1A17] text-[#FAF7F2]/85 hover:bg-[#28221D]"
@@ -1317,7 +1317,7 @@ export function EpisodePlayer({
                       ? "Download Video available after full episode compilation"
                       : "Download Video"
                 }
-                className="kuro-interactive inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#D94B2B] px-4 py-2 text-[13.5px] font-semibold text-[#FAF7F2] whitespace-nowrap transition-colors hover:bg-[#E25A3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
+                className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#D94B2B] px-4 py-2 text-[13.5px] font-semibold text-[#FAF7F2] whitespace-nowrap transition-colors hover:bg-[#E25A3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
               >
                 <Download aria-hidden="true" className="h-4 w-4 shrink-0" />
                 <span>

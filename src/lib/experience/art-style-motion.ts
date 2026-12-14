@@ -23,9 +23,9 @@ export const ART_STYLE_SPEECH_HZ: Readonly<Record<StudioArtStyle, number>> = Obj
  * Live Create preview speech cadence (`Hz`) aligned per Art Style.
  */
 export const PREVIEW_SPEECH_HZ: Readonly<Record<StudioArtStyle, number>> = Object.freeze({
-  "editorial-vector": 12,
-  risograph: 12,
-  "paper-cutout": 12,
+  "editorial-vector": 15,
+  risograph: 15,
+  "paper-cutout": 15,
   "pixel-art": 9,
   claymation: 8,
   sketchbook: 10,
@@ -53,7 +53,7 @@ export function resolveWideTransformTransition(
   if (reducedMotion) return "none";
   if (artStyle === "pixel-art") return "transform 720ms steps(3, end)";
   if (artStyle === "claymation") return "transform 720ms steps(4, end)";
-  return "transform 820ms cubic-bezier(0.22, 1, 0.36, 1)";
+  return "transform 850ms cubic-bezier(0.22, 1, 0.36, 1)";
 }
 
 export interface AdaptivePerfGuard {
@@ -232,16 +232,24 @@ export function computeWideBroadcastTransform(
   const clampedProgress = Number.isFinite(turnProgress)
     ? Math.min(1, Math.max(0, turnProgress))
     : 0;
-  if (zone === "center" || clampedProgress < 0.16) {
+  if (clampedProgress < 0.14) {
     return { zoom: 1, panXPct: 0 };
   }
 
-  const ramp = Math.min(1, Math.max(0, (clampedProgress - 0.16) / 0.24));
+  const ramp = Math.min(1, Math.max(0, (clampedProgress - 0.14) / 0.28));
   const eased = 1 - Math.pow(1 - ramp, 3);
-  const targetZoom = hostCount === 3 ? 1.26 : 1.2;
+  if (zone === "center") {
+    if (hostCount === 3) {
+      const centerZoom = Number((1 + (1.22 - 1) * eased).toFixed(4));
+      return { zoom: centerZoom, panXPct: 0 };
+    }
+    return { zoom: 1, panXPct: 0 };
+  }
+
+  const targetZoom = hostCount === 3 ? 1.38 : 1.3;
   const zoom = Number((1 + (targetZoom - 1) * eased).toFixed(4));
   const maxSafePanPct = ((zoom - 1) / (2 * zoom)) * 100;
-  const desiredPct = maxSafePanPct * 0.92;
+  const desiredPct = maxSafePanPct * 0.94;
   const signedPan = zone === "left" ? desiredPct : -desiredPct;
 
   return {

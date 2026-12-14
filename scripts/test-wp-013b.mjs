@@ -520,7 +520,7 @@ check(
     podcastStageSrc.includes("computeWideBroadcastTransform") &&
     podcastStageSrc.includes("resolveWideTransformTransition") &&
     podcastStageSrc.includes("data-wide-camera-layer") &&
-    artMotionMod.resolveWideTransformTransition("editorial-vector", false).includes("820ms") &&
+    artMotionMod.resolveWideTransformTransition("editorial-vector", false).includes("850ms") &&
     artMotionMod.resolveWideTransformTransition("pixel-art", false).includes("720ms") &&
     previewCompSrc.includes("data-kuro-preview-host-names") &&
     previewCompSrc.includes("data-kuro-preview-metadata") &&
@@ -788,6 +788,89 @@ check(
     !episodesSrc.includes('id="kuro-session-disclosure-tooltip"') &&
     thumbSrc.includes('data-kuro-thumb-hover-play="true"') &&
     !/transition-all|transition:\s*all/.test(thumbSrc),
+);
+
+const cadenceWindow = [];
+for (let t = 0; t <= 2.0 + 1e-9; t += 0.05) {
+  cadenceWindow.push(visemeMod.computePreviewSpeechCadence(t, "explaining"));
+}
+const cadenceDipsBelowClose = cadenceWindow.some((v) => v < visemeMod.MOUTH_CLOSE_THRESHOLD);
+const cadencePeaksActive = cadenceWindow.some((v) => v > 0.45);
+
+const articulationVisemes = new Set();
+let articulationWasOpen = false;
+for (let t = 0; t <= 2.0 + 1e-9; t += 0.1) {
+  const e = visemeMod.computePreviewSpeechCadence(t, "explaining");
+  const sample = visemeMod.computeRealAudioSpeechSample({
+    captionText: "Because cells make protein polymers while memory consolidates fast!",
+    captionProgress: t / 2.2,
+    audioEnergy: e,
+    emotion: "explaining",
+    elapsedSec: t,
+    isSpeaking: true,
+    isPlaying: true,
+    wasMouthOpen: articulationWasOpen,
+  });
+  articulationWasOpen = Boolean(sample.mouthOpen);
+  articulationVisemes.add(sample.viseme);
+}
+
+const camHold = artMotionMod.computeWideBroadcastTransform("maya", 2, 0.05);
+const camPan2Left = artMotionMod.computeWideBroadcastTransform("maya", 2, 0.5);
+const camPan3Left = artMotionMod.computeWideBroadcastTransform("maya", 3, 0.5);
+const camPan3Center = artMotionMod.computeWideBroadcastTransform("leo", 3, 0.5);
+const maxPan2 = ((camPan2Left.zoom - 1) / (2 * camPan2Left.zoom)) * 100;
+const maxPan3 = ((camPan3Left.zoom - 1) / (2 * camPan3Left.zoom)) * 100;
+
+const navSrcCheck = read("src/components/kuro/app-navigation.tsx");
+const optSrcCheck = read("src/components/kuro/option-selector.tsx");
+const hardwareTouchedSources = [
+  cssSrc,
+  shellSrc,
+  navSrcCheck,
+  formSrc,
+  optSrcCheck,
+  swatchesSrc,
+  episodesSrc,
+  playerSrc,
+];
+
+check(
+  "17. Commit 2: mouth open/close cadence, >=4 distinct visemes w/ closed-m, seamless 1.30x/1.38x Wide pan, Broadcast Hardware polish & deps===8",
+  cadenceDipsBelowClose &&
+    cadencePeaksActive &&
+    articulationVisemes.size >= 4 &&
+    articulationVisemes.has("closed-m") &&
+    camHold.zoom === 1 &&
+    camHold.panXPct === 0 &&
+    camPan2Left.zoom === 1.3 &&
+    Math.abs(camPan2Left.panXPct) <= maxPan2 &&
+    camPan3Left.zoom === 1.38 &&
+    Math.abs(camPan3Left.panXPct) <= maxPan3 &&
+    camPan3Center.zoom === 1.22 &&
+    camPan3Center.panXPct === 0 &&
+    !portraitSrc.includes("wideStepProgress") &&
+    !podcastStageSrc.includes("wideStepProgress") &&
+    [
+      ".kuro-studio-grain",
+      ".kuro-hw-well",
+      ".kuro-hw-surface",
+      ".kuro-hw-cta",
+      ".kuro-spotlight-card",
+      ".kuro-poster-card-hover",
+      ".kuro-magnetic-orb",
+      ".kuro-shelf-card-enter",
+      ".kuro-drawer-sheet::before",
+      "@media (hover: hover) and (pointer: fine)",
+      "@media (prefers-reduced-motion: reduce)",
+    ].every((tok) => cssSrc.includes(tok)) &&
+    shellSrc.includes("kuro-studio-grain") &&
+    formSrc.includes("kuro-magnetic-orb") &&
+    formSrc.includes("kuro-spotlight-card") &&
+    episodesSrc.includes("kuro-poster-card-hover") &&
+    episodesSrc.includes("kuro-shelf-card-enter") &&
+    hardwareTouchedSources.every((src) => !/transition-all|transition:\s*all/.test(src)) &&
+    assertRuntimeDependencies(pkgJson),
 );
 
 console.log(`\nWP-013B verification tests complete: ${passed} passed, ${failed} failed.`);

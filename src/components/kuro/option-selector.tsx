@@ -38,12 +38,12 @@ export function OptionSelector<T extends string | number>({
               aria-pressed={isSelected}
               data-selected={isSelected}
               onClick={() => onSelect(opt.value)}
-              className={`kuro-interactive min-h-11 min-w-0 rounded-xl border ${
+              className={`kuro-interactive kuro-hw-press min-h-11 min-w-0 rounded-xl border ${
                 isThreeColumn ? "px-2 py-2 sm:px-3" : "px-3 py-2"
               } text-left text-xs disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm ${
                 isSelected
-                  ? "border-[#FAF7F2] bg-[#FAF7F2] text-[#141210] shadow-[0_4px_14px_rgba(0,0,0,0.22)]"
-                  : "border-[#FAF7F2]/10 bg-[#141210] text-[#B8A897] hover:border-[#FAF7F2]/25 hover:text-[#FAF7F2]"
+                  ? "border-[#FAF7F2] bg-[#FAF7F2] text-[#141210] shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_4px_14px_rgba(0,0,0,0.28)]"
+                  : "kuro-hw-well border-[#FAF7F2]/10 bg-[#141210] text-[#B8A897] hover:border-[#FAF7F2]/25 hover:text-[#FAF7F2]"
               }`}
             >
               <span className="flex items-center gap-1 sm:gap-1.5 font-semibold">

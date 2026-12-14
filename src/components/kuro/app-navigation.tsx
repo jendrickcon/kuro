@@ -45,7 +45,7 @@ export function AppNavigation({
       >
         <div
           data-kuro-nav-island="desktop"
-          className={`pointer-events-auto mx-auto flex h-13 w-full max-w-[1120px] items-center justify-between gap-3 rounded-full border px-3.5 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.48)] backdrop-blur-xl ${pillSurfaceClass}`}
+          className={`kuro-hw-surface pointer-events-auto mx-auto flex h-13 w-full max-w-[1120px] items-center justify-between gap-3 rounded-full border px-3.5 py-1.5 backdrop-blur-xl ${pillSurfaceClass}`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <button
@@ -98,7 +98,7 @@ export function AppNavigation({
                   type="button"
                   aria-current={isCurrent ? "page" : undefined}
                   onClick={() => onNavigate(item.id)}
-                  className={`kuro-interactive inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+                  className={`kuro-interactive kuro-hw-press inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
                     isCurrent
                       ? isStudio
                         ? "bg-[#2C2520] text-[#FAF7F2] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
@@ -157,7 +157,7 @@ export function AppNavigation({
         <nav
           aria-label="Mobile navigation"
           data-kuro-nav-island="mobile"
-          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-24px)] max-w-[360px] -translate-x-1/2 rounded-full border border-[#FAF7F2]/12 bg-[#181411]/88 p-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.58)] backdrop-blur-xl md:hidden"
+          className="kuro-hw-surface fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-24px)] max-w-[360px] -translate-x-1/2 rounded-full border border-[#FAF7F2]/12 bg-[#181411]/88 p-1.5 backdrop-blur-xl md:hidden"
         >
           <div className="grid grid-cols-3 gap-1">
             {NAV_ITEMS.map((item) => {
@@ -168,7 +168,7 @@ export function AppNavigation({
                   type="button"
                   aria-current={isCurrent ? "page" : undefined}
                   onClick={() => onNavigate(item.id)}
-                  className={`kuro-interactive flex min-h-11 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-bold transition-colors ${
+                  className={`kuro-interactive kuro-hw-press flex min-h-11 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-bold transition-colors ${
                     isCurrent
                       ? "bg-[#2C2520] text-[#FAF7F2] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                       : isStudio

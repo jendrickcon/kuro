@@ -322,10 +322,9 @@ export function PodcastStage({
         : "split-vertical";
 
   const deskApronColor = resolvePlayerDeskApronColor(studioStyle.artStyle, studioStyle.castStyle);
-  const wideStepProgress = turnProgress >= 0.16 ? 1 : 0;
   const wideTransform =
     camLayout === "wide" && !reducedMotion
-      ? computeWideBroadcastTransform(activeSpeakerKey, hostCount, wideStepProgress)
+      ? computeWideBroadcastTransform(activeSpeakerKey, hostCount, turnProgress)
       : { zoom: 1, panXPct: 0 };
 
   const pixelWideBox =
