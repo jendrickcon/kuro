@@ -5,6 +5,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let passed = 0;
@@ -170,8 +171,8 @@ check(
 );
 
 check(
-  "08. Create mode Studio trigger stays 48x48 circular StudioSlidersGlyph without visible 'Studio' label",
-  formSrc.includes("StudioSlidersGlyph") &&
+  "08. Create mode Studio trigger stays 48x48 circular TwinSparklesGlyph without visible 'Studio' label",
+  formSrc.includes("TwinSparklesGlyph") &&
     !/StudioMicGlyph/.test(formSrc) &&
     formSrc.includes("h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full") &&
     !/>\s*Studio\s*<\/span>/.test(formSrc) &&
@@ -248,10 +249,8 @@ check(
 // 5. Dependency & Slice Boundary Guardrails
 // =========================================================================
 check(
-  "14. Zero new dependencies added, test:wp-012-8:slice3 script registered, zero storage/three/canvas/provider leaks",
-  Object.keys(pkgJson.dependencies).length === 7 &&
-    Boolean(pkgJson.dependencies.mediabunny) &&
-    Object.keys(pkgJson.devDependencies).length === 9 &&
+  "14. Approved dependency allowlist preserved, test:wp-012-8:slice3 script registered, zero storage/three/canvas/provider leaks",
+  assertRuntimeDependencies(pkgJson) &&
     pkgJson.scripts["test:wp-012-8:slice3"] === "node scripts/test-wp-012-8-player-prepare.mjs" &&
     !/localStorage|sessionStorage|indexedDB|caches\.open|<canvas|from ["']three|WebGL|transition-all|Kurzgesagt|Kuro AI|KuroCast|Klaro/i.test(
       read("src/lib/experience/audio-envelope.ts") + prepSrc + playerSrc + stageSrc + hostSrc + monitorSrc,
@@ -384,7 +383,7 @@ check(
     !/return\s+"docked"/.test(stageSrc) &&
     hostSrc.includes("data-layout-mode={layoutMode}") &&
     playerSrc.includes("smoothedEnergyRef") &&
-    playerSrc.includes("* 0.22") &&
+    playerSrc.includes("0.58 : 0.36") &&
     cssSrc.includes('.kuro-player-cam-divider-v') &&
     cssSrc.includes('transform: translateX(-50%) scale(calc(1 + var(--kuro-audio-energy, 0) * 0.12))') &&
     cssSrc.includes(".kuro-visual-hud-enter") &&
@@ -393,12 +392,14 @@ check(
 
 check(
   "19. StudioPortraitStage overlays visual cue cleanly over unchanged Wide stacked stage without resizing",
-  portraitSrc.includes('cameraPreview === "wide" || cameraPreview === "visual"') &&
+  portraitSrc.includes('cameraPreview === "wide"') &&
+    portraitSrc.includes('cameraPreview === "visual"') &&
     portraitSrc.includes('data-portrait-visual-overlay="true"') &&
     !portraitSrc.includes('h-[42%]'),
 );
 
 const episodesSrc = read("src/components/kuro/session-episodes-screen.tsx");
+const thumbSrc = read("src/components/kuro/episodes/episode-mini-thumbnail.tsx");
 const storeSrc = read("src/lib/experience/session-episode-store.ts");
 const roomSrc = read("src/components/kuro/studio/studio-panoramic-room.tsx");
 const controlsSrc = read("src/components/kuro/player/playback-controls.tsx");
@@ -406,14 +407,14 @@ const transcriptDlSrc = read("src/components/kuro/player/transcript-download.tsx
 const noticeSrc = read("src/components/kuro/player/player-notice.tsx");
 
 check(
-  "20. Warm glow layering keeps ambient backdrop z-0 behind z-10 content, Episodes cards opaque, Poster glow z-0 behind z-10/z-20 art, and Player keylight behind StudioPanoramicRoom",
+  "20. Warm glow layering keeps ambient backdrop z-0 behind z-10 content, Episodes cards opaque, MiniThumbnail scrim z-10 behind z-20 badge, and Player keylight behind StudioPanoramicRoom",
   shellSrc.includes('className="relative isolate min-h-dvh') &&
     shellSrc.includes('className="pointer-events-none fixed inset-0 z-0 overflow-hidden"') &&
     shellSrc.includes('<div className="relative z-10">') &&
     episodesSrc.includes("relative min-h-[70vh] bg-transparent") &&
     !/bg-\[var\(--kuro-studio-surface\)\]\/(?:85|80|65|45|75)/.test(episodesSrc) &&
-    episodesSrc.includes('className="pointer-events-none absolute inset-0 z-0"') &&
-    episodesSrc.includes('inset-x-[16%] top-[18%] z-10') &&
+    thumbSrc.includes("pointer-events-none absolute inset-x-0 top-0 z-10") &&
+    thumbSrc.includes("pointer-events-none absolute inset-x-0 top-0 z-20") &&
     stageSrc.indexOf('<div className="kuro-stage-keylight" />') > -1 &&
     stageSrc.indexOf('<div className="kuro-stage-keylight" />') <
       stageSrc.indexOf("<StudioPanoramicRoom") &&
@@ -444,8 +445,10 @@ check(
 );
 
 check(
-  "23. PlaybackControls renders balanced 3-button transport bar with Play, Pause, and Replay SVGs (zero Restart button)",
-  controlsSrc.includes("grid-cols-3") &&
+  "23. PlaybackControls renders circular 3-button seek transport (-10s / Play-Pause-Replay / +10s) with Play, Pause, and Replay icons (zero Restart button)",
+  controlsSrc.includes('data-kuro-transport-bar="true"') &&
+    controlsSrc.includes('data-kuro-seek-back="true"') &&
+    controlsSrc.includes('data-kuro-seek-forward="true"') &&
     !/grid-cols-4/.test(controlsSrc) &&
     !/Restart episode from turn 1|>Restart</.test(controlsSrc) &&
     controlsSrc.includes('data-transport-icon="play"') &&

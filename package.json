@@ -30,10 +30,12 @@
     "test:wp-014": "node scripts/test-wp-014.mjs",
     "test:wp-016-5:offline": "node scripts/test-wp-016-5-offline.mjs",
     "test:wp-016-5:video": "node scripts/test-wp-016-5-video.mjs",
-    "test:wp-013a": "node scripts/test-wp-013a.mjs"
+    "test:wp-013a": "node scripts/test-wp-013a.mjs",
+    "test:wp-013b": "node scripts/test-wp-013b.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
+    "lucide-react": "1.88.0",
     "mediabunny": "^1.66.5",
     "next": "16.4.6",
     "react": "19.3.1",

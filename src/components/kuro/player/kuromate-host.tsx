@@ -111,8 +111,8 @@ export function KuromateHost({
       style={accentStyle}
     >
       <div className="kuromate-figure">
-        <div aria-hidden="true" className="kuromate-stage-light" />
-        <div aria-hidden="true" className="kuromate-desk-shadow" />
+        {!hideFigureSvg ? <div aria-hidden="true" className="kuromate-stage-light" /> : null}
+        {!hideFigureSvg ? <div aria-hidden="true" className="kuromate-desk-shadow" /> : null}
 
         <div aria-hidden="true" className="kuromate-body">
           <div
