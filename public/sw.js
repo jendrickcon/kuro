@@ -1,6 +1,7 @@
 /* Only the public shell belongs here. User episodes and audio live in IndexedDB. */
 const CACHE_PREFIX = "kuro-shell-";
 const CACHE = CACHE_PREFIX + "v1";
+const showcase = "/meet-kuro-v1.mp3";
 const icons = ["/manifest.webmanifest", "/icon.svg", "/kuro-192.png", "/kuro-512.png"];
 
 function isAsset(url) {
@@ -42,6 +43,8 @@ async function updateShell(response) {
     }
     await Promise.all([...fonts].map((url) => loadAsset(cache, url)));
   }));
+  // The demo is optional. Missing audio must never prevent a cold launch.
+  await loadAsset(cache, new URL(showcase, self.location.origin).href).catch(() => {});
   // Commit HTML last so an interrupted deployment keeps the previous shell usable.
   await cache.put("/", response);
 }
@@ -59,11 +62,42 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
+// Browsers seek in media using byte ranges. Cache only the full public recording.
+async function serveShowcase(request) {
+  const cache = await caches.open(CACHE);
+  const response = await cache.match(request.url);
+  if (!response) return fetch(request);
+  const range = request.headers.get("range");
+  if (!range) return response;
+  const match = /^bytes=(\d+)-(\d*)$/.exec(range);
+  if (!match) return fetch(request);
+  const bytes = await response.arrayBuffer();
+  const start = Number(match[1]);
+  const end = Math.min(match[2] ? Number(match[2]) : bytes.byteLength - 1, bytes.byteLength - 1);
+  if (start > end) {
+    return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${bytes.byteLength}` } });
+  }
+  return new Response(bytes.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      "Accept-Ranges": "bytes",
+      "Content-Type": "audio/mpeg",
+      "Content-Length": String(end - start + 1),
+      "Content-Range": `bytes ${start}-${end}/${bytes.byteLength}`,
+    },
+  });
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin ||
-      url.pathname.startsWith("/api/") || request.headers.has("range")) return;
+      url.pathname.startsWith("/api/")) return;
+  if (url.pathname === showcase && !url.search) {
+    event.respondWith(serveShowcase(request));
+    return;
+  }
+  if (request.headers.has("range")) return;
 
   if (request.mode === "navigate" && url.pathname === "/" && !url.search) {
     const network = fetch(request);
