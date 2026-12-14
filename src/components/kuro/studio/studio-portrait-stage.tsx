@@ -209,7 +209,7 @@ function PortraitKuromateFigure({
     scaleClass === "solo"
       ? `w-[68%] max-w-[268px] ${zClass} aspect-[260/320]`
       : scaleClass === "split"
-        ? `w-[98%] ${zClass} aspect-[260/320]`
+        ? `w-[128%] shrink-0 ${zClass} aspect-[260/320]`
         : scaleClass === "row2"
           ? `w-[52%] ${zClass} -mx-2 aspect-[260/320]`
           : `w-[40%] ${zClass} -mx-3 aspect-[260/320]`;
@@ -548,64 +548,72 @@ export function StudioPortraitStage({
                   const colW = 360 / hosts.length;
                   const colX = colIdx * colW;
                   const seat = resolveSeatForHostIndex(hostCount, colIdx);
-                  const figW = colW * 0.96;
+                  const figW = colW * 1.24;
                   const figH = (figW * 320) / 260;
                   const isTalking = !reducedMotion && colIdx === safeHostIdx;
                   const splitCam: PanoramicCameraMode = colIdx === 0 ? "split-left" : "split-right";
                   const splitDesk: StudioDeskMode = colIdx === 0 ? "split-left" : "split-right";
+                  const splitClipId = `px-split-col-${pixelDefsUid}-${colIdx}`;
                   return (
                     <g key={host.id}>
-                      <StudioPanoramicRoom
-                        backdrop={styleConfig.backdrop}
-                        artStyle="pixel-art"
-                        castStyle={styleConfig.castStyle}
-                        crop={getFocusSeatCrop(seat)}
-                        cameraMode={splitCam}
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        disableTurbulence={disableTurbulence}
-                        embedded
-                        embeddedBox={{ x: colX, y: 0, width: colW, height: 640 }}
-                      />
-                      <KuromateCharacterSvg
-                        host={host}
-                        hostIndex={colIdx}
-                        castStyle={styleConfig.castStyle}
-                        artStyle="pixel-art"
-                        speech={speechByHostId?.[host.id] ?? CALM_STATIC_SPEECH}
-                        isSpeaking={isTalking}
-                        lookDirection={resolveLookDirection({
-                          hostIndex: colIdx,
-                          activeSpeakerIndex: safeHostIdx,
-                          hostCount,
-                          elapsedSec,
-                          phraseGlance: true,
-                        })}
-                        elapsedSec={elapsedSec}
-                        seatSide={seat}
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        disableTurbulence={disableTurbulence}
-                        embedded
-                        embeddedBox={{
-                          x: colX + (colW - figW) / 2,
-                          y: 598 - figH,
-                          width: figW,
-                          height: figH,
-                        }}
-                      />
-                      <StudioDeskOverlay
-                        artStyle="pixel-art"
-                        castStyle={styleConfig.castStyle}
-                        mode={splitDesk}
-                        isSpeakingLeft={splitDesk === "split-left" && isTalking}
-                        isSpeakingRight={splitDesk === "split-right" && isTalking}
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        disableTurbulence={disableTurbulence}
-                        embedded
-                        embeddedBox={{ x: colX, y: 532, width: colW, height: 108 }}
-                      />
+                      <defs>
+                        <clipPath id={splitClipId}>
+                          <rect x={colX} y="0" width={colW} height="640" />
+                        </clipPath>
+                      </defs>
+                      <g clipPath={`url(#${splitClipId})`}>
+                        <StudioPanoramicRoom
+                          backdrop={styleConfig.backdrop}
+                          artStyle="pixel-art"
+                          castStyle={styleConfig.castStyle}
+                          crop={getFocusSeatCrop(seat)}
+                          cameraMode={splitCam}
+                          defsUid={pixelDefsUid}
+                          reducedMotion={reducedMotion}
+                          disableTurbulence={disableTurbulence}
+                          embedded
+                          embeddedBox={{ x: colX, y: 0, width: colW, height: 640 }}
+                        />
+                        <KuromateCharacterSvg
+                          host={host}
+                          hostIndex={colIdx}
+                          castStyle={styleConfig.castStyle}
+                          artStyle="pixel-art"
+                          speech={speechByHostId?.[host.id] ?? CALM_STATIC_SPEECH}
+                          isSpeaking={isTalking}
+                          lookDirection={resolveLookDirection({
+                            hostIndex: colIdx,
+                            activeSpeakerIndex: safeHostIdx,
+                            hostCount,
+                            elapsedSec,
+                            phraseGlance: true,
+                          })}
+                          elapsedSec={elapsedSec}
+                          seatSide={seat}
+                          defsUid={pixelDefsUid}
+                          reducedMotion={reducedMotion}
+                          disableTurbulence={disableTurbulence}
+                          embedded
+                          embeddedBox={{
+                            x: colX + (colW - figW) / 2,
+                            y: 598 - figH,
+                            width: figW,
+                            height: figH,
+                          }}
+                        />
+                        <StudioDeskOverlay
+                          artStyle="pixel-art"
+                          castStyle={styleConfig.castStyle}
+                          mode={splitDesk}
+                          isSpeakingLeft={splitDesk === "split-left" && isTalking}
+                          isSpeakingRight={splitDesk === "split-right" && isTalking}
+                          defsUid={pixelDefsUid}
+                          reducedMotion={reducedMotion}
+                          disableTurbulence={disableTurbulence}
+                          embedded
+                          embeddedBox={{ x: colX, y: 532, width: colW, height: 108 }}
+                        />
+                      </g>
                       {colIdx > 0 ? <rect x={colX - 2} y="0" width="4" height="640" fill="#111014" /> : null}
                     </g>
                   );

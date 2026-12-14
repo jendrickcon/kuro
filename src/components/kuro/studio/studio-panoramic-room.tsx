@@ -41,8 +41,8 @@ function resolvePanoramicViewBoxFromCrop(
   animateWarmup: boolean,
   cameraMode?: PanoramicCameraMode,
 ): string {
-  if (cameraMode === "split-left") return "280 80 315 675";
-  if (cameraMode === "split-right") return "845 80 315 675";
+  if (cameraMode === "split-left") return "365 -125 290 1030";
+  if (cameraMode === "split-right") return "785 -125 290 1030";
   if (cameraMode === "wide") return "360 -253 720 1280";
   if (cameraMode === "warmup" || animateWarmup || crop.width >= 500) {
     return "240 120 960 635";

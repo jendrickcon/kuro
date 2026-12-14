@@ -325,8 +325,8 @@ export function computePanoramicCameraViewBox(
 ): PanoramicViewBox {
   if (shot === "split") {
     return splitPane === "right"
-      ? { x: 870, y: 0, width: 270, height: 960 }
-      : { x: 300, y: 0, width: 270, height: 960 };
+      ? { x: 785, y: -125, width: 290, height: 1030 }
+      : { x: 365, y: -125, width: 290, height: 1030 };
   }
   if (shot === "three-row") {
     return computeThreeRowZoneViewBox(resolveHostRoomZone(activeSpeaker, hostCount));

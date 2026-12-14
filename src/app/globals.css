@@ -2620,7 +2620,8 @@
 }
 
 [data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"] {
-  width: 98%;
+  width: 128%;
+  flex-shrink: 0;
 }
 
 [data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"] .kuromate-figure,

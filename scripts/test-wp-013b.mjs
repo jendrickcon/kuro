@@ -953,13 +953,18 @@ check(
     previewCompSrc.includes("wideVariant={currentStep.wideVariant}") &&
     previewCompSrc.includes("showVisualOverlay={Boolean(currentStep.showVisualOverlay)}") &&
     portraitSrc.includes('scaleClass="split"') &&
-    portraitSrc.includes("w-[98%]") &&
+    portraitSrc.includes("w-[128%]") &&
     portraitSrc.includes("w-[52%]") &&
     portraitSrc.includes("w-[40%]") &&
     !portraitSrc.includes("w-[54%]") &&
     !portraitSrc.includes("w-[43%]") &&
+    roomSvgSrc.includes('"365 -125 290 1030"') &&
+    roomSvgSrc.includes('"785 -125 290 1030"') &&
+    deskSrc.includes('width="116"') &&
+    deskSrc.includes('x="212"') &&
     !/--speaking-boost:\s*1\.0[56]/.test(cssSrc) &&
     cssSrc.includes('[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"]') &&
+    cssSrc.includes("width: 128%;") &&
     charSvgSrc.includes("240ms cubic-bezier(0.22, 1, 0.36, 1)") &&
     visemeSrcCheck.includes("Math.round(sample.headBobY * 4)") &&
     visemeSrcCheck.includes("Math.round(sample.gestureAmount * 12)") &&

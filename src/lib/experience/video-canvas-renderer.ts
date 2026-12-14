@@ -1887,20 +1887,24 @@ function renderKuromateCell(
     }
 
     if (showLaptop) {
-      const lapW = Math.round(42 * scaleMultiplier);
-      const lapH = Math.round(23 * scaleMultiplier);
-      const lapX = cellX + cellW - lapW - 36 * scaleMultiplier;
+      const lapW = Math.round(56 * scaleMultiplier);
+      const lapH = Math.round(30 * scaleMultiplier);
+      const lapX = cellX + cellW - lapW - 28 * scaleMultiplier;
       const lapY = deskY - lapH + 1;
-      drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 3 * scaleMultiplier);
+      drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 3.5 * scaleMultiplier);
       ctx.fillStyle = isSketch ? "#CBD5E1" : isNoir ? "#27272F" : "#3A3768";
       ctx.fill();
+      drawRoundedRect(ctx, lapX, lapY, lapW, Math.max(2, 3.5 * scaleMultiplier), isPixel ? 0 : 2 * scaleMultiplier);
+      ctx.fillStyle = isSketch ? "#D5CCB8" : isRiso ? "#F5C451" : isNoir ? "#71717A" : "#6461A8";
+      ctx.fill();
       if (isPixel || isSketch) {
+        drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 3.5 * scaleMultiplier);
         ctx.strokeStyle = isSketch ? "#1B1B24" : "#111014";
         ctx.lineWidth = Math.max(1.2, 1.5 * scaleMultiplier);
         ctx.stroke();
       }
       ctx.beginPath();
-      ctx.arc(lapX + lapW / 2, lapY + lapH * 0.52, Math.max(2, 3 * scaleMultiplier), 0, Math.PI * 2);
+      ctx.arc(lapX + lapW / 2, lapY + lapH * 0.52, Math.max(2.8, 4 * scaleMultiplier), 0, Math.PI * 2);
       ctx.fillStyle = isNoir ? "#A1A1AA" : "#8B88C9";
       ctx.fill();
     }

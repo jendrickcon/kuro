@@ -328,30 +328,30 @@ export function StudioDeskOverlay({
       {/* Sleek Center Podcast Laptop — strictly omitted in Split & Solo shots */}
       {showLaptop && (
         <g filter={propFilter}>
-          {isRiso && <rect x="229.5" y="98" width="86" height="48" rx="6" fill={RISO_PALETTE.coral} opacity="0.52" />}
+          {isRiso && <rect x="214.5" y="84" width="116" height="62" rx="6" fill={RISO_PALETTE.coral} opacity="0.52" />}
           <rect
-            x="227"
-            y={isClay ? 98 : 100}
-            width="86"
-            height={isClay ? 48 : 46}
+            x="212"
+            y={isClay ? 84 : 86}
+            width="116"
+            height={isClay ? 62 : 60}
             rx={isPixel ? 0 : isClay ? 12 : 6}
             fill={laptopFill}
             stroke={pxStroke}
             strokeWidth={pxStrokeW}
           />
           <rect
-            x="227"
-            y={isClay ? 98 : 100}
-            width="86"
-            height="6"
-            rx={isPixel ? 0 : 3}
+            x="212"
+            y={isClay ? 84 : 86}
+            width="116"
+            height="7"
+            rx={isPixel ? 0 : 3.5}
             fill={isSketch ? "#D5CCB8" : isRiso ? RISO_PALETTE.marigold : isNoir ? "#71717A" : "#6461A8"}
             opacity={isPixel ? 1 : 0.78}
           />
           <circle
             cx="270"
-            cy="124"
-            r={isClay ? 7.5 : 6.5}
+            cy="116"
+            r={isClay ? 9.5 : 8.5}
             fill={isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.paperLight : isNoir ? "#A1A1AA" : "#8B88C9"}
             opacity={isSketch ? 0.55 : 1}
           />

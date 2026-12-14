@@ -647,7 +647,7 @@ export function PodcastStage({
                   const colCount = orderedCast.length;
                   const colW = 540 / colCount;
                   const colX = colIdx * colW;
-                  const figW = colW * 0.88;
+                  const figW = colCount === 2 ? colW * 1.24 : colW * 0.88;
                   const figH = (figW * 320) / 260;
                   const hostState = resolveHostState(host.id);
                   const splitCam: PanoramicCameraMode =
@@ -655,55 +655,63 @@ export function PodcastStage({
                   const splitDesk: StudioDeskMode =
                     colCount === 2 ? (colIdx === 0 ? "split-left" : "split-right") : "strip";
                   const isTalking = hostState === "speaking" || hostState === "captioning";
+                  const splitClipId = `px-player-split-${pixelDefsUid}-${colIdx}`;
                   return (
                     <g key={host.id}>
-                      <StudioPanoramicRoom
-                        backdrop={studioStyle.backdrop}
-                        artStyle="pixel-art"
-                        castStyle={studioStyle.castStyle}
-                        crop={getFocusSeatCrop(seat)}
-                        cameraMode={splitCam}
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        embedded
-                        embeddedBox={{ x: colX, y: 0, width: colW, height: 960 }}
-                      />
-                      <KuromateCharacterSvg
-                        host={host}
-                        hostIndex={globalSeatIdx}
-                        castStyle={studioStyle.castStyle}
-                        artStyle="pixel-art"
-                        speech={speechByHostId?.[host.id] ?? DEFAULT_IDLE_SPEECH}
-                        isSpeaking={isTalking}
-                        lookDirection={resolveHostLookDirection(globalSeatIdx)}
-                        elapsedSec={quantizedElapsedSec}
-                        seatSide={seat}
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        embedded
-                        embeddedBox={{
-                          x: colX + (colW - figW) / 2,
-                          y: (colCount === 3 ? 758 : 759) - figH,
-                          width: figW,
-                          height: figH,
-                        }}
-                      />
-                      <rect x={colX} y="798" width={colW} height="164" fill={deskApronColor} />
-                      <StudioDeskOverlay
-                        artStyle="pixel-art"
-                        castStyle={studioStyle.castStyle}
-                        mode={splitDesk}
-                        isSpeakingLeft={splitDesk === "split-left" && isTalking}
-                        isSpeakingRight={splitDesk === "split-right" && isTalking}
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        embedded
-                        embeddedBox={
-                          colCount === 2
-                            ? { x: colX, y: 660, width: colW, height: 145 }
-                            : { x: colX, y: 740, width: colW, height: 60 }
-                        }
-                      />
+                      <defs>
+                        <clipPath id={splitClipId}>
+                          <rect x={colX} y="0" width={colW} height="960" />
+                        </clipPath>
+                      </defs>
+                      <g clipPath={`url(#${splitClipId})`}>
+                        <StudioPanoramicRoom
+                          backdrop={studioStyle.backdrop}
+                          artStyle="pixel-art"
+                          castStyle={studioStyle.castStyle}
+                          crop={getFocusSeatCrop(seat)}
+                          cameraMode={splitCam}
+                          defsUid={pixelDefsUid}
+                          reducedMotion={reducedMotion}
+                          embedded
+                          embeddedBox={{ x: colX, y: 0, width: colW, height: 960 }}
+                        />
+                        <KuromateCharacterSvg
+                          host={host}
+                          hostIndex={globalSeatIdx}
+                          castStyle={studioStyle.castStyle}
+                          artStyle="pixel-art"
+                          speech={speechByHostId?.[host.id] ?? DEFAULT_IDLE_SPEECH}
+                          isSpeaking={isTalking}
+                          lookDirection={resolveHostLookDirection(globalSeatIdx)}
+                          elapsedSec={quantizedElapsedSec}
+                          seatSide={seat}
+                          defsUid={pixelDefsUid}
+                          reducedMotion={reducedMotion}
+                          embedded
+                          embeddedBox={{
+                            x: colX + (colW - figW) / 2,
+                            y: (colCount === 3 ? 758 : 759) - figH,
+                            width: figW,
+                            height: figH,
+                          }}
+                        />
+                        <rect x={colX} y="798" width={colW} height="164" fill={deskApronColor} />
+                        <StudioDeskOverlay
+                          artStyle="pixel-art"
+                          castStyle={studioStyle.castStyle}
+                          mode={splitDesk}
+                          isSpeakingLeft={splitDesk === "split-left" && isTalking}
+                          isSpeakingRight={splitDesk === "split-right" && isTalking}
+                          defsUid={pixelDefsUid}
+                          reducedMotion={reducedMotion}
+                          embedded
+                          embeddedBox={
+                            colCount === 2
+                              ? { x: colX, y: 660, width: colW, height: 145 }
+                              : { x: colX, y: 740, width: colW, height: 60 }
+                          }
+                        />
+                      </g>
                       {colIdx > 0 ? <rect x={colX - 2} y="0" width="4" height="960" fill="#111014" /> : null}
                     </g>
                   );
