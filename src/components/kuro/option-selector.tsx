@@ -14,7 +14,12 @@ export interface OptionSelectorProps<T extends string | number> {
   onSelect: (value: T) => void;
 }
 
-/** Accessible option selector with non-color selected cues, 44px touch targets, and 2- or 3-column fit. */
+/**
+ * Accessible rounded-full pill option selector (`WP-013C`):
+ * - Clean labels without leading checkmark/circle prefixes (`aria-pressed` + warm-white active contrast)
+ * - Inline parenthetical duration hints (`Quick (~1 min)`, `Balanced (~3 min)`, `Deep Dive (~5 min)`)
+ * - 44px touch targets, 1-row fit at 390px & 1280px, clean 2-row wrap at 320px with zero truncation
+ */
 export function OptionSelector<T extends string | number>({
   legend,
   options,
@@ -23,11 +28,19 @@ export function OptionSelector<T extends string | number>({
   onSelect,
 }: OptionSelectorProps<T>) {
   const isThreeColumn = options.length === 3;
+  const hasHints = options.some((opt) => Boolean(opt.hint));
+
+  const groupLayoutClass =
+    hasHints && isThreeColumn
+      ? "flex flex-wrap gap-1 sm:grid sm:grid-cols-3 sm:gap-2"
+      : isThreeColumn
+        ? "grid grid-cols-3 gap-1.5 sm:gap-2"
+        : "grid grid-cols-2 gap-2";
 
   return (
     <fieldset className="min-w-0">
       <legend className="mb-1.5 text-sm font-bold text-[var(--kuro-studio-ink)]">{legend}</legend>
-      <div className={`grid ${isThreeColumn ? "grid-cols-3 gap-1.5 sm:gap-2" : "grid-cols-2 gap-2"}`}>
+      <div className={groupLayoutClass}>
         {options.map((opt) => {
           const isSelected = selected === opt.value;
           return (
@@ -38,33 +51,30 @@ export function OptionSelector<T extends string | number>({
               aria-pressed={isSelected}
               data-selected={isSelected}
               onClick={() => onSelect(opt.value)}
-              className={`kuro-interactive kuro-hw-press min-h-11 min-w-0 rounded-xl border ${
-                isThreeColumn ? "px-2 py-2 sm:px-3" : "px-3 py-2"
-              } text-left text-xs disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm ${
+              className={`kuro-interactive kuro-hw-press inline-flex min-h-11 min-w-0 items-center justify-center rounded-full border text-center font-semibold disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm ${
+                hasHints && isThreeColumn
+                  ? "flex-1 basis-auto whitespace-nowrap px-2 py-2 text-[11px] sm:px-3"
+                  : isThreeColumn
+                    ? "px-2.5 py-2 text-xs sm:px-3"
+                    : "px-3.5 py-2 text-xs"
+              } ${
                 isSelected
                   ? "border-[#FAF7F2] bg-[#FAF7F2] text-[#141210] shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_4px_14px_rgba(0,0,0,0.28)]"
                   : "kuro-hw-well border-[#FAF7F2]/10 bg-[#141210] text-[#B8A897] hover:border-[#FAF7F2]/25 hover:text-[#FAF7F2]"
               }`}
             >
-              <span className="flex items-center gap-1 sm:gap-1.5 font-semibold">
-                <span aria-hidden="true" className="shrink-0 text-[11px] sm:text-xs">
-                  {isSelected ? "✓" : "○"}
-                </span>
-                <span className="truncate">{opt.label}</span>
+              <span className="inline-flex items-baseline justify-center gap-0.5 whitespace-nowrap sm:gap-1">
+                <span>{opt.label}</span>
+                {opt.hint ? (
+                  <span
+                    className={`font-normal text-[10px] opacity-75 sm:text-[12px] ${
+                      isSelected ? "text-[#3D342D]" : "text-[#9A8C7E]"
+                    }`}
+                  >
+                    ({opt.hint})
+                  </span>
+                ) : null}
               </span>
-              {opt.hint ? (
-                <span
-                  className={`font-mono-kuro mt-0.5 block whitespace-nowrap ${
-                    isThreeColumn ? "pl-3.5 text-[10.5px] sm:pl-4 sm:text-[11px]" : "pl-4 text-[11px]"
-                  } ${
-                    isSelected
-                      ? "text-[#4A4038]"
-                      : "text-[#8D7E70]"
-                  }`}
-                >
-                  {opt.hint}
-                </span>
-              ) : null}
             </button>
           );
         })}

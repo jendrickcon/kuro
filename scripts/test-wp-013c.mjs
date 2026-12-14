@@ -1,0 +1,489 @@
+// WP-013C comprehensive verification across all 4 phases:
+// Phase 1: Plush 3D Kuro engine, living 2.5D SVG Kuro (direct-DOM parallax), Home *POOF!* & Splash (zero Skip)
+// Phase 2: Panoramic Loading Studio, honest real-milestone progress, breakout overlay (never auto-docking at 100%),
+//          background compilation browsing, and upgraded 2.5D Floating Island
+// Phase 3: Translucent 6-Art-Style + Noir Visual Monitor, shared VisualSymbolSvg, Create Preview & MP4 Canvas parity
+// Phase 4: Vicinity spotlight (130px) + slow magnetic orb (115px / 420ms), inline Length pills (zero ✓/○),
+//          rounded-full sweep, zero transition-all, zero external assets, and exact approved dependency allowlist.
+import fs from "node:fs";
+import module from "node:module";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+let passed = 0;
+let failed = 0;
+
+function check(name, condition, detail = "") {
+  if (condition) {
+    passed += 1;
+    console.log(`PASS: ${name}`);
+  } else {
+    failed += 1;
+    console.error(`FAIL: ${name}${detail ? `\n      ${detail}` : ""}`);
+  }
+}
+
+function read(relPath) {
+  return fs.readFileSync(path.join(root, relPath), "utf8").replace(/\r\n/g, "\n");
+}
+
+function resolveAliasTarget(specifier) {
+  let rel = null;
+  if (specifier.startsWith("@/")) rel = path.join("src", specifier.slice(2));
+  else if (specifier.startsWith("@contracts/"))
+    rel = path.join("contracts", specifier.slice("@contracts/".length));
+  else if (specifier.startsWith("@fixtures/"))
+    rel = path.join("fixtures", specifier.slice("@fixtures/".length));
+  if (!rel) return null;
+  for (const candidate of [rel, `${rel}.ts`, `${rel}.tsx`, path.join(rel, "index.ts")]) {
+    const abs = path.join(root, candidate);
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return pathToFileURL(abs).href;
+  }
+  return null;
+}
+
+module.registerHooks({
+  resolve(specifier, context, nextResolve) {
+    const mapped = resolveAliasTarget(specifier);
+    if (mapped) return { url: mapped, shortCircuit: true };
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url.endsWith(".json")) {
+      return { format: "json", shortCircuit: true, source: fs.readFileSync(new URL(url), "utf8") };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const physicsMod = await import("@/lib/experience/mascot-3d/plush-physics");
+const loadingMod = await import("@/lib/episode/unified-loading-state");
+const navMod = await import("@/lib/experience/navigation");
+const proximityMod = await import("@/lib/experience/use-proximity-field");
+const rendererMod = await import("@/lib/experience/video-canvas-renderer");
+const compiledMod = await import("@/lib/experience/compiled-playback");
+const studioStyleMod = await import("@/lib/experience/studio-style");
+const { getFixtureByHostCount } = await import("@/lib/episode/fixtures");
+
+function createMockCanvasContext() {
+  const fillStyles = [];
+  const strokeStyles = [];
+  const fillTexts = [];
+  let curFill = "";
+  let curStroke = "";
+  const gradientStub = () => ({ addColorStop() {} });
+  const ctx = {
+    get fillStyle() {
+      return curFill;
+    },
+    set fillStyle(val) {
+      curFill = String(val);
+      fillStyles.push(curFill);
+    },
+    get strokeStyle() {
+      return curStroke;
+    },
+    set strokeStyle(val) {
+      curStroke = String(val);
+      strokeStyles.push(curStroke);
+    },
+    lineWidth: 1,
+    lineCap: "butt",
+    lineJoin: "miter",
+    font: "",
+    textAlign: "left",
+    textBaseline: "alphabetic",
+    globalAlpha: 1,
+    save() {},
+    restore() {},
+    beginPath() {},
+    closePath() {},
+    moveTo() {},
+    lineTo() {},
+    arc() {},
+    ellipse() {},
+    rect() {},
+    quadraticCurveTo() {},
+    translate() {},
+    scale() {},
+    clip() {},
+    fill() {},
+    stroke() {},
+    fillRect() {},
+    strokeRect() {},
+    drawImage() {},
+    clearRect() {},
+    createLinearGradient: gradientStub,
+    createRadialGradient: gradientStub,
+    measureText(str) {
+      return { width: String(str).length * 7 };
+    },
+    fillText(text) {
+      fillTexts.push(String(text));
+    },
+  };
+  return { ctx, fillStyles, strokeStyles, fillTexts };
+}
+
+// =========================================================================
+// PHASE 1: Plush 3D Kuro Physics, Zero External Assets, 2.5D SVG & Splash
+// =========================================================================
+{
+  let combo = physicsMod.createInitialPoofComboState();
+  let triggeredAt = -1;
+  for (let i = 1; i <= 5; i += 1) {
+    const res = physicsMod.registerKuroPokeCombo(combo, 1000 + i * 200);
+    combo = res.next;
+    if (res.triggered) triggeredAt = i;
+  }
+
+  const roomRect = { left: 100, top: 100, width: 640, height: 360 };
+  const extents = { halfW: 50, topH: 58, bottomH: 62 };
+  const insidePress = physicsMod.evaluateRoomWallPress(420, 280, roomRect, extents);
+  const edgePress = physicsMod.evaluateRoomWallPress(104, 280, roomRect, extents);
+  const escapePress = physicsMod.evaluateRoomWallPress(
+    100 - physicsMod.WALL_ESCAPE_OVERSHOOT_PX - 12,
+    280,
+    roomRect,
+    extents,
+  );
+
+  const roam0 = { ...physicsMod.createInitialRoomRoamState(), x: 0.5, y: 0.5, vx: 0.4, vy: -0.2 };
+  const roam1 = physicsMod.stepRoomRoam(roam0, 0.016, 1.0);
+  const free0 = { x: 0.2, y: 0.2, vx: 0.5, vy: 0.3, dragging: false, spinVel: 0 };
+  const free1 = physicsMod.stepFreeRoamBody(free0, 0.016, 1.0);
+
+  check(
+    "01. Plush physics engine verifies 5-click *POOF!* combo, wall squish vs breakout escape, room roam & free-roam steps",
+    triggeredAt === 5 &&
+      physicsMod.WALL_ESCAPE_OVERSHOOT_PX > 20 &&
+      insidePress.wallPress === 0 &&
+      insidePress.shouldEscape === false &&
+      edgePress.wallPress > 0 &&
+      edgePress.shouldEscape === false &&
+      escapePress.shouldEscape === true &&
+      roam1.next.x !== roam0.x &&
+      free1.x !== free0.x,
+  );
+}
+
+{
+  const mascotFiles = [
+    "src/lib/experience/mascot-3d/types.ts",
+    "src/lib/experience/mascot-3d/plush-fur.ts",
+    "src/lib/experience/mascot-3d/crochet-materials.ts",
+    "src/lib/experience/mascot-3d/plush-geometry.ts",
+    "src/lib/experience/mascot-3d/plush-physics.ts",
+    "src/lib/experience/mascot-3d/pointer-tracker.ts",
+    "src/components/kuro/mascot/kuro-mascot-svg.tsx",
+    "src/components/kuro/mascot/kuro-mascot-3d.tsx",
+    "src/components/kuro/mascot/kuro-mascot.tsx",
+    "src/components/kuro/mascot/kuro-breakout-overlay.tsx",
+  ];
+  const combinedMascotSrc = mascotFiles.map(read).join("\n");
+  const svgSrc = read("src/components/kuro/mascot/kuro-mascot-svg.tsx");
+  const splashSrc = read("src/components/kuro/splash-screen.tsx");
+  const homeSrc = read("src/components/kuro/home-screen.tsx");
+
+  check(
+    "02. Procedural Plush 3D + 2.5D SVG Kuro have zero external assets, zero setState on pointermove in KuroMascotSvg, Home *POOF!* swap & zero Skip on Splash",
+    !/\.(glb|gltf|hdr|png|jpg|jpeg|webp)\b|https?:\/\//i.test(combinedMascotSrc) &&
+      svgSrc.includes("--kuro-px") &&
+      svgSrc.includes("--kuro-py") &&
+      svgSrc.includes("requestAnimationFrame") &&
+      !svgSrc.includes("setParallax(") &&
+      homeSrc.includes("finishMode") &&
+      homeSrc.includes("handlePoofTransform") &&
+      splashSrc.includes("KuroMascotSvg") &&
+      !/Skip intro|<button[\s\S]*?>\s*Skip\s*<\/button>/i.test(splashSrc),
+  );
+}
+
+// =========================================================================
+// PHASE 2: Honest Warm-Up Progress, Panoramic Loading Studio, Breakout & Floating Island
+// =========================================================================
+{
+  const pGen = loadingMod.computeHonestWarmupProgress({
+    stage: "generating_script",
+    voicesReadyCount: 0,
+    voicesTargetCount: 4,
+  });
+  const pVal = loadingMod.computeHonestWarmupProgress({
+    stage: "validating_script",
+    voicesReadyCount: 0,
+    voicesTargetCount: 4,
+  });
+  const pHalf = loadingMod.computeHonestWarmupProgress({
+    stage: "compiling_quick",
+    voicesReadyCount: 2,
+    voicesTargetCount: 4,
+  });
+  const pReady = loadingMod.computeHonestWarmupProgress({
+    stage: "ready_to_play",
+    voicesReadyCount: 4,
+    voicesTargetCount: 4,
+  });
+  const mPeek = loadingMod.computeWarmupSetupMilestones(pGen);
+  const mVal = loadingMod.computeWarmupSetupMilestones(pVal);
+  const mHalf = loadingMod.computeWarmupSetupMilestones(pHalf);
+  const mReady = loadingMod.computeWarmupSetupMilestones(pReady);
+
+  const bgNav = navMod.resolveScreenNavigation({
+    currentScreen: "prepare",
+    targetScreen: "episodes",
+    hasActivePreparation: true,
+    hasActivePlayableSession: false,
+    hasAnyViewableEpisode: true,
+    preserveBackgroundPreparation: true,
+  });
+
+  check(
+    "03. Honest milestone progress maps generating(0.08)->validating(0.24)->compiling(0.32..0.94)->ready(1.0) and background nav preserves preparation",
+    pGen === 0.08 &&
+      pVal === 0.24 &&
+      pHalf > 0.5 &&
+      pHalf < 0.94 &&
+      pReady === 1 &&
+      mPeek.kuroPeeking === true &&
+      mPeek.kuroPoppedIn === false &&
+      mVal.kuroPoppedIn === true &&
+      mVal.propsVisible === true &&
+      mHalf.castArriving === true &&
+      mReady.showCompletionOverlay === true &&
+      bgNav.nextScreen === "episodes" &&
+      bgNav.cancelActivePreparation === false,
+  );
+}
+
+{
+  const prepSrc = read("src/components/kuro/generation-status.tsx");
+  const breakoutSrc = read("src/components/kuro/mascot/kuro-breakout-overlay.tsx");
+  const islandSrc = read("src/components/kuro/episodes/floating-kuro-island.tsx");
+  const episodesSrc = read("src/components/kuro/session-episodes-screen.tsx");
+  const shellSrc = read("src/components/kuro/kuro-app-shell.tsx");
+  const roomSrc = read("src/components/kuro/studio/studio-panoramic-room.tsx");
+
+  check(
+    "04. Loading Studio uses responsive 1:1/16:9 panoramic room, never auto-docks Kuro at 100%, zero speed toggles, and 2.5D Floating Island never shows Ready on Episodes",
+    prepSrc.includes("aspect-square max-h-[48dvh]") &&
+      prepSrc.includes("sm:aspect-[16/9]") &&
+      prepSrc.includes('data-testid="warmup-perimeter-stroke"') &&
+      prepSrc.includes('data-testid="warmup-completion-overlay"') &&
+      prepSrc.includes("pointer-events-none") &&
+      prepSrc.includes("Browse Episodes while loading") &&
+      prepSrc.includes("Play the episode") &&
+      prepSrc.includes("disabled={!display.canStartPodcast}") &&
+      !/warmup-speed-toggle|1× speed|4× speed|loading-studio-sim/.test(prepSrc) &&
+      breakoutSrc.includes("Dock Kuro back") &&
+      breakoutSrc.includes("KuroMascot") &&
+      !breakoutSrc.includes('from "three"') &&
+      roomSrc.includes('if (panoramicLandscape) return "220 90 1000 562.5"') &&
+      islandSrc.includes("KuroMascotSvg") &&
+      islandSrc.includes("overflow-visible") &&
+      episodesSrc.includes('mode={floatingIslandMode === "ready" ? "create" : floatingIslandMode}') &&
+      shellSrc.includes('const episodesFloatingMode: FloatingIslandMode = isBackgroundCooking ? "cooking" : "create"'),
+  );
+}
+
+// =========================================================================
+// PHASE 3: Translucent 6-Art-Style + Noir Visual Monitor & MP4 Canvas Parity
+// =========================================================================
+{
+  const symbolSrc = read("src/components/kuro/visuals/visual-symbol-svg.tsx");
+  const monitorSrc = read("src/components/kuro/player/contextual-monitor.tsx");
+  const portraitSrc = read("src/components/kuro/studio/studio-portrait-stage.tsx");
+  const podcastStageSrc = read("src/components/kuro/player/podcast-stage.tsx");
+  const cssSrc = read("src/app/globals.css");
+
+  const expectedHudFills = {
+    "editorial-vector": "rgba(20, 18, 22, 0.72)",
+    risograph: "rgba(247, 238, 221, 0.82)",
+    "paper-cutout": "rgba(246, 239, 225, 0.84)",
+    "pixel-art": "rgba(20, 23, 46, 0.80)",
+    claymation: "rgba(245, 237, 224, 0.82)",
+    sketchbook: "rgba(250, 246, 236, 0.80)",
+  };
+
+  const ep = getFixtureByHostCount(2);
+  const patchedEp = {
+    ...ep,
+    segments: ep.segments.map((s, idx) =>
+      idx === 0
+        ? {
+            ...s,
+            visualCue: {
+              type: "process",
+              title: "Signal Flow",
+              steps: [
+                { label: "Sense", description: "Capture input" },
+                { label: "Route", description: "Encode context" },
+                { label: "Speak", description: "Deliver clarity" },
+              ],
+            },
+          }
+        : s,
+    ),
+  };
+  const manifest = compiledMod.buildCompiledEpisodeManifest({
+    episode: patchedEp,
+    batches: [
+      {
+        batchIndex: 0,
+        status: "ready",
+        timeline: patchedEp.segments.map((s, idx) => ({
+          segmentId: s.id,
+          order: idx,
+          speakerId: s.speakerId,
+          startMs: idx * 3000,
+          endMs: (idx + 1) * 3000,
+          durationMs: 3000,
+          audioUrl: "",
+        })),
+      },
+    ],
+    timeline: patchedEp.segments.map((s, idx) => ({
+      segmentId: s.id,
+      order: idx,
+      speakerId: s.speakerId,
+      startMs: idx * 3000,
+      endMs: (idx + 1) * 3000,
+      durationMs: 3000,
+      audioUrl: "",
+    })),
+    totalBatches: 1,
+  });
+
+  const matchedStyles = [];
+  for (const [artStyle, expectedFill] of Object.entries(expectedHudFills)) {
+    const mock = createMockCanvasContext();
+    rendererMod.renderEpisodeVideoFrame(mock.ctx, {
+      episode: patchedEp,
+      manifest,
+      studioStyle: { artStyle, castStyle: "classic", backdrop: "classic-studio", displayNames: {} },
+      elapsedMs: 1400,
+      audioEnergy: 0.5,
+    });
+    if (mock.fillStyles.includes(expectedFill)) {
+      matchedStyles.push(artStyle);
+    }
+  }
+  const noirDarkMock = createMockCanvasContext();
+  rendererMod.renderEpisodeVideoFrame(noirDarkMock.ctx, {
+    episode: patchedEp,
+    manifest,
+    studioStyle: { artStyle: "editorial-vector", castStyle: "noir", backdrop: "classic-studio", displayNames: {} },
+    elapsedMs: 1400,
+    audioEnergy: 0.5,
+  });
+  const noirLightMock = createMockCanvasContext();
+  rendererMod.renderEpisodeVideoFrame(noirLightMock.ctx, {
+    episode: patchedEp,
+    manifest,
+    studioStyle: { artStyle: "paper-cutout", castStyle: "noir", backdrop: "classic-studio", displayNames: {} },
+    elapsedMs: 1400,
+    audioEnergy: 0.5,
+  });
+
+  check(
+    "05. Translucent 6-Art-Style + Noir Visual Monitor renders across live UI, Create Preview & MP4 Canvas with Paper tape, Pixel corners & Sketchbook margin/highlighter",
+    symbolSrc.includes("VISUAL_SYMBOLS") &&
+      symbolSrc.includes("normalizeVisualSymbolName") &&
+      monitorSrc.includes('data-visual-paper-tape="true"') &&
+      monitorSrc.includes('data-visual-pixel-corners="true"') &&
+      monitorSrc.includes('data-visual-sketch-margin="true"') &&
+      monitorSrc.includes('data-visual-sketch-highlighter="true"') &&
+      monitorSrc.includes("kuro-visual-hud--noir") &&
+      portraitSrc.includes("<ContextualMonitor") &&
+      podcastStageSrc.includes("castStyle={studioStyle.castStyle}") &&
+      cssSrc.includes(".kuro-visual-hud--noir") &&
+      cssSrc.includes("backdrop-filter: blur(6px);") &&
+      matchedStyles.length === 6 &&
+      noirDarkMock.fillStyles.includes("rgba(22, 23, 28, 0.76)") &&
+      noirLightMock.fillStyles.includes("rgba(239, 236, 230, 0.82)"),
+    `matchedStyles=${matchedStyles.join(",")}`,
+  );
+}
+
+// =========================================================================
+// PHASE 4: Vicinity Proximity Math, Inline Pills, rounded-full & Guardrails
+// =========================================================================
+{
+  const rect = { left: 200, top: 200, width: 100, height: 100 };
+  const distInside = proximityMod.computeRectDistance(250, 250, rect);
+  const distNear = proximityMod.computeRectDistance(365, 250, rect); // 65px outside right edge
+  const distFar = proximityMod.computeRectDistance(500, 250, rect); // 200px outside
+  const alphaInside = proximityMod.computeSpotlightAlpha(distInside);
+  const alphaNear = proximityMod.computeSpotlightAlpha(distNear);
+  const alphaFar = proximityMod.computeSpotlightAlpha(distFar);
+
+  const orbRect = { left: 200, top: 200, width: 48, height: 48 };
+  const magNear = proximityMod.computeMagneticOffset(280, 224, orbRect); // 56px from center, 32px from edge
+  const magFar = proximityMod.computeMagneticOffset(450, 224, orbRect);
+
+  check(
+    "06. Vicinity spotlight (130px) & magnetic orb (115px, max 5.5px) pure math computes smooth bounded falloff",
+    proximityMod.SPOTLIGHT_VICINITY_RADIUS_PX === 130 &&
+      proximityMod.MAGNETIC_ORB_VICINITY_RADIUS_PX === 115 &&
+      proximityMod.MAGNETIC_ORB_MAX_PULL_PX === 5.5 &&
+      distInside === 0 &&
+      distNear === 65 &&
+      alphaInside === 1 &&
+      alphaNear > 0 &&
+      alphaNear < 1 &&
+      alphaFar === 0 &&
+      magNear.x > 0 &&
+      magNear.x <= 5.5 &&
+      Math.abs(magNear.y) < 0.01 &&
+      magFar.x === 0 &&
+      magFar.y === 0,
+  );
+}
+
+{
+  const cssSrc = read("src/app/globals.css");
+  const formSrc = read("src/components/kuro/creation-form.tsx");
+  const episodesSrc = read("src/components/kuro/session-episodes-screen.tsx");
+  const optSrc = read("src/components/kuro/option-selector.tsx");
+  const studioPanelSrc = read("src/components/kuro/studio/kuromate-studio-panel.tsx");
+  const topicsSrc = read("src/components/kuro/create/suggested-topics.tsx");
+  const errSrc = read("src/components/kuro/form-error.tsx");
+  const homeSrc = read("src/components/kuro/home-screen.tsx");
+  const playerSrc = read("src/components/kuro/player/episode-player.tsx");
+  const pkgJson = JSON.parse(read("package.json"));
+
+  check(
+    "07. Vicinity CSS vars, 420ms magnetic orb, inline rounded-full Length pills (zero ✓/○), rounded-full sweep, zero transition-all & exact deps===8",
+    cssSrc.includes("opacity: var(--kuro-spot-alpha, 0);") &&
+      cssSrc.includes("320px circle at var(--kuro-spot-x, 50%) var(--kuro-spot-y, 50%)") &&
+      cssSrc.includes("transition-duration: 420ms;") &&
+      formSrc.includes("useProximityField") &&
+      formSrc.includes('data-kuro-spotlight="true"') &&
+      formSrc.includes('data-kuro-studio-orb="true"') &&
+      episodesSrc.includes("useProximityField") &&
+      episodesSrc.includes('data-kuro-spotlight="true"') &&
+      !optSrc.includes("✓") &&
+      !optSrc.includes("○") &&
+      optSrc.includes("({opt.hint})") &&
+      optSrc.includes("rounded-full") &&
+      studioPanelSrc.includes('data-kuro-input-shell="true"') &&
+      studioPanelSrc.includes("rounded-full border bg-[#141210]") &&
+      topicsSrc.includes("rounded-full") &&
+      errSrc.includes("rounded-full") &&
+      homeSrc.includes("rounded-full") &&
+      playerSrc.includes("rounded-full bg-[#D94B2B]") &&
+      !/transition-all|transition:\s*all/.test(
+        cssSrc + formSrc + episodesSrc + optSrc + studioPanelSrc + topicsSrc + errSrc + homeSrc + playerSrc,
+      ) &&
+      assertRuntimeDependencies(pkgJson) &&
+      Object.keys(pkgJson.dependencies).length === 8 &&
+      Object.keys(pkgJson.devDependencies).length === 9 &&
+      studioStyleMod.STUDIO_ART_STYLE_OPTIONS.length === 6 &&
+      studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 5 &&
+      studioStyleMod.STUDIO_BACKDROP_OPTIONS.length === 4,
+  );
+}
+
+console.log(`\nWP-013C verification tests complete: ${passed} passed, ${failed} failed.`);
+if (failed > 0) process.exit(1);

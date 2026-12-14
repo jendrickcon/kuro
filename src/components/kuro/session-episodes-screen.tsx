@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   Download,
   FileText,
@@ -41,6 +41,7 @@ import {
   formatEpisodeCardSubtext,
   resolveKuromateDisplayName,
 } from "@/lib/experience/studio-style";
+import { useProximityField } from "@/lib/experience/use-proximity-field";
 
 export interface SessionEpisodesScreenProps {
   entries: SessionEpisodeRecord[];
@@ -161,7 +162,7 @@ function EpisodeOverflowMenu({
         aria-expanded={isOpen}
         aria-label={`More actions for ${title}`}
         onClick={() => onToggleMenu(isOpen ? null : menuId)}
-        className={`kuro-interactive inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] hover:text-[var(--kuro-studio-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] ${
+        className={`kuro-interactive inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border text-[var(--kuro-studio-muted)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface-hi)] hover:text-[var(--kuro-studio-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] ${
           compactButton
             ? "border-[var(--kuro-studio-border)]/80 bg-transparent"
             : "border-[var(--kuro-studio-border)] bg-transparent"
@@ -317,9 +318,25 @@ export function SessionEpisodesScreen({
     statusLabel: string;
   } | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
+  const episodesContainerRef = useRef<HTMLElement | null>(null);
   const videoExportAbortRef = useRef<AbortController | null>(null);
   const videoExportCleanupsRef = useRef<Array<() => void>>([]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    const rafId = window.requestAnimationFrame(sync);
+    mq.addEventListener("change", sync);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      mq.removeEventListener("change", sync);
+    };
+  }, []);
+
+  useProximityField(episodesContainerRef, { reducedMotion });
 
   const sampleEpisode = useMemo(() => getSampleEpisode(), []);
 
@@ -520,6 +537,7 @@ export function SessionEpisodesScreen({
 
   return (
     <section
+      ref={episodesContainerRef}
       aria-label="Your Kuro Episodes"
       className="kuro-episodes relative min-h-[70vh] bg-transparent px-4 pt-3 pb-24 text-[var(--kuro-studio-ink)] sm:px-6 sm:pt-6 sm:pb-20"
     >
@@ -559,7 +577,7 @@ export function SessionEpisodesScreen({
                 type="button"
                 data-kuro-video-export-cancel="true"
                 onClick={handleCancelVideoExport}
-                className="kuro-interactive min-h-8 shrink-0 rounded-lg border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)]"
+                className="kuro-interactive min-h-8 shrink-0 rounded-full border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-bg)] px-3 py-1 text-[11px] font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-accent)]"
               >
                 Cancel
               </button>
@@ -600,9 +618,10 @@ export function SessionEpisodesScreen({
 
               <article
                 data-kuro-episodes-hero-split="true"
+                data-kuro-spotlight="true"
                 data-saved-offline={featuredEntry.savedOffline ? "true" : undefined}
                 data-offline-unavailable={featuredIsOfflineUnavailable ? "true" : undefined}
-                className="kuro-hw-surface grid grid-cols-1 overflow-hidden rounded-2xl border border-[#FAF7F2]/12 bg-[var(--kuro-studio-surface)] sm:grid-cols-[300px_minmax(0,1fr)] md:grid-cols-[340px_minmax(0,1fr)]"
+                className="kuro-hw-surface kuro-spotlight-card relative grid grid-cols-1 overflow-hidden rounded-2xl border border-[#FAF7F2]/12 bg-[var(--kuro-studio-surface)] sm:grid-cols-[300px_minmax(0,1fr)] md:grid-cols-[340px_minmax(0,1fr)]"
               >
                 <button
                   type="button"
@@ -718,7 +737,7 @@ export function SessionEpisodesScreen({
                       disabled={!featuredCanOpen}
                       aria-disabled={!featuredCanOpen}
                       onClick={() => onPlayEpisode(featuredEntry.entryId, featuredMeta.ctaMode)}
-                      className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#D94B2B] px-5 py-2.5 text-sm font-semibold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
+                      className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 items-center gap-2 rounded-full bg-[#D94B2B] px-6 py-2.5 text-sm font-semibold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
                     >
                       {featuredMeta.ctaMode === "replay" ? (
                         <ReplayGlyph className="h-3.5 w-3.5" />
@@ -736,7 +755,7 @@ export function SessionEpisodesScreen({
                         data-kuro-save-offline="true"
                         disabled={featuredIsSavingOffline}
                         onClick={() => void triggerSaveOffline(featuredEntry.entryId)}
-                        className="kuro-interactive min-h-11 rounded-xl border border-[#FAF7F2]/14 bg-[#141210] px-3.5 py-2 text-xs font-semibold text-[#FAF7F2] hover:border-[#D94B2B]/60 disabled:opacity-50"
+                        className="kuro-interactive min-h-11 rounded-full border border-[#FAF7F2]/14 bg-[#141210] px-4 py-2 text-xs font-semibold text-[#FAF7F2] hover:border-[#D94B2B]/60 disabled:opacity-50"
                       >
                         {featuredIsSavingOffline ? "Saving..." : "Save offline"}
                       </button>
@@ -760,7 +779,7 @@ export function SessionEpisodesScreen({
                 type="button"
                 onClick={onCreateAnother}
                 data-kuro-episodes-primary-create="true"
-                className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#D94B2B] px-5 py-2.5 text-xs font-bold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
+                className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#D94B2B] px-6 py-2.5 text-xs font-bold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
               >
                 <PlusGlyph className="h-4 w-4" />
                 <span>Create a new episode</span>
@@ -809,19 +828,13 @@ export function SessionEpisodesScreen({
                 hostNames: cardHostNames,
               });
               const staggerDelayMs = Math.min(idx, 5) * 45;
-              const handlePosterSpotlight = (event: ReactPointerEvent<HTMLLIElement>) => {
-                if (event.pointerType !== "mouse") return;
-                const rect = event.currentTarget.getBoundingClientRect();
-                event.currentTarget.style.setProperty("--kuro-spot-x", `${(event.clientX - rect.left).toFixed(1)}px`);
-                event.currentTarget.style.setProperty("--kuro-spot-y", `${(event.clientY - rect.top).toFixed(1)}px`);
-              };
 
               return (
                 <li
                   key={entry.entryId}
+                  data-kuro-spotlight="true"
                   data-saved-offline={entry.savedOffline ? "true" : undefined}
                   data-offline-unavailable={isOfflineUnavailable ? "true" : undefined}
-                  onPointerMove={handlePosterSpotlight}
                   style={{ "--kuro-stagger-delay": `${staggerDelayMs}ms` } as CSSProperties}
                   className="kuro-spotlight-card kuro-poster-card-hover kuro-shelf-card-enter relative overflow-hidden rounded-2xl border border-[#FAF7F2]/10 bg-[var(--kuro-studio-surface)] p-0 sm:flex sm:flex-col"
                 >
@@ -966,7 +979,7 @@ export function SessionEpisodesScreen({
                             data-kuro-save-offline="true"
                             disabled={isSavingOffline}
                             onClick={() => void triggerSaveOffline(entry.entryId)}
-                            className="kuro-interactive min-h-9 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] disabled:opacity-50"
+                            className="kuro-interactive min-h-9 rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] disabled:opacity-50"
                           >
                             {isSavingOffline ? "Saving..." : "Save offline"}
                           </button>
@@ -1012,12 +1025,7 @@ export function SessionEpisodesScreen({
             {/* Built-in Sample Preview Poster Card inside More Episodes */}
             <li
               data-kuro-sample-poster-card="true"
-              onPointerMove={(event) => {
-                if (event.pointerType !== "mouse") return;
-                const rect = event.currentTarget.getBoundingClientRect();
-                event.currentTarget.style.setProperty("--kuro-spot-x", `${(event.clientX - rect.left).toFixed(1)}px`);
-                event.currentTarget.style.setProperty("--kuro-spot-y", `${(event.clientY - rect.top).toFixed(1)}px`);
-              }}
+              data-kuro-spotlight="true"
               style={{
                 "--kuro-stagger-delay": `${Math.min(recentEntries.length, 5) * 45}ms`,
               } as CSSProperties}

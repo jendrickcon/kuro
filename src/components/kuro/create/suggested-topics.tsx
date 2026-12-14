@@ -91,7 +91,7 @@ export function SuggestedTopics({ currentInput, disabled = false, onApply }: Sug
               title={topic.label}
               aria-label={topic.label}
               onClick={() => onApply(applySuggestedTopic(currentInput, topic.prompt))}
-              className={`kuro-interactive min-h-11 w-full min-w-0 items-center justify-start rounded-lg border border-[#FAF7F2]/10 bg-[#141210] px-3 py-2 text-left text-xs font-medium text-[#C8B9A8] transition-colors hover:border-[#D94B2B]/50 hover:bg-[#25201B] hover:text-[#FAF7F2] disabled:opacity-60 ${
+              className={`kuro-interactive min-h-11 w-full min-w-0 items-center justify-start rounded-full border border-[#FAF7F2]/10 bg-[#141210] px-3.5 py-2 text-left text-xs font-medium text-[#C8B9A8] transition-colors hover:border-[#D94B2B]/50 hover:bg-[#25201B] hover:text-[#FAF7F2] disabled:opacity-60 ${
                 idx === 2 ? "hidden sm:inline-flex" : "inline-flex"
               } ${batchVersion > 0 ? "kuro-topic-chip-enter" : ""}`}
             >
@@ -106,7 +106,7 @@ export function SuggestedTopics({ currentInput, disabled = false, onApply }: Sug
           onClick={handleRefresh}
           aria-label="Show different topic ideas"
           data-kuro-create-topic-refresh="true"
-          className="kuro-interactive inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[#FAF7F2]/10 bg-[#141210] text-[#A89A8B] transition-colors hover:border-[#D94B2B]/50 hover:bg-[#25201B] hover:text-[#FAF7F2] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B] disabled:opacity-60"
+          className="kuro-interactive inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[#FAF7F2]/10 bg-[#141210] text-[#A89A8B] transition-colors hover:border-[#D94B2B]/50 hover:bg-[#25201B] hover:text-[#FAF7F2] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B] disabled:opacity-60"
         >
           <RotateCw
             aria-hidden="true"

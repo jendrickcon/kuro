@@ -482,20 +482,6 @@ export function PodcastStage({
         disableTurbulence={disableTurbulence}
       />
 
-      {/* Depth Plane 2 (Overlay): Frosted Broadcast HUD Contextual Visual / Equalizer Silhouette */}
-      <div className="kuro-stage-visual-zone pointer-events-none absolute inset-x-3 top-[calc(max(0.45rem,env(safe-area-inset-top))+3.6rem)] z-30">
-        <ContextualMonitor
-          visualCue={currentSegment.visualCue}
-          isPlaying={status === "playing" && !isPreparingAudio}
-          priority={shotDecision.visualPriority}
-          speakerAnchor={shotDecision.speakerCameraAnchor}
-          artStyle={studioStyle.artStyle}
-          castStyle={studioStyle.castStyle}
-          turnProgress={turnProgress}
-          reducedMotion={reducedMotion}
-        />
-      </div>
-
       {/* Stage-Level Pixel Art Complete Composite (mounts ONLY when artStyle === "pixel-art") */}
       {isPixelMode ? (
         <>
@@ -745,7 +731,7 @@ export function PodcastStage({
       ) : null}
 
       {/* Depth Planes 1 & 3: Directed Multi-Camera Studio Feeds & Accessible Host Wrappers */}
-      <div className="kuro-stage-hosts-zone relative z-20 flex min-h-0 flex-1 flex-col">
+      <div className="kuro-stage-hosts-zone isolate relative z-20 flex min-h-0 flex-1 flex-col">
         {isContinuousPanoramic ? (
           <div
             key="player-panoramic-continuous"
@@ -952,6 +938,20 @@ export function PodcastStage({
             ))}
           </div>
         )}
+      </div>
+
+      {/* Depth Plane 2 (Overlay): Translucent Broadcast HUD Contextual Visual / Equalizer Silhouette */}
+      <div className="kuro-stage-visual-zone pointer-events-none absolute inset-x-3 top-[calc(max(0.45rem,env(safe-area-inset-top))+3.6rem)] z-30 isolate">
+        <ContextualMonitor
+          visualCue={currentSegment.visualCue}
+          isPlaying={status === "playing" && !isPreparingAudio}
+          priority={shotDecision.visualPriority}
+          speakerAnchor={shotDecision.speakerCameraAnchor}
+          artStyle={studioStyle.artStyle}
+          castStyle={studioStyle.castStyle}
+          turnProgress={turnProgress}
+          reducedMotion={reducedMotion}
+        />
       </div>
     </section>
   );

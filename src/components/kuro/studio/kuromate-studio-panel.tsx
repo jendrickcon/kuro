@@ -180,7 +180,7 @@ export function KuromateStudioPanel({
                 </label>
                 <div
                   data-kuro-input-shell="true"
-                  className={`flex min-h-11 items-center gap-2.5 rounded-xl border bg-[#141210] px-3 transition-colors focus-within:border-[#D94B2B] focus-within:ring-2 focus-within:ring-[#D94B2B]/25 ${
+                  className={`flex min-h-11 items-center gap-2.5 rounded-full border bg-[#141210] px-3.5 transition-colors focus-within:border-[#D94B2B] focus-within:ring-2 focus-within:ring-[#D94B2B]/25 ${
                     errMsg
                       ? "border-[var(--kuro-studio-danger-border)]"
                       : "border-[#FAF7F2]/12"

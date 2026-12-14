@@ -77,7 +77,7 @@ export function FloatingKuroIsland({
             type="button"
             data-testid="floating-cooking-pill"
             onClick={onOpenPreparation ?? onCreateEpisode}
-            className={`kuro-interactive group relative z-10 w-[288px] cursor-pointer rounded-2xl border py-2.5 pr-3.5 pl-[82px] text-left shadow-[0_18px_42px_rgba(0,0,0,0.62)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B] sm:w-[316px] ${
+            className={`kuro-interactive group relative z-10 w-[288px] cursor-pointer rounded-full border py-2.5 pr-4 pl-[82px] text-left shadow-[0_18px_42px_rgba(0,0,0,0.62)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B] sm:w-[316px] ${
               isReady
                 ? "border-[#38E8FF]/55 bg-[#1D1814] hover:bg-[#261F1A]"
                 : "border-[#FAF7F2]/18 bg-[#1A1613] hover:bg-[#241E19]"

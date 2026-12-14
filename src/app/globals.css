@@ -391,15 +391,15 @@
 }
 
 .kuro-visual-card-3d[data-visual-side="right"] {
-  transform: perspective(760px) translate3d(4px, 0, 14px) rotateY(-2.5deg);
+  transform: translateX(4px);
 }
 
 .kuro-visual-card-3d[data-visual-side="center"] {
-  transform: perspective(760px) translate3d(0, 0, 14px) rotateY(0deg);
+  transform: translateX(0);
 }
 
 .kuro-visual-card-3d[data-visual-side="left"] {
-  transform: perspective(760px) translate3d(-4px, 0, 14px) rotateY(2.5deg);
+  transform: translateX(-4px);
 }
 
 /* Depth Plane 3: Independent Camera Anchors on GPU-composited Transform */
@@ -2346,11 +2346,11 @@
 @keyframes kuro-hud-fade-enter {
   0% {
     opacity: 0;
-    transform: perspective(760px) translate3d(0, -6px, 0);
+    transform: translateY(-6px);
   }
   100% {
     opacity: 1;
-    transform: perspective(760px) translate3d(0, 0, 14px);
+    transform: translateY(0);
   }
 }
 
@@ -3235,25 +3235,21 @@ svg[data-animate-warmup="true"] .kuro-prep-planet-drift {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    opacity: 0;
+    opacity: var(--kuro-spot-alpha, 0);
     transition-property: opacity;
-    transition-duration: 200ms;
+    transition-duration: 240ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     background: radial-gradient(
-      280px circle at var(--kuro-spot-x, 50%) var(--kuro-spot-y, 50%),
-      rgba(245, 190, 88, 0.065),
-      transparent 65%
+      320px circle at var(--kuro-spot-x, 50%) var(--kuro-spot-y, 50%),
+      rgba(245, 190, 88, 0.075),
+      transparent 68%
     );
-  }
-
-  .kuro-spotlight-card:hover::after {
-    opacity: 1;
   }
 
   .kuro-magnetic-orb {
     transform: translate3d(var(--kuro-mag-x, 0px), var(--kuro-mag-y, 0px), 0);
     transition-property: transform;
-    transition-duration: 200ms;
+    transition-duration: 420ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }

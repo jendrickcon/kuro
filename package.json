@@ -31,7 +31,8 @@
     "test:wp-016-5:offline": "node scripts/test-wp-016-5-offline.mjs",
     "test:wp-016-5:video": "node scripts/test-wp-016-5-video.mjs",
     "test:wp-013a": "node scripts/test-wp-013a.mjs",
-    "test:wp-013b": "node scripts/test-wp-013b.mjs"
+    "test:wp-013b": "node scripts/test-wp-013b.mjs",
+    "test:wp-013c": "node scripts/test-wp-013c.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

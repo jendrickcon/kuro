@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
 import { Lock, Plus } from "lucide-react";
@@ -26,6 +25,7 @@ import {
   validateCreateDraftReadiness,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
+import { useProximityField } from "@/lib/experience/use-proximity-field";
 
 const QUIET_WARNING_CHARS = 2250;
 
@@ -76,9 +76,12 @@ export function CreationForm({
   const [hasSwitchedMode, setHasSwitchedMode] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
+  const containerRef = useRef<HTMLElement | null>(null);
   const createHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const studioHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const focusTimerRef = useRef<number | null>(null);
+
+  useProximityField(containerRef, { reducedMotion });
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -134,33 +137,11 @@ export function CreationForm({
     onSubmit();
   }
 
-  function handleConsolePointerMove(event: ReactPointerEvent<HTMLFormElement>) {
-    if (reducedMotion || event.pointerType !== "mouse") return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    event.currentTarget.style.setProperty("--kuro-spot-x", `${(event.clientX - rect.left).toFixed(1)}px`);
-    event.currentTarget.style.setProperty("--kuro-spot-y", `${(event.clientY - rect.top).toFixed(1)}px`);
-  }
-
-  function handleOrbPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
-    if (reducedMotion || event.pointerType !== "mouse") return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const dx = ((event.clientX - (rect.left + rect.width / 2)) / Math.max(1, rect.width / 2)) * 3.5;
-    const dy = ((event.clientY - (rect.top + rect.height / 2)) / Math.max(1, rect.height / 2)) * 3.5;
-    const clampX = Math.max(-3.5, Math.min(3.5, dx));
-    const clampY = Math.max(-3.5, Math.min(3.5, dy));
-    event.currentTarget.style.setProperty("--kuro-mag-x", `${clampX.toFixed(2)}px`);
-    event.currentTarget.style.setProperty("--kuro-mag-y", `${clampY.toFixed(2)}px`);
-  }
-
-  function handleOrbPointerLeave(event: ReactPointerEvent<HTMLDivElement>) {
-    event.currentTarget.style.setProperty("--kuro-mag-x", "0px");
-    event.currentTarget.style.setProperty("--kuro-mag-y", "0px");
-  }
-
   const isCreateMode = workspaceMode === "create";
 
   return (
     <section
+      ref={containerRef}
       aria-label="Podcast generator"
       className="mx-auto w-full max-w-[1040px] space-y-4"
     >
@@ -186,7 +167,7 @@ export function CreationForm({
         {/* Unified Swappable Panel */}
         <form
           onSubmit={handleSubmit}
-          onPointerMove={handleConsolePointerMove}
+          data-kuro-spotlight="true"
           noValidate
           className="kuro-card kuro-console kuro-hw-surface kuro-spotlight-card relative min-w-0 space-y-4 overflow-visible rounded-2xl border border-[#FAF7F2]/10 bg-[#1E1A17] p-4 sm:p-5"
         >
@@ -240,8 +221,7 @@ export function CreationForm({
               {isCreateMode ? (
                 <div
                   data-kuro-magnetic-orb="true"
-                  onPointerMove={handleOrbPointerMove}
-                  onPointerLeave={handleOrbPointerLeave}
+                  data-kuro-studio-orb="true"
                   className="kuro-magnetic-orb relative flex h-12 w-12 shrink-0 items-center justify-center"
                 >
                   {!reducedMotion ? (

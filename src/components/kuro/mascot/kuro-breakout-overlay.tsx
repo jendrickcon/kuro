@@ -383,8 +383,8 @@ export function KuroBreakoutOverlay({
         </div>
       </div>
 
-      {/* Steady bottom-center dock bar */}
-      <div className="pointer-events-auto fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-[#32C5E9]/45 bg-[#1C1612] px-3 py-2 shadow-[0_16px_38px_rgba(0,0,0,0.7)]">
+      {/* Steady top-center dock bar (never overlaps bottom Play/Create actions) */}
+      <div className="pointer-events-auto fixed top-[72px] left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-[#32C5E9]/45 bg-[#1C1612] px-3 py-2 shadow-[0_16px_38px_rgba(0,0,0,0.7)]">
         <span className="inline-flex items-center gap-1.5 pl-1 text-xs font-medium whitespace-nowrap text-[#32C5E9]">
           <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
           <span>
