@@ -8,8 +8,13 @@ const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [
 const tokens = (text: string) => new Set(words(text).filter((word) => !STOP.has(word)));
 const generic = new Set(["explain", "describe", "compare", "please", "example", "topic", "notes", "study", "using", "between", "understand"]);
 export function sourceTermsFor(request: CreateEpisodeRequest) {
-  const terms = [...tokens(request.input)].filter((word) => !generic.has(word) && /\p{L}/u.test(word));
+  // Recap labels and previous titles are not evidence from this section.
+  const notes = request.modulePart && request.modulePart.part > 1
+    ? request.input.replace(/^Previous part: [^\n]*\nCurrent notes: /, "")
+    : request.input;
+  const terms = [...tokens(notes)].filter((word) => !generic.has(word) && /\p{L}/u.test(word));
   const distinctive = terms.filter((word) => word.length >= 5);
+  if (request.modulePart) return terms.filter((term) => term.length >= 3);
   return distinctive.length ? distinctive : terms;
 }
 
@@ -87,7 +92,7 @@ export function validateEpisodeQuality(episode: Episode, request: CreateEpisodeR
   const source = sourceTermsFor(request);
   const closing = segments.at(-1)?.text.trim() ?? "";
   const conclusion = tokens(segments.slice(-3).map((segment) => segment.text).join(" "));
-  if (request.length === "deep" && (words(closing).length < 12 || /\?["'\u201d]*$/.test(closing) ||
+  if ((request.length === "deep" || request.modulePart) && (words(closing).length < 12 || /\?["'\u201d]*$/.test(closing) ||
       (source.length > 0 && !source.some((term) => conclusion.has(term))))) {
     add("weak_closing", "Echo a distinctive source term in the last three turns and end with a statement of at least 12 words.");
   }
@@ -117,10 +122,17 @@ export function validateEpisodeQuality(episode: Episode, request: CreateEpisodeR
   }
   if (words(episode.segments[0]?.text ?? "").length < 6) add("opening", "Make the opening substantive and at least six words.");
   if (words(episode.segments.at(-1)?.text ?? "").length < 6) add("closing", "End with a substantive takeaway of at least six words.");
-  if (request.input.length >= 120) {
+  if (request.modulePart) {
+    const stats = new Set(request.input.match(/\b\d+(?:\.\d+)?%/g));
+    if (dialogue.match(/\b\d+(?:\.\d+)?%/g)?.some((value) => !stats.has(value))) {
+      add("ungrounded_stat", "Remove percentages missing from the supplied excerpts.");
+    }
+  }
+  if (request.modulePart || request.input.length >= 120) {
     const spoken = tokens(dialogue);
-    if (source.filter((term) => spoken.has(term)).length < Math.min(2, source.length)) {
-      add("grounding", "Use at least two distinctive terms from the supplied notes.");
+    const required = request.modulePart ? 4 : Math.min(2, source.length);
+    if (source.filter((term) => spoken.has(term)).length < required) {
+      add("grounding", "Use at least " + required + " distinctive terms from the supplied notes.");
     }
   }
   return { issues, hardFailures: issues.filter((issue) => issue.hard), warnings: issues.filter((issue) => !issue.hard) };

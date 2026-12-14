@@ -11,6 +11,8 @@ import {
   type Tone,
 } from "@contracts/episode.schema";
 import { AppNavigation } from "@/components/kuro/app-navigation";
+import { labelPart, useModuleSeries } from "./use-module-series";
+import type { ModulePlan } from "@/lib/modules/plan";
 import { CreationForm } from "@/components/kuro/creation-form";
 import { RecoverableErrorCard } from "@/components/kuro/form-error";
 import { GenerationStatus } from "@/components/kuro/generation-status";
@@ -59,8 +61,11 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   const [preparingEntryId, setPreparingEntryId] = useState<string | null>(null);
 
   const [input, setInput] = useState("");
+  const [plan, setPlan] = useState<ModulePlan | null>(null);
+  const series = useModuleSeries(store);
   const [tone, setTone] = useState<Tone>("casual");
-  const [length, setLength] = useState<EpisodeLength>("quick");
+  const [selectedLength, setLength] = useState<EpisodeLength>("quick");
+  const length = plan?.locked ? "deep" : selectedLength;
   const [hostCount, setHostCount] = useState<2 | 3>(2);
   const [studioStyle, setStudioStyle] = useState<StudioStyleConfig>(() =>
     cloneStudioStyleConfig(DEFAULT_STUDIO_STYLE_CONFIG),
@@ -199,7 +204,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   async function handleSubmit() {
     if (isSubmittingRef.current) return;
 
-    const trimmed = input.trim();
+    const trimmed = (plan?.parts[0].input ?? input).trim();
     if (trimmed.length === 0) {
       setFieldError(
         `Enter a topic or paste study material (at least ${INPUT_MIN_CHARS} characters).`,
@@ -231,6 +236,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
     }));
     const requestCheck = CreateEpisodeRequestSchema.safeParse({
       input: trimmed,
+      ...(plan ? { modulePart: { part: 1, total: plan.parts.length } } : {}),
       tone,
       length,
       hostCount,
@@ -344,12 +350,16 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       const usedFallback = response.headers.get("x-kuro-fallback-used") === "true";
       const source = episodeCheck.data.status === "ready" ? "generated" : "mock";
       const created = store.createSessionEpisode({
-        episode: episodeCheck.data,
+        episode: plan ? labelPart(episodeCheck.data, plan, crypto.randomUUID(), 0) : episodeCheck.data,
         source,
         usedFallback: source === "generated" ? usedFallback : false,
         requestedOptions: { tone, length, hostCount },
         studioStyle: cloneStudioStyleConfig(studioStyle),
       });
+      if (plan) {
+        series.start(plan, created, requestCheck.data);
+        setPlan(null);
+      }
       setPreparingEntryId(created.entryId);
       setScriptPhase("idle");
     } catch (err) {
@@ -439,6 +449,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   }
 
   function handleSelectStarterTopic(prompt: string) {
+    setPlan(null);
     setInput(prompt);
     setFieldError(null);
     setRequestError(null);
@@ -495,6 +506,17 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
                   }`
           }
         >
+        {series.progress && (
+          <div className="mx-auto my-3 max-w-[1040px] px-3">
+            <div role="status" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#FAF7F2]/15 bg-[#211D19]/95 px-4 py-2 text-sm text-[#FAF7F2] shadow-lg backdrop-blur-md">
+              <span className="min-w-0 flex-auto">{series.progress.message}</span>
+              {series.progress.failed && (
+                <button type="button" className="min-h-11 rounded-full bg-[#FFAA78] px-4 font-bold text-[#211D19] hover:bg-[#FFC49F]" onClick={series.retry}>Retry</button>
+              )}
+              <button type="button" className="min-h-11 rounded-full border border-white/15 bg-white/5 px-4 font-semibold hover:bg-white/10" onClick={series.stop}>Stop series</button>
+            </div>
+          </div>
+        )}
         {screen === "home" ? (
           <HomeScreen
             sessionCount={state.entries.length}
@@ -524,7 +546,9 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               </div>
             ) : null}
             <CreationForm
-              input={input}
+              input={plan?.parts[0].input ?? input}
+              plan={plan}
+              onPlan={(next) => { setPlan(next); setFieldError(null); setRequestError(null); }}
               tone={tone}
               length={length}
               hostCount={hostCount}

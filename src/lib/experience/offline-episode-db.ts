@@ -50,7 +50,7 @@ export interface OfflineEpisodeDb {
   isAvailable: () => boolean;
   listEpisodes: () => Promise<OfflineEpisodeMetadata[]>;
   getOfflineBundle: (entryId: string) => Promise<OfflineAudioBundle | null>;
-  saveMetadata: (metadata: OfflineEpisodeMetadata) => Promise<OfflineDbWriteResult>;
+  saveMetadata: (metadata: OfflineEpisodeMetadata, activeEntryId?: string | null) => Promise<OfflineDbWriteResult>;
   saveOfflineBundle: (
     entryId: string,
     bundle: OfflineAudioBundle,
@@ -91,10 +91,11 @@ function sortNewestFirst<T extends { createdAtMs: number }>(records: T[]): T[] {
 function pickRecordsToEvict(
   records: readonly StoredOfflineEpisodeRecord[],
   maxRecords: number,
+  activeEntryId?: string | null,
 ): string[] {
   if (records.length <= maxRecords) return [];
   const overage = records.length - maxRecords;
-  const evictionOrder = [...records].sort((a, b) => {
+  const evictionOrder = records.filter((record) => record.entryId !== activeEntryId).sort((a, b) => {
     const aSaved = a.savedOffline ? 1 : 0;
     const bSaved = b.savedOffline ? 1 : 0;
     if (aSaved !== bSaved) return aSaved - bSaved;
@@ -129,8 +130,8 @@ export function createInMemoryOfflineEpisodeDb(options: {
   const maxEpisodes = Math.max(1, options.maxEpisodes ?? MAX_OFFLINE_EPISODES);
   const store = new Map<string, StoredOfflineEpisodeRecord>();
 
-  function enforceCap() {
-    const evictIds = pickRecordsToEvict([...store.values()], maxEpisodes);
+  function enforceCap(activeEntryId?: string | null) {
+    const evictIds = pickRecordsToEvict([...store.values()], maxEpisodes, activeEntryId);
     for (const id of evictIds) {
       store.delete(id);
     }
@@ -152,7 +153,7 @@ export function createInMemoryOfflineEpisodeDb(options: {
         compiledDurationMs: rec.compiledDurationMs ?? 0,
       };
     },
-    async saveMetadata(metadata) {
+    async saveMetadata(metadata, activeEntryId) {
       if (options.simulateError) {
         return { ok: false, error: toSafeStorageErrorMessage(options.simulateError) };
       }
@@ -171,7 +172,7 @@ export function createInMemoryOfflineEpisodeDb(options: {
         compiledDurationMs:
           metadata.compiledDurationMs ?? existing?.compiledDurationMs ?? null,
       });
-      enforceCap();
+      enforceCap(activeEntryId);
       return { ok: true };
     },
     async saveOfflineBundle(entryId, bundle, fallbackMetadata) {
@@ -328,9 +329,9 @@ export function createBrowserOfflineEpisodeDb(options: {
     return Array.isArray(rows) ? rows : [];
   }
 
-  async function enforceCapInTx(objectStore: IDBObjectStore) {
+  async function enforceCapInTx(objectStore: IDBObjectStore, activeEntryId?: string | null) {
     const rows = await readAllRecords(objectStore);
-    const evictIds = pickRecordsToEvict(rows, maxEpisodes);
+    const evictIds = pickRecordsToEvict(rows, maxEpisodes, activeEntryId);
     for (const id of evictIds) {
       await idbRequest(objectStore.delete(id));
     }
@@ -361,7 +362,7 @@ export function createBrowserOfflineEpisodeDb(options: {
       });
       return res.ok ? res.value : null;
     },
-    async saveMetadata(metadata) {
+    async saveMetadata(metadata, activeEntryId) {
       if ((metadata.source as string) === "sample") {
         return { ok: false, error: "Sample preview cannot be persisted offline." };
       }
@@ -378,7 +379,7 @@ export function createBrowserOfflineEpisodeDb(options: {
             metadata.compiledDurationMs ?? existing?.compiledDurationMs ?? null,
         };
         await idbRequest(objectStore.put(nextRecord));
-        await enforceCapInTx(objectStore);
+        await enforceCapInTx(objectStore, activeEntryId);
       });
       return res.ok ? { ok: true } : { ok: false, error: res.error };
     },

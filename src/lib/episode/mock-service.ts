@@ -45,13 +45,19 @@ function alignMockSegmentsToLength(
 export function createMockEpisode(request: CreateEpisodeRequest): Episode {
   const base = getFixtureByHostCount(request.hostCount);
   const names = resolveActiveHostNames(request.hostNames, request.hostCount);
-  const sourceTerms = sourceTermsFor(request).filter((term) => term.length <= 64).slice(0, 2);
-  const focus = sourceTerms.join(" and ") || "the central idea";
+  const sourceTerms = sourceTermsFor(request).filter((term) => term.length <= 48).slice(0, 4);
+  const focus = sourceTerms.slice(0, 2).join(" and ") || "the central idea";
+  const details = sourceTerms.slice(2).join(" and ");
+  const part = request.modulePart;
+  const takeaway = part && part.part < part.total
+    ? "With that foundation in place, Part " + (part.part + 1) + " moves into the next section of your notes."
+    : "To explain " + focus + ", connect the evidence to the original question and test your answer against a new example.";
   const connections = [
     "Which detail in the question actually decides the outcome, and which can we safely set aside?",
     "First, put the evidence for this idea in order so that the next step follows from the last.",
     "I would start by looking at " + focus + ". What would count as evidence for that connection?",
-    "The example gives us something concrete to compare with our first prediction about the problem.",
+    details ? "Look at " + details + " in this section. What do those terms tell us about the question?"
+      : "The example gives us something concrete to compare with our first prediction about the problem.",
     "What if we change just one detail and leave everything else exactly as it was?",
     "Consider the simplest version of the problem before trying to account for every detail at once.",
     "A good explanation tells us why the answer works even when the wording of the question changes.",
@@ -69,7 +75,7 @@ export function createMockEpisode(request: CreateEpisodeRequest): Episode {
     "It helps to separate what the question actually tells us from what we bring to it ourselves.",
     "We can test our reasoning by taking away an assumption and checking which steps still hold up.",
     "That brings us back to " + focus + ". Which observation gives the strongest support for our answer?",
-    "The best explanation is one we can defend with the evidence even when the example changes.",
+    "For " + focus + ", the best explanation is one we can defend with evidence even when the example changes.",
   ];
   const examples = [
     "Try explaining the first step to a classmate before checking your notes.",
@@ -102,7 +108,7 @@ export function createMockEpisode(request: CreateEpisodeRequest): Episode {
     const ordered = i === 0
       ? "What makes " + focus + " easier to explain when you have to apply it to an unfamiliar problem?"
       : i === TARGET_SEGMENTS_BY_LENGTH[request.length] - 1
-        ? "To explain " + focus + ", connect the evidence to the original question and test your answer against a new example."
+        ? takeaway
         : connections[i - 1];
     const expanded = request.length === "deep" && i < TARGET_SEGMENTS_BY_LENGTH.deep - 1 ? ordered + " " + examples[i] : ordered;
     const text = request.tone === "playful" ? expanded.replace("Consider", "Picture").replace("Wait,", "Plot twist,") : expanded;
@@ -121,6 +127,7 @@ export function createMockEpisode(request: CreateEpisodeRequest): Episode {
   const episode = EpisodeSchema.parse({
     ...base,
     topic: request.input,
+    title: part ? ("Study notes on " + focus).slice(0, 80) : base.title,
     tone: request.tone,
     length: request.length,
     hosts: base.hosts.map((host, index) => ({

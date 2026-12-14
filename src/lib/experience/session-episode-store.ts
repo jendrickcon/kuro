@@ -80,6 +80,7 @@ export interface SessionEpisodeStore {
   toggleDemoGreeting: () => void;
   hydrateFromOfflineDb: () => Promise<void>;
   createSessionEpisode: (input: {
+    background?: boolean;
     episode: Episode;
     source: Exclude<EpisodeSourceKind, "sample">;
     usedFallback?: boolean;
@@ -101,7 +102,7 @@ export interface SessionEpisodeStore {
 }
 
 function createHydratedStubController(
-  metadata: OfflineEpisodeMetadata,
+  metadata: Pick<OfflineEpisodeMetadata, "episode" | "source" | "savedOffline" | "compiledDurationMs">,
 ): EpisodeBatchCompilerController {
   const identityMap = resolveEpisodeVoiceIdentities(metadata.episode.hosts);
   const hostIdentities = Object.fromEntries(identityMap.entries());
@@ -393,11 +394,12 @@ export function createSessionEpisodeStore(options: {
     return record;
   }
 
-  function pickInMemoryEvictionIndex(): number {
+  function pickInMemoryEvictionIndex(background = false): number {
     for (let i = entries.length - 1; i >= 0; i -= 1) {
+      if (background && entries[i].entryId === activeEntryId) continue;
       if (!entries[i].savedOffline) return i;
     }
-    return entries.length - 1;
+    return background ? -1 : entries.length - 1;
   }
 
   return {
@@ -466,17 +468,26 @@ export function createSessionEpisodeStore(options: {
       notify();
     },
     createSessionEpisode(input) {
-      pauseAllExcept(null);
+      if (input.background && entries.length >= maxEntries && pickInMemoryEvictionIndex(true) < 0) {
+        throw new Error("No space for another background episode.");
+      }
+      if (!input.background) pauseAllExcept(null);
+      // A later part is a script until opened, just like a restored entry without saved audio.
+      const deferred = input.background ? createHydratedStubController({
+        episode: input.episode, source: input.source, savedOffline: false, compiledDurationMs: null,
+      }) : undefined;
       const record = createManagedEntry({
         episode: input.episode,
         source: input.source,
         usedFallback: Boolean(input.usedFallback),
+        controller: deferred,
+        isHydratedStub: input.background,
         requestedOptions: input.requestedOptions,
         studioStyle: input.studioStyle,
       });
 
       while (entries.length >= maxEntries) {
-        const victimIdx = pickInMemoryEvictionIndex();
+        const victimIdx = pickInMemoryEvictionIndex(input.background);
         const [victim] = entries.splice(victimIdx, 1);
         if (victim) {
           evictedCount += 1;
@@ -486,12 +497,12 @@ export function createSessionEpisodeStore(options: {
       }
 
       entries = [record, ...entries];
-      activeEntryId = record.entryId;
+      if (!input.background) activeEntryId = record.entryId;
       if (offlineDb) {
         const meta = toMetadata(record);
-        if (meta) void offlineDb.saveMetadata(meta);
+        if (meta) void offlineDb.saveMetadata(meta, input.background ? activeEntryId : null);
       }
-      record.controller.startCompilation();
+      if (!input.background) record.controller.startCompilation();
       notify();
       return toPublicRecord(record);
     },
@@ -516,11 +527,22 @@ export function createSessionEpisodeStore(options: {
     openEpisode(entryId, opts) {
       const target = findInternalById(entryId);
       if (!target || target.disposed) return null;
+      // Saved audio must go through the asynchronous IndexedDB path.
+      if (target.needsAudioHydration && target.savedOffline) return null;
       pauseAllExcept(target.entryId);
       activeEntryId = target.entryId;
       target.lastPlayedAtMs = now();
       if (offlineDb && target.source !== "sample") {
         void offlineDb.touchLastPlayed(target.entryId, target.lastPlayedAtMs);
+      }
+      if (target.needsAudioHydration) {
+        const controller = options.createCompiler(target.episode, target.source);
+        target.unsubscribe();
+        target.controller.dispose();
+        attachControllerToEntry(target, controller, false);
+        controller.startCompilation();
+        notify();
+        return toPublicRecord(target);
       }
       const mode = opts?.mode ?? "continue";
       if (mode === "replay") {
@@ -577,16 +599,7 @@ export function createSessionEpisodeStore(options: {
         return null;
       }
 
-      pauseAllExcept(target.entryId);
-      target.unsubscribe();
-      target.controller.dispose();
-      const liveController = options.createCompiler(target.episode, target.source);
-      attachControllerToEntry(target, liveController, false);
-      activeEntryId = target.entryId;
-      target.lastPlayedAtMs = now();
-      target.controller.startCompilation();
-      notify();
-      return toPublicRecord(target);
+      return this.openEpisode(entryId, opts);
     },
     async saveEpisodeOffline(entryId) {
       if (!offlineDb) {
