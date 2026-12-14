@@ -536,7 +536,7 @@
 .kuromate-seat[data-camera-anchor="wide-left"][data-host-count="2"][data-audio-owner="true"],
 .kuromate-seat[data-camera-anchor="wide-right"][data-host-count="2"][data-audio-owner="true"] {
   --anchor-z: 14px;
-  --speaking-boost: 1.06;
+  --speaking-boost: 1;
 }
 
 .kuromate-seat[data-camera-anchor="wide-left"][data-host-count="3"] {
@@ -568,7 +568,7 @@
 .kuromate-seat[data-host-count="3"][data-audio-owner="true"][data-camera-anchor="wide-center"],
 .kuromate-seat[data-host-count="3"][data-audio-owner="true"][data-camera-anchor="wide-right"] {
   --anchor-z: 10px;
-  --speaking-boost: 1.05;
+  --speaking-boost: 1;
   z-index: 4;
 }
 
@@ -2571,7 +2571,7 @@
 }
 
 .kuromate-seat[data-layout-mode="cell"][data-audio-owner="true"] .kuromate-figure {
-  transform: translateY(-2px);
+  transform: none;
 }
 
 .kuromate-seat[data-layout-mode="cell"] .kuromate-floating-label {
@@ -2603,7 +2603,7 @@
 }
 
 .kuromate-seat[data-layout-mode="cell"][data-audio-owner="true"] {
-  --speaking-boost: 1.05;
+  --speaking-boost: 1;
   z-index: 8;
 }
 
@@ -2617,6 +2617,17 @@
 [data-player-wide-broadcast="true"] .kuromate-seat[data-host-count="3"] {
   width: 39%;
   margin: 0 -2.5%;
+}
+
+[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"] {
+  width: 98%;
+}
+
+[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"] .kuromate-figure,
+[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"] .kuromate-svg-figure {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 260 / 320;
 }
 
 [data-player-wide-broadcast="true"] .kuromate-floating-label,

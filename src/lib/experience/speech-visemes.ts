@@ -119,7 +119,7 @@ export function computePreviewSpeechCadence(
   emotion: SpeechEmotion = "explaining",
 ): number {
   const t = Number.isFinite(elapsedSec) ? Math.max(0, elapsedSec) : 0;
-  const syllableRate = emotion === "reacting" ? 4.2 : 3.8;
+  const syllableRate = emotion === "reacting" ? 3.6 : 3.2;
   const rawWave = Math.sin(t * syllableRate * 2 * Math.PI);
   const waveB = 0.5 + 0.5 * Math.sin(t * 2.1 + 0.7);
   const breathPause = Math.sin(t * 1.45 + 0.4) < -0.78;
@@ -223,7 +223,7 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
   }
 
   const visemeSeq = extractCaptionVisemes(captionText, emotion);
-  const syllableRate = emotion === "reacting" ? 4.4 : 3.8;
+  const syllableRate = emotion === "reacting" ? 3.6 : 3.2;
   const syllableStep = Math.floor(safeElapsed * syllableRate);
   const phonemeViseme = visemeSeq[syllableStep % visemeSeq.length] ?? "open-ah";
   const mouthOpen = resolveMouthOpenWithHysteresis(clampedEnergy, wasMouthOpen);
@@ -267,13 +267,13 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     };
   }
 
-  const emphasisBeat = Math.max(0, Math.sin(safeElapsed * 0.62 * 2 * Math.PI));
-  const rawBob = -0.65 - Math.sin(safeElapsed * 1.65) * 0.95 - emphasisBeat * 0.55;
-  const headBobY = Number(Math.max(-2.0, Math.min(0.9, rawBob)).toFixed(2));
+  const emphasisBeat = Math.max(0, Math.sin(safeElapsed * 0.52 * 2 * Math.PI));
+  const rawBob = -0.5 - Math.sin(safeElapsed * 1.35) * 0.72 - emphasisBeat * 0.42;
+  const headBobY = Number(Math.max(-1.6, Math.min(0.7, rawBob)).toFixed(2));
   const rawTilt =
-    (emotion === "curious" ? 1.6 : 0) +
-    Math.sin(safeElapsed * 0.95) * (emotion === "curious" ? 0.8 : 2.1);
-  const headTiltDeg = Number(Math.max(-2.4, Math.min(2.4, rawTilt)).toFixed(2));
+    (emotion === "curious" ? 1.2 : 0) +
+    Math.sin(safeElapsed * 0.75) * (emotion === "curious" ? 0.7 : 1.9);
+  const headTiltDeg = Number(Math.max(-2.0, Math.min(2.0, rawTilt)).toFixed(2));
 
   const phraseWave = Math.sin(safeElapsed * 0.48 * 2 * Math.PI - 2.501);
   const gestureAmount = Number(
@@ -306,11 +306,12 @@ export function buildQuantizedSpeechSampleKey(
   artStyle: StudioArtStyle,
 ): string {
   const stepped = quantizeArtStyleTime(elapsedSec, artStyle);
-  const headBucket = Math.round(sample.headBobY);
-  const gestureBucket = Math.round(sample.gestureAmount * 4);
+  const headBucket = Math.round(sample.headBobY * 4);
+  const tiltBucket = Math.round(sample.headTiltDeg * 3);
+  const gestureBucket = Math.round(sample.gestureAmount * 12);
   const styleStep =
     artStyle === "pixel-art" || artStyle === "claymation"
       ? Math.round(stepped * 100)
       : Math.round(sample.energy * 6);
-  return `${sample.viseme}|${sample.eyebrowState}|${headBucket}|${gestureBucket}|${styleStep}`;
+  return `${sample.viseme}|${sample.eyebrowState}|${headBucket}|${tiltBucket}|${gestureBucket}|${styleStep}`;
 }

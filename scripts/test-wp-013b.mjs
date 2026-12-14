@@ -520,7 +520,7 @@ check(
     podcastStageSrc.includes("computeWideBroadcastTransform") &&
     podcastStageSrc.includes("resolveWideTransformTransition") &&
     podcastStageSrc.includes("data-wide-camera-layer") &&
-    artMotionMod.resolveWideTransformTransition("editorial-vector", false).includes("900ms") &&
+    artMotionMod.resolveWideTransformTransition("editorial-vector", false).includes("1050ms") &&
     artMotionMod.resolveWideTransformTransition("pixel-art", false).includes("720ms") &&
     previewCompSrc.includes("data-kuro-preview-host-names") &&
     previewCompSrc.includes("data-kuro-preview-metadata") &&
@@ -939,6 +939,33 @@ check(
     focus3Center.zoom === 1.28 &&
     focus3Center.panXPct === 0 &&
     focus3Center.panYPct === -5.2,
+);
+
+const modalSrcCheck = read("src/components/kuro/studio/studio-preview-modal.tsx");
+const visemeSrcCheck = read("src/lib/experience/speech-visemes.ts");
+
+check(
+  "19. Micro-fix: fullscreen modal parity, full-size split hosts, constant speaking/listening width, smooth 240ms SVG transitions & calmer pacing",
+  modalSrcCheck.includes('wideVariant?: "side-by-side" | "split"') &&
+    modalSrcCheck.includes("showVisualOverlay?: boolean") &&
+    modalSrcCheck.includes("wideVariant={wideVariant}") &&
+    modalSrcCheck.includes("showVisualOverlay={showVisualOverlay}") &&
+    previewCompSrc.includes("wideVariant={currentStep.wideVariant}") &&
+    previewCompSrc.includes("showVisualOverlay={Boolean(currentStep.showVisualOverlay)}") &&
+    portraitSrc.includes('scaleClass="split"') &&
+    portraitSrc.includes("w-[98%]") &&
+    portraitSrc.includes("w-[52%]") &&
+    portraitSrc.includes("w-[40%]") &&
+    !portraitSrc.includes("w-[54%]") &&
+    !portraitSrc.includes("w-[43%]") &&
+    !/--speaking-boost:\s*1\.0[56]/.test(cssSrc) &&
+    cssSrc.includes('[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"]') &&
+    charSvgSrc.includes("240ms cubic-bezier(0.22, 1, 0.36, 1)") &&
+    visemeSrcCheck.includes("Math.round(sample.headBobY * 4)") &&
+    visemeSrcCheck.includes("Math.round(sample.gestureAmount * 12)") &&
+    calmHighEnergy.headBobY >= -1.6 &&
+    calmHighEnergy.headBobY <= 0.7 &&
+    Math.abs(calmHighEnergy.headTiltDeg) <= 2.0,
 );
 
 console.log(`\nWP-013B verification tests complete: ${passed} passed, ${failed} failed.`);

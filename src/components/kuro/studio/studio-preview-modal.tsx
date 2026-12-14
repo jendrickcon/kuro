@@ -21,6 +21,8 @@ export interface StudioPreviewModalProps {
   hostCount: 2 | 3;
   styleConfig: StudioStyleConfig;
   cameraPreview: StudioCameraPreview;
+  wideVariant?: "side-by-side" | "split";
+  showVisualOverlay?: boolean;
   activeHostIndex: number;
   speechByHostId?: Readonly<Record<string, SpeechFrameSample>>;
   elapsedSec?: number;
@@ -44,6 +46,8 @@ export function StudioPreviewModal({
   hostCount,
   styleConfig,
   cameraPreview,
+  wideVariant,
+  showVisualOverlay = false,
   activeHostIndex,
   speechByHostId,
   elapsedSec = 0,
@@ -224,6 +228,8 @@ export function StudioPreviewModal({
               hostCount={hostCount}
               styleConfig={styleConfig}
               cameraPreview={cameraPreview}
+              wideVariant={wideVariant}
+              showVisualOverlay={showVisualOverlay}
               activeHostIndex={activeHostIndex}
               speechByHostId={speechByHostId}
               elapsedSec={elapsedSec}

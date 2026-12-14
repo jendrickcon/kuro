@@ -53,7 +53,7 @@ export function resolveWideTransformTransition(
   if (reducedMotion) return "none";
   if (artStyle === "pixel-art") return "transform 720ms steps(3, end)";
   if (artStyle === "claymation") return "transform 720ms steps(4, end)";
-  return "transform 900ms cubic-bezier(0.22, 1, 0.36, 1)";
+  return "transform 1050ms cubic-bezier(0.22, 1, 0.36, 1)";
 }
 
 export interface AdaptivePerfGuard {

@@ -215,18 +215,18 @@ export const AUTO_DIRECTOR_PHASE_ITEMS: readonly {
 ]);
 
 const TWO_HOST_AUTO_SEQUENCE: readonly AutoDirectorPreviewStep[] = Object.freeze([
-  { mode: "wide", wideVariant: "side-by-side", activeHostIndex: 0, durationMs: 3400, phase: "wide", label: "Wide", showVisualOverlay: false },
-  { mode: "focus", wideVariant: "side-by-side", activeHostIndex: 0, durationMs: 3800, phase: "host-focus", label: "Host Focus", showVisualOverlay: false },
-  { mode: "focus", wideVariant: "side-by-side", activeHostIndex: 1, durationMs: 3800, phase: "visual", label: "Host Focus", showVisualOverlay: true },
-  { mode: "wide", wideVariant: "split", activeHostIndex: 0, durationMs: 3800, phase: "wide", label: "Wide", showVisualOverlay: false },
+  { mode: "wide", wideVariant: "side-by-side", activeHostIndex: 0, durationMs: 4600, phase: "wide", label: "Wide", showVisualOverlay: false },
+  { mode: "focus", wideVariant: "side-by-side", activeHostIndex: 0, durationMs: 5000, phase: "host-focus", label: "Host Focus", showVisualOverlay: false },
+  { mode: "focus", wideVariant: "side-by-side", activeHostIndex: 1, durationMs: 5000, phase: "visual", label: "Host Focus", showVisualOverlay: true },
+  { mode: "wide", wideVariant: "split", activeHostIndex: 0, durationMs: 4800, phase: "wide", label: "Wide", showVisualOverlay: false },
 ]);
 
 const THREE_HOST_AUTO_SEQUENCE: readonly AutoDirectorPreviewStep[] = Object.freeze([
-  { mode: "wide", wideVariant: "side-by-side", activeHostIndex: 0, durationMs: 3400, phase: "wide", label: "Wide", showVisualOverlay: false },
-  { mode: "focus", wideVariant: "side-by-side", activeHostIndex: 0, durationMs: 3800, phase: "host-focus", label: "Host Focus", showVisualOverlay: false },
-  { mode: "focus", wideVariant: "side-by-side", activeHostIndex: 1, durationMs: 3800, phase: "visual", label: "Host Focus", showVisualOverlay: true },
-  { mode: "focus", wideVariant: "side-by-side", activeHostIndex: 2, durationMs: 3600, phase: "host-focus", label: "Host Focus", showVisualOverlay: false },
-  { mode: "wide", wideVariant: "split", activeHostIndex: 0, durationMs: 3800, phase: "wide", label: "Wide", showVisualOverlay: false },
+  { mode: "wide", wideVariant: "side-by-side", activeHostIndex: 0, durationMs: 4600, phase: "wide", label: "Wide", showVisualOverlay: false },
+  { mode: "focus", wideVariant: "side-by-side", activeHostIndex: 0, durationMs: 4600, phase: "host-focus", label: "Host Focus", showVisualOverlay: false },
+  { mode: "focus", wideVariant: "side-by-side", activeHostIndex: 1, durationMs: 4600, phase: "visual", label: "Host Focus", showVisualOverlay: true },
+  { mode: "focus", wideVariant: "side-by-side", activeHostIndex: 2, durationMs: 4600, phase: "host-focus", label: "Host Focus", showVisualOverlay: false },
+  { mode: "wide", wideVariant: "split", activeHostIndex: 0, durationMs: 4600, phase: "wide", label: "Wide", showVisualOverlay: false },
 ]);
 
 /**

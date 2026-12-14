@@ -905,7 +905,17 @@ export function KuromateCharacterSvg({
 
   const bobY = reducedMotion ? 0 : speech.headBobY * 0.9;
   const tiltDeg = reducedMotion ? 0 : speech.headTiltDeg;
+  const smoothMotion = !reducedMotion && !isPixel && !isClay;
+  const smoothSvgTransition = "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)";
   const headTransform = `translate(${clayJitter.dx.toFixed(2)}, ${(bobY + clayJitter.dy).toFixed(2)}) rotate(${(tiltDeg + clayJitter.rotDeg).toFixed(2)} ${headCx} ${headCy + 46})`;
+  const headCssStyle = smoothMotion
+    ? {
+        transform: `translate(${clayJitter.dx.toFixed(2)}px, ${(bobY + clayJitter.dy).toFixed(2)}px) rotate(${(tiltDeg + clayJitter.rotDeg).toFixed(2)}deg)`,
+        transformOrigin: `${headCx}px ${headCy + 46}px`,
+        transformBox: "view-box" as const,
+        transition: smoothSvgTransition,
+      }
+    : undefined;
 
   const emphasizeRightHand = seatSide !== "right";
   const activeGesture = reducedMotion ? 0 : speech.gestureAmount;
@@ -1240,7 +1250,24 @@ export function KuromateCharacterSvg({
     const toeLine = p.skinShadow;
 
     const renderSingleHand = (cx: number, liftY: number, rotDeg: number, side: "left" | "right") => (
-      <g transform={`translate(0, ${liftY.toFixed(2)}) rotate(${rotDeg.toFixed(2)} ${cx} 308)`} filter={surfaceSm}>
+      <g
+        transform={
+          smoothMotion
+            ? undefined
+            : `translate(0, ${liftY.toFixed(2)}) rotate(${rotDeg.toFixed(2)} ${cx} 308)`
+        }
+        style={
+          smoothMotion
+            ? {
+                transform: `translate(0px, ${liftY.toFixed(2)}px) rotate(${rotDeg.toFixed(2)}deg)`,
+                transformOrigin: `${cx}px 308px`,
+                transformBox: "view-box",
+                transition: smoothSvgTransition,
+              }
+            : undefined
+        }
+        filter={surfaceSm}
+      >
         {isRiso && (
           <path
             d={`M${cx - 22} 316 C${cx - 22} 292 ${cx - 12} 284 ${cx} 284 C${cx + 12} 284 ${cx + 22} 292 ${cx + 22} 316 Z`}
@@ -1299,13 +1326,37 @@ export function KuromateCharacterSvg({
       const rightRot = 4 + bounce;
       return (
         <g filter={surfaceMd}>
-          <g transform={`rotate(${leftRot.toFixed(2)} 86 116)`}>
+          <g
+            transform={smoothMotion ? undefined : `rotate(${leftRot.toFixed(2)} 86 116)`}
+            style={
+              smoothMotion
+                ? {
+                    transform: `rotate(${leftRot.toFixed(2)}deg)`,
+                    transformOrigin: "86px 116px",
+                    transformBox: "view-box",
+                    transition: smoothSvgTransition,
+                  }
+                : undefined
+            }
+          >
             {isRiso && (
               <path d="M90 102 C62 108 50 144 62 174 C70 190 88 184 92 162 Z" transform="translate(2.2, -1.8)" fill={p.risoPlateA} opacity="0.7" />
             )}
             <path d="M90 102 C62 108 50 144 62 174 C70 190 88 184 92 162 Z" fill={p.hair} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
           </g>
-          <g transform={`rotate(${rightRot.toFixed(2)} 174 116)`}>
+          <g
+            transform={smoothMotion ? undefined : `rotate(${rightRot.toFixed(2)} 174 116)`}
+            style={
+              smoothMotion
+                ? {
+                    transform: `rotate(${rightRot.toFixed(2)}deg)`,
+                    transformOrigin: "174px 116px",
+                    transformBox: "view-box",
+                    transition: smoothSvgTransition,
+                  }
+                : undefined
+            }
+          >
             {isRiso && (
               <path d="M170 102 C198 108 210 144 198 174 C190 190 172 184 168 162 Z" transform="translate(-2.2, 1.8)" fill={p.risoPlateB} opacity="0.7" />
             )}
@@ -1466,37 +1517,49 @@ export function KuromateCharacterSvg({
 
     return (
       <g filter={surfaceSm}>
-        {castStyle === "dog" ? (
-          <>
-            <ellipse cx={leftX - 1} cy={119 + browRaise} rx="6.5" ry="3.6" fill={p.muzzle} />
-            <ellipse cx={rightX + 1} cy={119 + browRaise} rx="6.5" ry="3.6" fill={p.muzzle} />
-          </>
-        ) : (
-          <>
-            <path
-              d={
-                speech.eyebrowState === "thoughtful"
-                  ? `M${leftX - 10} ${119 + browRaise} Q${leftX} ${115 + browRaise} ${leftX + 9} ${121 + browRaise}`
-                  : `M${leftX - 10} ${120 + browRaise} Q${leftX} ${115 + browRaise} ${leftX + 9} ${119 + browRaise}`
-              }
-              fill="none"
-              stroke={browColor}
-              strokeWidth={hostKey === "leo" ? 4.4 : 3.6}
-              strokeLinecap="round"
-            />
-            <path
-              d={
-                speech.eyebrowState === "thoughtful"
-                  ? `M${rightX - 9} ${117 + browRaise} Q${rightX} ${113 + browRaise} ${rightX + 10} ${118 + browRaise}`
-                  : `M${rightX - 9} ${119 + browRaise} Q${rightX} ${115 + browRaise} ${rightX + 10} ${120 + browRaise}`
-              }
-              fill="none"
-              stroke={browColor}
-              strokeWidth={hostKey === "leo" ? 4.4 : 3.6}
-              strokeLinecap="round"
-            />
-          </>
-        )}
+        <g
+          transform={smoothMotion ? undefined : `translate(0, ${browRaise})`}
+          style={
+            smoothMotion
+              ? {
+                  transform: `translateY(${browRaise}px)`,
+                  transition: smoothSvgTransition,
+                }
+              : undefined
+          }
+        >
+          {castStyle === "dog" ? (
+            <>
+              <ellipse cx={leftX - 1} cy={119} rx="6.5" ry="3.6" fill={p.muzzle} />
+              <ellipse cx={rightX + 1} cy={119} rx="6.5" ry="3.6" fill={p.muzzle} />
+            </>
+          ) : (
+            <>
+              <path
+                d={
+                  speech.eyebrowState === "thoughtful"
+                    ? `M${leftX - 10} 119 Q${leftX} 115 ${leftX + 9} 121`
+                    : `M${leftX - 10} 120 Q${leftX} 115 ${leftX + 9} 119`
+                }
+                fill="none"
+                stroke={browColor}
+                strokeWidth={hostKey === "leo" ? 4.4 : 3.6}
+                strokeLinecap="round"
+              />
+              <path
+                d={
+                  speech.eyebrowState === "thoughtful"
+                    ? `M${rightX - 9} 117 Q${rightX} 113 ${rightX + 10} 118`
+                    : `M${rightX - 9} 119 Q${rightX} 115 ${rightX + 10} 120`
+                }
+                fill="none"
+                stroke={browColor}
+                strokeWidth={hostKey === "leo" ? 4.4 : 3.6}
+                strokeLinecap="round"
+              />
+            </>
+          )}
+        </g>
 
         {isBigLaugh ? (
           <>
@@ -1715,7 +1778,7 @@ export function KuromateCharacterSvg({
           )}
         </g>
 
-        <g transform={headTransform}>
+        <g transform={smoothMotion ? undefined : headTransform} style={headCssStyle}>
           <g filter={pxOutline}>{renderBackCrown()}</g>
 
           {isRiso && (

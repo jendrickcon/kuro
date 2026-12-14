@@ -686,6 +686,8 @@ export function KuromatePreview({
         hostCount={hostCount}
         styleConfig={styleConfig}
         cameraPreview={currentStep.mode}
+        wideVariant={currentStep.wideVariant}
+        showVisualOverlay={Boolean(currentStep.showVisualOverlay)}
         activeHostIndex={effectiveActiveHostIdx}
         speechByHostId={effectiveSpeechByHost}
         elapsedSec={effectiveElapsedSec}

@@ -173,7 +173,7 @@ function StudioMicBoom({ side }: { side: StudioSeat }) {
   );
 }
 
-type PortraitScaleClass = "row2" | "row3" | "solo" | "visual";
+type PortraitScaleClass = "row2" | "row3" | "solo" | "split" | "visual";
 
 function PortraitKuromateFigure({
   host,
@@ -204,21 +204,20 @@ function PortraitKuromateFigure({
   reducedMotion?: boolean;
   disableTurbulence?: boolean;
 }) {
+  const zClass = isActive ? "z-20" : "z-10";
   const widthClass =
     scaleClass === "solo"
-      ? "w-[68%] max-w-[268px] aspect-[260/320]"
-      : scaleClass === "row2"
-        ? isActive
-          ? "w-[54%] z-20 -mx-2 aspect-[260/320]"
-          : "w-[50%] z-10 -mx-2 aspect-[260/320]"
-        : isActive
-          ? "w-[43%] z-20 -mx-3 aspect-[260/320]"
-          : "w-[39%] z-10 -mx-3 aspect-[260/320]";
+      ? `w-[68%] max-w-[268px] ${zClass} aspect-[260/320]`
+      : scaleClass === "split"
+        ? `w-[98%] ${zClass} aspect-[260/320]`
+        : scaleClass === "row2"
+          ? `w-[52%] ${zClass} -mx-2 aspect-[260/320]`
+          : `w-[40%] ${zClass} -mx-3 aspect-[260/320]`;
 
   const headSizeFallback =
     scaleClass === "solo"
       ? "h-[116px] w-[140px]"
-      : scaleClass === "row2"
+      : scaleClass === "row2" || scaleClass === "split"
         ? "h-[76px] w-[92px]"
         : "h-[56px] w-[68px]";
 
@@ -549,7 +548,7 @@ export function StudioPortraitStage({
                   const colW = 360 / hosts.length;
                   const colX = colIdx * colW;
                   const seat = resolveSeatForHostIndex(hostCount, colIdx);
-                  const figW = colW * 0.86;
+                  const figW = colW * 0.96;
                   const figH = (figW * 320) / 260;
                   const isTalking = !reducedMotion && colIdx === safeHostIdx;
                   const splitCam: PanoramicCameraMode = colIdx === 0 ? "split-left" : "split-right";
@@ -847,7 +846,7 @@ export function StudioPortraitStage({
                     index={colIdx}
                     castStyle={styleConfig.castStyle}
                     artStyle={styleConfig.artStyle}
-                    scaleClass="solo"
+                    scaleClass="split"
                     facingBias={resolveLookDirection({
                       hostIndex: colIdx,
                       activeSpeakerIndex: safeHostIdx,

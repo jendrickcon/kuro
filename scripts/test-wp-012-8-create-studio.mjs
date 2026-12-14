@@ -573,10 +573,10 @@ check(
   "26. Pure auto-director sequence helper emits unhurried 2-host & 3-host sequences without timers or DOM",
   seq2.length === 4 &&
     seq2.map((s) => `${s.mode}:${s.activeHostIndex}:${s.durationMs}`).join("|") ===
-      "wide:0:3400|focus:0:3800|focus:1:3800|wide:0:3800" &&
+      "wide:0:4600|focus:0:5000|focus:1:5000|wide:0:4800" &&
     seq3.length === 5 &&
     seq3.map((s) => `${s.mode}:${s.activeHostIndex}:${s.durationMs}`).join("|") ===
-      "wide:0:3400|focus:0:3800|focus:1:3800|focus:2:3600|wide:0:3800" &&
+      "wide:0:4600|focus:0:4600|focus:1:4600|focus:2:4600|wide:0:4600" &&
     seq2.every((s) => s.activeHostIndex >= 0 && s.activeHostIndex < 2) &&
     seq3.every((s) => s.activeHostIndex >= 0 && s.activeHostIndex < 3) &&
     !/setTimeout|setInterval|window\.|document\.|useEffect|useState/.test(studioRoomSrc),

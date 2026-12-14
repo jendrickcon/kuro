@@ -647,7 +647,7 @@ export function PodcastStage({
                   const colCount = orderedCast.length;
                   const colW = 540 / colCount;
                   const colX = colIdx * colW;
-                  const figW = colW * 0.86;
+                  const figW = colW * 0.88;
                   const figH = (figW * 320) / 260;
                   const hostState = resolveHostState(host.id);
                   const splitCam: PanoramicCameraMode =
