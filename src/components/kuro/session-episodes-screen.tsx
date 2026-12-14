@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { EpisodeMiniThumbnail } from "@/components/kuro/episodes/episode-mini-thumbnail";
 import { FloatingKuroIsland } from "@/components/kuro/episodes/floating-kuro-island";
-import { getSampleEpisode, SHOWCASE_DURATION } from "@/lib/episode/fixtures";
+import { getSampleEpisode } from "@/lib/episode/fixtures";
 import { buildCompiledEpisodeManifest } from "@/lib/experience/compiled-playback";
 import {
   canDownloadEpisodeTranscript,
@@ -26,6 +26,7 @@ import { exportEpisodeVideo } from "@/lib/experience/video-exporter";
 import {
   buildFeaturedPlayAriaLabel,
   deriveEpisodePlaybackMeta,
+  SAMPLE_PREVIEW_DURATION_LABEL,
   selectFeaturedEpisode,
 } from "@/lib/experience/episodes-library";
 import {
@@ -1018,7 +1019,7 @@ export function SessionEpisodesScreen({
                 <EpisodeMiniThumbnail
                   hosts={sampleEpisode.hosts}
                   studioStyle={DEFAULT_STUDIO_STYLE_CONFIG}
-                  durationLabel={SHOWCASE_DURATION}
+                  durationLabel={SAMPLE_PREVIEW_DURATION_LABEL}
                   progressPercent={0}
                   isSample
                   variant="grid"
