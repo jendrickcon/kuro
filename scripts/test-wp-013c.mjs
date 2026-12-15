@@ -551,7 +551,8 @@ function createMockCanvasContext() {
       cssSrc.includes("kuro-splash-wordmark-enter 420ms var(--kuro-ease-out) 240ms") &&
       !homeSrc.includes("Meet your Kuromates") &&
       !homeSrc.includes("Customize in Studio") &&
-      homeSrc.includes('data-kuro-host-squircles="true"') &&
+      homeSrc.includes('data-kuro-pixar-k="true"') &&
+      homeSrc.includes('data-kuro-venn-cluster="true"') &&
       charSvgSrc.includes("HEAD_BASE_OFFSET_Y = 8.5") &&
       charSvgSrc.includes('y="172"') &&
       charSvgSrc.includes('height="36"') &&
@@ -638,18 +639,24 @@ function createMockCanvasContext() {
   );
 
   check(
-    "13. Commit 12: zero-blink Home Kuro (removed suppressSvgDuringVerifiedReload + cached procedural canvases) and intertwining wave-outline host squircles + mobile 5s peek",
+    "13. Commit 12/13: zero-blink Home Kuro, Pixar-lamp K Easter egg -> borderless floating Venn circles (1050ms hover revert, mobile 5s peek) & liquid Create/Studio capsule",
     !mascotWrapSrc.includes("suppressSvgDuringVerifiedReload") &&
       !mascotWrapSrc.includes("resumedVerified3D") &&
       crochetSrc.includes("crochetCanvasCache") &&
       crochetSrc.includes("new THREE.CanvasTexture(canvas)") &&
       homeSrc.includes("export function cycleUniqueHostCombo") &&
-      homeSrc.includes('data-kuro-host-squircles="true"') &&
+      homeSrc.includes('data-kuro-pixar-k="true"') &&
+      homeSrc.includes('data-kuro-venn-cluster="true"') &&
+      homeSrc.includes('data-kuro-venn-orb={spec.key}') &&
+      homeSrc.includes("HOST_HOVER_REVERT_DELAY_MS = 1050") &&
       homeSrc.includes('data-kuro-mobile-host-peek=') &&
       homeSrc.includes("HOST_ORB_LOCK_MS = 5000") &&
       !/onPointerMove|onMouseMove/.test(homeSrc) &&
-      cssSrc.includes(".kuro-squircle-wave-stroke") &&
-      cssSrc.includes(".kuro-mobile-host-peek"),
+      cssSrc.includes(".kuro-pixar-k--hop") &&
+      cssSrc.includes(".kuro-venn-drift-0") &&
+      cssSrc.includes(".kuro-mobile-host-peek") &&
+      formSrc.includes("{isCreateMode ? (") &&
+      cssSrc.includes(".kuro-workspace-bar--studio .kuro-workspace-slot--right"),
   );
 }
 

@@ -600,7 +600,7 @@ check(
     studioPanelSrc.includes("CastStyleSwatchArt") &&
     studioPanelSrc.includes("ArtStyleSwatchArt") &&
     studioPanelSrc.includes("BackdropSwatchArt") &&
-    cssSrc.includes("grid-template-columns: minmax(0, 1fr) 48px;"),
+    cssSrc.includes(".kuro-workspace-bar--create .kuro-workspace-slot--right {\n  flex-grow: 0;"),
 );
 
 check(

@@ -176,7 +176,7 @@ check(
     !/StudioMicGlyph/.test(formSrc) &&
     formSrc.includes("h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full") &&
     !/>\s*Studio\s*<\/span>/.test(formSrc) &&
-    cssSrc.includes(".kuro-workspace-bar--create {\n  grid-template-columns: minmax(0, 1fr) 48px;"),
+    cssSrc.includes(".kuro-workspace-bar--create .kuro-workspace-slot--right {\n  flex-grow: 0;"),
 );
 
 // =========================================================================

@@ -251,16 +251,16 @@ export function CreationForm({
           noValidate
           className="kuro-card kuro-console kuro-hw-surface kuro-spotlight-card relative min-w-0 space-y-4 overflow-visible rounded-2xl border border-[#FAF7F2]/10 bg-[#1E1A17] p-4 sm:p-5"
         >
-          {/* Morphing Dark Capsule Track inside top of swappable panel (persistently mounted slots for silky glide) */}
+          {/* Liquid Flex Morphing Dark Capsule Track inside top of swappable panel */}
           <div className="space-y-1.5">
             <div
               data-kuro-workspace-bar="true"
               data-workspace-mode={workspaceMode}
-              className={`kuro-workspace-bar kuro-hw-well grid items-center gap-2 rounded-full border border-[#FAF7F2]/10 bg-[#141210] p-1.5 ${
+              className={`kuro-workspace-bar kuro-hw-well flex items-center gap-2 rounded-full border border-[#FAF7F2]/10 bg-[#141210] p-1.5 ${
                 isCreateMode ? "kuro-workspace-bar--create" : "kuro-workspace-bar--studio"
               }`}
             >
-              {/* Left Persistent Slot: Create episode <-> circular + Return button */}
+              {/* Left Persistent Liquid Slot: Create episode <-> circular + Return button */}
               <button
                 type={isCreateMode ? "submit" : "button"}
                 disabled={isSubmitting}
@@ -276,12 +276,12 @@ export function CreationForm({
                 }
                 data-kuro-create-submit={isCreateMode ? "true" : undefined}
                 data-kuro-workspace-return={!isCreateMode ? "true" : undefined}
-                className={`kuro-interactive kuro-hw-press kuro-workspace-slot-btn inline-flex h-12 min-h-12 min-w-0 items-center justify-center overflow-hidden rounded-full font-display text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`kuro-interactive kuro-hw-press kuro-workspace-slot kuro-workspace-slot--left kuro-workspace-slot-btn inline-flex h-12 min-h-12 min-w-12 items-center justify-center overflow-hidden rounded-full font-display text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
                   isCreateMode
                     ? readiness.canSubmit && !isSubmitting
-                      ? "kuro-hw-cta w-full bg-[#D94B2B] px-5 text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-[#FAF7F2]"
-                      : "w-full cursor-pointer border border-[#FAF7F2]/12 bg-[#1E1A17] px-5 text-[#A89A8B] hover:border-[#FAF7F2]/24 hover:text-[#FAF7F2] focus-visible:outline-[#FAF7F2]"
-                    : "w-12 min-w-12 cursor-pointer border border-[#FAF7F2]/14 bg-[#1E1A17] px-0 text-[#D6C7B6] hover:border-[#D94B2B]/60 hover:bg-[#29231F] hover:text-[#FAF7F2] focus-visible:outline-[#D94B2B]"
+                      ? "kuro-hw-cta bg-[#D94B2B] px-5 text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-[#FAF7F2]"
+                      : "cursor-pointer border border-[#FAF7F2]/12 bg-[#1E1A17] px-5 text-[#A89A8B] hover:border-[#FAF7F2]/24 hover:text-[#FAF7F2] focus-visible:outline-[#FAF7F2]"
+                    : "cursor-pointer border border-[#FAF7F2]/14 bg-[#1E1A17] px-0 text-[#D6C7B6] hover:border-[#D94B2B]/60 hover:bg-[#29231F] hover:text-[#FAF7F2] focus-visible:outline-[#D94B2B]"
                 }`}
               >
                 {isCreateMode && !readiness.canSubmit && !isSubmitting ? (
@@ -303,37 +303,33 @@ export function CreationForm({
                 </span>
               </button>
 
-              {/* Right Persistent Slot: Circular glowing Kuro Studio trigger <-> Expanded warm-white Kuro Studio pill */}
+              {/* Right Persistent Liquid Slot: Circular glowing Kuro Studio trigger <-> Expanded warm-white Kuro Studio pill */}
               <div
                 data-kuro-magnetic-orb={isCreateMode ? "true" : undefined}
                 data-kuro-studio-orb="true"
-                className="kuro-magnetic-orb relative flex h-12 w-full min-w-0 items-center justify-center"
+                className="kuro-magnetic-orb kuro-workspace-slot kuro-workspace-slot--right relative flex h-12 min-w-12 items-center justify-center"
               >
-                {!reducedMotion ? (
-                  <>
+                {isCreateMode ? (
+                  !reducedMotion ? (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        data-kuro-studio-pulse-ring="true"
+                        className="kuro-studio-ring-pulse pointer-events-none absolute -inset-[4px] rounded-full border border-[#F5BE58]/70 shadow-[0_0_16px_rgba(217,75,43,0.55)]"
+                      />
+                      <span
+                        aria-hidden="true"
+                        data-kuro-studio-orbit-glow="true"
+                        className="kuro-studio-orbit-glow pointer-events-none absolute -inset-[1.5px] rounded-full opacity-90"
+                      />
+                    </>
+                  ) : (
                     <span
                       aria-hidden="true"
-                      data-kuro-studio-pulse-ring="true"
-                      className={`kuro-studio-ring-pulse pointer-events-none absolute -inset-[4px] rounded-full border border-[#F5BE58]/70 shadow-[0_0_16px_rgba(217,75,43,0.55)] transition-opacity duration-200 ${
-                        isCreateMode ? "opacity-100" : "opacity-0"
-                      }`}
+                      className="pointer-events-none absolute -inset-[1.5px] rounded-full border border-[#F5BE58]/55"
                     />
-                    <span
-                      aria-hidden="true"
-                      data-kuro-studio-orbit-glow="true"
-                      className={`kuro-studio-orbit-glow pointer-events-none absolute -inset-[1.5px] rounded-full transition-opacity duration-200 ${
-                        isCreateMode ? "opacity-90" : "opacity-0"
-                      }`}
-                    />
-                  </>
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute -inset-[1.5px] rounded-full border border-[#F5BE58]/55 transition-opacity duration-200 ${
-                      isCreateMode ? "opacity-100" : "opacity-0"
-                    }`}
-                  />
-                )}
+                  )
+                ) : null}
                 <button
                   type="button"
                   disabled={isSubmitting}
@@ -346,7 +342,7 @@ export function CreationForm({
                   aria-pressed={!isCreateMode}
                   data-kuro-workspace-studio-trigger="true"
                   data-kuro-workspace-studio-pill={!isCreateMode ? "true" : undefined}
-                  className={`kuro-interactive kuro-workspace-slot-btn relative z-10 inline-flex overflow-hidden font-display text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5BE58] disabled:opacity-60 ${
+                  className={`kuro-interactive kuro-workspace-slot-btn kuro-workspace-studio-btn relative z-10 inline-flex overflow-hidden font-display text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5BE58] disabled:opacity-60 ${
                     isCreateMode
                       ? "h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full bg-[#1C1714] px-0 text-[#F5BE58] hover:bg-[#27201B] hover:text-[#FFE28A]"
                       : "h-12 w-full min-h-12 min-w-0 cursor-default items-center justify-center rounded-full bg-[#FAF7F2] px-5 font-display text-sm font-bold text-[#141210] shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
