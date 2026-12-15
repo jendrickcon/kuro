@@ -453,10 +453,10 @@ export function StudioPortraitStage({
                   const rowY = rowIdx * rowH;
                   const rowClipId = `px-stacked3-row-${pixelDefsUid}-${rowIdx}`;
                   const benchW = 554;
-                  const benchX = rowIdx === 0 ? 6 : rowIdx === 1 ? -97 : -200;
-                  const figH = rowH * 0.82;
+                  const benchX = rowIdx === 0 ? -7 : rowIdx === 1 ? -97 : -187;
+                  const figH = rowH * 0.86;
                   const figW = (figH * 260) / 320;
-                  const deskH = rowH * 0.48;
+                  const deskH = rowH * 0.34;
                   const deskY = rowY + rowH - deskH;
                   return (
                     <g key={rowHost.id}>
@@ -508,7 +508,7 @@ export function StudioPortraitStage({
                               embedded
                               embeddedBox={{
                                 x: cx - figW / 2,
-                                y: rowY + rowH * 0.86 - figH,
+                                y: rowY + rowH * 0.91 - figH,
                                 width: figW,
                                 height: figH,
                               }}
@@ -716,7 +716,7 @@ export function StudioPortraitStage({
           {hosts.map((rowHost, rowIdx) => {
             const seat = resolveSeatForHostIndex(hostCount, rowIdx);
             const crop = getWideSeatCrop(hostCount, seat);
-            const benchLeftPct = rowIdx === 0 ? "2%" : rowIdx === 1 ? "-27%" : "-56%";
+            const benchLeftPct = rowIdx === 0 ? "-2%" : rowIdx === 1 ? "-27%" : "-52%";
 
             return (
               <div
@@ -749,7 +749,7 @@ export function StudioPortraitStage({
                     isPixelMode ? "opacity-0" : ""
                   }`}
                 >
-                  <div className="absolute inset-x-0 top-0 bottom-[14%] z-10 flex items-end justify-center">
+                  <div className="absolute inset-x-0 top-0 bottom-[9%] z-10 flex items-end justify-center">
                     {hosts.map((castHost, castIdx) => {
                       const castSeat = resolveSeatForHostIndex(hostCount, castIdx);
                       const isActive = !reducedMotion && castIdx === safeHostIdx;
@@ -758,7 +758,7 @@ export function StudioPortraitStage({
                           key={`${rowHost.id}-${castHost.id}`}
                           aria-hidden={castHost.id !== rowHost.id ? "true" : undefined}
                           data-kuro-portrait-head={castHost.id === rowHost.id ? "true" : undefined}
-                          className={`relative -mx-[1.5%] flex h-[82%] shrink-0 items-end justify-center aspect-[260/320] ${
+                          className={`relative -mx-[1.5%] flex h-[86%] shrink-0 items-end justify-center aspect-[260/320] ${
                             isActive ? "z-20" : "z-10"
                           }`}
                         >
@@ -790,7 +790,7 @@ export function StudioPortraitStage({
                   {!isPixelMode ? (
                     <div
                       data-studio-desk-ledge="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-[48%] w-full"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-[34%] w-full"
                     >
                       <StudioDeskOverlay
                         artStyle={styleConfig.artStyle}

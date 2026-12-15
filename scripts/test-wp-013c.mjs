@@ -542,15 +542,16 @@ function createMockCanvasContext() {
   const astroReduced = artMotionMod.computeAstroZeroGravityMotion(1.2, 0, true);
 
   check(
-    "09. Splits 1-3: SVG Kuro eye-blink separation, KuroPoofBurstSvg, dynamic bubble, Home medallions, shorter necks, 6 Cast Styles + Astro zero-G & grounded backdrops",
+    "09. Splits 1-3: SVG Kuro eye-blink separation, KuroPoofBurstSvg, dynamic bubble, intertwining squircles, shorter necks, 6 Cast Styles + Astro zero-G & grounded backdrops",
     !hasBlinkTransformCollision &&
       poofSvgSrc.includes("export function KuroPoofBurstSvg") &&
       mascot3dSrc.includes("<KuroPoofBurstSvg") &&
       mascotWrapSrc.includes("<KuroPoofBurstSvg") &&
       bubbleSrc.includes("w-fit") &&
       cssSrc.includes("kuro-splash-wordmark-enter 420ms var(--kuro-ease-out) 240ms") &&
-      homeSrc.includes("Meet your Kuromates") &&
-      homeSrc.includes("Customize in Studio") &&
+      !homeSrc.includes("Meet your Kuromates") &&
+      !homeSrc.includes("Customize in Studio") &&
+      homeSrc.includes('data-kuro-host-squircles="true"') &&
       charSvgSrc.includes("HEAD_BASE_OFFSET_Y = 8.5") &&
       charSvgSrc.includes('y="172"') &&
       charSvgSrc.includes('height="36"') &&
@@ -589,6 +590,66 @@ function createMockCanvasContext() {
       prepSrc.includes("ResizeObserver") &&
       prepSrc.includes("pt-11 text-center sm:px-6 sm:pt-15") &&
       prepSrc.includes("line-clamp-1"),
+  );
+
+  // =========================================================================
+  // PARITY & INTERACTION POLISH CHECKS (Commits 10, 11 & 12)
+  // =========================================================================
+  const deskSrc = read("src/components/kuro/studio/studio-desk-overlay.tsx");
+  const portraitSrc2 = read("src/components/kuro/studio/studio-portrait-stage.tsx");
+  const podcastSrc2 = read("src/components/kuro/player/podcast-stage.tsx");
+  const videoRendererSrc = read("src/lib/experience/video-canvas-renderer.ts");
+  const breakoutSrc2 = read("src/components/kuro/mascot/kuro-breakout-overlay.tsx");
+  const crochetSrc = read("src/lib/experience/mascot-3d/crochet-materials.ts");
+
+  check(
+    "11. Commit 10: responsive Player % sizing, wide-3 camera/desk, true 3-host multi-cam Split (zero panning), MP4 continuous parity & morphing Create/Studio capsule",
+    cssSrc.includes('[data-player-wide-broadcast="true"] .kuromate-seat .kuromate-svg-figure') &&
+      cssSrc.includes('[data-player-cam-split="true"] .kuro-studio-camera-bg') &&
+      cssSrc.includes("transform: none !important;") &&
+      cssSrc.includes(".kuro-workspace-label-track--open") &&
+      roomSrc.includes('if (cameraMode === "wide-3") return "220 -340 1000 1520"') &&
+      deskSrc.includes('isWide3') &&
+      deskSrc.includes('"-70 46 680 176"') &&
+      portraitSrc2.includes("data-multicam-bench-row={rowIdx}") &&
+      portraitSrc2.includes('mode="wide-3"') &&
+      podcastSrc2.includes("data-multicam-bench-row={rowIdx}") &&
+      podcastSrc2.includes('cameraMode={hostCount === 3 ? "wide-3" : "wide"}') &&
+      videoRendererSrc.includes("renderContinuousStudioScene") &&
+      videoRendererSrc.includes("renderContinuousStudioDesk") &&
+      formSrc.includes("kuro-workspace-label-track") &&
+      formSrc.includes("kuro-workspace-slot-btn"),
+  );
+
+  check(
+    "12. Commit 11: Loading Studio continuous progress + quarterly pause glow, 5s head-only peek->jump, localized radial corner glow, bottom-right dock & centered bigger islands",
+    prepSrc.includes("QUARTERLY_PROGRESS_CEILINGS") &&
+      prepSrc.includes("KURO_PEEK_HOLD_MS = 5000") &&
+      prepSrc.includes('data-warmup-checkpoint-glow="true"') &&
+      prepSrc.includes("radial-gradient(ellipse 48% 52% at") &&
+      prepSrc.includes("studioRect={studioRect}") &&
+      cssSrc.includes(".kuro-warmup-perimeter-shimmer") &&
+      breakoutSrc2.includes('data-dock-placement="bottom-right"') &&
+      !breakoutSrc2.includes("fixed top-[72px] left-1/2") &&
+      islandSrc.includes('data-floating-kuro-centered="true"') &&
+      islandSrc.includes("md:w-[376px]") &&
+      islandSrc.includes("md:min-h-[58px]") &&
+      !episodesSrc.includes("or try the Sample Preview below"),
+  );
+
+  check(
+    "13. Commit 12: zero-blink Home Kuro (removed suppressSvgDuringVerifiedReload + cached procedural canvases) and intertwining wave-outline host squircles + mobile 5s peek",
+    !mascotWrapSrc.includes("suppressSvgDuringVerifiedReload") &&
+      !mascotWrapSrc.includes("resumedVerified3D") &&
+      crochetSrc.includes("crochetCanvasCache") &&
+      crochetSrc.includes("new THREE.CanvasTexture(canvas)") &&
+      homeSrc.includes("export function cycleUniqueHostCombo") &&
+      homeSrc.includes('data-kuro-host-squircles="true"') &&
+      homeSrc.includes('data-kuro-mobile-host-peek=') &&
+      homeSrc.includes("HOST_ORB_LOCK_MS = 5000") &&
+      !/onPointerMove|onMouseMove/.test(homeSrc) &&
+      cssSrc.includes(".kuro-squircle-wave-stroke") &&
+      cssSrc.includes(".kuro-mobile-host-peek"),
   );
 }
 

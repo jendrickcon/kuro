@@ -577,10 +577,10 @@ export function PodcastStage({
                   const rowY = rowIdx * rowH;
                   const rowClipId = `px-player-stacked3-${pixelDefsUid}-${rowIdx}`;
                   const benchW = 832;
-                  const benchX = rowIdx === 0 ? 10 : rowIdx === 1 ? -146 : -302;
-                  const figH = rowH * 0.82;
+                  const benchX = rowIdx === 0 ? -11 : rowIdx === 1 ? -146 : -281;
+                  const figH = rowH * 0.86;
                   const figW = (figH * 260) / 320;
-                  const deskH = rowH * 0.48;
+                  const deskH = rowH * 0.34;
                   const deskY = rowY + rowH - deskH;
                   return (
                     <g key={rowHost.id}>
@@ -625,7 +625,7 @@ export function PodcastStage({
                               embedded
                               embeddedBox={{
                                 x: cx - figW / 2,
-                                y: rowY + rowH * 0.86 - figH,
+                                y: rowY + rowH * 0.91 - figH,
                                 width: figW,
                                 height: figH,
                               }}
@@ -876,7 +876,7 @@ export function PodcastStage({
           >
             {orderedCast.map(({ host: rowHost, seat }, rowIdx) => {
               const crop = getWideSeatCrop(hostCount, seat);
-              const benchLeftPct = rowIdx === 0 ? "2%" : rowIdx === 1 ? "-27%" : "-56%";
+              const benchLeftPct = rowIdx === 0 ? "-2%" : rowIdx === 1 ? "-27%" : "-52%";
               return (
                 <div
                   key={rowHost.id}
@@ -917,13 +917,13 @@ export function PodcastStage({
                       isPixelMode ? "opacity-0" : ""
                     }`}
                   >
-                    <div className="kuro-studio-camera-fg absolute inset-x-0 top-0 bottom-[14%] z-20 flex items-end justify-center">
+                    <div className="kuro-studio-camera-fg absolute inset-x-0 top-0 bottom-[9%] z-20 flex items-end justify-center">
                       {orderedCast.map(({ host: castHost, globalSeatIdx, seat: castSeat }) => {
                         const castState = resolveHostState(castHost.id);
                         return (
                           <div
                             key={`${rowHost.id}-${castHost.id}`}
-                            className="flex h-[82%] items-end justify-center"
+                            className="flex h-[86%] items-end justify-center"
                           >
                             <KuromateHost
                               host={castHost}
@@ -960,7 +960,7 @@ export function PodcastStage({
                       <div
                         aria-hidden="true"
                         data-studio-desk-ledge="true"
-                        className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-[48%] w-full"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-[34%] w-full"
                       >
                         <StudioDeskOverlay
                           artStyle={studioStyle.artStyle}

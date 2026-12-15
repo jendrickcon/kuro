@@ -157,7 +157,6 @@ export function KuroMascot({
         ? "loading"
         : "ssr",
   );
-  const [resumedVerified3D] = useState(canResumeVerified3D);
 
   useEffect(() => {
     onRendererStatusRef.current = onRendererStatus;
@@ -301,8 +300,6 @@ export function KuroMascot({
 
   const mountThreeLoader = enable3D && shouldEnable3D && !permanentlyDowngraded;
   const showThree = mountThreeLoader && threeReady;
-  const suppressSvgDuringVerifiedReload = mountThreeLoader && !threeReady && resumedVerified3D;
-  const showSvgFallback = !showThree && !suppressSvgDuringVerifiedReload;
   const svgReducedMotion = !motionEnabled;
   const effectiveSvgEye: KuroEyeExpression =
     wallSquish?.edge && wallSquish.amount > 0.06
@@ -324,20 +321,26 @@ export function KuroMascot({
       style={style}
       className={`kuro-mascot-gaze-stage relative ${aspectClass} ${touchClass} ${className}`}
     >
-      {showSvgFallback ? (
+      {/* Always render Living 2.5D Kuro underneath until 3D finishes cross-fading in (zero blank frames on Home return!) */}
+      <div
+        aria-hidden={showThree ? "true" : undefined}
+        className={`h-full w-full transition-opacity duration-200 ${
+          showThree ? "pointer-events-none opacity-0" : "opacity-100"
+        }`}
+      >
         <KuroMascotSvg
           state={state}
           finishMode={finishMode}
           eyeExpressionOverride={effectiveSvgEye}
           reducedMotion={svgReducedMotion}
           enableParallax={motionEnabled && !roomRoamMode}
-          interactive={!roomRoamMode && Boolean(onActivate)}
+          interactive={!roomRoamMode && Boolean(onActivate) && !showThree}
           ariaLabel={activationLabel ?? KURO_MASCOT_COPY.activationLabel}
           className="h-full w-full"
         />
-      ) : null}
+      </div>
 
-      {svgPoofBurstId > 0 && showSvgFallback ? (
+      {svgPoofBurstId > 0 && !showThree ? (
         <KuroPoofBurstSvg
           burstKey={svgPoofBurstId}
           variant="compact"

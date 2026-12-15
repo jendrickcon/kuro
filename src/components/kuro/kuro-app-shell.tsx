@@ -753,10 +753,6 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               setWorkspaceModeRequest((prev) => ({ mode: "create", seq: (prev?.seq ?? 0) + 1 }));
               navigateToScreen("create");
             }}
-            onOpenStudio={() => {
-              setWorkspaceModeRequest((prev) => ({ mode: "studio", seq: (prev?.seq ?? 0) + 1 }));
-              navigateToScreen("create");
-            }}
             onOpenEpisodes={() => navigateToScreen("episodes")}
             onContinueListening={(entryId) => handleOpenSessionEpisode(entryId, "continue")}
           />

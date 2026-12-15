@@ -2974,10 +2974,70 @@ html {
   animation: kuro-warmup-checkpoint-pulse 2.2s ease-in-out infinite;
 }
 
+@keyframes kuro-squircle-wave-loop {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.kuro-squircle-wave-stroke {
+  animation: kuro-squircle-wave-loop 3.4s linear infinite;
+}
+
+@keyframes kuro-host-orb-sway-loop {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(1.8deg);
+  }
+}
+
+.kuro-host-orb-sway {
+  animation: kuro-host-orb-sway-loop 2.4s ease-in-out infinite;
+}
+
+@keyframes kuro-mobile-host-peek-in {
+  0% {
+    opacity: 0;
+    transform: translateY(48px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.kuro-mobile-host-peek {
+  animation: kuro-mobile-host-peek-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kuro-host-squircle-btn {
+  transition:
+    border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .kuro-warmup-perimeter-shimmer {
+  .kuro-warmup-perimeter-shimmer,
+  .kuro-squircle-wave-stroke,
+  .kuro-host-orb-sway,
+  .kuro-mobile-host-peek {
     animation: none !important;
+  }
+
+  .kuro-warmup-perimeter-shimmer {
     opacity: 0 !important;
+  }
+
+  .kuro-host-squircle-btn {
+    transition: none !important;
   }
 }
 
