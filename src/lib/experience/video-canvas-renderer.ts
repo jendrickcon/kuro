@@ -737,10 +737,18 @@ function renderRoomCellBackdrop(
       ctx.stroke();
     }
 
-    // Right bookshelf + 3 books + potted plant
-    drawRoundedRect(ctx, toX(406), toY(42), toW(64), toW(5), toW(2));
+    // Right bookshelf + wall support brackets + 3 books + potted plant
     ctx.fillStyle = isSketch ? "#EFE7D6" : mHex("#3B2E26", "#303440");
+    drawRoundedRect(ctx, toX(406), toY(42), toW(64), toW(5), toW(2));
     ctx.fill();
+    for (const bx of [414, 456]) {
+      ctx.beginPath();
+      ctx.moveTo(toX(bx), toY(47));
+      ctx.lineTo(toX(bx + 7), toY(47));
+      ctx.lineTo(toX(bx), toY(55));
+      ctx.closePath();
+      ctx.fill();
+    }
     if (isSketch) {
       ctx.strokeStyle = "#231F2B";
       ctx.lineWidth = Math.max(0.9, scale);
@@ -787,6 +795,13 @@ function renderRoomCellBackdrop(
       : isNoir
         ? ["#64748B", "#94A3B8", "#475569", "#CBD5E1"]
         : ["#F59E0B", "#38BDF8", "#FB7185", "#34D399"];
+    // Bunting string connecting all classroom pennants cleanly
+    ctx.beginPath();
+    ctx.moveTo(toX(36), toY(6));
+    ctx.lineTo(toX(564), toY(6));
+    ctx.strokeStyle = isSketch ? "#231F2B" : mHex("rgba(148,163,184,0.55)", "rgba(148,163,184,0.45)");
+    ctx.lineWidth = Math.max(1, scale * 1.2);
+    ctx.stroke();
     for (let p = 0; p < 6; p += 1) {
       const px = 44 + p * 86;
       ctx.beginPath();
@@ -837,7 +852,12 @@ function renderRoomCellBackdrop(
     ctx.lineWidth = Math.max(1.5, scale * 2.2);
     ctx.stroke();
 
-    // Right mullioned study window + globe
+    // Protruding wooden chalk tray ledge flush under chalkboard
+    drawRoundedRect(ctx, toX(162), toY(108), toW(276), toW(5), toW(1.5));
+    ctx.fillStyle = isSketch ? "#EBE2CE" : mHex("#5C4433", "#3B404D");
+    ctx.fill();
+
+    // Right mullioned study window + sill + grounded shelf & globe
     drawRoundedRect(ctx, toX(454), toY(24), toW(92), toW(72), toW(4));
     ctx.fillStyle = isSketch ? "#FAF6EC" : mHex("#182C32", "#1D222B");
     ctx.fill();
@@ -845,8 +865,18 @@ function renderRoomCellBackdrop(
     ctx.strokeStyle = isSketch ? "#231F2B" : "rgba(255,255,255,0.2)";
     ctx.lineWidth = Math.max(1.1, scale * 1.4);
     ctx.stroke();
+    drawRoundedRect(ctx, toX(448), toY(96), toW(104), toW(5), toW(1.5));
+    ctx.fillStyle = isSketch ? "#EBE2CE" : mHex("#5C4433", "#3B404D");
+    ctx.fill();
+    // Grounded shelf supporting the globe flush at y=124
+    drawRoundedRect(ctx, toX(450), toY(124), toW(38), toW(22), toW(2));
+    ctx.fillStyle = isSketch ? "#E4DBC7" : mHex("#2B231E", "#222630");
+    ctx.fill();
+    drawRoundedRect(ctx, toX(448), toY(122), toW(42), toW(4.5), toW(1.5));
+    ctx.fillStyle = isSketch ? "#EBE2CE" : mHex("#5C4433", "#3B404D");
+    ctx.fill();
     ctx.beginPath();
-    ctx.arc(toX(468), toY(112), toW(11), 0, Math.PI * 2);
+    ctx.arc(toX(468), toY(111), toW(11), 0, Math.PI * 2);
     ctx.fillStyle = isSketch ? "#F4EEE0" : mHex("#1D4ED8", "#475569");
     ctx.fill();
     ctx.strokeStyle = isSketch ? "#231F2B" : mHex("#93C5FD", "#CBD5E1");
@@ -914,9 +944,14 @@ function renderRoomCellBackdrop(
       }
     }
 
-    // Center hanging lantern + cabin silhouette
+    // Grounded timber lantern shepherd's post + hanging lantern + cabin silhouette
+    drawRoundedRect(ctx, toX(276), toY(22), toW(5), toW(124), toW(1));
+    ctx.fillStyle = isSketch ? "#E5DCC9" : mHex("#5B361E", "#27272A");
+    ctx.fill();
+    drawRoundedRect(ctx, toX(276), toY(22), toW(28), toW(4.5), toW(1));
+    ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(toX(300), toY(0));
+    ctx.moveTo(toX(300), toY(26));
     ctx.lineTo(toX(300), toY(34));
     ctx.strokeStyle = isSketch ? "#231F2B" : "rgba(255,255,255,0.22)";
     ctx.stroke();
@@ -995,11 +1030,15 @@ function renderRoomCellBackdrop(
       ctx.stroke();
     }
 
-    // Right telescope silhouette
+    // Observatory gallery balcony deck supporting the right telescope tripod
+    drawRoundedRect(ctx, toX(446), toY(144), toW(96), toW(5), toW(1.5));
+    ctx.fillStyle = isSketch ? "#EBE2CE" : mHex("#B45309", "#52525B");
+    ctx.fill();
+    // Right telescope silhouette grounded on balcony rail
     ctx.beginPath();
-    ctx.moveTo(toX(472), toY(146));
+    ctx.moveTo(toX(472), toY(144));
     ctx.lineTo(toX(496), toY(92));
-    ctx.lineTo(toX(512), toY(146));
+    ctx.lineTo(toX(512), toY(144));
     ctx.strokeStyle = isSketch ? "#231F2B" : "#475569";
     ctx.lineWidth = Math.max(1.8, scale * 2.5);
     ctx.stroke();
