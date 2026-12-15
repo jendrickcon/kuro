@@ -10,6 +10,7 @@ import { StudioPanoramicRoom } from "@/components/kuro/studio/studio-panoramic-r
 import type { SpeechFrameSample } from "@/lib/experience/speech-visemes";
 import { getVisualRoomCrop } from "@/lib/experience/studio-room";
 import {
+  cloneStudioStyleConfig,
   DEFAULT_STUDIO_STYLE_CONFIG,
   resolveKuromateDisplayName,
   type StudioStyleConfig,
@@ -50,16 +51,17 @@ function EpisodeMiniThumbnailInner({
   offlineBlocked = false,
   variant = "grid",
 }: EpisodeMiniThumbnailProps) {
+  const normalizedStyle = cloneStudioStyleConfig(studioStyle);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const defsUid = `mini-thumb-${uid}`;
   const clampedProgress = Math.max(0, Math.min(100, Math.round(progressPercent)));
   const isFeatured = variant === "featured";
   const isHeroSplit = variant === "hero-split";
   const isCompact = variant === "compact";
-  const isPixel = studioStyle.artStyle === "pixel-art";
+  const isPixel = normalizedStyle.artStyle === "pixel-art";
   const cast = hosts.slice(0, 3);
   const resolvedNames = cast.map((host, idx) =>
-    resolveKuromateDisplayName(host, studioStyle.displayNames, idx),
+    resolveKuromateDisplayName(host, normalizedStyle.displayNames, idx),
   );
 
   // Scene layout in 640x360 canvas coordinates matching 16:9 / 3:2 thumbnail framing
@@ -71,9 +73,9 @@ function EpisodeMiniThumbnailInner({
     <div
       data-kuro-mini-thumbnail="true"
       data-thumbnail-variant={variant}
-      data-art-style={studioStyle.artStyle}
-      data-cast-style={studioStyle.castStyle}
-      data-studio-backdrop={studioStyle.backdrop}
+      data-art-style={normalizedStyle.artStyle}
+      data-cast-style={normalizedStyle.castStyle}
+      data-studio-backdrop={normalizedStyle.backdrop}
       data-host-names={resolvedNames.join("|")}
       className={`relative isolate overflow-hidden bg-[var(--kuro-studio-bg)] ${
         isCompact
@@ -95,15 +97,15 @@ function EpisodeMiniThumbnailInner({
       >
         <StageArtStyleDefsRoot
           uid={defsUid}
-          artStyle={studioStyle.artStyle}
-          isNoir={studioStyle.castStyle === "noir"}
+          artStyle={normalizedStyle.artStyle}
+          isNoir={normalizedStyle.castStyle === "noir"}
           reducedMotion
         />
 
         <StudioPanoramicRoom
-          backdrop={studioStyle.backdrop}
-          artStyle={studioStyle.artStyle}
-          castStyle={studioStyle.castStyle}
+          backdrop={normalizedStyle.backdrop}
+          artStyle={normalizedStyle.artStyle}
+          castStyle={normalizedStyle.castStyle}
           crop={getVisualRoomCrop()}
           cameraMode="warmup"
           defsUid={defsUid}
@@ -150,8 +152,8 @@ function EpisodeMiniThumbnailInner({
               key={host.id}
               host={host}
               hostIndex={idx}
-              castStyle={studioStyle.castStyle}
-              artStyle={studioStyle.artStyle}
+              castStyle={normalizedStyle.castStyle}
+              artStyle={normalizedStyle.artStyle}
               speech={IDLE_THUMBNAIL_SPEECH}
               isSpeaking={false}
               lookDirection={lookDir}
@@ -171,8 +173,8 @@ function EpisodeMiniThumbnailInner({
         })}
 
         <StudioDeskOverlay
-          artStyle={studioStyle.artStyle}
-          castStyle={studioStyle.castStyle}
+          artStyle={normalizedStyle.artStyle}
+          castStyle={normalizedStyle.castStyle}
           mode="wide"
           defsUid={defsUid}
           reducedMotion

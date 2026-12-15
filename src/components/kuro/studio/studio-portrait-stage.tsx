@@ -85,7 +85,7 @@ export function CastAccessoryOverlay({
   earColor?: string;
   size?: "sm" | "md" | "lg";
 }) {
-  if (castStyle === "cat") {
+  if (castStyle === "pets") {
     const earSize = size === "lg" ? "h-3.5 w-3.5" : size === "sm" ? "h-2.5 w-2.5" : "h-3 w-3";
     const earStyle = earColor ? { backgroundColor: earColor } : undefined;
     return (
@@ -104,16 +104,23 @@ export function CastAccessoryOverlay({
       </span>
     );
   }
-  if (castStyle === "dog") {
-    const earSize = size === "lg" ? "h-7 w-2.5" : size === "sm" ? "h-4.5 w-2" : "h-5.5 w-2";
+  if (castStyle === "robot") {
     return (
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-3 -inset-x-2 flex justify-between"
+        className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 flex flex-col items-center"
       >
-        <span className={`${earSize} rounded-full border border-white/25 bg-black/40`} />
-        <span className={`${earSize} rounded-full border border-white/25 bg-black/40`} />
+        <span className="h-2 w-2 rounded-full bg-[#38E8FF]" />
+        <span className="h-2 w-0.5 bg-slate-300/70" />
       </span>
+    );
+  }
+  if (castStyle === "astro") {
+    return (
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-1 rounded-full border border-sky-200/45 bg-sky-300/10"
+      />
     );
   }
   if (castStyle === "noir") {

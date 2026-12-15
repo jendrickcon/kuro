@@ -75,12 +75,12 @@ check(
 );
 
 check(
-  "02. Exactly 6 art styles, 4 backdrops, 5 cast presets (classic/scholar/noir/cat/dog), zero manual camera options (no Kurzgesagt / Playful / 3D Diorama)",
+  "02. Exactly 6 art styles, 4 backdrops, 6 cast presets (classic/scholar/noir/pets/robot/astro), zero manual camera options (no Kurzgesagt / Playful / 3D Diorama)",
   studioStyleMod.STUDIO_ART_STYLE_OPTIONS.length === 6 &&
     studioStyleMod.STUDIO_BACKDROP_OPTIONS.length === 4 &&
-    studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 5 &&
+    studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 6 &&
     JSON.stringify(studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.map((o) => o.value)) ===
-      JSON.stringify(["classic", "scholar", "noir", "cat", "dog"]) &&
+      JSON.stringify(["classic", "scholar", "noir", "pets", "robot", "astro"]) &&
     !("STUDIO_CAMERA_PREVIEW_OPTIONS" in studioStyleMod) &&
     !studioStyleMod.STUDIO_ART_STYLE_OPTIONS.some((o) => /kurzgesagt|diorama|playful/i.test(o.label)),
 );

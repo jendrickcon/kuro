@@ -489,7 +489,7 @@ function createMockCanvasContext() {
       assertRuntimeDependencies(pkgJson) &&
       Object.keys(pkgJson.devDependencies).length === 9 &&
       studioStyleMod.STUDIO_ART_STYLE_OPTIONS.length === 6 &&
-      studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 5 &&
+      studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 6 &&
       studioStyleMod.STUDIO_BACKDROP_OPTIONS.length === 4,
   );
 

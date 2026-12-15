@@ -67,12 +67,12 @@ export function KuromateStudioPanel({
         </p>
       </div>
 
-      {/* 1. Cast Style (5 character archetypes) */}
+      {/* 1. Cast Style (6 character archetypes in a 3x2 grid) */}
       <fieldset className="min-w-0 space-y-1.5">
         <legend className="text-xs font-bold tracking-wide text-[var(--kuro-studio-ink)]">
           Cast Style
         </legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {STUDIO_CAST_STYLE_OPTIONS.map((option) => {
             const isSelected = studioStyle.castStyle === option.value;
             return (
