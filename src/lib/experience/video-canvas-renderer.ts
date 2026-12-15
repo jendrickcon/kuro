@@ -2,6 +2,7 @@ import type { Episode, Host, VisualCue } from "@contracts/episode.schema";
 import {
   computeAstroZeroGravityMotion,
   computeClaymationJitter,
+  computeHostFocusTransform,
   quantizeArtStyleTime,
   snapCrispCelPixelBuffer,
 } from "@/lib/experience/art-style-motion";
@@ -1563,7 +1564,10 @@ function renderKuromateCell(
     lookBias: number;
     speechSample: SpeechFrameSample;
     steppedSec: number;
+    anchorXOverride?: number;
+    deskYOverride?: number;
     drawBackdrop?: boolean;
+    drawDesk?: boolean;
     drawNameplate?: boolean;
     showDeskProps?: boolean;
     showLaptop?: boolean;
@@ -1587,7 +1591,10 @@ function renderKuromateCell(
     lookBias,
     speechSample,
     steppedSec,
+    anchorXOverride,
+    deskYOverride,
     drawBackdrop = true,
+    drawDesk = true,
     drawNameplate = true,
     showDeskProps = true,
     showLaptop = false,
@@ -1626,8 +1633,10 @@ function renderKuromateCell(
 
   const clayJitter = isClay ? computeClaymationJitter(steppedSec, hostIndex) : { dx: 0, dy: 0, rotDeg: 0 };
   const astroMotion = isAstro ? computeAstroZeroGravityMotion(steppedSec, hostIndex, false) : { floatY: 0, rollDeg: 0 };
-  const deskY = cellY + cellH * (STUDIO_ROOM_DESK_Y / 180);
-  const anchorX = cellX + cellW * (crop.hostAnchorXPercent / 100) + clayJitter.dx * scaleMultiplier;
+  const deskY = deskYOverride ?? cellY + cellH * (STUDIO_ROOM_DESK_Y / 180);
+  const anchorX =
+    (anchorXOverride ?? cellX + cellW * (crop.hostAnchorXPercent / 100)) +
+    clayJitter.dx * scaleMultiplier;
   const vocalLift =
     (isSpeaking ? 2.5 + clampedEnergy * 4.5 : isReacting ? 1.5 : 0) -
     speechSample.headBobY * 0.55 -
@@ -2114,70 +2123,72 @@ function renderKuromateCell(
     ctx.restore();
   }
 
-  // Grounded Wooden Studio Desk Apron + Coffee Mug (+ Center Laptop strictly on Wide) + Boom Mic
-  const deskLipH = Math.max(4, 6 * scaleMultiplier);
-  const deskLipFill = isSketch
-    ? isNoir ? "#E2E8F0" : "#F3E8D2"
-    : isRiso
-      ? isNoir ? "#363842" : "#FF7A4D"
-      : isNoir
-        ? "#32323B"
-        : "#B8603F";
-  const deskHighlightFill = isSketch ? "#1B1B24" : isNoir ? "#71717A" : "#DF845A";
-  const deskApronFill = isSketch
-    ? isNoir ? "#94A3B8" : "#DFD3BE"
-    : isRiso
-      ? isNoir ? "#141418" : "#1E2F5C"
-      : isNoir
-        ? "#141418"
-        : "#4B2230";
-  ctx.fillStyle = deskApronFill;
-  ctx.fillRect(cellX, deskY + deskLipH * 0.65, cellW, Math.max(0, cellY + cellH - deskY));
-  ctx.fillStyle = deskLipFill;
-  ctx.fillRect(cellX, deskY - deskLipH * 0.3, cellW, deskLipH);
-  ctx.fillStyle = deskHighlightFill;
-  ctx.fillRect(cellX, deskY - deskLipH * 0.3, cellW, Math.max(1.5, 2 * scaleMultiplier));
+  if (drawDesk) {
+    // Grounded Wooden Studio Desk Apron + Coffee Mug (+ Center Laptop strictly on Wide) + Boom Mic
+    const deskLipH = Math.max(4, 6 * scaleMultiplier);
+    const deskLipFill = isSketch
+      ? isNoir ? "#E2E8F0" : "#F3E8D2"
+      : isRiso
+        ? isNoir ? "#363842" : "#FF7A4D"
+        : isNoir
+          ? "#32323B"
+          : "#B8603F";
+    const deskHighlightFill = isSketch ? "#1B1B24" : isNoir ? "#71717A" : "#DF845A";
+    const deskApronFill = isSketch
+      ? isNoir ? "#94A3B8" : "#DFD3BE"
+      : isRiso
+        ? isNoir ? "#141418" : "#1E2F5C"
+        : isNoir
+          ? "#141418"
+          : "#4B2230";
+    ctx.fillStyle = deskApronFill;
+    ctx.fillRect(cellX, deskY + deskLipH * 0.65, cellW, Math.max(0, cellY + cellH - deskY));
+    ctx.fillStyle = deskLipFill;
+    ctx.fillRect(cellX, deskY - deskLipH * 0.3, cellW, deskLipH);
+    ctx.fillStyle = deskHighlightFill;
+    ctx.fillRect(cellX, deskY - deskLipH * 0.3, cellW, Math.max(1.5, 2 * scaleMultiplier));
 
-  if (showDeskProps) {
-    const mugW = Math.round(14 * scaleMultiplier);
-    const mugH = Math.round(17 * scaleMultiplier);
-    const mugX = seat === "right" ? cellX + cellW - mugW - 14 * scaleMultiplier : cellX + 14 * scaleMultiplier;
-    const mugY = deskY - mugH + 1;
-    drawRoundedRect(ctx, mugX, mugY, mugW, mugH, isPixel ? 0 : 3 * scaleMultiplier);
-    ctx.fillStyle = isSketch ? "#FAF7F0" : isNoir ? "#3F3F48" : "#9C4656";
-    ctx.fill();
-    if (isPixel || isSketch) {
-      ctx.strokeStyle = isSketch ? "#1B1B24" : "#111014";
-      ctx.lineWidth = Math.max(1.2, 1.5 * scaleMultiplier);
-      ctx.stroke();
-    }
-
-    if (showLaptop) {
-      const lapW = Math.round(56 * scaleMultiplier);
-      const lapH = Math.round(30 * scaleMultiplier);
-      const lapX = cellX + cellW - lapW - 28 * scaleMultiplier;
-      const lapY = deskY - lapH + 1;
-      drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 3.5 * scaleMultiplier);
-      ctx.fillStyle = isSketch ? "#CBD5E1" : isNoir ? "#27272F" : "#3A3768";
-      ctx.fill();
-      drawRoundedRect(ctx, lapX, lapY, lapW, Math.max(2, 3.5 * scaleMultiplier), isPixel ? 0 : 2 * scaleMultiplier);
-      ctx.fillStyle = isSketch ? "#D5CCB8" : isRiso ? "#F5C451" : isNoir ? "#71717A" : "#6461A8";
+    if (showDeskProps) {
+      const mugW = Math.round(14 * scaleMultiplier);
+      const mugH = Math.round(17 * scaleMultiplier);
+      const mugX = seat === "right" ? cellX + cellW - mugW - 14 * scaleMultiplier : cellX + 14 * scaleMultiplier;
+      const mugY = deskY - mugH + 1;
+      drawRoundedRect(ctx, mugX, mugY, mugW, mugH, isPixel ? 0 : 3 * scaleMultiplier);
+      ctx.fillStyle = isSketch ? "#FAF7F0" : isNoir ? "#3F3F48" : "#9C4656";
       ctx.fill();
       if (isPixel || isSketch) {
-        drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 3.5 * scaleMultiplier);
         ctx.strokeStyle = isSketch ? "#1B1B24" : "#111014";
         ctx.lineWidth = Math.max(1.2, 1.5 * scaleMultiplier);
         ctx.stroke();
       }
-      ctx.beginPath();
-      ctx.arc(lapX + lapW / 2, lapY + lapH * 0.52, Math.max(2.8, 4 * scaleMultiplier), 0, Math.PI * 2);
-      ctx.fillStyle = isNoir ? "#A1A1AA" : "#8B88C9";
-      ctx.fill();
-    }
-  }
 
-  // Broadcast Microphone Boom mounted on host's desk edge
-  renderBroadcastMicrophone(ctx, seat, anchorX, deskY, headW, scaleMultiplier, isSpeaking, palette);
+      if (showLaptop) {
+        const lapW = Math.round(56 * scaleMultiplier);
+        const lapH = Math.round(30 * scaleMultiplier);
+        const lapX = cellX + cellW - lapW - 28 * scaleMultiplier;
+        const lapY = deskY - lapH + 1;
+        drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 3.5 * scaleMultiplier);
+        ctx.fillStyle = isSketch ? "#CBD5E1" : isNoir ? "#27272F" : "#3A3768";
+        ctx.fill();
+        drawRoundedRect(ctx, lapX, lapY, lapW, Math.max(2, 3.5 * scaleMultiplier), isPixel ? 0 : 2 * scaleMultiplier);
+        ctx.fillStyle = isSketch ? "#D5CCB8" : isRiso ? "#F5C451" : isNoir ? "#71717A" : "#6461A8";
+        ctx.fill();
+        if (isPixel || isSketch) {
+          drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 3.5 * scaleMultiplier);
+          ctx.strokeStyle = isSketch ? "#1B1B24" : "#111014";
+          ctx.lineWidth = Math.max(1.2, 1.5 * scaleMultiplier);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(lapX + lapW / 2, lapY + lapH * 0.52, Math.max(2.8, 4 * scaleMultiplier), 0, Math.PI * 2);
+        ctx.fillStyle = isNoir ? "#A1A1AA" : "#8B88C9";
+        ctx.fill();
+      }
+    }
+
+    // Broadcast Microphone Boom mounted on host's desk edge
+    renderBroadcastMicrophone(ctx, seat, anchorX, deskY, headW, scaleMultiplier, isSpeaking, palette);
+  }
 
   if (drawNameplate) {
     renderKuromateNameplate(ctx, {
@@ -2194,6 +2205,131 @@ function renderKuromateCell(
   }
 
   ctx.restore();
+}
+
+function renderContinuousStudioDesk(
+  ctx: Canvas2DContextLike,
+  params: {
+    stageX: number;
+    stageY: number;
+    stageW: number;
+    stageH: number;
+    deskY: number;
+    studioStyle: StudioStyleConfig;
+    scaleFactor: number;
+    showLaptop: boolean;
+    isSpeakingLeft: boolean;
+    isSpeakingRight: boolean;
+    leftPalette: HostPalette;
+    rightPalette: HostPalette;
+  },
+): void {
+  const {
+    stageX,
+    stageY,
+    stageW,
+    stageH,
+    deskY,
+    studioStyle,
+    scaleFactor,
+    showLaptop,
+    isSpeakingLeft,
+    isSpeakingRight,
+    leftPalette,
+    rightPalette,
+  } = params;
+  const castStyle = normalizeStudioCastStyle(studioStyle.castStyle);
+  const artStyle = studioStyle.artStyle;
+  const isNoir = castStyle === "noir";
+  const isPixel = artStyle === "pixel-art";
+  const isRiso = artStyle === "risograph";
+  const isSketch = artStyle === "sketchbook";
+
+  const deskLipH = Math.max(5, 8 * scaleFactor);
+  const deskLipFill = isSketch
+    ? isNoir ? "#E2E8F0" : "#F3E8D2"
+    : isRiso
+      ? isNoir ? "#363842" : "#FF7A4D"
+      : isNoir
+        ? "#32323B"
+        : "#B8603F";
+  const deskHighlightFill = isSketch ? "#1B1B24" : isNoir ? "#71717A" : "#DF845A";
+  const deskApronFill = isSketch
+    ? isNoir ? "#94A3B8" : "#DFD3BE"
+    : isRiso
+      ? isNoir ? "#141418" : "#1E2F5C"
+      : isNoir
+        ? "#141418"
+        : "#4B2230";
+
+  // Left & Right Coffee Mugs grounded on the desk lip
+  const mugW = Math.round(16 * scaleFactor);
+  const mugH = Math.round(20 * scaleFactor);
+  const mugY = deskY - mugH + 1;
+  for (const mugX of [stageX + stageW * 0.08, stageX + stageW * 0.92 - mugW]) {
+    drawRoundedRect(ctx, mugX, mugY, mugW, mugH, isPixel ? 0 : 3.5 * scaleFactor);
+    ctx.fillStyle = isSketch ? "#FAF7F0" : isNoir ? "#3F3F48" : "#9C4656";
+    ctx.fill();
+    if (isPixel || isSketch) {
+      ctx.strokeStyle = isSketch ? "#1B1B24" : "#111014";
+      ctx.lineWidth = Math.max(1.2, 1.6 * scaleFactor);
+      ctx.stroke();
+    }
+  }
+
+  // Enlarged Center Podcast Laptop matching StudioDeskOverlay proportions
+  if (showLaptop) {
+    const lapW = Math.round(stageW * 0.215);
+    const lapH = Math.round(lapW * 0.52);
+    const lapX = stageX + (stageW - lapW) / 2;
+    const lapY = deskY - lapH + 2;
+    drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 4.5 * scaleFactor);
+    ctx.fillStyle = isSketch ? "#CBD5E1" : isNoir ? "#27272F" : "#3A3768";
+    ctx.fill();
+    drawRoundedRect(ctx, lapX, lapY, lapW, Math.max(2.5, 4.5 * scaleFactor), isPixel ? 0 : 2.5 * scaleFactor);
+    ctx.fillStyle = isSketch ? "#D5CCB8" : isRiso ? "#F5C451" : isNoir ? "#71717A" : "#6461A8";
+    ctx.fill();
+    if (isPixel || isSketch) {
+      drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 4.5 * scaleFactor);
+      ctx.strokeStyle = isSketch ? "#1B1B24" : "#111014";
+      ctx.lineWidth = Math.max(1.2, 1.6 * scaleFactor);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(lapX + lapW / 2, lapY + lapH * 0.52, Math.max(3.2, 5.2 * scaleFactor), 0, Math.PI * 2);
+    ctx.fillStyle = isNoir ? "#A1A1AA" : "#8B88C9";
+    ctx.fill();
+  }
+
+  // Continuous broadcast desk apron + top lip + bevel highlight
+  ctx.fillStyle = deskApronFill;
+  ctx.fillRect(stageX, deskY + deskLipH * 0.65, stageW, Math.max(0, stageY + stageH - deskY));
+  ctx.fillStyle = deskLipFill;
+  ctx.fillRect(stageX, deskY - deskLipH * 0.3, stageW, deskLipH);
+  ctx.fillStyle = deskHighlightFill;
+  ctx.fillRect(stageX, deskY - deskLipH * 0.3, stageW, Math.max(1.5, 2.4 * scaleFactor));
+
+  // Left & Right Broadcast Boom Microphones
+  renderBroadcastMicrophone(
+    ctx,
+    "left",
+    stageX + stageW * 0.16,
+    deskY,
+    68 * scaleFactor,
+    scaleFactor,
+    isSpeakingLeft,
+    leftPalette,
+  );
+  renderBroadcastMicrophone(
+    ctx,
+    "right",
+    stageX + stageW * 0.84,
+    deskY,
+    68 * scaleFactor,
+    scaleFactor,
+    isSpeakingRight,
+    rightPalette,
+  );
 }
 
 function renderKuromateNameplate(
@@ -3044,7 +3180,7 @@ export function renderEpisodeVideoFrame(
 
   const speechSampleByHostId = new Map<string, SpeechFrameSample>();
   const sampleKeys: string[] = [];
-  for (const entry of visibleEntries) {
+  for (const entry of orderedCast) {
     const speakingNow = isSpeaking && entry.isOwner;
     const hostEnergy = entry.isOwner ? audioEnergy : 0;
     const sample = computeRealAudioSpeechSample({
@@ -3068,6 +3204,145 @@ export function renderEpisodeVideoFrame(
     pixelStageBuffer !== undefined &&
     typeof ctx.drawImage === "function";
 
+  const renderContinuousStudioScene = (
+    targetCtx: Canvas2DContextLike,
+    params: {
+      clipX: number;
+      clipY: number;
+      clipW: number;
+      clipH: number;
+      sceneX: number;
+      sceneY: number;
+      sceneW: number;
+      sceneH: number;
+      scaleFactor: number;
+      cameraZoom: number;
+      panXPct: number;
+      panYPct: number;
+      showLaptop: boolean;
+      hostScaleOverride?: number;
+      deskYRatio?: number;
+      backdropCrop?: StudioRoomCrop;
+    },
+  ) => {
+    const {
+      clipX,
+      clipY,
+      clipW,
+      clipH,
+      sceneX,
+      sceneY,
+      sceneW,
+      sceneH,
+      scaleFactor,
+      cameraZoom,
+      panXPct,
+      panYPct,
+      showLaptop,
+      hostScaleOverride,
+      deskYRatio = STUDIO_ROOM_DESK_Y / 180,
+      backdropCrop,
+    } = params;
+
+    targetCtx.save();
+    targetCtx.beginPath();
+    targetCtx.rect(clipX, clipY, clipW, clipH);
+    targetCtx.clip();
+
+    if (cameraZoom > 1.001 && targetCtx.translate && targetCtx.scale) {
+      const originX = sceneX + sceneW * 0.5;
+      const originY = sceneY + sceneH * 0.82;
+      targetCtx.translate(originX, originY);
+      targetCtx.scale(cameraZoom, cameraZoom);
+      targetCtx.translate(
+        -originX + (panXPct / 100) * sceneW,
+        -originY + (panYPct / 100) * sceneH,
+      );
+    }
+
+    // Unified panoramic studio backdrop (pulled back wider for 3-Kuromate Wide parity)
+    const isWide3Pullback = hostCount === 3 && !backdropCrop;
+    const bgX = isWide3Pullback ? sceneX - sceneW * 0.14 : clipX;
+    const bgY = isWide3Pullback ? sceneY - sceneH * 0.05 : clipY;
+    const bgW = isWide3Pullback ? sceneW * 1.28 : clipW;
+    const bgH = isWide3Pullback ? sceneH * 1.1 : clipH;
+    renderRoomCellBackdrop(
+      targetCtx,
+      studioStyle.backdrop,
+      studioStyle.artStyle,
+      studioStyle.castStyle,
+      backdropCrop ?? getVisualRoomCrop(),
+      bgX,
+      bgY,
+      bgW,
+      bgH,
+    );
+
+    const deskY = sceneY + sceneH * deskYRatio;
+    const hostScale = (hostScaleOverride ?? (hostCount === 3 ? 1.16 : 1.46)) * scaleFactor;
+    orderedCast.forEach((entry, idx) => {
+      const anchorRatio =
+        hostCount === 3
+          ? idx === 0
+            ? 0.22
+            : idx === 1
+              ? 0.5
+              : 0.78
+          : idx === 0
+            ? 0.29
+            : 0.71;
+      const lookBias = entry.seat === "left" ? 1 : entry.seat === "right" ? -1 : 0;
+      const sample = speechSampleByHostId.get(entry.host.id)!;
+      renderKuromateCell(targetCtx, {
+        host: entry.host,
+        hostIndex: entry.index,
+        displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
+        studioStyle,
+        seat: entry.seat,
+        crop: getVisualRoomCrop(),
+        cellX: sceneX,
+        cellY: sceneY,
+        cellW: sceneW,
+        cellH: sceneH,
+        anchorXOverride: sceneX + sceneW * anchorRatio,
+        deskYOverride: deskY,
+        isSpeaking: isSpeaking && entry.isOwner,
+        isReacting: entry.isReacting,
+        audioEnergy: entry.isOwner ? audioEnergy : 0,
+        scaleMultiplier: hostScale,
+        lookBias,
+        speechSample: sample,
+        steppedSec,
+        drawBackdrop: false,
+        drawDesk: false,
+        drawNameplate: false,
+        showDeskProps: false,
+        showLaptop: false,
+      });
+    });
+
+    const leftEntry = orderedCast[0];
+    const rightEntry = orderedCast[orderedCast.length - 1] ?? leftEntry;
+    if (leftEntry && rightEntry) {
+      renderContinuousStudioDesk(targetCtx, {
+        stageX: sceneX,
+        stageY: sceneY,
+        stageW: sceneW,
+        stageH: sceneH,
+        deskY,
+        studioStyle,
+        scaleFactor: (hostScaleOverride ? hostScaleOverride / 1.16 : 1) * scaleFactor,
+        showLaptop,
+        isSpeakingLeft: isSpeaking && leftEntry.isOwner,
+        isSpeakingRight: isSpeaking && rightEntry.isOwner,
+        leftPalette: resolveHostPalette(leftEntry.host, leftEntry.index, studioStyle),
+        rightPalette: resolveHostPalette(rightEntry.host, rightEntry.index, studioStyle),
+      });
+    }
+
+    targetCtx.restore();
+  };
+
   const renderStageCells = (
     targetCtx: Canvas2DContextLike,
     targetX: number,
@@ -3075,82 +3350,103 @@ export function renderEpisodeVideoFrame(
     targetW: number,
     targetH: number,
     scaleFactor: number,
-    drawNameplates: boolean,
   ) => {
     if (layout === "stacked-wide") {
-      const rows = visibleEntries.length;
-      const rowH = targetH / Math.max(1, rows);
-      visibleEntries.forEach((entry, idx) => {
-        const cellY = targetY + idx * rowH;
-        const lookBias = entry.seat === "left" ? 1 : entry.seat === "right" ? -1 : 0;
-        const sample = speechSampleByHostId.get(entry.host.id)!;
-        renderKuromateCell(targetCtx, {
-          host: entry.host,
-          hostIndex: entry.index,
-          displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
-          studioStyle,
-          seat: entry.seat,
-          crop: getWideSeatCrop(hostCount, entry.seat),
-          cellX: targetX,
-          cellY,
-          cellW: targetW,
-          cellH: rowH,
-          isSpeaking: isSpeaking && entry.isOwner,
-          isReacting: entry.isReacting,
-          audioEnergy: entry.isOwner ? audioEnergy : 0,
-          scaleMultiplier: (rows === 3 ? 0.98 : 1.24) * scaleFactor,
-          lookBias,
-          speechSample: sample,
-          steppedSec,
-          drawNameplate: drawNameplates,
-          showDeskProps: true,
-          showLaptop: idx === 0,
-        });
-        if (idx > 0) {
-          targetCtx.fillStyle = "#111014";
-          targetCtx.fillRect(targetX, cellY - Math.max(1, scaleFactor), targetW, Math.max(2, 3 * scaleFactor));
-        }
+      // Continuous panoramic Wide shot (matches Create Preview & Live Player 1:1; zero chest nameplates)
+      renderContinuousStudioScene(targetCtx, {
+        clipX: targetX,
+        clipY: targetY,
+        clipW: targetW,
+        clipH: targetH,
+        sceneX: targetX,
+        sceneY: targetY,
+        sceneW: targetW,
+        sceneH: targetH,
+        scaleFactor,
+        cameraZoom: 1,
+        panXPct: 0,
+        panYPct: 0,
+        showLaptop: true,
       });
     } else if (layout === "split-vertical") {
-      const cols = visibleEntries.length;
-      const colW = targetW / Math.max(1, cols);
-      visibleEntries.forEach((entry, idx) => {
-        const cellX = targetX + idx * colW;
-        const lookBias = entry.seat === "left" ? 1 : entry.seat === "right" ? -1 : 0;
-        const sample = speechSampleByHostId.get(entry.host.id)!;
-        renderKuromateCell(targetCtx, {
-          host: entry.host,
-          hostIndex: entry.index,
-          displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
-          studioStyle,
-          seat: entry.seat,
-          crop: getFocusSeatCrop(entry.seat),
-          cellX,
-          cellY: targetY,
-          cellW: colW,
-          cellH: targetH,
-          isSpeaking: isSpeaking && entry.isOwner,
-          isReacting: entry.isReacting,
-          audioEnergy: entry.isOwner ? audioEnergy : 0,
-          scaleMultiplier: (hasVisualCard ? (cols === 3 ? 0.94 : 1.22) : cols === 3 ? 1.02 : 1.38) * scaleFactor,
-          lookBias,
-          speechSample: sample,
-          steppedSec,
-          drawNameplate: drawNameplates,
-          showDeskProps: true,
-          showLaptop: false,
+      if (hostCount === 3) {
+        // 3-host Multi-Cam Split: 3 static horizontal rows each framing the FULL continuous 3-host studio bench + desk/laptop/mics
+        const rows = orderedCast.length;
+        const rowH = targetH / Math.max(1, rows);
+        const benchW = targetW * 1.54;
+        orderedCast.forEach((entry, rowIdx) => {
+          const rowY = targetY + rowIdx * rowH;
+          const benchOffsetPct = rowIdx === 0 ? 0.02 : rowIdx === 1 ? -0.27 : -0.56;
+          renderContinuousStudioScene(targetCtx, {
+            clipX: targetX,
+            clipY: rowY,
+            clipW: targetW,
+            clipH: rowH,
+            sceneX: targetX + targetW * benchOffsetPct,
+            sceneY: rowY,
+            sceneW: benchW,
+            sceneH: rowH,
+            scaleFactor,
+            cameraZoom: 1,
+            panXPct: 0,
+            panYPct: 0,
+            showLaptop: true,
+            hostScaleOverride: 0.94,
+            deskYRatio: 0.84,
+            backdropCrop: getWideSeatCrop(hostCount, entry.seat),
+          });
+          if (rowIdx > 0) {
+            targetCtx.fillStyle = "#111014";
+            targetCtx.fillRect(
+              targetX,
+              rowY - Math.max(1.5, 2 * scaleFactor),
+              targetW,
+              Math.max(3, 4 * scaleFactor),
+            );
+          }
         });
-      });
-      // Full-height crisp Split seam top-to-bottom through BOTH backdrop AND desk
-      for (let i = 1; i < cols; i += 1) {
-        const seamX = targetX + i * colW;
-        const seamW = Math.max(3, 4 * scaleFactor);
-        targetCtx.fillStyle = "#111014";
-        targetCtx.fillRect(seamX - seamW / 2, targetY, seamW, targetH);
-        targetCtx.fillStyle = "rgba(255, 255, 255, 0.12)";
-        targetCtx.fillRect(seamX + seamW / 2, targetY, Math.max(0.8, scaleFactor), targetH);
+      } else {
+        // 2-host Vertical Split: two independent static clipped panes with full desk/mics, zero panning, crisp full-height seam
+        const cols = visibleEntries.length;
+        const colW = targetW / Math.max(1, cols);
+        visibleEntries.forEach((entry, idx) => {
+          const cellX = targetX + idx * colW;
+          const lookBias = entry.seat === "left" ? 1 : entry.seat === "right" ? -1 : 0;
+          const sample = speechSampleByHostId.get(entry.host.id)!;
+          renderKuromateCell(targetCtx, {
+            host: entry.host,
+            hostIndex: entry.index,
+            displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
+            studioStyle,
+            seat: entry.seat,
+            crop: getFocusSeatCrop(entry.seat),
+            cellX,
+            cellY: targetY,
+            cellW: colW,
+            cellH: targetH,
+            isSpeaking: isSpeaking && entry.isOwner,
+            isReacting: entry.isReacting,
+            audioEnergy: entry.isOwner ? audioEnergy : 0,
+            scaleMultiplier: (hasVisualCard ? 1.28 : 1.44) * scaleFactor,
+            lookBias,
+            speechSample: sample,
+            steppedSec,
+            drawNameplate: false,
+            showDeskProps: true,
+            showLaptop: false,
+          });
+        });
+        for (let i = 1; i < cols; i += 1) {
+          const seamX = targetX + i * colW;
+          const seamW = Math.max(3, 4 * scaleFactor);
+          targetCtx.fillStyle = "#111014";
+          targetCtx.fillRect(seamX - seamW / 2, targetY, seamW, targetH);
+          targetCtx.fillStyle = "rgba(255, 255, 255, 0.12)";
+          targetCtx.fillRect(seamX + seamW / 2, targetY, Math.max(0.8, scaleFactor), targetH);
+        }
       }
     } else {
+      // Body-centered Host Focus zoomed smoothly over the continuous studio scene (co-host partially visible, zero chest nameplate)
       const solo = visibleEntries[0] ?? {
         host: activeHost,
         index: 0,
@@ -3158,39 +3454,22 @@ export function renderEpisodeVideoFrame(
         isOwner: true,
         isReacting: false,
       };
-      const isVisual = shotDecision.shotType === "visual-explanation";
-      const sample =
-        speechSampleByHostId.get(solo.host.id) ??
-        computeRealAudioSpeechSample({
-          captionText: activeSegment?.text ?? "",
-          captionProgress,
-          audioEnergy,
-          emotion: speechEmotion,
-          elapsedSec: steppedSec,
-          isSpeaking,
-          isPlaying: true,
-        });
-      renderKuromateCell(targetCtx, {
-        host: solo.host,
-        hostIndex: solo.index,
-        displayName: resolveKuromateDisplayName(solo.host, studioStyle.displayNames, solo.index),
-        studioStyle,
-        seat: solo.seat,
-        crop: isVisual ? getVisualRoomCrop() : getFocusSeatCrop(solo.seat),
-        cellX: targetX,
-        cellY: targetY,
-        cellW: targetW,
-        cellH: targetH,
-        isSpeaking: isSpeaking && solo.isOwner,
-        isReacting: solo.isReacting,
-        audioEnergy: solo.isOwner ? audioEnergy : 0,
-        scaleMultiplier: (isVisual || hasVisualCard ? 1.28 : 1.72) * scaleFactor,
-        lookBias: 0,
-        speechSample: sample,
-        steppedSec,
-        drawNameplate: drawNameplates,
-        showDeskProps: true,
-        showLaptop: false,
+      const soloKey = resolveKuromateVisualIdentityKey(solo.host, solo.index);
+      const focus = computeHostFocusTransform(soloKey, hostCount, -4.2);
+      renderContinuousStudioScene(targetCtx, {
+        clipX: targetX,
+        clipY: targetY,
+        clipW: targetW,
+        clipH: targetH,
+        sceneX: targetX,
+        sceneY: targetY,
+        sceneW: targetW,
+        sceneH: targetH,
+        scaleFactor,
+        cameraZoom: focus.zoom,
+        panXPct: focus.panXPct,
+        panYPct: focus.panYPct,
+        showLaptop: true,
       });
     }
   };
@@ -3204,7 +3483,7 @@ export function renderEpisodeVideoFrame(
       const bufScale = bufW / width;
       pixelStageBuffer.ctx.fillStyle = "#140F0C";
       pixelStageBuffer.ctx.fillRect(0, 0, bufW, bufH);
-      renderStageCells(pixelStageBuffer.ctx, 0, 0, bufW, bufH, bufScale, false);
+      renderStageCells(pixelStageBuffer.ctx, 0, 0, bufW, bufH, bufScale);
       if (pixelStageBuffer.ctx.getImageData && pixelStageBuffer.ctx.putImageData) {
         const imgData = pixelStageBuffer.ctx.getImageData(0, 0, bufW, bufH);
         snapCrispCelPixelBuffer(imgData.data, bufW, bufH);
@@ -3217,65 +3496,8 @@ export function renderEpisodeVideoFrame(
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage!(pixelStageBuffer.canvas, 0, stageTop, width, stageHeight);
     ctx.restore();
-
-    // Draw crisp high-resolution nameplates above upscaled Pixel Art stage
-    if (layout === "stacked-wide") {
-      const rowH = stageHeight / Math.max(1, visibleEntries.length);
-      visibleEntries.forEach((entry, idx) => {
-        const cellY = stageTop + idx * rowH;
-        const crop = getWideSeatCrop(hostCount, entry.seat);
-        renderKuromateNameplate(ctx, {
-          displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
-          cellX: 0,
-          cellY,
-          cellW: width,
-          cellH: rowH,
-          anchorX: width * (crop.hostAnchorXPercent / 100),
-          deskY: cellY + rowH * (STUDIO_ROOM_DESK_Y / 180),
-          isSpeaking: isSpeaking && entry.isOwner,
-          palette: resolveHostPalette(entry.host, entry.index, studioStyle),
-        });
-      });
-    } else if (layout === "split-vertical") {
-      const colW = width / Math.max(1, visibleEntries.length);
-      visibleEntries.forEach((entry, idx) => {
-        const cellX = idx * colW;
-        const crop = getFocusSeatCrop(entry.seat);
-        renderKuromateNameplate(ctx, {
-          displayName: resolveKuromateDisplayName(entry.host, studioStyle.displayNames, entry.index),
-          cellX,
-          cellY: stageTop,
-          cellW: colW,
-          cellH: stageHeight,
-          anchorX: cellX + colW * (crop.hostAnchorXPercent / 100),
-          deskY: stageTop + stageHeight * (STUDIO_ROOM_DESK_Y / 180),
-          isSpeaking: isSpeaking && entry.isOwner,
-          palette: resolveHostPalette(entry.host, entry.index, studioStyle),
-        });
-      });
-    } else {
-      const solo = visibleEntries[0] ?? {
-        host: activeHost,
-        index: 0,
-        seat: shotDecision.speakerStudioSeat,
-        isOwner: true,
-        isReacting: false,
-      };
-      const crop = shotDecision.shotType === "visual-explanation" ? getVisualRoomCrop() : getFocusSeatCrop(solo.seat);
-      renderKuromateNameplate(ctx, {
-        displayName: resolveKuromateDisplayName(solo.host, studioStyle.displayNames, solo.index),
-        cellX: 0,
-        cellY: stageTop,
-        cellW: width,
-        cellH: stageHeight,
-        anchorX: width * (crop.hostAnchorXPercent / 100),
-        deskY: stageTop + stageHeight * (STUDIO_ROOM_DESK_Y / 180),
-        isSpeaking: isSpeaking && solo.isOwner,
-        palette: resolveHostPalette(solo.host, solo.index, studioStyle),
-      });
-    }
   } else {
-    renderStageCells(ctx, 0, stageTop, width, stageHeight, 1, true);
+    renderStageCells(ctx, 0, stageTop, width, stageHeight, 1);
   }
 
   // Static SVG-first Visual Diagram HUD overlay when segment carries a visualCue

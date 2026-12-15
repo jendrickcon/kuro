@@ -447,7 +447,7 @@ check(
     formSrc.includes("TwinSparklesGlyph") &&
     formSrc.includes('aria-label="Open Kuro Studio"') &&
     formSrc.includes("Kuro Studio") &&
-    (formSrc.match(/type="submit"/g) ?? []).length === 1 &&
+    (formSrc.match(/type=\{isCreateMode \? "submit" : "button"\}/g) ?? []).length === 1 &&
     swatchesSrc.includes("useId()") &&
     (panelSrc.match(/grid-cols-2 gap-2 sm:grid-cols-3/g) ?? []).length === 2 &&
     panelSrc.includes("disabled={disabled}") &&

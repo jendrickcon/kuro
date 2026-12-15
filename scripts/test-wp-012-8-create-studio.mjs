@@ -339,10 +339,10 @@ check(
   "09. Create layout keeps Live Studio Preview outside swappable form, removes redundant Back to Home, and places morphing bar at top",
   !/Back to Home/.test(formSrc) &&
     formSrc.indexOf("<KuromatePreview") < formSrc.indexOf('data-kuro-workspace-bar="true"') &&
-    (formSrc.match(/type="submit"/g) ?? []).length === 1 &&
+    (formSrc.match(/type=\{isCreateMode \? "submit" : "button"\}/g) ?? []).length === 1 &&
     formSrc.includes('aria-label="Open Kuro Studio"') &&
-    formSrc.includes('aria-label="Return to episode creation"') &&
-    formSrc.includes('aria-disabled={!readiness.canSubmit || isSubmitting}') &&
+    formSrc.includes('"Return to episode creation"') &&
+    formSrc.includes("!readiness.canSubmit || isSubmitting") &&
     formSrc.includes('data-kuro-topic-alert="true"') &&
     formSrc.includes("LockGlyph"),
 );
@@ -419,7 +419,7 @@ check(
   portraitStageSrc.includes("export function StudioPortraitStage") &&
     portraitStageSrc.includes("StudioPanoramicRoom") &&
     portraitStageSrc.includes("aspect-[9/16]") &&
-    portraitStageSrc.includes('cameraMode="wide"') &&
+    portraitStageSrc.includes('cameraMode={hosts.length === 3 ? "wide-3" : "wide"}') &&
     portraitStageSrc.includes("computeWideBroadcastTransform") &&
     portraitStageSrc.includes("data-wide-camera-layer") &&
     portraitStageSrc.includes("grid-rows-3") &&

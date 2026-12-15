@@ -251,7 +251,7 @@ export function CreationForm({
           noValidate
           className="kuro-card kuro-console kuro-hw-surface kuro-spotlight-card relative min-w-0 space-y-4 overflow-visible rounded-2xl border border-[#FAF7F2]/10 bg-[#1E1A17] p-4 sm:p-5"
         >
-          {/* Morphing Dark Capsule Track inside top of swappable panel */}
+          {/* Morphing Dark Capsule Track inside top of swappable panel (persistently mounted slots for silky glide) */}
           <div className="space-y-1.5">
             <div
               data-kuro-workspace-bar="true"
@@ -260,92 +260,119 @@ export function CreationForm({
                 isCreateMode ? "kuro-workspace-bar--create" : "kuro-workspace-bar--studio"
               }`}
             >
-              {isCreateMode ? (
-                <button
-                  key="workspace-create-submit"
-                  type="submit"
-                  disabled={isSubmitting}
-                  aria-disabled={!readiness.canSubmit || isSubmitting}
-                  data-kuro-create-submit="true"
-                  className={`kuro-interactive kuro-hw-press inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-full px-5 font-display text-sm font-bold transition-colors ${
-                    readiness.canSubmit && !isSubmitting
-                      ? "kuro-hw-cta bg-[#D94B2B] text-[#FAF7F2] hover:bg-[#E25A3B]"
-                      : "cursor-pointer border border-[#FAF7F2]/12 bg-[#1E1A17] text-[#A89A8B] hover:border-[#FAF7F2]/24 hover:text-[#FAF7F2]"
-                  } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] disabled:cursor-not-allowed disabled:opacity-60`}
+              {/* Left Persistent Slot: Create episode <-> circular + Return button */}
+              <button
+                type={isCreateMode ? "submit" : "button"}
+                disabled={isSubmitting}
+                aria-disabled={isCreateMode ? !readiness.canSubmit || isSubmitting : isSubmitting}
+                aria-label={isCreateMode ? undefined : "Return to episode creation"}
+                onClick={
+                  isCreateMode
+                    ? undefined
+                    : (event) => {
+                        event.preventDefault();
+                        switchWorkspaceMode("create");
+                      }
+                }
+                data-kuro-create-submit={isCreateMode ? "true" : undefined}
+                data-kuro-workspace-return={!isCreateMode ? "true" : undefined}
+                className={`kuro-interactive kuro-hw-press kuro-workspace-slot-btn inline-flex h-12 min-h-12 min-w-0 items-center justify-center overflow-hidden rounded-full font-display text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+                  isCreateMode
+                    ? readiness.canSubmit && !isSubmitting
+                      ? "kuro-hw-cta w-full bg-[#D94B2B] px-5 text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-[#FAF7F2]"
+                      : "w-full cursor-pointer border border-[#FAF7F2]/12 bg-[#1E1A17] px-5 text-[#A89A8B] hover:border-[#FAF7F2]/24 hover:text-[#FAF7F2] focus-visible:outline-[#FAF7F2]"
+                    : "w-12 min-w-12 cursor-pointer border border-[#FAF7F2]/14 bg-[#1E1A17] px-0 text-[#D6C7B6] hover:border-[#D94B2B]/60 hover:bg-[#29231F] hover:text-[#FAF7F2] focus-visible:outline-[#D94B2B]"
+                }`}
+              >
+                {isCreateMode && !readiness.canSubmit && !isSubmitting ? (
+                  <LockGlyph className="h-4 w-4 shrink-0" />
+                ) : (
+                  <PlusGlyph className="h-4 w-4 shrink-0" />
+                )}
+                <span
+                  aria-hidden={!isCreateMode}
+                  className={`kuro-workspace-label-track ${
+                    isCreateMode
+                      ? "kuro-workspace-label-track--open"
+                      : "kuro-workspace-label-track--closed"
+                  }`}
                 >
-                  {!readiness.canSubmit && !isSubmitting ? (
-                    <LockGlyph className="h-4 w-4 shrink-0" />
-                  ) : (
-                    <PlusGlyph className="h-4 w-4 shrink-0" />
-                  )}
-                  <span className="kuro-workspace-label truncate">
+                  <span className="kuro-workspace-label min-w-0 truncate whitespace-nowrap">
                     {isSubmitting ? "Preparing broadcast..." : "Create episode"}
                   </span>
-                </button>
-              ) : (
-                <button
-                  key="workspace-return-create"
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    switchWorkspaceMode("create");
-                  }}
-                  aria-label="Return to episode creation"
-                  data-kuro-workspace-return="true"
-                  className="kuro-interactive inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full border border-[#FAF7F2]/14 bg-[#1E1A17] text-[#D6C7B6] hover:border-[#D94B2B]/60 hover:bg-[#29231F] hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B]"
-                >
-                  <PlusGlyph className="h-4 w-4" />
-                </button>
-              )}
+                </span>
+              </button>
 
-              {isCreateMode ? (
-                <div
-                  data-kuro-magnetic-orb="true"
-                  data-kuro-studio-orb="true"
-                  className="kuro-magnetic-orb relative flex h-12 w-12 shrink-0 items-center justify-center"
-                >
-                  {!reducedMotion ? (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        data-kuro-studio-pulse-ring="true"
-                        className="kuro-studio-ring-pulse pointer-events-none absolute -inset-[4px] rounded-full border border-[#F5BE58]/70 shadow-[0_0_16px_rgba(217,75,43,0.55)]"
-                      />
-                      <span
-                        aria-hidden="true"
-                        data-kuro-studio-orbit-glow="true"
-                        className="kuro-studio-orbit-glow pointer-events-none absolute -inset-[1.5px] rounded-full opacity-90"
-                      />
-                    </>
-                  ) : (
+              {/* Right Persistent Slot: Circular glowing Kuro Studio trigger <-> Expanded warm-white Kuro Studio pill */}
+              <div
+                data-kuro-magnetic-orb={isCreateMode ? "true" : undefined}
+                data-kuro-studio-orb="true"
+                className="kuro-magnetic-orb relative flex h-12 w-full min-w-0 items-center justify-center"
+              >
+                {!reducedMotion ? (
+                  <>
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -inset-[1.5px] rounded-full border border-[#F5BE58]/55"
+                      data-kuro-studio-pulse-ring="true"
+                      className={`kuro-studio-ring-pulse pointer-events-none absolute -inset-[4px] rounded-full border border-[#F5BE58]/70 shadow-[0_0_16px_rgba(217,75,43,0.55)] transition-opacity duration-200 ${
+                        isCreateMode ? "opacity-100" : "opacity-0"
+                      }`}
                     />
-                  )}
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() => switchWorkspaceMode("studio")}
-                    aria-label="Open Kuro Studio"
-                    data-kuro-workspace-studio-trigger="true"
-                    className="kuro-interactive relative z-10 inline-flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full bg-[#1C1714] text-[#F5BE58] transition-colors hover:bg-[#27201B] hover:text-[#FFE28A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5BE58] disabled:opacity-60"
-                  >
-                    <TwinSparklesGlyph className="h-[23px] w-[23px] text-[#F5BE58]" />
-                  </button>
-                </div>
-              ) : (
-                <div
-                  data-kuro-workspace-studio-pill="true"
-                  className="inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-full bg-[#FAF7F2] px-5 font-display text-sm font-bold text-[#141210] shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
+                    <span
+                      aria-hidden="true"
+                      data-kuro-studio-orbit-glow="true"
+                      className={`kuro-studio-orbit-glow pointer-events-none absolute -inset-[1.5px] rounded-full transition-opacity duration-200 ${
+                        isCreateMode ? "opacity-90" : "opacity-0"
+                      }`}
+                    />
+                  </>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute -inset-[1.5px] rounded-full border border-[#F5BE58]/55 transition-opacity duration-200 ${
+                      isCreateMode ? "opacity-100" : "opacity-0"
+                    }`}
+                  />
+                )}
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    if (isCreateMode) {
+                      switchWorkspaceMode("studio");
+                    }
+                  }}
+                  aria-label="Open Kuro Studio"
+                  aria-pressed={!isCreateMode}
+                  data-kuro-workspace-studio-trigger="true"
+                  data-kuro-workspace-studio-pill={!isCreateMode ? "true" : undefined}
+                  className={`kuro-interactive kuro-workspace-slot-btn relative z-10 inline-flex overflow-hidden font-display text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5BE58] disabled:opacity-60 ${
+                    isCreateMode
+                      ? "h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full bg-[#1C1714] px-0 text-[#F5BE58] hover:bg-[#27201B] hover:text-[#FFE28A]"
+                      : "h-12 w-full min-h-12 min-w-0 cursor-default items-center justify-center rounded-full bg-[#FAF7F2] px-5 font-display text-sm font-bold text-[#141210] shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
+                  }`}
                 >
-                  <TwinSparklesGlyph className="h-5 w-5 shrink-0 text-[#D94B2B]" />
-                  <span className="kuro-workspace-label kuro-workspace-label--in truncate">
-                    Kuro Studio
+                  <TwinSparklesGlyph
+                    className={`shrink-0 transition-colors duration-300 ${
+                      isCreateMode
+                        ? "h-[23px] w-[23px] text-[#F5BE58]"
+                        : "h-5 w-5 text-[#D94B2B]"
+                    }`}
+                  />
+                  <span
+                    aria-hidden={isCreateMode}
+                    className={`kuro-workspace-label-track ${
+                      !isCreateMode
+                        ? "kuro-workspace-label-track--open"
+                        : "kuro-workspace-label-track--closed"
+                    }`}
+                  >
+                    <span className="kuro-workspace-label min-w-0 truncate whitespace-nowrap">
+                      Kuro Studio
+                    </span>
                   </span>
-                </div>
-              )}
+                </button>
+              </div>
             </div>
           </div>
 

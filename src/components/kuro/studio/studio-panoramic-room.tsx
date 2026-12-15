@@ -16,7 +16,7 @@ import {
 import type { StudioArtStyle, StudioBackdrop, StudioCastStyle } from "@/lib/experience/studio-style";
 import { STUDIO_BACKDROP_PALETTES } from "@/lib/experience/visual-presentation";
 
-export type PanoramicCameraMode = "wide" | "split-left" | "split-right" | "focus" | "stacked" | "stacked-3" | "warmup";
+export type PanoramicCameraMode = "wide" | "wide-3" | "split-left" | "split-right" | "focus" | "stacked" | "stacked-3" | "warmup";
 
 export interface StudioPanoramicRoomProps {
   backdrop: StudioBackdrop;
@@ -46,6 +46,7 @@ function resolvePanoramicViewBoxFromCrop(
   if (panoramicLandscape) return "220 90 1000 562.5";
   if (cameraMode === "split-left") return "365 -125 290 1030";
   if (cameraMode === "split-right") return "785 -125 290 1030";
+  if (cameraMode === "wide-3") return "220 -340 1000 1520";
   if (cameraMode === "wide") return "360 -253 720 1280";
   if (cameraMode === "warmup" || animateWarmup || crop.width >= 500) {
     return "240 120 960 635";

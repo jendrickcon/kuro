@@ -2051,6 +2051,8 @@
   }
 
   .kuro-workspace-bar,
+  .kuro-workspace-label-track,
+  .kuro-workspace-slot-btn,
   .kuro-studio-camera-rig,
   .kuro-studio-camera-bg,
   .kuro-studio-camera-fg {
@@ -2148,7 +2150,7 @@
    WP-012.8 Slice 2 — Create & Kuromate Studio Morph, Transitions & Camera
    ============================================================================ */
 .kuro-workspace-bar {
-  transition: grid-template-columns 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: grid-template-columns 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .kuro-workspace-bar--create {
@@ -2157,6 +2159,37 @@
 
 .kuro-workspace-bar--studio {
   grid-template-columns: 48px minmax(0, 1fr);
+}
+
+.kuro-workspace-label-track {
+  display: inline-grid;
+  align-items: center;
+  overflow: hidden;
+  transition:
+    grid-template-columns 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kuro-workspace-label-track--open {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  margin-left: 0.5rem;
+}
+
+.kuro-workspace-label-track--closed {
+  grid-template-columns: 0fr;
+  opacity: 0;
+  margin-left: 0;
+}
+
+.kuro-workspace-slot-btn {
+  transition:
+    background-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .kuro-workspace-label--in {
@@ -2791,10 +2824,10 @@
   z-index: 8;
 }
 
-/* WP-013B Parity: Panoramic Wide side-by-side hosts + pill-free Solo/Wide/Split framing */
+/* WP-013C Parity: Responsive % host sizing across Player Wide, Split & 3-Row Stacked (matches Create Preview 1:1) */
 [data-player-wide-broadcast="true"] .kuromate-seat {
   flex: 0 0 auto;
-  width: 50%;
+  width: 52%;
   margin: 0 -2%;
 }
 
@@ -2803,20 +2836,61 @@
   margin: 0 -2.5%;
 }
 
-[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"] {
-  width: 128%;
-  flex-shrink: 0;
-}
-
+[data-player-wide-broadcast="true"] .kuromate-seat .kuromate-figure,
+[data-player-wide-broadcast="true"] .kuromate-seat .kuromate-svg-figure,
+[data-player-cam-stacked="true"] .kuromate-seat .kuromate-figure,
+[data-player-cam-stacked="true"] .kuromate-seat .kuromate-svg-figure,
 [data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"] .kuromate-figure,
-[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"] .kuromate-svg-figure {
+[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"] .kuromate-svg-figure,
+[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-3"] .kuromate-figure,
+[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-3"] .kuromate-svg-figure {
   width: 100%;
   height: auto;
   aspect-ratio: 260 / 320;
 }
 
+[data-player-cam-stacked="true"] .kuromate-seat[data-cell-variant="stacked-3"] {
+  flex: 0 0 auto;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 260 / 320;
+  margin: 0 -1.5%;
+}
+
+[data-player-cam-stacked="true"] .kuromate-seat[data-cell-variant="stacked-3"] .kuromate-figure,
+[data-player-cam-stacked="true"] .kuromate-seat[data-cell-variant="stacked-3"] .kuromate-body,
+[data-player-cam-stacked="true"] .kuromate-seat[data-cell-variant="stacked-3"] .kuromate-svg-figure {
+  width: 100%;
+  height: 100%;
+}
+
+[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-2"] {
+  width: 128%;
+  flex-shrink: 0;
+}
+
+[data-player-cam-split="true"] .kuromate-seat[data-cell-variant="split-3"] {
+  width: 112%;
+  flex-shrink: 0;
+}
+
+/* Hard-disable ALL panning & zoom transforms inside Split Screen (2-col & 3-row) */
+[data-player-cam-split="true"] .kuro-studio-camera-bg,
+[data-player-cam-split="true"] .kuro-studio-camera-rig,
+[data-player-cam-split="true"] .kuro-studio-camera-fg,
+[data-player-cam-stacked="true"] .kuro-studio-camera-bg,
+[data-player-cam-stacked="true"] .kuro-studio-camera-rig,
+[data-player-cam-stacked="true"] .kuro-studio-camera-fg,
+[data-portrait-split-layout] .kuro-studio-camera-bg,
+[data-portrait-split-layout] .kuro-studio-camera-rig,
+[data-portrait-split-layout] .kuro-studio-camera-fg {
+  transform: none !important;
+  transition: none !important;
+}
+
 [data-player-wide-broadcast="true"] .kuromate-floating-label,
 [data-player-cam-split="true"] .kuromate-floating-label,
+[data-player-cam-stacked="true"] .kuromate-floating-label,
 [data-player-cam-cell="solo"] .kuromate-floating-label {
   position: absolute;
   width: 1px;
@@ -2829,15 +2903,6 @@
   border: 0;
   opacity: 0;
   pointer-events: none;
-}
-
-[data-player-cam-stacked="true"] .kuromate-seat[data-cell-variant="stacked-3"] .kuromate-floating-label {
-  left: 10px;
-  bottom: 8px;
-  transform: none;
-  font-size: 10.5px;
-  padding: 2px 7px;
-  background-color: rgba(13, 11, 10, 0.72);
 }
 
 @media (max-width: 400px) {
