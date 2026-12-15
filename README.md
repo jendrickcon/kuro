@@ -2,38 +2,41 @@
 
 **More voices. Clearer ideas.**
 
-Kuro (*Kuro: Adaptive Conversations for Better Understanding*) turns a topic, class reading, or pasted study material into an adaptive multi-host conversation for commuting college students, with distinct Kuromate voices, synchronized captions, semi-transparent contextual visuals, and downloadable audio, video, and transcripts.
+Kuro (*Kuro: Adaptive Conversations for Better Understanding*) turns a topic, lecture notes, or an uploaded PDF/DOCX reading into an adaptive multi-host study podcast for commuting college students, complete with distinct Kuromate voices, synchronized captions, contextual broadcast visuals, offline PWA replay, and downloadable audio, video, and transcripts.
 
 ## Hackathon & Live Production
 
-- **Event:** [SLAY HACKS 2026](https://slayy-hacks.devpost.com/). **Deadline: December 26, 2026 (GMT+8)** — extended, confirmed by email. The official rules page remains the authority.
+- **Event:** [SLAY HACKS 2026](https://slayy-hacks.devpost.com/) — **Deadline: December 26, 2026 (GMT+8)** (Feature Freeze: December 19, 2026). The official Devpost rules page remains authoritative.
 - **Live Production:** [kuro-two-sigma.vercel.app](https://kuro-two-sigma.vercel.app)
-- **Eligibility note:** Verify eligibility on the official Devpost rules page.
 
 ## Current Status
 
-- **Verified `main`:** `e33dd40`. Merged: `WP-001`–`WP-012.8`, `WP-014` (PR #19), `WP-016` (PR #17), `WP-016.5` (PR #18).
-- **Live today:** Gemini structured scripts with quality validation, Deepgram Aura-2 primary TTS with Gemini Flash-Lite fallback, locked Maya/Leo/Sam voices, hybrid batch compilation (`NO AUDIO, NO ADVANCE`), `24 kHz` WAV stitching, directed `9:16` Portrait Player, Create & Kuromate Studio (3 art styles, 5 backdrops, 5 cast styles), Home guide mascot (procedural 3D with SVG fallback), rate limiting, security headers, and branded error pages.
-- **Saving and exporting:** `Save offline` stores the episode and audio in the browser (IndexedDB, up to 10 episodes) so it reappears on **Your Kuro Episodes** and replays with zero API calls, even after the browser is closed. `Download Video` (and audio and transcript in `⋯`) writes a standalone `.mp4` / `.wav` / `.txt` to your device.
-- **Not yet:** launching a fully closed site from scratch in Airplane Mode (needs the service worker + manifest in `WP-016.7`). A tab that is already open keeps working offline.
-- **Next (see [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md)):** `WP-013A/B/C` AI Studio visual port (5 art styles, Visual Monitor, plush mascot), `WP-014.5` PDF upload, `WP-016.6` episode lengths of ~1, ~2–3, and ~4–5 minutes, `WP-016.7` PWA, `WP-012.9` showcase, `WP-015` release.
+- **Verified `main` (`63b55b0`):** Merged `WP-001`–`WP-012.8`, `WP-016` (PR #17), `WP-016.5` (PR #18), `WP-014` (PR #19), Phase 0 Docs (PR #20), `WP-013A` (PR #21), `WP-013B` (PR #22), `WP-016.7` (PR #23), `WP-016.6` (PR #24), and `WP-014.5` (PR #25).
+- **Live on `main` today:**
+  - **Multi-Host Script & Document Engine:** Gemini `gemini-3.8-flash` (+ `gemini-3.5-flash-lite` fallback), strict Zod schema, anti-delusion & host-personality quality validator with 10,000-char repair, delimiter-safe prompts, plus server-side in-memory **PDF & DOCX upload** (`unpdf`, `mammoth`, `<= 4 MB`, `<= 30 pages`, `Cache-Control: no-store`) with automatic 2–3 part Deep Dive series and deferred lazy TTS for Parts 2–3.
+  - **Broadcast Studio & Visual Monitor:** `6` Art Styles (*Editorial Vector*, *Risograph*, *Paper Cutout*, *Pixel Art*, *Claymation*, *Sketchbook*), `5` Cast Styles (*Classic*, *Scholar*, *Noir*, *Cat*, *Dog*), `4` Panoramic Backdrops (*Classic Studio*, *Classroom*, *Forest*, *Observatory*), `36`-symbol Visual Monitor (*Process*, *Comparison*, *Timeline*, *Fact Card*), 20ms WAV RMS lip-sync, decoupled host motion, full-bleed `9:16` Portrait Player (`-10s / Play / +10s`), floating glass island nav, and deterministic inline-SVG Episodes poster shelf.
+  - **Voices, Offline PWA & Exports:** Deepgram Aura-2 primary TTS (+ Gemini fallback), server-locked Maya/Leo/Sam voices, `24 kHz` mono WAV stitching (`NO AUDIO, NO ADVANCE`), `15`-episode IndexedDB offline storage, production PWA service worker (`public/sw.js`) + install manifest for cold Airplane-Mode launch, and browser-native WebCodecs + `mediabunny` seekable `9:16` MP4 export + `.wav` / `.txt` downloads.
+- **In open review & final release (see [ROADMAP_BRIEF.md](./docs/contributing/ROADMAP_BRIEF.md)):**
+  - **PR #26 (`WP-013C`):** Plush 3D Kuro, Living 2.5D SVG Kuro, Panoramic Loading Studio with free-roam breakout, translucent per-Art-Style Visual Monitors, inline `+`→`×` PDF/DOCX upload, `6` Cast Styles (*Pets*, *Robot*, *Astro*), and Player/MP4 parity polish.
+  - **PR #27 (`WP-012.9`):** Flagship **"Meet Kuro"** interactive in-player showcase & outage fallback.
+  - **Next (`WP-015`, Dec 19–24):** Final release QA, evaluation scorecard, physical-device Airplane-Mode verification, demo video, and Devpost submission.
 
 ## Core MVP
 
-- Input 10–2,500 chars; choose **Casual**, **Serious**, or **Playful**; **Quick** (~1 min), **Detailed** (~2–3 min), or **Deep**; **2** or **3** Kuromates (`hosts[]`); optional spoken names; Kuromate Studio presentation styles.
-- **Hybrid batch audio:** Quick compiles fully before Play; longer episodes compile in rolling batches. **Sample Preview** works with zero keys.
+- Enter `10–2,500` chars or upload a PDF/DOCX (`<= 4 MB`, `<= 30 pages`); choose **Casual**, **Serious**, or **Playful**; **Quick** (~1 min), **Balanced** (~3 min), or **Deep Dive** (~5 min, 22–26 turns); **2** or **3** Kuromates (`hosts[]`); optional custom spoken names; and Kuro Studio visual presets.
+- **Hybrid batch audio:** Quick compiles fully before Play; longer episodes compile in rolling batches; multi-part document series defer Parts 2–3 audio until opened. **Sample Preview** works with zero API keys.
 
 See [SPEC.md](./SPEC.md) for the locked specification, contract, exclusions, and approved exceptions.
 
 ## Tech Stack
 
-- **App:** Next.js (App Router), React, TypeScript, Tailwind CSS, Zod, `lucide-react`, procedural Three.js (Home mascot), `mediabunny` (MP4 export), browser IndexedDB
-- **AI & Audio:** Gemini scripts, Deepgram Aura-2 primary TTS, Gemini TTS fallback, in-browser WAV stitching and loudness envelopes
+- **App:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Zod, `lucide-react`, procedural Three.js (`three`), `mediabunny` (MP4 export), `unpdf` & `mammoth` (PDF/DOCX), IndexedDB + PWA service worker
+- **AI & Audio:** Gemini structured script generation, Deepgram Aura-2 primary TTS, Gemini TTS fallback, in-browser `24 kHz` WAV stitching and PCM RMS loudness envelopes
 - **Hosting & Workflow:** Vercel, GitHub
 
 ## Local Setup
 
-Prerequisites: Node.js 24+ and npm. Sample Preview and the deterministic tests need no keys. Live generation needs `GEMINI_API_KEY` and `DEEPGRAM_API_KEY` in `.env.local` (server-side only; never `NEXT_PUBLIC_*`; see `.env.example`).
+Prerequisites: Node.js 24+ and npm. Sample Preview and all deterministic tests need no keys. Live generation requires server-side `GEMINI_API_KEY` and `DEEPGRAM_API_KEY` in `.env.local` (never `NEXT_PUBLIC_*`; see `.env.example`).
 
 ```bash
 npm ci
@@ -43,11 +46,11 @@ npm run test:schema && npm run test:experience && npm run test:wp-014
 npm run build
 ```
 
-`package.json` lists every `test:*` script. Skip live-quota `test:generation` and `test:tts` unless you are testing a provider change.
+`package.json` lists every deterministic `test:*` script. Skip live-quota `test:generation` and `test:tts` unless verifying a provider change.
 
 ## Contributing
 
-Kuro is led by **Jendrick** (Project Owner: scope and merge authority) with one collaborator and AI agents (Antigravity as lead implementation agent, Claude for audits, design review, and docs). Contribution is open to both of us through pull requests only: one branch per package, no direct commits to `main`, and no force-pushes. See [AGENTS.md](./AGENTS.md) and [CONTRIBUTING.md](./CONTRIBUTING.md) for the version-control rules and handoff standards.
+Kuro is led by **Jendrick** (Project Owner: scope and sole `main` merge authority) with collaborator **JR (`zap1104`)** and AI agents. All work flows through dedicated branches and pull requests — no direct commits to `main` and no force-pushes. See [AGENTS.md](./AGENTS.md) and [CONTRIBUTING.md](./CONTRIBUTING.md) for workflow rules and handoff standards.
 
 ## Notice
 
