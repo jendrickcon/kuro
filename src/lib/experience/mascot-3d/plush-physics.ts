@@ -50,6 +50,22 @@ export interface RoomRoamState {
   pressedEdge: WallEdge;
   /** 0..1.35 wall press intensity; >= 1.0 triggers breakout pop! */
   wallPress: number;
+  /** Ragdoll flight tumble angle (degrees) */
+  angleDeg?: number;
+  /** Ragdoll angular velocity (deg/sec) */
+  angularVel?: number;
+  /** Elastic bounce impact squash scale X (rest = 1) */
+  impactScaleX?: number;
+  /** Elastic bounce impact squash scale Y (rest = 1) */
+  impactScaleY?: number;
+  /** Elastic squash spring velocity X */
+  impactVelX?: number;
+  /** Elastic squash spring velocity Y */
+  impactVelY?: number;
+  /** Edge struck on the most recent step */
+  hitEdge?: WallEdge;
+  /** Normalized impact intensity (0..1) on the most recent bounce */
+  impactStrength?: number;
 }
 
 export interface PlushPhysicsState {
@@ -95,6 +111,22 @@ export interface FreeRoamBodyState {
   dragging: boolean;
   /** Subtle spin velocity when tossed */
   spinVel: number;
+  /** Ragdoll flight tumble angle (degrees) */
+  angleDeg?: number;
+  /** Ragdoll angular velocity (deg/sec) */
+  angularVel?: number;
+  /** Elastic bounce impact squash scale X (rest = 1) */
+  impactScaleX?: number;
+  /** Elastic bounce impact squash scale Y (rest = 1) */
+  impactScaleY?: number;
+  /** Elastic squash spring velocity X */
+  impactVelX?: number;
+  /** Elastic squash spring velocity Y */
+  impactVelY?: number;
+  /** Viewport edge struck on the most recent step */
+  hitEdge?: WallEdge;
+  /** Normalized impact intensity (0..1) on the most recent bounce */
+  impactStrength?: number;
 }
 
 export interface KuroVisualExtents {
@@ -219,6 +251,106 @@ export function createInitialRoomRoamState(): RoomRoamState {
     dragging: false,
     pressedEdge: null,
     wallPress: 0,
+    angleDeg: 0,
+    angularVel: 0,
+    impactScaleX: 1,
+    impactScaleY: 1,
+    impactVelX: 0,
+    impactVelY: 0,
+    hitEdge: null,
+    impactStrength: 0,
+  };
+}
+
+function normalizeAngleDeg(deg: number): number {
+  let a = ((deg + 180) % 360 + 360) % 360 - 180;
+  if (Object.is(a, -0)) a = 0;
+  return a;
+}
+
+function stepImpactAndRagdoll(params: {
+  dt: number;
+  vx: number;
+  vy: number;
+  angleDeg: number;
+  angularVel: number;
+  impactScaleX: number;
+  impactScaleY: number;
+  impactVelX: number;
+  impactVelY: number;
+  hitEdge: WallEdge;
+  impactStrength: number;
+}): {
+  angleDeg: number;
+  angularVel: number;
+  impactScaleX: number;
+  impactScaleY: number;
+  impactVelX: number;
+  impactVelY: number;
+} {
+  const { dt, vx, vy, hitEdge, impactStrength } = params;
+  let { angleDeg, angularVel, impactScaleX, impactScaleY, impactVelX, impactVelY } = params;
+
+  // Apply crisp perpendicular elastic squash-and-stretch on wall/viewport bounce (~0.78 / 1.22)
+  if (hitEdge && impactStrength > 0) {
+    const s = Math.max(0.28, Math.min(1, impactStrength));
+    if (hitEdge === "left" || hitEdge === "right") {
+      impactScaleX = Math.max(0.76, 1 - 0.22 * s);
+      impactScaleY = Math.min(1.24, 1 + 0.22 * s);
+      impactVelX += 1.55 * s;
+      impactVelY -= 1.55 * s;
+      angularVel = -angularVel * 0.65 + (hitEdge === "left" ? 1 : -1) * vy * 240;
+    } else {
+      impactScaleY = Math.max(0.76, 1 - 0.22 * s);
+      impactScaleX = Math.min(1.24, 1 + 0.22 * s);
+      impactVelY += 1.55 * s;
+      impactVelX -= 1.55 * s;
+      angularVel = -angularVel * 0.65 + (hitEdge === "bottom" ? 1 : -1) * vx * 240;
+    }
+    angularVel = Math.max(-520, Math.min(520, angularVel));
+  }
+
+  // Elastic damped harmonic spring returning impactScale back to (1, 1) over ~260ms
+  const sx: SpringScalar = { value: impactScaleX, velocity: impactVelX };
+  const sy: SpringScalar = { value: impactScaleY, velocity: impactVelY };
+  stepSpringInPlace(sx, 1, 290, 15.5, dt);
+  stepSpringInPlace(sy, 1, 290, 15.5, dt);
+  impactScaleX = Math.max(0.72, Math.min(1.28, sx.value));
+  impactScaleY = Math.max(0.72, Math.min(1.28, sy.value));
+  impactVelX = sx.velocity;
+  impactVelY = sy.velocity;
+  if (Math.abs(impactScaleX - 1) < 0.002 && Math.abs(impactVelX) < 0.02) {
+    impactScaleX = 1;
+    impactVelX = 0;
+  }
+  if (Math.abs(impactScaleY - 1) < 0.002 && Math.abs(impactVelY) < 0.02) {
+    impactScaleY = 1;
+    impactVelY = 0;
+  }
+
+  // Ragdoll flight tumble when moving fast; gentle shortest-path self-righting back to 0deg when slow
+  const speed = Math.hypot(vx, vy);
+  if (speed >= 0.14) {
+    angularVel *= Math.exp(-1.65 * dt);
+    angleDeg += angularVel * dt;
+  } else {
+    const shortest = normalizeAngleDeg(angleDeg);
+    const restoreAccel = -shortest * 26 - angularVel * 6.0;
+    angularVel += restoreAccel * dt;
+    angleDeg = shortest + angularVel * dt;
+    if (Math.abs(angleDeg) < 0.18 && Math.abs(angularVel) < 0.6) {
+      angleDeg = 0;
+      angularVel = 0;
+    }
+  }
+
+  return {
+    angleDeg,
+    angularVel,
+    impactScaleX,
+    impactScaleY,
+    impactVelX,
+    impactVelY,
   };
 }
 
@@ -526,16 +658,17 @@ export function evaluateRoomWallPress(
 
 /**
  * Steps free edge-to-edge room roaming inside the panoramic studio room
- * with soft wall & studio-desk bounces.
+ * with soft wall & studio-desk bounces, elastic impact squash-and-stretch,
+ * and ragdoll flight spin with gentle self-righting.
  */
 export function stepRoomRoam(
   room: RoomRoamState,
   dtSec: number,
   elapsedSec: number,
   bounds?: RoomNormalizedBounds
-): { next: RoomRoamState; bouncedEdge: WallEdge } {
+): { next: RoomRoamState; bouncedEdge: WallEdge; impactStrength: number } {
   if (room.dragging) {
-    return { next: room, bouncedEdge: null };
+    return { next: room, bouncedEdge: null, impactStrength: 0 };
   }
 
   const dt = Math.min(Math.max(dtSec, 0.001), 0.05);
@@ -562,25 +695,44 @@ export function stepRoomRoam(
   const maxY = bounds?.maxY ?? 0.74;
 
   let bouncedEdge: WallEdge = null;
+  let impactStrength = 0;
   if (x < minX) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vx) / 0.85));
     x = minX;
-    vx = Math.abs(vx) * 0.58;
+    vx = Math.abs(vx) * 0.62;
     bouncedEdge = "left";
   } else if (x > maxX) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vx) / 0.85));
     x = maxX;
-    vx = -Math.abs(vx) * 0.58;
+    vx = -Math.abs(vx) * 0.62;
     bouncedEdge = "right";
   }
 
   if (y < minY) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vy) / 0.85));
     y = minY;
-    vy = Math.abs(vy) * 0.52;
+    vy = Math.abs(vy) * 0.56;
     bouncedEdge = "top";
   } else if (y > maxY) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vy) / 0.85));
     y = maxY;
-    vy = -Math.abs(vy) * 0.52;
+    vy = -Math.abs(vy) * 0.56;
     bouncedEdge = "bottom";
   }
+
+  const dyn = stepImpactAndRagdoll({
+    dt,
+    vx,
+    vy,
+    angleDeg: room.angleDeg ?? 0,
+    angularVel: room.angularVel ?? 0,
+    impactScaleX: room.impactScaleX ?? 1,
+    impactScaleY: room.impactScaleY ?? 1,
+    impactVelX: room.impactVelX ?? 0,
+    impactVelY: room.impactVelY ?? 0,
+    hitEdge: bouncedEdge,
+    impactStrength: bouncedEdge ? Math.max(0.32, impactStrength) : 0,
+  });
 
   return {
     next: {
@@ -591,8 +743,17 @@ export function stepRoomRoam(
       dragging: false,
       pressedEdge: null,
       wallPress: 0,
+      angleDeg: dyn.angleDeg,
+      angularVel: dyn.angularVel,
+      impactScaleX: dyn.impactScaleX,
+      impactScaleY: dyn.impactScaleY,
+      impactVelX: dyn.impactVelX,
+      impactVelY: dyn.impactVelY,
+      hitEdge: bouncedEdge,
+      impactStrength: bouncedEdge ? Math.max(0.32, impactStrength) : 0,
     },
     bouncedEdge,
+    impactStrength: bouncedEdge ? Math.max(0.32, impactStrength) : 0,
   };
 }
 
@@ -677,7 +838,7 @@ export function resolveActiveEyeExpression(
 
 /**
  * Steps free-roaming escaped plush Kuro floating/toss physics with soft
- * viewport edge bouncing.
+ * viewport edge bouncing, elastic impact squash-and-stretch, and ragdoll spin.
  */
 export function stepFreeRoamBody(
   body: FreeRoamBodyState,
@@ -704,21 +865,46 @@ export function stepFreeRoamBody(
   const minY = 0.13;
   const maxY = 0.84;
 
+  let hitEdge: WallEdge = null;
+  let impactStrength = 0;
+
   if (x < minX) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vx) / 0.85));
     x = minX;
     vx = Math.abs(vx) * 0.72 + 0.04;
+    hitEdge = "left";
   } else if (x > maxX) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vx) / 0.85));
     x = maxX;
     vx = -Math.abs(vx) * 0.72 - 0.04;
+    hitEdge = "right";
   }
 
   if (y < minY) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vy) / 0.85));
     y = minY;
     vy = Math.abs(vy) * 0.72 + 0.04;
+    hitEdge = "top";
   } else if (y > maxY) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vy) / 0.85));
     y = maxY;
     vy = -Math.abs(vy) * 0.72 - 0.04;
+    hitEdge = "bottom";
   }
+
+  const dyn = stepImpactAndRagdoll({
+    dt,
+    vx,
+    vy,
+    angleDeg: body.angleDeg ?? 0,
+    angularVel: body.angularVel ?? spinVel * 95,
+    impactScaleX: body.impactScaleX ?? 1,
+    impactScaleY: body.impactScaleY ?? 1,
+    impactVelX: body.impactVelX ?? 0,
+    impactVelY: body.impactVelY ?? 0,
+    hitEdge,
+    impactStrength: hitEdge ? Math.max(0.32, impactStrength) : 0,
+  });
 
   return {
     x,
@@ -727,5 +913,13 @@ export function stepFreeRoamBody(
     vy,
     dragging: false,
     spinVel,
+    angleDeg: dyn.angleDeg,
+    angularVel: dyn.angularVel,
+    impactScaleX: dyn.impactScaleX,
+    impactScaleY: dyn.impactScaleY,
+    impactVelX: dyn.impactVelX,
+    impactVelY: dyn.impactVelY,
+    hitEdge,
+    impactStrength: hitEdge ? Math.max(0.32, impactStrength) : 0,
   };
 }

@@ -573,7 +573,8 @@ function createMockCanvasContext() {
   check(
     "10. Split 4: empty #episodes dedup + perched Kuro CTA, 3s fading topic alert, encapsulated upload capsule, header scrim, 5-click 30s mock loading & uniform 1:1 perimeter",
     episodesSrc.includes('testId="episodes-empty-cta-kuro-svg"') &&
-      episodesSrc.includes("pl-[74px]") &&
+      episodesSrc.includes("pl-[88px]") &&
+      episodesSrc.includes("h-[84px] w-[84px] overflow-visible sm:-top-8 sm:left-1 sm:h-[98px] sm:w-[98px]") &&
       islandSrc.includes("-top-1.5") &&
       !formSrc.includes('id="kuro-create-lock-reason"') &&
       formSrc.includes('data-kuro-topic-alert="true"') &&
@@ -623,9 +624,12 @@ function createMockCanvasContext() {
   );
 
   check(
-    "12. Commit 11: Loading Studio continuous progress + quarterly pause glow, 5s head-only peek->jump, localized radial corner glow, bottom-right dock & centered bigger islands",
+    "12. Commit 11/14: Loading Studio continuous progress + quarterly pause glow, 2s non-grabbable swaying peek->jump, localized radial corner glow, bottom-right dock & centered bigger islands",
     prepSrc.includes("QUARTERLY_PROGRESS_CEILINGS") &&
-      prepSrc.includes("KURO_PEEK_HOLD_MS = 5000") &&
+      prepSrc.includes("KURO_PEEK_HOLD_MS = 2000") &&
+      prepSrc.includes("if (!kuroIsCentered || isKuroEscaped) return;") &&
+      prepSrc.includes("computeWarmupSetupMilestones(effectiveVisualProgress)") &&
+      prepSrc.includes("showCompletionOverlay: isReady") &&
       prepSrc.includes('data-warmup-checkpoint-glow="true"') &&
       prepSrc.includes("radial-gradient(ellipse 48% 52% at") &&
       prepSrc.includes("studioRect={studioRect}") &&
@@ -657,6 +661,69 @@ function createMockCanvasContext() {
       cssSrc.includes(".kuro-mobile-host-peek") &&
       formSrc.includes("{isCreateMode ? (") &&
       cssSrc.includes(".kuro-workspace-bar--studio .kuro-workspace-slot--right"),
+  );
+
+  // Commit 14 unit tests: wall & viewport bounce impact squash + ragdoll spin & self-righting
+  const roomBounce = physicsMod.stepRoomRoam(
+    {
+      ...physicsMod.createInitialRoomRoamState(),
+      x: 0.905,
+      y: 0.5,
+      vx: 0.95,
+      vy: 0.15,
+      angularVel: 200,
+    },
+    0.016,
+    1.0,
+  );
+  let settledRoom = roomBounce.next;
+  settledRoom = { ...settledRoom, vx: 0.01, vy: 0.01 };
+  for (let i = 0; i < 60; i += 1) {
+    settledRoom = physicsMod.stepRoomRoam(settledRoom, 0.02, 1.0 + i * 0.02).next;
+  }
+
+  const freeBounce = physicsMod.stepFreeRoamBody(
+    {
+      x: 0.908,
+      y: 0.5,
+      vx: 1.05,
+      vy: 0.1,
+      dragging: false,
+      spinVel: 2,
+      angularVel: 240,
+    },
+    0.016,
+    1.0,
+  );
+  let settledFree = { ...freeBounce, vx: 0.01, vy: 0.01 };
+  for (let i = 0; i < 60; i += 1) {
+    settledFree = physicsMod.stepFreeRoamBody(settledFree, 0.02, 1.0 + i * 0.02);
+  }
+
+  check(
+    "14. Commit 14: breakout z-50 > z-40 dock, click-tickle + 5-click *POOF!* sync, elastic bounce squash-and-stretch, ragdoll spin self-righting & centered Episodes CTA",
+    breakoutSrc2.includes('data-testid="breakout-kuro-actor"') &&
+      breakoutSrc2.includes("pointer-events-auto absolute z-50") &&
+      breakoutSrc2.includes("z-40 flex items-center") &&
+      breakoutSrc2.includes("registerKuroPokeCombo") &&
+      breakoutSrc2.includes("onToggleFinishMode") &&
+      breakoutSrc2.includes("pokeSignal={pokeSignal}") &&
+      breakoutSrc2.includes("poofSignal={poofSignal}") &&
+      prepSrc.includes("onToggleFinishMode={handleToggleFinishMode}") &&
+      !episodesSrc.includes("pt-5 sm:self-center md:pt-6") &&
+      roomBounce.bouncedEdge === "right" &&
+      roomBounce.impactStrength > 0.3 &&
+      (roomBounce.next.impactScaleX ?? 1) < 0.92 &&
+      (roomBounce.next.impactScaleY ?? 1) > 1.08 &&
+      Math.abs((settledRoom.impactScaleX ?? 1) - 1) < 0.04 &&
+      Math.abs(settledRoom.angleDeg ?? 0) < 3 &&
+      freeBounce.hitEdge === "right" &&
+      (freeBounce.impactStrength ?? 0) > 0.3 &&
+      (freeBounce.impactScaleX ?? 1) < 0.92 &&
+      (freeBounce.impactScaleY ?? 1) > 1.08 &&
+      Math.abs((settledFree.impactScaleX ?? 1) - 1) < 0.04 &&
+      Math.abs(settledFree.angleDeg ?? 0) < 3,
+    `roomScale=(${roomBounce.next.impactScaleX?.toFixed(2)},${roomBounce.next.impactScaleY?.toFixed(2)}), freeScale=(${freeBounce.impactScaleX?.toFixed(2)},${freeBounce.impactScaleY?.toFixed(2)}), settledAngle=${settledFree.angleDeg?.toFixed(2)}`,
   );
 }
 

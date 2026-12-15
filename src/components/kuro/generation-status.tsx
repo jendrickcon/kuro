@@ -125,7 +125,7 @@ function resolveNextQuarterlyCeiling(realProgress: number): number {
   return 0.94;
 }
 
-const KURO_PEEK_HOLD_MS = 5000;
+const KURO_PEEK_HOLD_MS = 2000;
 
 export function GenerationStatus({
   view,
@@ -160,6 +160,12 @@ export function GenerationStatus({
   }>({ x: 0.5, y: 0.5 });
 
   const [roomPos, setRoomPos] = useState<{ x: number; y: number }>({ x: 0.5, y: 0.54 });
+  const [roomMotion, setRoomMotion] = useState<{
+    angleDeg: number;
+    scaleX: number;
+    scaleY: number;
+  }>({ angleDeg: 0, scaleX: 1, scaleY: 1 });
+  const [isRoomTossing, setIsRoomTossing] = useState(false);
   const [studioRect, setStudioRect] = useState<BreakoutStudioRect | null>(null);
   const [wallSquish, setWallSquish] = useState<WallSquishState>(EMPTY_WALL_SQUISH);
   const [mountElapsedMs, setMountElapsedMs] = useState(0);
@@ -261,6 +267,8 @@ export function GenerationStatus({
         y: 0.54,
       };
       setRoomPos({ x: 0.5, y: 0.54 });
+      setRoomMotion({ angleDeg: 0, scaleX: 1, scaleY: 1 });
+      setIsRoomTossing(false);
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [episode?.id]);
@@ -319,7 +327,7 @@ export function GenerationStatus({
   }, [realProgress, isBusy, isReady]);
 
   // Continuous sub-milestone visual glide capped below the next quarterly checkpoint (never fakes 100%!)
-  // plus mount-elapsed clock driving Kuro's 0-5s head-only peek -> 5s jump to center.
+  // plus mount-elapsed clock driving Kuro's 0-2s swaying peek -> 2s jump to center.
   useEffect(() => {
     const id = window.setInterval(() => {
       if (document.hidden) return;
@@ -353,8 +361,13 @@ export function GenerationStatus({
     !reducedMotion &&
     Math.abs(nextCheckpointCeiling - effectiveVisualProgress) < 0.012;
 
-  const progress = realProgress;
-  const timeline = computeWarmupSetupMilestones(progress);
+  // Drive lights, desk props, and arriving Kuromates continuously alongside effectiveVisualProgress,
+  // while keeping showCompletionOverlay strictly gated on real isReady (never faking 100%!).
+  const rawTimeline = computeWarmupSetupMilestones(effectiveVisualProgress);
+  const timeline = {
+    ...rawTimeline,
+    showCompletionOverlay: isReady,
+  };
   const kuroIsPeeking = !isFailure && view.stage !== "cancelled";
   const kuroIsCentered = mountElapsedMs >= KURO_PEEK_HOLD_MS || isReady || reducedMotion;
   const dashOffset = Math.max(0, 1000 * (1 - effectiveVisualProgress));
@@ -390,13 +403,19 @@ export function GenerationStatus({
     setIsKuroEscaped(false);
     setWallSquish(EMPTY_WALL_SQUISH);
     setHasUserMovedKuro(false);
+    setIsRoomTossing(false);
     roamRef.current = {
       ...createInitialRoomRoamState(),
       x: 0.5,
       y: 0.54,
     };
     setRoomPos({ x: 0.5, y: 0.54 });
+    setRoomMotion({ angleDeg: 0, scaleX: 1, scaleY: 1 });
     setHappySignal((n) => n + 1);
+  }, []);
+
+  const handleToggleFinishMode = useCallback(() => {
+    setFinishMode((m) => (m === "plush" ? "studio" : "plush"));
   }, []);
 
   // Trigger joyful Kuro reactions at real setup milestones & 5s center jump — NEVER auto-dock at 100%!
@@ -432,14 +451,21 @@ export function GenerationStatus({
     timeline.showCompletionOverlay,
   ]);
 
-  // Glide & soft wall-bounce loop when user tosses Kuro inside the panoramic studio room
+  // Glide, elastic wall-impact squash & ragdoll spin loop when user tosses Kuro inside the studio room
   useEffect(() => {
     if (reducedMotion || isDraggingKuro || isKuroEscaped) return;
-    if (Math.hypot(roamRef.current.vx, roamRef.current.vy) < 0.015) return;
+    const isMovingInitially =
+      Math.hypot(roamRef.current.vx, roamRef.current.vy) >= 0.015 ||
+      Math.abs(roamRef.current.angleDeg ?? 0) > 0.25 ||
+      Math.abs(roamRef.current.angularVel ?? 0) > 0.6 ||
+      Math.abs((roamRef.current.impactScaleX ?? 1) - 1) > 0.005 ||
+      Math.abs((roamRef.current.impactScaleY ?? 1) - 1) > 0.005;
+    if (!isMovingInitially) return;
 
     let rafId = 0;
     let lastMs = performance.now();
     let elapsed = 0;
+    let settled = false;
 
     const stepLoop = (nowMs: number) => {
       const dt = Math.min(0.05, Math.max(0.004, (nowMs - lastMs) / 1000));
@@ -457,13 +483,30 @@ export function GenerationStatus({
       const { next, bouncedEdge } = stepRoomRoam(roamRef.current, dt, elapsed, bounds);
       roamRef.current = next;
       setRoomPos({ x: next.x, y: next.y });
+      setRoomMotion({
+        angleDeg: next.angleDeg ?? 0,
+        scaleX: next.impactScaleX ?? 1,
+        scaleY: next.impactScaleY ?? 1,
+      });
 
       if (bouncedEdge) {
         setHappySignal((n) => n + 1);
       }
 
-      if (Math.hypot(next.vx, next.vy) >= 0.015 && !next.dragging) {
+      const stillActive =
+        !next.dragging &&
+        (Math.hypot(next.vx, next.vy) >= 0.015 ||
+          Math.abs(next.angleDeg ?? 0) > 0.25 ||
+          Math.abs(next.angularVel ?? 0) > 0.6 ||
+          Math.abs((next.impactScaleX ?? 1) - 1) > 0.005 ||
+          Math.abs((next.impactScaleY ?? 1) - 1) > 0.005);
+
+      if (stillActive) {
         rafId = window.requestAnimationFrame(stepLoop);
+      } else if (!settled) {
+        settled = true;
+        setRoomMotion({ angleDeg: 0, scaleX: 1, scaleY: 1 });
+        setIsRoomTossing(false);
       }
     };
 
@@ -580,6 +623,13 @@ export function GenerationStatus({
         }
       } else {
         setHasUserMovedKuro(true);
+        if (!reducedMotion && Math.hypot(roamRef.current.vx, roamRef.current.vy) >= 0.04) {
+          roamRef.current.angularVel = Math.max(
+            -380,
+            Math.min(380, roamRef.current.vx * 260 - roamRef.current.vy * 115),
+          );
+          setIsRoomTossing(true);
+        }
       }
     };
 
@@ -591,10 +641,10 @@ export function GenerationStatus({
       window.removeEventListener("pointerup", handleUp);
       window.removeEventListener("pointercancel", handleUp);
     };
-  }, [getKuroVisualExtents, isDraggingKuro]);
+  }, [getKuroVisualExtents, isDraggingKuro, reducedMotion]);
 
   const handleKuroPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!kuroIsPeeking || isKuroEscaped) return;
+    if (!kuroIsCentered || isKuroEscaped) return;
     e.preventDefault();
     e.stopPropagation();
 
@@ -602,6 +652,12 @@ export function GenerationStatus({
     roamRef.current.dragging = true;
     roamRef.current.vx = 0;
     roamRef.current.vy = 0;
+    roamRef.current.angularVel = 0;
+    roamRef.current.angleDeg = 0;
+    roamRef.current.impactScaleX = 1;
+    roamRef.current.impactScaleY = 1;
+    setRoomMotion({ angleDeg: 0, scaleX: 1, scaleY: 1 });
+    setIsRoomTossing(false);
     dragMetaRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -648,10 +704,21 @@ export function GenerationStatus({
   const stageMood: LoadingStageId =
     view.stepNumber <= 1 ? 1 : view.stepNumber === 2 ? 3 : view.stepNumber === 3 ? 5 : 6;
 
+  const isPeekingLively =
+    !reducedMotion &&
+    kuroIsPeeking &&
+    !kuroIsCentered &&
+    !isKuroEscaped &&
+    !isFailure;
+  const peekSwayX = isPeekingLively ? Math.sin(dancePhase * 1.15) * 0.022 : 0;
+  const peekBobYPct = isPeekingLively ? Math.sin(dancePhase * 2.1) * 1.35 : 0;
+  const peekTiltDeg = isPeekingLively ? Math.sin(dancePhase * 1.15) * 8.5 : 0;
+
   const isDancingInPlace =
     !reducedMotion &&
     kuroIsCentered &&
     !isDraggingKuro &&
+    !isRoomTossing &&
     !isKuroEscaped &&
     !isFailure;
   const isCelebrating = isReady && !reducedMotion;
@@ -667,11 +734,22 @@ export function GenerationStatus({
   const celebratoryWiggleDeg =
     isCelebrating && isDancingInPlace ? Math.sin(dancePhase * 2.45) * 7 : 0;
 
-  const displayKuroLeftPct = (roomPos.x + danceOffsetX) * 100;
+  const activeKuroAngleDeg = reducedMotion
+    ? 0
+    : !kuroIsCentered
+      ? peekTiltDeg
+      : roomMotion.angleDeg + celebratoryWiggleDeg;
+  const activeKuroScaleX = reducedMotion ? 1 : roomMotion.scaleX;
+  const activeKuroScaleY = reducedMotion ? 1 : roomMotion.scaleY;
+
+  const displayKuroLeftPct =
+    !kuroIsCentered
+      ? (0.5 + peekSwayX) * 100
+      : (roomPos.x + danceOffsetX) * 100;
   const displayKuroTopPct = !kuroIsPeeking
     ? 126
     : !kuroIsCentered
-      ? 97
+      ? 96.5 + peekBobYPct
       : (roomPos.y + danceOffsetY) * 100;
 
   const shouldAnimateWarmup = !reducedMotion && !isFailure && view.stage !== "cancelled";
@@ -1229,12 +1307,13 @@ export function GenerationStatus({
             </div>
           ) : null}
 
-          {/* Interactive Plush Kuro Mascot — 0-5s Head-Only Peek at Bottom -> 5s Jump to Center */}
+          {/* Interactive Plush Kuro Mascot — 0-2s Swaying Non-Grabbable Peek -> 2s Jump to Center */}
           {!isKuroEscaped ? (
             <div
               ref={actorRef}
               data-testid="warmup-interactive-kuro"
               data-celebrating={isReady ? "true" : "false"}
+              data-kuro-grabbable={kuroIsCentered ? "true" : "false"}
               onPointerDown={handleKuroPointerDown}
               title="Poke, drag against any wall to escape, or toss Kuro!"
               className={`absolute z-30 h-[116px] w-[116px] touch-none sm:h-[158px] sm:w-[158px] ${
@@ -1248,13 +1327,13 @@ export function GenerationStatus({
                 left: `${displayKuroLeftPct.toFixed(2)}%`,
                 top: `${displayKuroTopPct.toFixed(2)}%`,
                 opacity: kuroIsPeeking ? 1 : 0,
-                transform: `translate(-50%, -50%) rotate(${celebratoryWiggleDeg.toFixed(1)}deg)`,
+                transform: `translate(-50%, -50%) rotate(${activeKuroAngleDeg.toFixed(1)}deg) scale(${activeKuroScaleX.toFixed(3)}, ${activeKuroScaleY.toFixed(3)})`,
                 transition:
-                  isDraggingKuro || reducedMotion
+                  isDraggingKuro || isRoomTossing || reducedMotion
                     ? "none"
                     : kuroIsCentered
                       ? "left 140ms linear, top 520ms cubic-bezier(0.34,1.56,0.64,1), opacity 240ms ease-out"
-                      : "top 460ms cubic-bezier(0.34,1.56,0.64,1), opacity 220ms ease-out",
+                      : "left 110ms linear, top 140ms linear, opacity 220ms ease-out",
               }}
             >
               {isReady && !reducedMotion ? (
@@ -1574,6 +1653,7 @@ export function GenerationStatus({
         mascotState={isReady ? "ready" : "preparing"}
         reducedMotion={reducedMotion}
         lowPowerMode={false}
+        onToggleFinishMode={handleToggleFinishMode}
         onDockBack={handleDockKuroBack}
       />
     </section>

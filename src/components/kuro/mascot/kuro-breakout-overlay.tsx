@@ -8,6 +8,8 @@ import type {
   KuroMascotState,
 } from "@/lib/experience/mascot-3d/types";
 import {
+  createInitialPoofComboState,
+  registerKuroPokeCombo,
   stepFreeRoamBody,
   type CornerName,
   type FreeRoamBodyState,
@@ -36,6 +38,7 @@ export interface KuroBreakoutOverlayProps {
   mascotState: KuroMascotState;
   reducedMotion: boolean;
   lowPowerMode: boolean;
+  onToggleFinishMode?: () => void;
   onDockBack: () => void;
 }
 
@@ -72,15 +75,26 @@ export function KuroBreakoutOverlay({
   mascotState,
   reducedMotion,
   lowPowerMode,
+  onToggleFinishMode,
   onDockBack,
 }: KuroBreakoutOverlayProps) {
   const [pos, setPos] = useState<{ x: number; y: number }>({
     x: initialPos.x,
     y: initialPos.y,
   });
+  const [motion, setMotion] = useState<{
+    angleDeg: number;
+    scaleX: number;
+    scaleY: number;
+  }>({ angleDeg: 0, scaleX: 1, scaleY: 1 });
   const [isDragging, setIsDragging] = useState(false);
   const [yarnPuffs, setYarnPuffs] = useState<YarnPuffParticle[]>([]);
+  const [pokeSignal, setPokeSignal] = useState(0);
+  const [pokeComboStep, setPokeComboStep] = useState(1);
+  const [poofSignal, setPoofSignal] = useState(0);
+  const [happySignal, setHappySignal] = useState(0);
   const puffsRef = useRef<YarnPuffParticle[]>([]);
+  const poofComboRef = useRef(createInitialPoofComboState());
 
   const bodyRef = useRef<FreeRoamBodyState>({
     x: initialPos.x,
@@ -89,15 +103,27 @@ export function KuroBreakoutOverlay({
     vy: -0.18,
     dragging: false,
     spinVel: 0,
+    angleDeg: 0,
+    angularVel: 0,
+    impactScaleX: 1,
+    impactScaleY: 1,
+    impactVelX: 0,
+    impactVelY: 0,
+    hitEdge: null,
+    impactStrength: 0,
   });
 
   const dragStateRef = useRef<{
     pointerId: number | null;
+    startX: number;
+    startY: number;
     lastX: number;
     lastY: number;
     lastTimeMs: number;
   }>({
     pointerId: null,
+    startX: 0,
+    startY: 0,
     lastX: 0,
     lastY: 0,
     lastTimeMs: 0,
@@ -129,6 +155,14 @@ export function KuroBreakoutOverlay({
       vy,
       dragging: false,
       spinVel: initialPos.corner ? 2.4 : 1.5,
+      angleDeg: 0,
+      angularVel: (vx >= 0 ? 1 : -1) * (initialPos.corner ? 240 : 165),
+      impactScaleX: 1.16,
+      impactScaleY: 0.84,
+      impactVelX: 0,
+      impactVelY: 0,
+      hitEdge: null,
+      impactStrength: 0,
     };
 
     const spawned: YarnPuffParticle[] = !reducedMotion
@@ -180,8 +214,17 @@ export function KuroBreakoutOverlay({
       elapsedSec += dt;
 
       if (!bodyRef.current.dragging) {
-        bodyRef.current = stepFreeRoamBody(bodyRef.current, dt, elapsedSec);
-        setPos({ x: bodyRef.current.x, y: bodyRef.current.y });
+        const stepped = stepFreeRoamBody(bodyRef.current, dt, elapsedSec);
+        bodyRef.current = stepped;
+        setPos({ x: stepped.x, y: stepped.y });
+        setMotion({
+          angleDeg: stepped.angleDeg ?? 0,
+          scaleX: stepped.impactScaleX ?? 1,
+          scaleY: stepped.impactScaleY ?? 1,
+        });
+        if (stepped.hitEdge) {
+          setHappySignal((n) => n + 1);
+        }
       }
 
       if (puffsRef.current.length > 0) {
@@ -222,8 +265,15 @@ export function KuroBreakoutOverlay({
     bodyRef.current.dragging = true;
     bodyRef.current.vx = 0;
     bodyRef.current.vy = 0;
+    bodyRef.current.angularVel = 0;
+    bodyRef.current.angleDeg = 0;
+    bodyRef.current.impactScaleX = 1;
+    bodyRef.current.impactScaleY = 1;
+    setMotion({ angleDeg: 0, scaleX: 1, scaleY: 1 });
     dragStateRef.current = {
       pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
       lastX: e.clientX,
       lastY: e.clientY,
       lastTimeMs: now,
@@ -264,6 +314,10 @@ export function KuroBreakoutOverlay({
 
   const handleDragEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!bodyRef.current.dragging) return;
+    const totalMoved = Math.hypot(
+      e.clientX - dragStateRef.current.startX,
+      e.clientY - dragStateRef.current.startY,
+    );
     bodyRef.current.dragging = false;
     setIsDragging(false);
     if (dragStateRef.current.pointerId !== null) {
@@ -273,6 +327,33 @@ export function KuroBreakoutOverlay({
         // ignore
       }
       dragStateRef.current.pointerId = null;
+    }
+
+    if (totalMoved < 9) {
+      const res = registerKuroPokeCombo(poofComboRef.current, performance.now());
+      poofComboRef.current = res.next;
+      if (res.triggered) {
+        setPoofSignal((n) => n + 1);
+        onToggleFinishMode?.();
+        if (!reducedMotion) {
+          bodyRef.current.impactScaleX = 1.2;
+          bodyRef.current.impactScaleY = 0.8;
+          bodyRef.current.angularVel = 280;
+        }
+      } else {
+        setPokeComboStep(res.step);
+        setPokeSignal((n) => n + 1);
+        if (!reducedMotion) {
+          bodyRef.current.impactScaleX = 1.14;
+          bodyRef.current.impactScaleY = 0.86;
+          bodyRef.current.angularVel = (res.step % 2 === 0 ? 1 : -1) * 95;
+        }
+      }
+    } else if (!reducedMotion) {
+      bodyRef.current.angularVel = Math.max(
+        -440,
+        Math.min(440, bodyRef.current.vx * 290 - bodyRef.current.vy * 130),
+      );
     }
   };
 
@@ -308,8 +389,9 @@ export function KuroBreakoutOverlay({
         </div>
       ) : null}
 
-      {/* Floating, tossable & pokeable escaped plush Kuro */}
+      {/* Floating, tossable & pokeable escaped plush Kuro (always z-50 above z-40 dock bar!) */}
       <div
+        data-testid="breakout-kuro-actor"
         onPointerDown={handleDragStart}
         onPointerMove={handleDragMove}
         onPointerUp={handleDragEnd}
@@ -317,10 +399,12 @@ export function KuroBreakoutOverlay({
         style={{
           left: `${pos.x * 100}%`,
           top: `${pos.y * 100}%`,
-          transform: "translate(-50%, -50%)",
+          transform: reducedMotion
+            ? "translate(-50%, -50%)"
+            : `translate(-50%, -50%) rotate(${motion.angleDeg.toFixed(1)}deg) scale(${motion.scaleX.toFixed(3)}, ${motion.scaleY.toFixed(3)})`,
           touchAction: "none",
         }}
-        className={`pointer-events-auto absolute flex flex-col items-center ${
+        className={`pointer-events-auto absolute z-50 flex flex-col items-center ${
           isDragging ? "cursor-grabbing" : "cursor-grab"
         }`}
       >
@@ -388,6 +472,10 @@ export function KuroBreakoutOverlay({
             isHomeRoute={false}
             allowMascot3DSurface
             roomRoamMode
+            pokeSignal={pokeSignal}
+            pokeComboStep={pokeComboStep}
+            poofSignal={poofSignal}
+            happySignal={happySignal}
             lowPower={lowPowerMode}
             className="relative z-10 h-full w-full"
           />
@@ -406,7 +494,7 @@ export function KuroBreakoutOverlay({
               }
             : undefined
         }
-        className="pointer-events-auto fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-50 flex items-center gap-2.5 rounded-full border border-[#32C5E9]/45 bg-[#1C1612]/96 px-3 py-2 shadow-[0_16px_38px_rgba(0,0,0,0.72)] backdrop-blur-md md:right-6 md:bottom-6"
+        className="pointer-events-auto fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-40 flex items-center gap-2.5 rounded-full border border-[#32C5E9]/45 bg-[#1C1612]/96 px-3 py-2 shadow-[0_16px_38px_rgba(0,0,0,0.72)] backdrop-blur-md md:right-6 md:bottom-6"
       >
         <span className="inline-flex items-center gap-1.5 pl-1 text-xs font-medium whitespace-nowrap text-[#32C5E9]">
           <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />

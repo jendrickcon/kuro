@@ -784,10 +784,10 @@ export function SessionEpisodesScreen({
                   conversation.
                 </p>
               </div>
-              <div className="relative shrink-0 self-start overflow-visible pt-5 sm:self-center md:pt-6">
+              <div className="relative mt-5 shrink-0 self-start overflow-visible sm:mt-0 sm:self-center">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-1.5 left-1 z-20 h-[64px] w-[64px] overflow-visible md:-top-2 md:left-1.5 md:h-[82px] md:w-[82px]"
+                  className="pointer-events-none absolute -top-7 left-0.5 z-20 h-[84px] w-[84px] overflow-visible sm:-top-8 sm:left-1 sm:h-[98px] sm:w-[98px]"
                 >
                   <KuroMascotSvg
                     state="idle"
@@ -795,7 +795,7 @@ export function SessionEpisodesScreen({
                     reducedMotion={reducedMotion}
                     enableParallax={!reducedMotion}
                     interactive={false}
-                    className="h-full w-full drop-shadow-[0_10px_18px_rgba(0,0,0,0.48)]"
+                    className="h-full w-full drop-shadow-[0_12px_20px_rgba(0,0,0,0.52)]"
                     ariaLabel="Kuro companion inviting you to create your first episode"
                     testId="episodes-empty-cta-kuro-svg"
                   />
@@ -804,7 +804,7 @@ export function SessionEpisodesScreen({
                   type="button"
                   onClick={onCreateAnother}
                   data-kuro-episodes-primary-create="true"
-                  className="kuro-interactive kuro-hw-cta kuro-hw-press relative z-10 inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#D94B2B] py-2.5 pr-6 pl-[74px] text-xs font-bold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] md:min-h-[58px] md:px-6 md:pl-[92px] md:text-[15.5px]"
+                  className="kuro-interactive kuro-hw-cta kuro-hw-press relative z-10 inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[#D94B2B] py-2.5 pr-6 pl-[88px] text-xs font-bold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] sm:min-h-[58px] sm:pr-7 sm:pl-[104px] sm:text-[15.5px]"
                 >
                   <PlusGlyph className="h-4 w-4" />
                   <span>Create a new episode</span>
