@@ -1,10 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { SessionEpisodeRecord } from "@/lib/experience/session-episode-store";
 import { KuroMascot } from "@/components/kuro/mascot/kuro-mascot";
 import { SpeechBubble } from "@/components/kuro/mascot/speech-bubble";
+import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
+import { StudioPanoramicRoom } from "@/components/kuro/studio/studio-panoramic-room";
 import { KURO_MASCOT_COPY } from "@/lib/experience/kuro-mascot-identity";
+import type { KuroFinishMode } from "@/lib/experience/mascot-3d/types";
+import type { SpeechFrameSample } from "@/lib/experience/speech-visemes";
+import { getFocusSeatCrop } from "@/lib/experience/studio-room";
+import {
+  STUDIO_ART_STYLE_OPTIONS,
+  STUDIO_BACKDROP_OPTIONS,
+  STUDIO_CAST_STYLE_OPTIONS,
+  type CanonicalKuromateKey,
+  type StudioArtStyle,
+  type StudioBackdrop,
+  type StudioCastStyle,
+} from "@/lib/experience/studio-style";
 import {
   attachHeroInteraction,
   shouldDisableMascotMotion,
@@ -32,6 +46,202 @@ export interface HomeScreenProps {
   onContinueListening: (entryId: string) => void;
 }
 
+export interface HomeHostCombo {
+  artStyle: StudioArtStyle;
+  castStyle: StudioCastStyle;
+  backdrop: StudioBackdrop;
+  cursor: number;
+}
+
+export type HomeHostComboMap = Record<CanonicalKuromateKey, HomeHostCombo>;
+
+export const INITIAL_HOME_HOST_COMBOS: HomeHostComboMap = {
+  maya: {
+    artStyle: "editorial-vector",
+    castStyle: "classic",
+    backdrop: "classic-studio",
+    cursor: 0,
+  },
+  leo: {
+    artStyle: "risograph",
+    castStyle: "scholar",
+    backdrop: "classroom",
+    cursor: 1,
+  },
+  sam: {
+    artStyle: "paper-cutout",
+    castStyle: "pets",
+    backdrop: "observatory",
+    cursor: 2,
+  },
+};
+
+const ART_IDS: readonly StudioArtStyle[] = STUDIO_ART_STYLE_OPTIONS.map((o) => o.value);
+const CAST_IDS: readonly StudioCastStyle[] = STUDIO_CAST_STYLE_OPTIONS.map((o) => o.value);
+const BACKDROP_IDS: readonly StudioBackdrop[] = STUDIO_BACKDROP_OPTIONS.map((o) => o.value);
+
+export const HOME_HOST_DESCRIPTIONS: Record<
+  CanonicalKuromateKey,
+  readonly [string, string, string, string]
+> = Object.freeze({
+  maya: Object.freeze([
+    "Maya turns dense notes into stories that click.",
+    "Maya connects the big picture before diving deep.",
+    "Maya loves clean analogies for tricky ideas.",
+    "Maya keeps every episode flowing smoothly.",
+  ] as const),
+  leo: Object.freeze([
+    "Leo asks the exact question you were thinking.",
+    "Leo slows things down when a concept gets wild.",
+    "Leo brings curiosity and sharp follow-ups.",
+    "Leo tests big ideas with everyday examples.",
+  ] as const),
+  sam: Object.freeze([
+    "Sam pressure-tests every take and edge case.",
+    "Sam spots the hidden catch others walk right past.",
+    "Sam loves a friendly debate that sharpens ideas.",
+    "Sam keeps the trio honest with real-world nuance.",
+  ] as const),
+});
+
+/**
+ * Picks a randomized personality description for a Kuromate, guaranteeing consecutive
+ * hovers or clicks never repeat the immediately preceding line.
+ */
+export function pickNextHostDescription(
+  key: CanonicalKuromateKey,
+  lastIndex: number | null,
+): { text: string; index: number } {
+  const pool = HOME_HOST_DESCRIPTIONS[key];
+  const candidates = [0, 1, 2, 3].filter((idx) => idx !== lastIndex);
+  const chosenIndex =
+    candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
+  return {
+    text: pool[chosenIndex] ?? pool[0],
+    index: chosenIndex,
+  };
+}
+
+/**
+ * Pure deterministic host-orb style cycler guaranteeing Maya, Leo, and Sam always display
+ * 3 strictly distinct (Art Style, Cast Style, Backdrop) combinations simultaneously.
+ */
+export function cycleUniqueHostCombo(
+  current: HomeHostComboMap,
+  targetKey: CanonicalKuromateKey,
+): HomeHostComboMap {
+  const otherKeys = (["maya", "leo", "sam"] as const).filter((k) => k !== targetKey);
+  const usedArts = new Set(otherKeys.map((k) => current[k].artStyle));
+  const usedCasts = new Set(otherKeys.map((k) => current[k].castStyle));
+  const usedBackdrops = new Set(otherKeys.map((k) => current[k].backdrop));
+
+  const prev = current[targetKey];
+  const baseStep = prev.cursor + 1;
+
+  for (let offset = 0; offset < 48; offset += 1) {
+    const step = baseStep + offset;
+    const artStyle = ART_IDS[step % ART_IDS.length] ?? "editorial-vector";
+    const castStyle = CAST_IDS[(step * 5 + 1) % CAST_IDS.length] ?? "classic";
+    const backdrop = BACKDROP_IDS[(step * 3 + 1) % BACKDROP_IDS.length] ?? "classic-studio";
+    const isSameAsPrev =
+      artStyle === prev.artStyle &&
+      castStyle === prev.castStyle &&
+      backdrop === prev.backdrop;
+    if (
+      !isSameAsPrev &&
+      !usedArts.has(artStyle) &&
+      !usedCasts.has(castStyle) &&
+      !usedBackdrops.has(backdrop)
+    ) {
+      return {
+        ...current,
+        [targetKey]: { artStyle, castStyle, backdrop, cursor: step },
+      };
+    }
+  }
+
+  // Deterministic fallback picking first unused value on each axis
+  const fallbackArt = ART_IDS.find((a) => !usedArts.has(a) && a !== prev.artStyle) ??
+    ART_IDS.find((a) => !usedArts.has(a)) ??
+    prev.artStyle;
+  const fallbackCast = CAST_IDS.find((c) => !usedCasts.has(c) && c !== prev.castStyle) ??
+    CAST_IDS.find((c) => !usedCasts.has(c)) ??
+    prev.castStyle;
+  const fallbackBackdrop = BACKDROP_IDS.find((b) => !usedBackdrops.has(b) && b !== prev.backdrop) ??
+    BACKDROP_IDS.find((b) => !usedBackdrops.has(b)) ??
+    prev.backdrop;
+
+  return {
+    ...current,
+    [targetKey]: {
+      artStyle: fallbackArt,
+      castStyle: fallbackCast,
+      backdrop: fallbackBackdrop,
+      cursor: baseStep,
+    },
+  };
+}
+
+const HOME_ORB_SPEECH_ACTIVE: SpeechFrameSample = {
+  viseme: "grin-laugh",
+  energy: 0.34,
+  headBobY: -1.4,
+  headTiltDeg: 2.2,
+  gestureAmount: 0.42,
+  earBounceDeg: 2.5,
+  eyebrowState: "happy",
+};
+
+const HOME_HOST_SPECS: ReadonlyArray<{
+  key: CanonicalKuromateKey;
+  id: string;
+  name: string;
+  voiceId: string;
+  accentColor: string;
+  discFill: string;
+  discGlow: string;
+  activeShadow: string;
+  driftClass: string;
+}> = Object.freeze([
+  {
+    key: "maya",
+    id: "host_maya",
+    name: "Maya",
+    voiceId: "kuromate_maya_v1",
+    accentColor: "#3B82F6",
+    discFill: "radial-gradient(circle at 34% 30%, rgba(147, 197, 253, 0.72), rgba(59, 130, 246, 0.44) 62%, rgba(29, 78, 216, 0.28) 100%)",
+    discGlow: "0 0 26px rgba(59, 130, 246, 0.34), inset 0 1px 10px rgba(191, 219, 254, 0.32)",
+    activeShadow: "0 14px 34px rgba(59, 130, 246, 0.45), 0 0 0 1.5px rgba(147, 197, 253, 0.42)",
+    driftClass: "kuro-venn-drift-0",
+  },
+  {
+    key: "leo",
+    id: "host_leo",
+    name: "Leo",
+    voiceId: "kuromate_leo_v1",
+    accentColor: "#F59E0B",
+    discFill: "radial-gradient(circle at 34% 30%, rgba(253, 230, 138, 0.72), rgba(245, 158, 11, 0.44) 62%, rgba(180, 83, 9, 0.28) 100%)",
+    discGlow: "0 0 26px rgba(245, 158, 11, 0.34), inset 0 1px 10px rgba(254, 243, 199, 0.32)",
+    activeShadow: "0 14px 34px rgba(245, 158, 11, 0.45), 0 0 0 1.5px rgba(253, 230, 138, 0.42)",
+    driftClass: "kuro-venn-drift-1",
+  },
+  {
+    key: "sam",
+    id: "host_sam",
+    name: "Sam",
+    voiceId: "kuromate_sam_v1",
+    accentColor: "#10B981",
+    discFill: "radial-gradient(circle at 34% 30%, rgba(167, 243, 208, 0.72), rgba(16, 185, 129, 0.44) 62%, rgba(4, 120, 87, 0.28) 100%)",
+    discGlow: "0 0 26px rgba(16, 185, 129, 0.34), inset 0 1px 10px rgba(209, 250, 229, 0.32)",
+    activeShadow: "0 14px 34px rgba(16, 185, 129, 0.45), 0 0 0 1.5px rgba(167, 243, 208, 0.42)",
+    driftClass: "kuro-venn-drift-2",
+  },
+]);
+
+const HOST_ORB_LOCK_MS = 5000;
+const HOST_HOVER_REVERT_DELAY_MS = 1050;
+const PIXAR_K_PROXIMITY_RADIUS_PX = 120;
+
 interface BubbleState {
   message: MascotMessageState;
   timer: MascotTimerState;
@@ -45,13 +255,14 @@ const INITIAL_BUBBLE_STATE: BubbleState = {
 };
 
 /**
- * WP-012.7 — mascot-led dark studio Home.
+ * WP-012.7 / WP-013C — mascot-led dark studio Home.
  *
- * Full-bleed dark broadcast studio with Kuro's procedural Three.js guide mascot (SVG
- * fallback preserved for reduced-motion/unavailable/low-power/error conditions), whole-hero
- * scroll-safe pointer tracking via mutable refs, automatic silent bubble rotation, keyboard/
- * tap-accessible activation with tap-only screen-reader announcements, and unconditional
- * "Episodes from this session" CTA.
+ * Full-bleed dark broadcast studio with Kuro's procedural Plush 3D guide mascot (seamless
+ * Living 2.5D SVG underneath with zero blank gap on return), playful Pixar-lamp tilted "K"
+ * Easter egg morphing into "Meet the Kuromates" + 3 borderless floating intertwining Venn
+ * color circles (desktop hover push + 1050ms delayed revert + mobile 5s transparent nav-bar
+ * peek), whole-hero scroll-safe pointer tracking via mutable refs, automatic silent bubble
+ * rotation, and unconditional "Episodes from this session" CTA.
  */
 export function HomeScreen({
   sessionCount,
@@ -60,7 +271,17 @@ export function HomeScreen({
   onOpenEpisodes,
   onContinueListening,
 }: HomeScreenProps) {
+  const homeUid = useId().replace(/:/g, "");
   const [bubble, setBubble] = useState<BubbleState>(INITIAL_BUBBLE_STATE);
+  const [finishMode, setFinishMode] = useState<KuroFinishMode>("plush");
+  const [poofMessage, setPoofMessage] = useState<string | null>(null);
+  const [kuromatesRevealed, setKuromatesRevealed] = useState(false);
+  const [pixarHopping, setPixarHopping] = useState(false);
+  const [isPixarKHovered, setIsPixarKHovered] = useState(false);
+  const [hostCombos, setHostCombos] = useState<HomeHostComboMap>(INITIAL_HOME_HOST_COMBOS);
+  const [hoveredHostKey, setHoveredHostKey] = useState<CanonicalKuromateKey | null>(null);
+  const [activeTapHostKey, setActiveTapHostKey] = useState<CanonicalKuromateKey | null>(null);
+  const [orbTickSec, setOrbTickSec] = useState(0);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [motionEnabled, setMotionEnabled] = useState(false);
   const [eyesOnly, setEyesOnly] = useState(false);
@@ -68,6 +289,24 @@ export function HomeScreen({
   const heroRef = useRef<HTMLElement | null>(null);
   const fieldSurfaceRef = useRef<HTMLDivElement | null>(null);
   const dwellLayerRef = useRef<HTMLDivElement | null>(null);
+  const pixarKRef = useRef<HTMLDivElement | null>(null);
+  const poofTimerRef = useRef<number | null>(null);
+  const hostOrbTimerRef = useRef<number | null>(null);
+  const hoverLeaveTimerRef = useRef<number | null>(null);
+  const pixarHopTimeoutRef = useRef<number | null>(null);
+  const pixarHopEndRef = useRef<number | null>(null);
+  const hostCombosRef = useRef<HomeHostComboMap>(INITIAL_HOME_HOST_COMBOS);
+  const lastPointerTypeRef = useRef<string>("mouse");
+  const revertedSinceHoverRef = useRef<Record<CanonicalKuromateKey, boolean>>({
+    maya: false,
+    leo: false,
+    sam: false,
+  });
+  const lastDescIdxRef = useRef<Record<CanonicalKuromateKey, number | null>>({
+    maya: null,
+    leo: null,
+    sam: null,
+  });
   const pointerFieldRef = useRef<HeroPointerChannel>({
     x: 0,
     y: 0,
@@ -76,10 +315,148 @@ export function HomeScreen({
   });
   const tapSignalRef = useRef(0);
 
+  useEffect(() => {
+    hostCombosRef.current = hostCombos;
+  }, [hostCombos]);
+
+  // Randomized playful two-beat Pixar-lamp jump (spine-down -90deg -> upright 0deg hold -> back to -90deg)
+  // paused/cancelled immediately whenever hovered, focused, or revealed.
+  useEffect(() => {
+    if (kuromatesRevealed || isPixarKHovered || prefersReducedMotion || !motionEnabled) return;
+    let cancelled = false;
+
+    const scheduleNextHop = () => {
+      if (cancelled) return;
+      const delayMs = 4400 + Math.round(Math.random() * 2800);
+      pixarHopTimeoutRef.current = window.setTimeout(() => {
+        if (cancelled) return;
+        if (!document.hidden) {
+          setPixarHopping(true);
+          pixarHopEndRef.current = window.setTimeout(() => {
+            setPixarHopping(false);
+            pixarHopEndRef.current = null;
+          }, 1480);
+        }
+        scheduleNextHop();
+      }, delayMs);
+    };
+
+    scheduleNextHop();
+
+    return () => {
+      cancelled = true;
+      if (pixarHopTimeoutRef.current !== null) {
+        window.clearTimeout(pixarHopTimeoutRef.current);
+        pixarHopTimeoutRef.current = null;
+      }
+      if (pixarHopEndRef.current !== null) {
+        window.clearTimeout(pixarHopEndRef.current);
+        pixarHopEndRef.current = null;
+      }
+      setPixarHopping(false);
+    };
+  }, [kuromatesRevealed, isPixarKHovered, prefersReducedMotion, motionEnabled]);
+
+  // Magnetic pet-like proximity pull (~120px) on the unopened "K" via native pointermove + rAF (0 React re-renders!)
+  useEffect(() => {
+    const el = pixarKRef.current;
+    if (!el || kuromatesRevealed || prefersReducedMotion || !motionEnabled) {
+      if (el) {
+        el.style.setProperty("--kuro-k-pull-x", "0px");
+        el.style.setProperty("--kuro-k-pull-y", "0px");
+        el.style.setProperty("--kuro-k-tilt", "0deg");
+        el.style.setProperty("--kuro-k-near", "0");
+      }
+      return;
+    }
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+
+    let rafId = 0;
+    let latestX = -9999;
+    let latestY = -9999;
+
+    const applyPull = () => {
+      rafId = 0;
+      const node = pixarKRef.current;
+      if (!node || document.hidden) return;
+      const rect = node.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const dx = latestX - cx;
+      const dy = latestY - cy;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < PIXAR_K_PROXIMITY_RADIUS_PX && dist > 0.5) {
+        const proximity = Math.pow(1 - dist / PIXAR_K_PROXIMITY_RADIUS_PX, 1.35);
+        const pullX = (dx / dist) * 8.5 * proximity;
+        const pullY = (dy / dist) * 7.0 * proximity;
+        const tiltDeg = Math.max(-9, Math.min(9, (dx / PIXAR_K_PROXIMITY_RADIUS_PX) * 11 * proximity));
+        node.style.setProperty("--kuro-k-pull-x", `${pullX.toFixed(2)}px`);
+        node.style.setProperty("--kuro-k-pull-y", `${pullY.toFixed(2)}px`);
+        node.style.setProperty("--kuro-k-tilt", `${tiltDeg.toFixed(2)}deg`);
+        node.style.setProperty("--kuro-k-near", proximity.toFixed(3));
+      } else {
+        node.style.setProperty("--kuro-k-pull-x", "0px");
+        node.style.setProperty("--kuro-k-pull-y", "0px");
+        node.style.setProperty("--kuro-k-tilt", "0deg");
+        node.style.setProperty("--kuro-k-near", "0");
+      }
+    };
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      latestX = event.clientX;
+      latestY = event.clientY;
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(applyPull);
+      }
+    };
+
+    const resetPull = () => {
+      latestX = -9999;
+      latestY = -9999;
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(applyPull);
+      }
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    window.addEventListener("blur", resetPull);
+    document.addEventListener("mouseleave", resetPull);
+
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("blur", resetPull);
+      document.removeEventListener("mouseleave", resetPull);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [kuromatesRevealed, prefersReducedMotion, motionEnabled]);
+
+  // Gentle swaying animation clock only while a Venn host circle is hovered or tap-active
+  const hasAnyActiveOrb = hoveredHostKey !== null || activeTapHostKey !== null;
+  useEffect(() => {
+    if (!hasAnyActiveOrb || prefersReducedMotion) return;
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      setOrbTickSec((prev) => Number((prev + 0.12).toFixed(2)));
+    }, 120);
+    return () => window.clearInterval(id);
+  }, [hasAnyActiveOrb, prefersReducedMotion]);
+
   // User-triggered tap / click / Enter / Space advances the bubble and announces politely.
   const handleActivateMascot = useCallback(() => {
     const now = Date.now();
     tapSignalRef.current += 1;
+    setActiveTapHostKey(null);
+    setPoofMessage(null);
+    if (poofTimerRef.current !== null) {
+      window.clearTimeout(poofTimerRef.current);
+      poofTimerRef.current = null;
+    }
+    if (hostOrbTimerRef.current !== null) {
+      window.clearTimeout(hostOrbTimerRef.current);
+      hostOrbTimerRef.current = null;
+    }
     setBubble((prev) => {
       if (!canTapAdvance(prev.message, now)) return prev;
       return {
@@ -88,6 +465,151 @@ export function HomeScreen({
         announce: true,
       };
     });
+  }, []);
+
+  // Reveal the 3 borderless floating Venn circles when the user discovers & clicks the floor-resting "K"
+  const handleRevealKuromates = useCallback(() => {
+    setKuromatesRevealed(true);
+    setPixarHopping(false);
+    setIsPixarKHovered(false);
+    tapSignalRef.current += 1;
+    setPoofMessage("Meet the Kuromates — hover or tap a color orb!");
+    if (poofTimerRef.current !== null) {
+      window.clearTimeout(poofTimerRef.current);
+    }
+    poofTimerRef.current = window.setTimeout(() => {
+      setPoofMessage(null);
+      poofTimerRef.current = null;
+    }, 3400);
+  }, []);
+
+  // Desktop hover enter on a Venn circle: cancels delayed revert, auto-cycles fresh combo after revert,
+  // expands the hovered orb, pushes the other 2 circles outward, and picks a fresh non-repeating personality line.
+  const handleHoverEnterHost = useCallback((spec: (typeof HOME_HOST_SPECS)[number]) => {
+    if (hoverLeaveTimerRef.current !== null) {
+      window.clearTimeout(hoverLeaveTimerRef.current);
+      hoverLeaveTimerRef.current = null;
+    }
+    if (poofTimerRef.current !== null) {
+      window.clearTimeout(poofTimerRef.current);
+      poofTimerRef.current = null;
+    }
+
+    if (revertedSinceHoverRef.current[spec.key]) {
+      revertedSinceHoverRef.current[spec.key] = false;
+      const nextCombos = cycleUniqueHostCombo(hostCombosRef.current, spec.key);
+      hostCombosRef.current = nextCombos;
+      setHostCombos(nextCombos);
+    }
+
+    setHoveredHostKey(spec.key);
+    const pickedDesc = pickNextHostDescription(spec.key, lastDescIdxRef.current[spec.key]);
+    lastDescIdxRef.current[spec.key] = pickedDesc.index;
+    setPoofMessage(pickedDesc.text);
+  }, []);
+
+  // Desktop hover leave: delays revert by ~1050ms (cancelled if re-entered), then marks orb ready to auto-cycle next hover.
+  const handleHoverLeaveHost = useCallback((specKey: CanonicalKuromateKey) => {
+    if (hoverLeaveTimerRef.current !== null) {
+      window.clearTimeout(hoverLeaveTimerRef.current);
+    }
+    hoverLeaveTimerRef.current = window.setTimeout(() => {
+      hoverLeaveTimerRef.current = null;
+      revertedSinceHoverRef.current[specKey] = true;
+      setHoveredHostKey((prev) => (prev === specKey ? null : prev));
+      setPoofMessage(null);
+    }, HOST_HOVER_REVERT_DELAY_MS);
+  }, []);
+
+  // Click / Tap on a Venn circle:
+  // - Desktop: cycles a fresh unique (Art x Cast x Backdrop) combo & randomized description calmly (no Kuro tap spasm, no hover-out pin).
+  // - Mobile / Touch (< 768px): cycles combo + raises transparent Kuromate bust behind z-30 bottom nav for 5s.
+  const handleCycleHostOrb = useCallback((spec: (typeof HOME_HOST_SPECS)[number]) => {
+    const now = Date.now();
+    const isTouchOrMobile =
+      lastPointerTypeRef.current === "touch" ||
+      (typeof window !== "undefined" && window.innerWidth < 768);
+
+    const nextCombos = cycleUniqueHostCombo(hostCombosRef.current, spec.key);
+    hostCombosRef.current = nextCombos;
+    setHostCombos(nextCombos);
+    revertedSinceHoverRef.current[spec.key] = false;
+
+    const pickedDesc = pickNextHostDescription(spec.key, lastDescIdxRef.current[spec.key]);
+    lastDescIdxRef.current[spec.key] = pickedDesc.index;
+    setPoofMessage(pickedDesc.text);
+    setBubble((prev) => ({
+      ...prev,
+      timer: resetMascotTimer(prev.timer, now, MASCOT_ROTATION_INTERVAL_MS + 2000),
+      announce: false,
+    }));
+
+    if (isTouchOrMobile) {
+      setActiveTapHostKey(spec.key);
+      if (poofTimerRef.current !== null) {
+        window.clearTimeout(poofTimerRef.current);
+      }
+      poofTimerRef.current = window.setTimeout(() => {
+        setPoofMessage(null);
+        poofTimerRef.current = null;
+      }, HOST_ORB_LOCK_MS);
+
+      if (hostOrbTimerRef.current !== null) {
+        window.clearTimeout(hostOrbTimerRef.current);
+      }
+      hostOrbTimerRef.current = window.setTimeout(() => {
+        setActiveTapHostKey(null);
+        hostOrbTimerRef.current = null;
+      }, HOST_ORB_LOCK_MS);
+    } else {
+      // Keep hovered state active while cursor remains over the circle, but never lock it open after leave!
+      if (hoverLeaveTimerRef.current !== null) {
+        window.clearTimeout(hoverLeaveTimerRef.current);
+        hoverLeaveTimerRef.current = null;
+      }
+      setHoveredHostKey(spec.key);
+    }
+  }, []);
+
+  // 5-click *POOF!* toggles between Fluffy Plush and Studio finish with a polite speech-bubble toast.
+  const handlePoofTransform = useCallback(() => {
+    setActiveTapHostKey(null);
+    if (hostOrbTimerRef.current !== null) {
+      window.clearTimeout(hostOrbTimerRef.current);
+      hostOrbTimerRef.current = null;
+    }
+    setFinishMode((prev) => {
+      const next: KuroFinishMode = prev === "plush" ? "studio" : "plush";
+      setPoofMessage(next === "studio" ? "*Poof!* Studio finish!" : "*Poof!* Fluffy plush!");
+      if (poofTimerRef.current !== null) {
+        window.clearTimeout(poofTimerRef.current);
+      }
+      poofTimerRef.current = window.setTimeout(() => {
+        setPoofMessage(null);
+        poofTimerRef.current = null;
+      }, 2600);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (poofTimerRef.current !== null) {
+        window.clearTimeout(poofTimerRef.current);
+      }
+      if (hostOrbTimerRef.current !== null) {
+        window.clearTimeout(hostOrbTimerRef.current);
+      }
+      if (hoverLeaveTimerRef.current !== null) {
+        window.clearTimeout(hoverLeaveTimerRef.current);
+      }
+      if (pixarHopTimeoutRef.current !== null) {
+        window.clearTimeout(pixarHopTimeoutRef.current);
+      }
+      if (pixarHopEndRef.current !== null) {
+        window.clearTimeout(pixarHopEndRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -212,6 +734,14 @@ export function HomeScreen({
   }, []);
 
   const bubbleMessage = getCurrentMascotMessage(bubble.message);
+  const activeMobileSpec = activeTapHostKey
+    ? HOME_HOST_SPECS.find((s) => s.key === activeTapHostKey) ?? null
+    : null;
+  const activeMobileIdx = activeMobileSpec
+    ? HOME_HOST_SPECS.findIndex((s) => s.key === activeMobileSpec.key)
+    : 0;
+  const activeMobileCombo = activeMobileSpec ? hostCombos[activeMobileSpec.key] : null;
+  const focusCropCenter = getFocusSeatCrop("center");
 
   return (
     <section
@@ -233,9 +763,9 @@ export function HomeScreen({
 
       <div
         ref={fieldSurfaceRef}
-        className="kuro-hero-field relative z-10 mx-auto grid w-full max-w-[1140px] items-center gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.95fr)] lg:gap-4"
+        className="kuro-hero-field relative z-10 mx-auto grid w-full max-w-[1180px] items-center gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.95fr)] lg:gap-4"
       >
-        {/* Copy + actions (desktop: left; mobile: below mascot) */}
+        {/* Copy + actions (desktop: left; mobile: below mascot & squircles) */}
         <div className="order-2 min-w-0 lg:order-1 lg:pr-1">
           <p className="text-[11px] font-bold tracking-[0.18em] text-[var(--kuro-studio-accent)] uppercase">
             More voices. Clearer ideas.
@@ -261,7 +791,7 @@ export function HomeScreen({
               type="button"
               onClick={onCreateNew}
               data-kuro-home-primary-cta="true"
-              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--kuro-studio-accent)] px-5 py-2.5 text-[15px] font-bold whitespace-nowrap text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)] sm:min-h-12 sm:py-3"
+              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--kuro-studio-accent)] px-6 py-2.5 text-[15px] font-bold whitespace-nowrap text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)] sm:min-h-12 sm:py-3"
             >
               Create a new episode
               <span aria-hidden="true">→</span>
@@ -271,7 +801,7 @@ export function HomeScreen({
               type="button"
               onClick={onOpenEpisodes}
               data-kuro-home-episodes-cta="true"
-              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--kuro-studio-border)] bg-transparent px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:min-h-12 sm:py-3"
+              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--kuro-studio-border)] bg-transparent px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:min-h-12 sm:py-3"
             >
               Episodes from this session
               <span className="font-mono-kuro rounded-full bg-[var(--kuro-studio-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-studio-muted)]">
@@ -284,7 +814,7 @@ export function HomeScreen({
             <button
               type="button"
               onClick={() => onContinueListening(continueEntry.entryId)}
-              className="kuro-interactive mt-3 flex w-full max-w-sm items-center justify-between gap-3 rounded-xl border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 px-4 py-2.5 text-left hover:border-[var(--kuro-studio-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:mt-4 sm:py-3"
+              className="kuro-interactive mt-3 flex w-full max-w-sm items-center justify-between gap-3 rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 px-5 py-2.5 text-left hover:border-[var(--kuro-studio-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:mt-4 sm:py-3"
             >
               <span className="min-w-0">
                 <span className="block text-[10px] font-bold tracking-[0.12em] text-[var(--kuro-studio-accent)] uppercase">
@@ -301,19 +831,20 @@ export function HomeScreen({
           ) : null}
         </div>
 
-        {/* Mascot (desktop: right; mobile: above copy) */}
-        <div className="order-1 flex min-w-0 flex-col items-center lg:order-2">
-          <div className="relative flex w-full flex-col items-center">
+        {/* Mascot + Pixar-Lamp "K" Easter Egg -> "Meet the Kuromates" Borderless Venn Circles */}
+        <div className="order-1 flex min-w-0 flex-col items-center gap-3 md:flex-row md:items-center md:justify-center md:gap-4 lg:order-2">
+          <div className="relative flex w-[min(220px,26dvh)] shrink-0 flex-col items-center sm:w-[250px] md:w-[268px] lg:w-[min(296px,44dvh)] xl:w-[min(320px,46dvh)]">
             <SpeechBubble
-              message={bubbleMessage}
-              announce={bubble.announce}
+              message={poofMessage ?? bubbleMessage}
+              announce={Boolean(poofMessage) || bubble.announce}
               reducedMotion={prefersReducedMotion}
               tone="studio"
-              className="kuro-speech-bubble mb-1 w-full max-w-[265px] sm:max-w-[330px] lg:-translate-x-6"
+              className="kuro-speech-bubble mb-1.5"
             />
-            <div className="w-full max-w-[min(220px,28dvh)] sm:max-w-[300px] lg:max-w-[min(450px,56dvh)] xl:max-w-[min(490px,60dvh)]">
+            <div className="w-full">
               <KuroMascot
                 state={bubble.message.state}
+                finishMode={finishMode}
                 motionEnabled={motionEnabled}
                 enable3D
                 isHomeRoute
@@ -321,13 +852,293 @@ export function HomeScreen({
                 pointerFieldRef={pointerFieldRef}
                 tapSignalRef={tapSignalRef}
                 onActivate={handleActivateMascot}
+                onPoofTransform={handlePoofTransform}
                 activationLabel={KURO_MASCOT_COPY.activationLabel}
                 className="w-full"
               />
             </div>
           </div>
+
+          {/* Persistent Smooth-Width Right Slot: slides Kuro sideways without resizing him when "K" opens */}
+          <div
+            data-kuro-easter-slot="true"
+            data-revealed={kuromatesRevealed ? "true" : "false"}
+            className={`kuro-easter-slot relative flex shrink-0 items-center justify-center transition-[width] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              kuromatesRevealed
+                ? "md:w-[208px] md:self-center"
+                : "md:mb-4 md:w-[64px] md:self-end lg:mb-6"
+            }`}
+          >
+            {!kuromatesRevealed ? (
+              <div
+                ref={pixarKRef}
+                className="kuro-pixar-k-magnet relative flex shrink-0 items-center justify-center py-1"
+              >
+                <button
+                  type="button"
+                  data-kuro-pixar-k="true"
+                  data-hovered={isPixarKHovered ? "true" : "false"}
+                  aria-label="Meet the Kuromates"
+                  aria-expanded="false"
+                  onPointerEnter={() => {
+                    setPixarHopping(false);
+                    setIsPixarKHovered(true);
+                  }}
+                  onPointerLeave={() => setIsPixarKHovered(false)}
+                  onFocus={() => {
+                    setPixarHopping(false);
+                    setIsPixarKHovered(true);
+                  }}
+                  onBlur={() => setIsPixarKHovered(false)}
+                  onClick={handleRevealKuromates}
+                  className="kuro-pixar-k-btn group relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#FAF7F2]/80"
+                >
+                  {/* Faint mysterious warm internal glow (brightens smoothly on proximity / hover) */}
+                  <span
+                    aria-hidden="true"
+                    className="kuro-pixar-k-glow pointer-events-none absolute inset-1 rounded-full"
+                  />
+                  {/* Outer wrapper: screen-space hop squash-and-stretch + hover micro-twitch */}
+                  <span
+                    aria-hidden="true"
+                    className={`kuro-pixar-k-hop relative z-10 inline-flex items-center justify-center ${
+                      isPixarKHovered && !prefersReducedMotion
+                        ? "kuro-pixar-k-hop--twitch"
+                        : !isPixarKHovered && pixarHopping && !prefersReducedMotion
+                          ? "kuro-pixar-k-hop--idle"
+                          : ""
+                    }`}
+                  >
+                    {/* Inner glyph: spine-down resting -90deg -> upright 0deg on hover or idle hop */}
+                    <span
+                      data-kuro-pixar-k-glyph="true"
+                      className={`kuro-pixar-k-glyph inline-flex items-center justify-center ${
+                        !isPixarKHovered && pixarHopping && !prefersReducedMotion
+                          ? "kuro-pixar-k-glyph--idle"
+                          : ""
+                      }`}
+                    >
+                      <svg
+                        viewBox="0 0 56 64"
+                        className="h-10 w-9 overflow-visible drop-shadow-[0_6px_14px_rgba(255,180,115,0.22)]"
+                      >
+                        <defs>
+                          <linearGradient id={`${homeUid}-pixar-k-fill`} x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stopColor="#FFF7EB" stopOpacity="0.86" />
+                            <stop offset="52%" stopColor="#F5D7B2" stopOpacity="0.72" />
+                            <stop offset="100%" stopColor="#E69E73" stopOpacity="0.62" />
+                          </linearGradient>
+                        </defs>
+                        {/* Sleek vertical stem + playful lamp-head upper arm + grounded kick leg */}
+                        <path
+                          d="M14 9C14 6.8 15.8 5 18 5H22.2C24.4 5 26.2 6.8 26.2 9V28.4L39.6 12.2C41.1 10.4 43.8 10.2 45.6 11.7L47.3 13.1C49 14.6 49.2 17.2 47.7 19L35.4 33.4L48.6 50.8C50.1 52.8 49.6 55.6 47.6 57.1L45.8 58.4C43.8 59.9 41 59.4 39.5 57.4L26.2 39.4V54.8C26.2 57 24.4 58.8 22.2 58.8H18C15.8 58.8 14 57 14 54.8V9Z"
+                          fill={`url(#${homeUid}-pixar-k-fill)`}
+                        />
+                        {/* Subtle specular sheen edge */}
+                        <path
+                          d="M17.6 8.8V28.5M42.8 14.5L32.8 26.6"
+                          stroke="#FFFDF9"
+                          strokeOpacity="0.52"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </span>
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <div
+                data-kuro-venn-cluster="true"
+                className={`kuro-venn-reveal relative flex shrink-0 flex-col items-center gap-2 py-1 md:items-center ${
+                  prefersReducedMotion ? "" : "kuro-venn-reveal--animate"
+                }`}
+              >
+                <p className="pointer-events-none select-none whitespace-nowrap text-[11px] font-semibold tracking-[0.14em] text-[#FAF7F2]/68 uppercase">
+                  Meet the Kuromates
+                </p>
+
+                <div
+                  role="group"
+                  aria-label="Meet the Kuromates"
+                  className="relative flex flex-row items-center justify-center px-4 py-3"
+                >
+                  {(() => {
+                    const activeKey = hoveredHostKey ?? activeTapHostKey;
+                    const activeIdx = activeKey
+                      ? HOME_HOST_SPECS.findIndex((s) => s.key === activeKey)
+                      : -1;
+
+                    return HOME_HOST_SPECS.map((spec, idx) => {
+                      const combo = hostCombos[spec.key];
+                      const isHovered = hoveredHostKey === spec.key;
+                      const isTapLocked = activeTapHostKey === spec.key;
+                      const isExpanded = isHovered || isTapLocked;
+                      const orbDefsUid = `${homeUid}-orb-${spec.key}`;
+                      const overlapClass = idx === 0 ? "" : "-ml-3.5 sm:-ml-4";
+
+                      let pushPx = 0;
+                      if (activeIdx !== -1 && activeIdx !== idx) {
+                        pushPx = idx < activeIdx ? -20 : 20;
+                      }
+
+                      const transformValue = isExpanded
+                        ? "translate3d(0px, -2px, 0) scale(1.38)"
+                        : pushPx !== 0
+                          ? `translate3d(${pushPx}px, 0px, 0) scale(0.95)`
+                          : "translate3d(0px, 0px, 0) scale(1)";
+
+                      return (
+                        <div
+                          key={spec.key}
+                          className={`pointer-events-none relative shrink-0 ${overlapClass} ${
+                            isExpanded ? "z-30" : "z-10"
+                          } ${
+                            !isExpanded && !prefersReducedMotion ? spec.driftClass : ""
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            data-kuro-venn-orb={spec.key}
+                            data-expanded={isExpanded ? "true" : "false"}
+                            data-art-style={combo.artStyle}
+                            data-cast-style={combo.castStyle}
+                            data-backdrop={combo.backdrop}
+                            aria-pressed={isTapLocked}
+                            aria-label={`Meet ${spec.name}`}
+                          onPointerDown={(event) => {
+                            lastPointerTypeRef.current = event.pointerType || "mouse";
+                          }}
+                          onPointerEnter={(event) => {
+                            lastPointerTypeRef.current = event.pointerType || "mouse";
+                            if (event.pointerType !== "touch") {
+                              handleHoverEnterHost(spec);
+                            }
+                          }}
+                          onPointerLeave={(event) => {
+                            if (event.pointerType !== "touch") {
+                              handleHoverLeaveHost(spec.key);
+                            }
+                          }}
+                          onFocus={() => {
+                            if (hoveredHostKey !== spec.key) {
+                              handleHoverEnterHost(spec);
+                            }
+                          }}
+                          onBlur={() => handleHoverLeaveHost(spec.key)}
+                          onClick={() => handleCycleHostOrb(spec)}
+                          style={{
+                            transform: transformValue,
+                            background: isExpanded ? "rgba(20, 17, 15, 0.94)" : spec.discFill,
+                            boxShadow: isExpanded ? spec.activeShadow : spec.discGlow,
+                          }}
+                          className="kuro-venn-circle-btn pointer-events-auto relative flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#FAF7F2] sm:h-[62px] sm:w-[62px] md:h-[66px] md:w-[66px]"
+                        >
+                          {/* Active Lens Interior: Matching Studio Backdrop + Swaying Live Kuromate + Subtle Name */}
+                          <div
+                            aria-hidden="true"
+                            data-kuro-host-orb-lens={spec.key}
+                            className={`kuro-venn-lens pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-full ${
+                              isExpanded ? "opacity-100 scale-100" : "opacity-0 scale-95"
+                            }`}
+                          >
+                            {isExpanded ? (
+                              <>
+                                <div className="absolute inset-0">
+                                  <StudioPanoramicRoom
+                                    backdrop={combo.backdrop}
+                                    artStyle={combo.artStyle}
+                                    castStyle={combo.castStyle}
+                                    crop={focusCropCenter}
+                                    cameraMode="focus"
+                                    defsUid={orbDefsUid}
+                                    reducedMotion={prefersReducedMotion}
+                                    disableTurbulence
+                                  />
+                                </div>
+                                <div className="kuro-venn-host-rise absolute inset-x-0 -bottom-2 flex items-end justify-center">
+                                  <div
+                                    className={`h-[74px] w-[60px] shrink-0 md:h-[78px] md:w-[64px] ${
+                                      prefersReducedMotion ? "" : "kuro-host-orb-sway"
+                                    }`}
+                                  >
+                                    <KuromateCharacterSvg
+                                      host={{
+                                        id: spec.id,
+                                        name: spec.name,
+                                        accentColor: spec.accentColor,
+                                        voiceId: spec.voiceId,
+                                      }}
+                                      hostIndex={idx}
+                                      castStyle={combo.castStyle}
+                                      artStyle={combo.artStyle}
+                                      speech={HOME_ORB_SPEECH_ACTIVE}
+                                      isSpeaking
+                                      lookDirection="center"
+                                      elapsedSec={prefersReducedMotion ? 0 : orbTickSec}
+                                      defsUid={orbDefsUid}
+                                      reducedMotion={prefersReducedMotion}
+                                      disableTurbulence
+                                    />
+                                  </div>
+                                </div>
+                                <span
+                                  data-kuro-venn-name={spec.key}
+                                  className="absolute inset-x-0 bottom-0.5 z-30 text-center font-display text-[8.5px] font-extrabold tracking-wide text-[#FAF7F2] drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]"
+                                >
+                                  {spec.name}
+                                </span>
+                              </>
+                            ) : null}
+                          </div>
+                        </button>
+                      </div>
+                    );
+                  });
+                })()}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Mobile Nav-Bar Peek (< 768px): Transparent Kuromate bust rising cleanly behind z-30 bottom nav for 5s (NO backdrop, pointer-events-none!) */}
+      {activeMobileSpec && activeMobileCombo ? (
+        <div
+          key={`mobile-peek-${activeMobileSpec.key}-${activeMobileCombo.cursor}`}
+          aria-hidden="true"
+          data-kuro-mobile-host-peek={activeMobileSpec.key}
+          data-art-style={activeMobileCombo.artStyle}
+          data-cast-style={activeMobileCombo.castStyle}
+          className="kuro-mobile-host-peek pointer-events-none fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+2.6rem)] z-20 flex justify-center md:hidden"
+        >
+          <div
+            className={`h-[132px] w-[108px] drop-shadow-[0_14px_26px_rgba(0,0,0,0.62)] ${
+              prefersReducedMotion ? "" : "kuro-host-orb-sway"
+            }`}
+          >
+            <KuromateCharacterSvg
+              host={{
+                id: activeMobileSpec.id,
+                name: activeMobileSpec.name,
+                accentColor: activeMobileSpec.accentColor,
+                voiceId: activeMobileSpec.voiceId,
+              }}
+              hostIndex={activeMobileIdx}
+              castStyle={activeMobileCombo.castStyle}
+              artStyle={activeMobileCombo.artStyle}
+              speech={HOME_ORB_SPEECH_ACTIVE}
+              isSpeaking
+              lookDirection="center"
+              elapsedSec={prefersReducedMotion ? 0 : orbTickSec}
+              defsUid={`${homeUid}-mobpeek`}
+              reducedMotion={prefersReducedMotion}
+              disableTurbulence
+            />
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

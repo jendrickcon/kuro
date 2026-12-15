@@ -271,7 +271,7 @@ check(
     charSvgSrc.includes('outfitMain: "#8A243B"') &&
     charSvgSrc.includes('outfitMain: "#1B5E4B"') &&
     charSvgSrc.includes('outfitMain: "#374151"') &&
-    charSvgSrc.includes('skin: castStyle === "cat" || castStyle === "dog" ? "#FAF6EB" : "#F8F2E2"') &&
+    charSvgSrc.includes('effectiveCast === "pets" ? "#FAF6EB"') &&
     roomSvgSrc.includes('url(#sketch-hatch-${effectiveDefsUid})'),
 );
 
@@ -284,7 +284,7 @@ const backdrops = studioStyleMod.STUDIO_BACKDROP_OPTIONS.map((o) => o.value);
 const hostCounts = [2, 3];
 
 assert.equal(artStyles.length, 6);
-assert.equal(castStyles.length, 5);
+assert.equal(castStyles.length, 6);
 assert.equal(backdrops.length, 4);
 
 let renderedMatrixCombos = 0;
@@ -350,10 +350,10 @@ for (const hostCount of hostCounts) {
           audioEnergy: 0.55,
         });
         renderedMatrixCombos += 1;
-        if (artStyle === "sketchbook" && mock.fillStyles.includes("rgba(250, 246, 235, 0.94)")) {
+        if (artStyle === "sketchbook" && castStyle !== "noir" && mock.fillStyles.includes("rgba(250, 246, 236, 0.80)")) {
           sketchbookHudUsedCreamFill = true;
         }
-        if (artStyle === "editorial-vector" && mock.fillStyles.includes("rgba(18, 13, 10, 0.92)")) {
+        if (artStyle === "editorial-vector" && castStyle !== "noir" && mock.fillStyles.includes("rgba(20, 18, 22, 0.72)")) {
           editorialHudUsedDarkFill = true;
         }
       }
@@ -417,8 +417,8 @@ rendererMod.renderEpisodeVideoFrame(frameLate.ctx, {
 });
 
 check(
-  "04. Full 240-combo Canvas matrix (6 art × 5 cast × 4 backdrop × 2 hostCounts) renders cleanly with Sketchbook/Dark HUD & turnProgress count-up parity",
-  renderedMatrixCombos === 240 &&
+  "04. Full 288-combo Canvas matrix (6 art × 6 cast × 4 backdrop × 2 hostCounts) renders cleanly with Sketchbook/Dark HUD & turnProgress count-up parity",
+  renderedMatrixCombos === 288 &&
     sketchbookHudUsedCreamFill &&
     editorialHudUsedDarkFill &&
     frameLate.fillTexts.includes("80%") &&
@@ -447,10 +447,9 @@ check(
     formSrc.includes("TwinSparklesGlyph") &&
     formSrc.includes('aria-label="Open Kuro Studio"') &&
     formSrc.includes("Kuro Studio") &&
-    (formSrc.match(/type="submit"/g) ?? []).length === 1 &&
+    (formSrc.match(/type=\{isCreateMode \? "submit" : "button"\}/g) ?? []).length === 1 &&
     swatchesSrc.includes("useId()") &&
-    panelSrc.includes("grid-cols-2 gap-2 sm:grid-cols-5") &&
-    panelSrc.includes("grid-cols-2 gap-2 sm:grid-cols-3") &&
+    (panelSrc.match(/grid-cols-2 gap-2 sm:grid-cols-3/g) ?? []).length === 2 &&
     panelSrc.includes("disabled={disabled}") &&
     !/(noir lounge|kurzgesagt)/i.test(formSrc + panelSrc + swatchesSrc) &&
     topicsSrc.includes("hidden sm:inline-flex"),
@@ -462,7 +461,8 @@ check(
     monitorSrc.includes("turnProgress={effectiveProgress}") &&
     playerSrc.includes("turnProgress={turnProgress}") &&
     cssSrc.includes(".kuro-visual-hud--sketchbook") &&
-    cssSrc.includes("background-color: rgba(250, 246, 235, 0.92);") &&
+    cssSrc.includes("background-color: rgba(250, 246, 236, 0.8);") &&
+    cssSrc.includes("backdrop-filter: blur(6px);") &&
     cssSrc.includes(".kuro-scrubber-cue-marker") &&
     controlsSrc.includes("visualCueMarkers") &&
     controlsSrc.includes('data-kuro-scrubber-markers="true"'),
@@ -476,7 +476,7 @@ check(
     !/What should your next episode explore\?/i.test(episodesSrc) &&
     thumbSrc.includes("memo(") &&
     !/<canvas|indexedDB|localStorage|sessionStorage|setTimeout|setInterval/.test(thumbSrc) &&
-    islandSrc.includes("KuroMascotIdent") &&
+    islandSrc.includes("KuroMascotSvg") &&
     !/transition-all|transition:\s*all/.test(cssSrc) &&
     assertRuntimeDependencies(pkgJson),
 );
@@ -917,10 +917,10 @@ check(
     calmHighEnergy.headBobY <= 0.9 &&
     Math.abs(calmHighEnergy.headTiltDeg) <= 2.4 &&
     calmTrough.gestureAmount <= 0.14 &&
-    charSvgSrc.includes('y="160"') &&
-    charSvgSrc.includes('height="52"') &&
-    charSvgSrc.includes("${headCy + 46}") &&
-    rendererSrc.includes("torsoTopY - neckH * 0.92") &&
+    charSvgSrc.includes('y="172"') &&
+    charSvgSrc.includes('height="36"') &&
+    charSvgSrc.includes("HEAD_BASE_OFFSET_Y = 8.5") &&
+    rendererSrc.includes("torsoTopY - neckH * 0.72") &&
     deskSrc.includes("data-studio-desk-texture={artStyle}") &&
     portraitSrc.includes('data-studio-desk-apron="true"') &&
     portraitSrc.includes('key="panoramic-continuous"') &&

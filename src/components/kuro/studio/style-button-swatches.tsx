@@ -1,10 +1,11 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import type {
-  StudioArtStyle,
-  StudioBackdrop,
-  StudioCastStyle,
+import {
+  normalizeStudioCastStyle,
+  type StudioArtStyle,
+  type StudioBackdrop,
+  type StudioCastStyle,
 } from "@/lib/experience/studio-style";
 
 /**
@@ -31,8 +32,9 @@ export function TwinSparklesGlyph({ className = "h-6 w-6" }: { className?: strin
  */
 export function CastStyleSwatchArt({ castStyle }: { castStyle: StudioCastStyle }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const normalizedCast = normalizeStudioCastStyle(castStyle);
 
-  if (castStyle === "classic") {
+  if (normalizedCast === "classic") {
     const gradId = `cb-classic-bg-${uid}`;
     return (
       <svg
@@ -70,7 +72,7 @@ export function CastStyleSwatchArt({ castStyle }: { castStyle: StudioCastStyle }
     );
   }
 
-  if (castStyle === "scholar") {
+  if (normalizedCast === "scholar") {
     return (
       <svg
         viewBox="0 0 140 76"
@@ -120,7 +122,7 @@ export function CastStyleSwatchArt({ castStyle }: { castStyle: StudioCastStyle }
     );
   }
 
-  if (castStyle === "noir") {
+  if (normalizedCast === "noir") {
     return (
       <svg
         viewBox="0 0 140 76"
@@ -147,7 +149,7 @@ export function CastStyleSwatchArt({ castStyle }: { castStyle: StudioCastStyle }
     );
   }
 
-  if (castStyle === "cat") {
+  if (normalizedCast === "pets") {
     return (
       <svg
         viewBox="0 0 140 76"
@@ -155,29 +157,90 @@ export function CastStyleSwatchArt({ castStyle }: { castStyle: StudioCastStyle }
         className="block h-full w-full"
         aria-hidden="true"
       >
-        <rect width="140" height="76" fill="#261D36" />
-        <circle cx="100" cy="38" r="34" fill="#F59E0B" opacity="0.22" />
-        <circle cx="32" cy="54" r="26" fill="#3B82F6" opacity="0.22" />
-        <path d="M66 76 C69 54 82 48 98 48 C114 48 127 54 130 76 Z" fill="#D97706" />
-        <rect x="68" y="61" width="60" height="6" fill="#FDE68A" opacity="0.82" />
-        <polygon points="78,30 82,9 94,22" fill="#E67E45" />
-        <polygon points="118,30 114,9 102,22" fill="#E67E45" />
-        <polygon points="82,27 84.5,14 91.5,22" fill="#FCA5A5" />
-        <polygon points="114,27 111.5,14 104.5,22" fill="#FCA5A5" />
-        <ellipse cx="98" cy="35" rx="19" ry="15" fill="#E67E45" />
-        <path d="M84 37 C84 48 112 48 112 37 C106 34 90 34 84 37 Z" fill="#FFF7EB" />
-        <polygon points="95.5,35 100.5,35 98,38.5" fill="#F472B6" />
-        <rect x="90" y="29" width="3.2" height="5" rx="1.6" fill="#1C192E" />
-        <rect x="103" y="29" width="3.2" height="5" rx="1.6" fill="#1C192E" />
-        <line x1="72" y1="35" x2="83" y2="36.5" stroke="#FFF7EB" strokeWidth="1.6" strokeLinecap="round" />
-        <line x1="72" y1="40" x2="83" y2="39.5" stroke="#FFF7EB" strokeWidth="1.6" strokeLinecap="round" />
-        <line x1="113" y1="36.5" x2="124" y2="35" stroke="#FFF7EB" strokeWidth="1.6" strokeLinecap="round" />
-        <line x1="113" y1="39.5" x2="124" y2="40" stroke="#FFF7EB" strokeWidth="1.6" strokeLinecap="round" />
+        <rect width="140" height="76" fill="#231D30" />
+        <circle cx="96" cy="34" r="38" fill="#F59E0B" opacity="0.2" />
+        <circle cx="48" cy="24" r="24" fill="#10B981" opacity="0.18" />
+
+        {/* Back-left Dog (Maya) peek */}
+        <g transform="translate(50, 26)">
+          <ellipse cx="-12" cy="8" rx="4.5" ry="9.5" transform="rotate(14 -12 8)" fill="#B45309" />
+          <ellipse cx="12" cy="8" rx="4.5" ry="9.5" transform="rotate(-14 12 8)" fill="#B45309" />
+          <ellipse cx="0" cy="6" rx="11" ry="10" fill="#F5B971" />
+          <ellipse cx="0" cy="10" rx="6" ry="4" fill="#FFF3DF" />
+          <ellipse cx="0" cy="8.5" rx="2.6" ry="1.8" fill="#231917" />
+          <circle cx="-4" cy="4" r="1.4" fill="#231917" />
+          <circle cx="4" cy="4" r="1.4" fill="#231917" />
+        </g>
+
+        {/* Back-right Bunny (Sam) peek */}
+        <g transform="translate(116, 28)">
+          <ellipse cx="-5" cy="-12" rx="4" ry="13" transform="rotate(-8 -5 -12)" fill="#F3EADF" />
+          <ellipse cx="-5" cy="-12" rx="2" ry="9" transform="rotate(-8 -5 -12)" fill="#F9A8B8" />
+          <ellipse cx="6" cy="-10" rx="4" ry="13" transform="rotate(18 6 -10)" fill="#E6DACB" />
+          <ellipse cx="6" cy="-10" rx="2" ry="9" transform="rotate(18 6 -10)" fill="#F9A8B8" />
+          <ellipse cx="0" cy="6" rx="11" ry="10" fill="#F6EFE5" />
+          <circle cx="-4" cy="4" r="1.4" fill="#1C192E" />
+          <circle cx="4" cy="4" r="1.4" fill="#1C192E" />
+          <polygon points="-2,8 2,8 0,10.5" fill="#F472B6" />
+        </g>
+
+        {/* Center-front Cat (Leo) */}
+        <path d="M62 76 C65 56 76 50 88 50 C100 50 111 56 114 76 Z" fill="#D97706" />
+        <polygon points="72,34 75,16 84,27" fill="#E67E45" />
+        <polygon points="104,34 101,16 92,27" fill="#E67E45" />
+        <polygon points="75,31 77,20 82,27" fill="#FCA5A5" />
+        <polygon points="101,31 99,20 94,27" fill="#FCA5A5" />
+        <ellipse cx="88" cy="39" rx="15" ry="12.5" fill="#F28B30" />
+        <path d="M77 41 C77 50 99 50 99 41 C94 38.5 82 38.5 77 41 Z" fill="#FFF7EB" />
+        <polygon points="86,39 90,39 88,42" fill="#F472B6" />
+        <rect x="81" y="34" width="2.8" height="4.4" rx="1.4" fill="#1C192E" />
+        <rect x="92" y="34" width="2.8" height="4.4" rx="1.4" fill="#1C192E" />
       </svg>
     );
   }
 
-  // dog
+  if (normalizedCast === "robot") {
+    const botGradId = `cb-robot-bg-${uid}`;
+    return (
+      <svg
+        viewBox="0 0 140 76"
+        preserveAspectRatio="xMidYMid slice"
+        className="block h-full w-full"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={botGradId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#121C2E" />
+            <stop offset="100%" stopColor="#1B2A42" />
+          </linearGradient>
+        </defs>
+        <rect width="140" height="76" fill={`url(#${botGradId})`} />
+        <circle cx="98" cy="34" r="34" fill="#38E8FF" opacity="0.2" />
+        {/* Antenna */}
+        <line x1="98" y1="8" x2="98" y2="18" stroke="#94A3B8" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="98" cy="7" r="3.6" fill="#38E8FF" />
+        {/* Chassis torso */}
+        <path d="M68 76 C70 57 82 52 98 52 C114 52 126 57 128 76 Z" fill="#334155" />
+        <rect x="86" y="60" width="24" height="8" rx="4" fill="#0F172A" />
+        <rect x="90" y="62.5" width="3" height="3.5" rx="1" fill="#38E8FF" />
+        <rect x="96.5" y="61.5" width="3" height="5" rx="1" fill="#38E8FF" />
+        <rect x="103" y="62.5" width="3" height="3.5" rx="1" fill="#F59E0B" />
+        {/* Side ear dials */}
+        <rect x="74" y="28" width="6" height="14" rx="3" fill="#3B82F6" />
+        <rect x="116" y="28" width="6" height="14" rx="3" fill="#3B82F6" />
+        {/* Rounded chassis head */}
+        <rect x="79" y="17" width="38" height="32" rx="11" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1.5" />
+        {/* Recessed dark visor */}
+        <rect x="84" y="23" width="28" height="20" rx="7" fill="#0B1324" />
+        <ellipse cx="92" cy="31.5" rx="3" ry="4" fill="#38E8FF" />
+        <ellipse cx="104" cy="31.5" rx="3" ry="4" fill="#38E8FF" />
+        <path d="M92 38.5 Q98 41.5 104 38.5" fill="none" stroke="#38E8FF" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  // astro — floating space helmet + stars
+  const astroBgId = `cb-astro-bg-${uid}`;
   return (
     <svg
       viewBox="0 0 140 76"
@@ -185,18 +248,48 @@ export function CastStyleSwatchArt({ castStyle }: { castStyle: StudioCastStyle }
       className="block h-full w-full"
       aria-hidden="true"
     >
-      <rect width="140" height="76" fill="#1E2B2A" />
-      <circle cx="96" cy="34" r="34" fill="#F59E0B" opacity="0.22" />
-      <circle cx="28" cy="24" r="24" fill="#10B981" opacity="0.2" />
-      <path d="M66 76 C69 54 82 48 98 48 C114 48 127 54 130 76 Z" fill="#10B981" />
-      <rect x="84" y="47" width="28" height="7" rx="3.5" fill="#F59E0B" />
-      <ellipse cx="77" cy="36" rx="7.5" ry="15" transform="rotate(14 77 36)" fill="#B45309" />
-      <ellipse cx="119" cy="36" rx="7.5" ry="15" transform="rotate(-14 119 36)" fill="#B45309" />
-      <ellipse cx="98" cy="33" rx="17" ry="15" fill="#F5B971" />
-      <ellipse cx="98" cy="39" rx="10" ry="6.5" fill="#FFF3DF" />
-      <ellipse cx="98" cy="36.5" rx="4.5" ry="3" fill="#231917" />
-      <rect x="90" y="27.5" width="3.2" height="5" rx="1.6" fill="#231917" />
-      <rect x="103" y="27.5" width="3.2" height="5" rx="1.6" fill="#231917" />
+      <defs>
+        <linearGradient id={astroBgId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#0C122B" />
+          <stop offset="60%" stopColor="#172452" />
+          <stop offset="100%" stopColor="#0E1530" />
+        </linearGradient>
+      </defs>
+      <rect width="140" height="76" fill={`url(#${astroBgId})`} />
+      <g fill="#FEF3C7" opacity="0.85">
+        <circle cx="24" cy="18" r="1.4" />
+        <circle cx="46" cy="12" r="1.1" />
+        <circle cx="62" cy="30" r="1.5" />
+        <circle cx="126" cy="16" r="1.3" />
+        <circle cx="34" cy="48" r="1.2" />
+      </g>
+      <circle cx="96" cy="34" r="30" fill="#38BDF8" opacity="0.2" />
+      {/* Spacesuit shoulders + collar ring */}
+      <path d="M68 76 C70 57 82 52 98 52 C114 52 126 57 128 76 Z" fill="#F1F5F9" />
+      <rect x="82" y="48" width="32" height="7" rx="3.5" fill="#94A3B8" />
+      <circle cx="110" cy="64" r="4" fill="#F59E0B" />
+      {/* Face inside helmet */}
+      <circle cx="98" cy="32" r="13" fill="#F4C29F" />
+      <path d="M85 30 C86 19 110 19 111 30 C106 25 90 25 85 30 Z" fill="#252E52" />
+      <rect x="92" y="30" width="2.8" height="4.4" rx="1.4" fill="#191B2E" />
+      <rect x="101.5" y="30" width="2.8" height="4.4" rx="1.4" fill="#191B2E" />
+      {/* Curved space helmet glass dome */}
+      <circle
+        cx="98"
+        cy="31"
+        r="20.5"
+        fill="rgba(147, 217, 255, 0.16)"
+        stroke="#E2E8F0"
+        strokeWidth="2.8"
+      />
+      <path
+        d="M84 22 A16 16 0 0 1 99 14"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        opacity="0.82"
+      />
     </svg>
   );
 }

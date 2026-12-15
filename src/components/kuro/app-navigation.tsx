@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import {
   shouldHideMobileAppHeader,
   shouldShowMobileBottomNav,
@@ -12,6 +13,8 @@ export interface AppNavigationProps {
   sessionCount: number;
   hasActivePreparation: boolean;
   onNavigate: (target: KuroNavDestination) => void;
+  /** Optional hidden 5-click Kuro logo callback launching isolated preview mode. */
+  onLogoEasterEgg?: () => void;
   /** `studio` renders the nav on the dark broadcast surface (Home/Episodes). */
   tone?: "default" | "studio";
 }
@@ -27,8 +30,10 @@ export function AppNavigation({
   sessionCount,
   hasActivePreparation,
   onNavigate,
+  onLogoEasterEgg,
   tone = "default",
 }: AppNavigationProps) {
+  const logoTapTimesRef = useRef<number[]>([]);
   const showMobileNav = shouldShowMobileBottomNav(currentScreen);
   const hideMobileHeader = shouldHideMobileAppHeader(currentScreen);
   const isStudio = tone === "studio";
@@ -36,12 +41,26 @@ export function AppNavigation({
     ? "border-[#FAF7F2]/12 bg-[#181411]/82 text-[#FAF7F2]"
     : "border-[#e3d6c4] bg-[#fdf8f1]/92 text-[var(--kuro-ink)]";
 
+  function handleLogoClick() {
+    const now = Date.now();
+    const recent = logoTapTimesRef.current.filter((ts) => now - ts <= 2400);
+    recent.push(now);
+    if (recent.length >= 5 && onLogoEasterEgg) {
+      logoTapTimesRef.current = [];
+      onLogoEasterEgg();
+      return;
+    }
+    logoTapTimesRef.current = recent;
+    onNavigate("home");
+  }
+
   return (
     <>
       <header
+        data-kuro-sticky-header="true"
         className={`${
           hideMobileHeader ? "hidden md:block" : "block"
-        } pointer-events-none sticky top-0 z-30 px-3 pt-3 sm:px-6`}
+        } pointer-events-none sticky top-0 z-30 bg-gradient-to-b from-[#141210] via-[#141210]/85 to-transparent px-3 pt-3 pb-2 sm:px-6`}
       >
         <div
           data-kuro-nav-island="desktop"
@@ -50,7 +69,8 @@ export function AppNavigation({
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={() => onNavigate("home")}
+              onClick={handleLogoClick}
+              data-kuro-nav-logo="true"
               aria-label="Kuro — go to Home"
               className={`kuro-interactive inline-flex min-h-10 items-center gap-2 rounded-full px-2 py-1 text-left ${
                 isStudio

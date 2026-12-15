@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useRef, type CSSProperties, type ReactNode } from "react";
-import type { Host } from "@contracts/episode.schema";
+import type { Host, VisualCue } from "@contracts/episode.schema";
+import { ContextualMonitor } from "@/components/kuro/player/contextual-monitor";
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import { ArtStyleDefs, RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
 import { PixelArtCanvas } from "@/components/kuro/studio/pixel-art-canvas";
@@ -84,7 +85,7 @@ export function CastAccessoryOverlay({
   earColor?: string;
   size?: "sm" | "md" | "lg";
 }) {
-  if (castStyle === "cat") {
+  if (castStyle === "pets") {
     const earSize = size === "lg" ? "h-3.5 w-3.5" : size === "sm" ? "h-2.5 w-2.5" : "h-3 w-3";
     const earStyle = earColor ? { backgroundColor: earColor } : undefined;
     return (
@@ -103,16 +104,23 @@ export function CastAccessoryOverlay({
       </span>
     );
   }
-  if (castStyle === "dog") {
-    const earSize = size === "lg" ? "h-7 w-2.5" : size === "sm" ? "h-4.5 w-2" : "h-5.5 w-2";
+  if (castStyle === "robot") {
     return (
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-3 -inset-x-2 flex justify-between"
+        className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 flex flex-col items-center"
       >
-        <span className={`${earSize} rounded-full border border-white/25 bg-black/40`} />
-        <span className={`${earSize} rounded-full border border-white/25 bg-black/40`} />
+        <span className="h-2 w-2 rounded-full bg-[#38E8FF]" />
+        <span className="h-2 w-0.5 bg-slate-300/70" />
       </span>
+    );
+  }
+  if (castStyle === "astro") {
+    return (
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-1 rounded-full border border-sky-200/45 bg-sky-300/10"
+      />
     );
   }
   if (castStyle === "noir") {
@@ -242,78 +250,38 @@ function PortraitKuromateFigure({
   );
 }
 
-function VisualStudyChartPanel({ artStyle }: { artStyle: StudioArtStyle }) {
-  const isRisograph = artStyle === "risograph";
-  const isPaper = artStyle === "paper-cutout";
-  const isPixel = artStyle === "pixel-art";
-  const isSketch = artStyle === "sketchbook";
+const PREVIEW_VISUAL_CUE: VisualCue = {
+  type: "process",
+  title: "How Ideas Stick",
+  steps: [
+    { label: "Capture", description: "Ask one sharp question" },
+    { label: "Compare", description: "Test two clear mental models" },
+    { label: "Retain", description: "Recall in plain speech" },
+  ],
+};
 
+function VisualStudyChartPanel({
+  artStyle,
+  castStyle,
+  turnProgress,
+  reducedMotion,
+}: {
+  artStyle: StudioArtStyle;
+  castStyle: StudioCastStyle;
+  turnProgress: number;
+  reducedMotion: boolean;
+}) {
   return (
-    <div
-      data-portrait-visual-display="true"
-      className={`kuro-visual-hud kuro-visual-hud--${artStyle} relative flex flex-col justify-between overflow-hidden rounded-xl border p-3`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold tracking-wider text-[var(--kuro-studio-cyan)] uppercase">
-          Key Tradeoff Model
-        </span>
-        <span className="font-mono-kuro rounded-full border border-white/15 bg-black/35 px-2 py-0.5 text-[10px] text-[var(--kuro-studio-muted)]">
-          Visual cue
-        </span>
-      </div>
-
-      <div className="my-2 grid grid-cols-3 items-end gap-2 px-1">
-        <div className="flex flex-col items-center gap-1">
-          <div
-            className={`w-full ${
-              isPixel
-                ? "h-12 border border-black bg-[#38E8FF]"
-                : isSketch
-                  ? "h-12 border-2 border-[#1B1B24] bg-[#FDE68A]"
-                  : isRisograph
-                    ? "h-12 rounded-t-md bg-[#38E8FF]/85 shadow-[2px_2px_0_rgba(255,122,77,0.6)]"
-                    : isPaper
-                      ? "h-12 rounded-t-md border border-white/25 bg-[#2563EB] shadow-[0_4px_0_rgba(0,0,0,0.35)]"
-                      : "h-12 rounded-t-md bg-[#38E8FF]/80"
-            }`}
-          />
-          <span className="text-[10px] font-medium text-[var(--kuro-studio-muted)]">Study</span>
-        </div>
-
-        <div className="flex flex-col items-center gap-1">
-          <div
-            className={`w-full ${
-              isPixel
-                ? "h-16 border border-black bg-[var(--kuro-studio-accent)]"
-                : isRisograph
-                  ? "h-16 rounded-t-md bg-[#F5BE58]/90 shadow-[2px_2px_0_rgba(56,232,255,0.5)]"
-                  : isPaper
-                    ? "h-16 rounded-t-md border border-white/25 bg-[#D97706] shadow-[0_4px_0_rgba(0,0,0,0.35)]"
-                    : "h-16 rounded-t-md bg-[var(--kuro-studio-accent)]"
-            }`}
-          />
-          <span className="text-[10px] font-medium text-[var(--kuro-studio-ink)]">Shift</span>
-        </div>
-
-        <div className="flex flex-col items-center gap-1">
-          <div
-            className={`w-full ${
-              isPixel
-                ? "h-9 border border-black bg-[#7CE3B0]"
-                : isRisograph
-                  ? "h-9 rounded-t-md bg-[#7CE3B0]/85 shadow-[2px_2px_0_rgba(255,122,77,0.5)]"
-                  : isPaper
-                    ? "h-9 rounded-t-md border border-white/25 bg-[#059669] shadow-[0_4px_0_rgba(0,0,0,0.35)]"
-                    : "h-9 rounded-t-md bg-[#7CE3B0]/80"
-            }`}
-          />
-          <span className="text-[10px] font-medium text-[var(--kuro-studio-muted)]">Rest</span>
-        </div>
-      </div>
-
-      <p className="text-[11px] leading-snug text-[var(--kuro-studio-muted)]">
-        Visual cue overlays cleanly over the live studio stage.
-      </p>
+    <div data-portrait-visual-display="true" className="w-full">
+      <ContextualMonitor
+        visualCue={PREVIEW_VISUAL_CUE}
+        isPlaying={!reducedMotion}
+        priority="visual"
+        artStyle={artStyle}
+        castStyle={castStyle}
+        turnProgress={turnProgress}
+        reducedMotion={reducedMotion}
+      />
     </div>
   );
 }
@@ -478,66 +446,89 @@ export function StudioPortraitStage({
             />
             {isSplitLayout && hosts.length === 3 ? (
               <g>
-                {hosts.map((host, idx) => {
-                  const seat = resolveSeatForHostIndex(hostCount, idx);
+                {hosts.map((rowHost, rowIdx) => {
+                  const seat = resolveSeatForHostIndex(hostCount, rowIdx);
                   const crop = getWideSeatCrop(hostCount, seat);
                   const rowH = 640 / hosts.length;
-                  const rowY = idx * rowH;
-                  const figH = rowH * 0.74;
+                  const rowY = rowIdx * rowH;
+                  const rowClipId = `px-stacked3-row-${pixelDefsUid}-${rowIdx}`;
+                  const benchW = 554;
+                  const benchX = rowIdx === 0 ? -7 : rowIdx === 1 ? -97 : -187;
+                  const figH = rowH * 0.86;
                   const figW = (figH * 260) / 320;
-                  const isTalking = !reducedMotion && idx === safeHostIdx;
+                  const deskH = rowH * 0.34;
+                  const deskY = rowY + rowH - deskH;
                   return (
-                    <g key={host.id}>
-                      <StudioPanoramicRoom
-                        backdrop={styleConfig.backdrop}
-                        artStyle="pixel-art"
-                        castStyle={styleConfig.castStyle}
-                        crop={crop}
-                        cameraMode="stacked-3"
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        disableTurbulence={disableTurbulence}
-                        embedded
-                        embeddedBox={{ x: 0, y: rowY, width: 360, height: rowH }}
-                      />
-                      <KuromateCharacterSvg
-                        host={host}
-                        hostIndex={idx}
-                        castStyle={styleConfig.castStyle}
-                        artStyle="pixel-art"
-                        speech={speechByHostId?.[host.id] ?? CALM_STATIC_SPEECH}
-                        isSpeaking={isTalking}
-                        lookDirection={resolveLookDirection({
-                          hostIndex: idx,
-                          activeSpeakerIndex: safeHostIdx,
-                          hostCount,
-                          elapsedSec,
-                          phraseGlance: true,
+                    <g key={rowHost.id}>
+                      <defs>
+                        <clipPath id={rowClipId}>
+                          <rect x="0" y={rowY} width="360" height={rowH} />
+                        </clipPath>
+                      </defs>
+                      <g clipPath={`url(#${rowClipId})`}>
+                        <StudioPanoramicRoom
+                          backdrop={styleConfig.backdrop}
+                          artStyle="pixel-art"
+                          castStyle={styleConfig.castStyle}
+                          crop={crop}
+                          cameraMode="stacked-3"
+                          defsUid={pixelDefsUid}
+                          reducedMotion={reducedMotion}
+                          disableTurbulence={disableTurbulence}
+                          embedded
+                          embeddedBox={{ x: 0, y: rowY, width: 360, height: rowH }}
+                        />
+                        {hosts.map((castHost, castIdx) => {
+                          const castSeat = resolveSeatForHostIndex(hostCount, castIdx);
+                          const isTalking = !reducedMotion && castIdx === safeHostIdx;
+                          const cx =
+                            benchX +
+                            benchW * (castIdx === 0 ? 0.24 : castIdx === 1 ? 0.5 : 0.76);
+                          return (
+                            <KuromateCharacterSvg
+                              key={`${rowHost.id}-${castHost.id}`}
+                              host={castHost}
+                              hostIndex={castIdx}
+                              castStyle={styleConfig.castStyle}
+                              artStyle="pixel-art"
+                              speech={speechByHostId?.[castHost.id] ?? CALM_STATIC_SPEECH}
+                              isSpeaking={isTalking}
+                              lookDirection={resolveLookDirection({
+                                hostIndex: castIdx,
+                                activeSpeakerIndex: safeHostIdx,
+                                hostCount,
+                                elapsedSec,
+                                phraseGlance: true,
+                              })}
+                              elapsedSec={elapsedSec}
+                              seatSide={castSeat}
+                              defsUid={pixelDefsUid}
+                              reducedMotion={reducedMotion}
+                              disableTurbulence={disableTurbulence}
+                              embedded
+                              embeddedBox={{
+                                x: cx - figW / 2,
+                                y: rowY + rowH * 0.91 - figH,
+                                width: figW,
+                                height: figH,
+                              }}
+                            />
+                          );
                         })}
-                        elapsedSec={elapsedSec}
-                        seatSide={seat}
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        disableTurbulence={disableTurbulence}
-                        embedded
-                        embeddedBox={{
-                          x: (360 - figW) / 2,
-                          y: rowY + rowH - figH - 10,
-                          width: figW,
-                          height: figH,
-                        }}
-                      />
-                      <StudioDeskOverlay
-                        artStyle="pixel-art"
-                        castStyle={styleConfig.castStyle}
-                        mode="strip"
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        disableTurbulence={disableTurbulence}
-                        embedded
-                        embeddedBox={{ x: 0, y: rowY + rowH - 18, width: 360, height: 18 }}
-                      />
-                      {idx > 0 ? <rect x="0" y={rowY - 2} width="360" height="4" fill="#111014" /> : null}
+                        <StudioDeskOverlay
+                          artStyle="pixel-art"
+                          castStyle={styleConfig.castStyle}
+                          mode="wide-3"
+                          isSpeakingLeft={!reducedMotion && safeHostIdx === 0}
+                          isSpeakingRight={!reducedMotion && safeHostIdx === hosts.length - 1}
+                          defsUid={pixelDefsUid}
+                          reducedMotion={reducedMotion}
+                          disableTurbulence={disableTurbulence}
+                          embedded
+                          embeddedBox={{ x: benchX, y: deskY, width: benchW, height: deskH }}
+                        />
+                      </g>
+                      {rowIdx > 0 ? <rect x="0" y={rowY - 2} width="360" height="4" fill="#111014" /> : null}
                     </g>
                   );
                 })}
@@ -626,7 +617,7 @@ export function StudioPortraitStage({
                   artStyle="pixel-art"
                   castStyle={styleConfig.castStyle}
                   crop={getVisualRoomCrop()}
-                  cameraMode="wide"
+                  cameraMode={hosts.length === 3 ? "wide-3" : "wide"}
                   defsUid={pixelDefsUid}
                   reducedMotion={reducedMotion}
                   disableTurbulence={disableTurbulence}
@@ -682,7 +673,7 @@ export function StudioPortraitStage({
                 <StudioDeskOverlay
                   artStyle="pixel-art"
                   castStyle={styleConfig.castStyle}
-                  mode="wide"
+                  mode={hosts.length === 3 ? "wide-3" : "wide"}
                   isSpeakingLeft={!reducedMotion && safeHostIdx === 0}
                   isSpeakingRight={!reducedMotion && safeHostIdx === hosts.length - 1}
                   defsUid={pixelDefsUid}
@@ -714,7 +705,7 @@ export function StudioPortraitStage({
         </>
       ) : null}
 
-      {/* 1. SPLIT WIDE (3-Row Stacked / 2-Column Split) vs CONTINUOUS PANORAMIC WIDE + BODY-CENTERED FOCUS */}
+      {/* 1. SPLIT WIDE (3-Row Multi-Cam Stacked / 2-Column Split) vs CONTINUOUS PANORAMIC WIDE + BODY-CENTERED FOCUS */}
       {isSplitLayout && hosts.length === 3 ? (
         <div
           key="stacked-3"
@@ -722,23 +713,19 @@ export function StudioPortraitStage({
           data-portrait-split-layout="stacked-3"
           className="relative z-20 grid h-full w-full grid-rows-3"
         >
-          {hosts.map((host, idx) => {
-            const seat = resolveSeatForHostIndex(hostCount, idx);
+          {hosts.map((rowHost, rowIdx) => {
+            const seat = resolveSeatForHostIndex(hostCount, rowIdx);
             const crop = getWideSeatCrop(hostCount, seat);
-            const isActive = !reducedMotion && idx === safeHostIdx;
-            const seatMarginStyle: CSSProperties = {
-              paddingLeft: seat === "right" ? "10%" : "0%",
-              paddingRight: seat === "left" ? "10%" : "0%",
-            };
+            const benchLeftPct = rowIdx === 0 ? "-2%" : rowIdx === 1 ? "-27%" : "-52%";
 
             return (
               <div
-                key={host.id}
-                data-portrait-cam-row={idx}
+                key={rowHost.id}
+                data-portrait-cam-row={rowIdx}
                 data-room-seat={seat}
                 data-room-crop={`${crop.x},${crop.y},${crop.width},${crop.height}`}
                 className={`relative flex flex-col justify-end overflow-hidden ${
-                  idx > 0 && !isPixelMode ? "kuro-portrait-cam-divider" : ""
+                  rowIdx > 0 && !isPixelMode ? "kuro-portrait-cam-divider" : ""
                 }`}
               >
                 {!isPixelMode ? (
@@ -754,54 +741,74 @@ export function StudioPortraitStage({
                   />
                 ) : null}
 
+                {/* Static Multi-Cam Crop of FULL Continuous 3-Host Bench + Desk/Laptop/Mics (ZERO panning) */}
                 <div
-                  style={seatMarginStyle}
-                  className={`absolute inset-x-0 top-0 bottom-1.5 z-10 flex items-end justify-center ${
-                    isPixelMode ? "pointer-events-none opacity-0" : ""
+                  data-multicam-bench-row={rowIdx}
+                  style={{ left: benchLeftPct }}
+                  className={`pointer-events-none absolute inset-y-0 z-10 w-[154%] ${
+                    isPixelMode ? "opacity-0" : ""
                   }`}
                 >
-                  <PortraitKuromateFigure
-                    host={host}
-                    index={idx}
-                    castStyle={styleConfig.castStyle}
-                    artStyle={styleConfig.artStyle}
-                    scaleClass="row3"
-                    facingBias={resolveLookDirection({
-                      hostIndex: idx,
-                      activeSpeakerIndex: safeHostIdx,
-                      hostCount,
-                      elapsedSec,
-                      phraseGlance: true,
+                  <div className="absolute inset-x-0 top-0 bottom-[9%] z-10 flex items-end justify-center">
+                    {hosts.map((castHost, castIdx) => {
+                      const castSeat = resolveSeatForHostIndex(hostCount, castIdx);
+                      const isActive = !reducedMotion && castIdx === safeHostIdx;
+                      return (
+                        <div
+                          key={`${rowHost.id}-${castHost.id}`}
+                          aria-hidden={castHost.id !== rowHost.id ? "true" : undefined}
+                          data-kuro-portrait-head={castHost.id === rowHost.id ? "true" : undefined}
+                          className={`relative -mx-[1.5%] flex h-[86%] shrink-0 items-end justify-center aspect-[260/320] ${
+                            isActive ? "z-20" : "z-10"
+                          }`}
+                        >
+                          <KuromateCharacterSvg
+                            host={castHost}
+                            hostIndex={castIdx}
+                            castStyle={styleConfig.castStyle}
+                            artStyle={styleConfig.artStyle}
+                            speech={speechByHostId?.[castHost.id] ?? CALM_STATIC_SPEECH}
+                            isSpeaking={isActive}
+                            lookDirection={resolveLookDirection({
+                              hostIndex: castIdx,
+                              activeSpeakerIndex: safeHostIdx,
+                              hostCount,
+                              elapsedSec,
+                              phraseGlance: true,
+                            })}
+                            elapsedSec={elapsedSec}
+                            seatSide={castSeat}
+                            defsUid={stageUid}
+                            reducedMotion={reducedMotion}
+                            disableTurbulence={disableTurbulence}
+                          />
+                        </div>
+                      );
                     })}
-                    isActive={isActive}
-                    seat={seat}
-                    speech={speechByHostId?.[host.id] ?? CALM_STATIC_SPEECH}
-                    elapsedSec={elapsedSec}
-                    defsUid={stageUid}
-                    reducedMotion={reducedMotion}
-                    disableTurbulence={disableTurbulence}
-                  />
+                  </div>
+
+                  {!isPixelMode ? (
+                    <div
+                      data-studio-desk-ledge="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-[34%] w-full"
+                    >
+                      <StudioDeskOverlay
+                        artStyle={styleConfig.artStyle}
+                        castStyle={styleConfig.castStyle}
+                        mode="wide-3"
+                        isSpeakingLeft={!reducedMotion && safeHostIdx === 0}
+                        isSpeakingRight={!reducedMotion && safeHostIdx === hosts.length - 1}
+                        defsUid={stageUid}
+                        reducedMotion={reducedMotion}
+                        disableTurbulence={disableTurbulence}
+                      />
+                    </div>
+                  ) : null}
                 </div>
 
                 {!isPixelMode ? (
                   <div aria-hidden="true" className="sr-only">
                     <StudioMicBoom side={crop.micBoomSide} />
-                  </div>
-                ) : null}
-
-                {!isPixelMode ? (
-                  <div
-                    data-studio-desk-ledge="true"
-                    className="pointer-events-none relative z-[25] h-4 w-full shrink-0"
-                  >
-                    <StudioDeskOverlay
-                      artStyle={styleConfig.artStyle}
-                      castStyle={styleConfig.castStyle}
-                      mode="strip"
-                      defsUid={stageUid}
-                      reducedMotion={reducedMotion}
-                      disableTurbulence={disableTurbulence}
-                    />
                   </div>
                 ) : null}
               </div>
@@ -921,7 +928,7 @@ export function StudioPortraitStage({
                   artStyle={styleConfig.artStyle}
                   castStyle={styleConfig.castStyle}
                   crop={getVisualRoomCrop()}
-                  cameraMode="wide"
+                  cameraMode={hosts.length === 3 ? "wide-3" : "wide"}
                   defsUid={stageUid}
                   reducedMotion={reducedMotion}
                   disableTurbulence={disableTurbulence}
@@ -978,7 +985,7 @@ export function StudioPortraitStage({
                 <StudioDeskOverlay
                   artStyle={styleConfig.artStyle}
                   castStyle={styleConfig.castStyle}
-                  mode="wide"
+                  mode={hosts.length === 3 ? "wide-3" : "wide"}
                   isSpeakingLeft={!reducedMotion && safeHostIdx === 0}
                   isSpeakingRight={!reducedMotion && safeHostIdx === hosts.length - 1}
                   defsUid={stageUid}
@@ -1000,13 +1007,18 @@ export function StudioPortraitStage({
         </div>
       )}
 
-      {/* 3. VISUAL: Pure Frosted Broadcast HUD Overlay on top of Wide or Body-Centered Host Focus */}
+      {/* 3. VISUAL: Translucent Per-Art-Style Broadcast HUD Overlay on top of Wide or Body-Centered Host Focus */}
       {isVisualOverlayVisible ? (
         <div
           data-portrait-visual-overlay="true"
           className="pointer-events-none absolute inset-x-3 top-3.5 z-30"
         >
-          <VisualStudyChartPanel artStyle={styleConfig.artStyle} />
+          <VisualStudyChartPanel
+            artStyle={styleConfig.artStyle}
+            castStyle={styleConfig.castStyle}
+            turnProgress={turnProgress}
+            reducedMotion={reducedMotion}
+          />
         </div>
       ) : null}
 

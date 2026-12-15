@@ -691,3 +691,88 @@ export function resolvePreparationDisplayState(
         view.stage === "compiling_opening"),
   };
 }
+
+export interface WarmupSetupMilestones {
+  phase: "power-on" | "props-set" | "cast-arriving" | "ready";
+  lightsLevel: number;
+  propsVisible: boolean;
+  deskPopProgress: number;
+  kuroPeeking: boolean;
+  kuroPoppedIn: boolean;
+  castArriving: boolean;
+  castWalkProgress: number;
+  showCompletionOverlay: boolean;
+}
+
+/**
+ * Pure deterministic milestone progress mapping (`0..1`) derived strictly from real
+ * script-generation and `EpisodeBatchCompiler` milestones (zero fake timers).
+ */
+export function computeHonestWarmupProgress(
+  view: Pick<BatchLoadingView, "stage" | "voicesReadyCount" | "voicesTargetCount">,
+): number {
+  switch (view.stage) {
+    case "generating_script":
+      return 0.08;
+    case "validating_script":
+      return 0.24;
+    case "compiling_quick":
+    case "compiling_opening": {
+      const target = Math.max(1, view.voicesTargetCount);
+      const ready = Math.max(0, Math.min(target, view.voicesReadyCount));
+      return Math.min(0.94, 0.32 + (ready / target) * 0.62);
+    }
+    case "ready_to_play":
+    case "studio_active":
+      return 1;
+    case "failed_retryable":
+    case "failed_blocking":
+    case "cancelled": {
+      if (view.voicesReadyCount > 0) {
+        const target = Math.max(1, view.voicesTargetCount);
+        const ready = Math.max(0, Math.min(target, view.voicesReadyCount));
+        return Math.min(0.94, 0.32 + (ready / target) * 0.62);
+      }
+      return 0.16;
+    }
+    case "idle":
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Maps honest milestone progress (`0..1`) into panoramic studio warm-up choreography.
+ * Pure & deterministic — never reads clocks or timers.
+ */
+export function computeWarmupSetupMilestones(progress: number): WarmupSetupMilestones {
+  const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+  const lightsLevel = Math.min(1, p / 0.1);
+  const propsVisible = p >= 0.1;
+  const deskPopProgress = propsVisible ? Math.min(1, (p - 0.1) / 0.22) : 0;
+  const kuroPeeking = p >= 0.05;
+  const kuroPoppedIn = p >= 0.12;
+  const castArriving = p >= 0.3;
+  const castWalkProgress = castArriving ? Math.min(1, (p - 0.3) / 0.56) : 0;
+  const showCompletionOverlay = p >= 1;
+
+  const phase: WarmupSetupMilestones["phase"] = showCompletionOverlay
+    ? "ready"
+    : castArriving
+      ? "cast-arriving"
+      : propsVisible
+        ? "props-set"
+        : "power-on";
+
+  return {
+    phase,
+    lightsLevel,
+    propsVisible,
+    deskPopProgress,
+    kuroPeeking,
+    kuroPoppedIn,
+    castArriving,
+    castWalkProgress,
+    showCompletionOverlay,
+  };
+}

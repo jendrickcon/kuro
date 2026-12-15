@@ -1,5 +1,6 @@
 import type { VisualCue } from "@contracts/episode.schema";
-import { VISUAL_SYMBOLS, type VisualSymbolName } from "@/lib/experience/visual-icons";
+import { VisualSymbolSvg } from "@/components/kuro/visuals/visual-symbol-svg";
+import type { StudioArtStyle, StudioCastStyle } from "@/lib/experience/studio-style";
 import {
   computeProgressiveBarRatio,
   normalizeVisualCue,
@@ -8,25 +9,6 @@ import {
 } from "@/lib/experience/visual-presentation";
 
 type ComparisonCue = Extract<VisualCue, { type: "comparison" }>;
-
-function SymbolSvg({ name, className = "h-3.5 w-3.5" }: { name: VisualSymbolName; className?: string }) {
-  const def = VISUAL_SYMBOLS[name];
-  return (
-    <svg viewBox={def.viewBox} aria-hidden="true" className={className} data-kuro-symbol={name}>
-      {def.paths.map((p, idx) => (
-        <path
-          key={idx}
-          d={p.d}
-          fill={p.fill ?? "none"}
-          stroke={p.stroke ?? "currentColor"}
-          strokeWidth={p.strokeWidth ?? 1.9}
-          strokeLinecap={p.lineCap ?? "round"}
-          strokeLinejoin={p.lineJoin ?? "round"}
-        />
-      ))}
-    </svg>
-  );
-}
 
 function resolveRatio(left: ComparisonSideModel, right: ComparisonSideModel): [number, number] {
   if (
@@ -47,26 +29,34 @@ export function ComparisonVisual({
   cue,
   model,
   turnProgress = 1,
+  artStyle = "editorial-vector",
+  castStyle = "classic",
+  reducedMotion = false,
 }: {
   cue?: ComparisonCue;
   model?: ComparisonVisualModel;
   turnProgress?: number;
+  artStyle?: StudioArtStyle;
+  castStyle?: StudioCastStyle;
+  reducedMotion?: boolean;
 }) {
   const resolved: ComparisonVisualModel =
     model ?? (normalizeVisualCue(cue!) as ComparisonVisualModel);
   const [leftPct, rightPct] = resolveRatio(resolved.left, resolved.right);
+  const isPixel = artStyle === "pixel-art";
+  const isClay = artStyle === "claymation";
+  const cardRadius = isPixel ? "rounded-none" : isClay ? "rounded-xl" : "rounded-lg";
+
   const sides = [
     {
       side: resolved.left,
       pct: computeProgressiveBarRatio(leftPct, turnProgress),
-      accentHex: "var(--active-host-accent, #FF7A4D)",
-      borderClass: "border-t-[var(--active-host-accent,var(--kuro-accent))]",
+      accentHex: "var(--kuro-visual-accent, var(--active-host-accent, #FF7A4D))",
     },
     {
       side: resolved.right,
       pct: computeProgressiveBarRatio(rightPct, turnProgress),
-      accentHex: "var(--kuro-studio-cyan, #38E8FF)",
-      borderClass: "border-t-[var(--kuro-studio-cyan,#38E8FF)]",
+      accentHex: "var(--kuro-visual-accent-2, var(--kuro-studio-cyan, #38E8FF))",
     },
   ];
 
@@ -77,23 +67,43 @@ export function ComparisonVisual({
       <div
         data-kuro-diagram-node={`comparison-${entry.side.id}`}
         data-bar-pct={entry.pct}
-        className={`min-w-0 rounded-lg border border-[var(--kuro-studio-border)] border-t-3 bg-[var(--kuro-studio-surface)]/85 px-2 py-1.5 ${entry.borderClass}`}
+        className={`min-w-0 border border-[var(--kuro-visual-node-border,var(--kuro-studio-border))] border-t-3 bg-[var(--kuro-visual-node-bg,var(--kuro-studio-surface))] px-2 py-1.5 ${cardRadius}`}
+        style={{ borderTopColor: entry.accentHex }}
       >
         <div className="flex items-center gap-1.5">
           <span
-            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--kuro-studio-accent-soft)]"
-            style={{ color: entry.accentHex }}
+            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center bg-[var(--kuro-studio-accent-soft)] ${
+              isPixel ? "rounded-none" : "rounded-md"
+            }`}
           >
-            <SymbolSvg name={entry.side.symbol} className="h-3.5 w-3.5" />
+            <VisualSymbolSvg
+              name={entry.side.symbol}
+              artStyle={artStyle}
+              castStyle={castStyle}
+              turnProgress={turnProgress}
+              reducedMotion={reducedMotion}
+              className="h-3.5 w-3.5"
+            />
           </span>
           <p className="whitespace-normal break-words text-[11px] leading-snug font-extrabold text-[var(--kuro-studio-ink)]">
             {entry.side.heading}
           </p>
         </div>
 
-        <svg viewBox="0 0 100 6" aria-hidden="true" className="my-1.5 h-1.5 w-full overflow-hidden rounded-full">
-          <rect x="0" y="0" width="100" height="6" rx="3" fill="var(--kuro-studio-border, rgba(255,255,255,0.14))" />
-          <rect x="0" y="0" width={entry.pct} height="6" rx="3" fill={entry.accentHex} />
+        <svg
+          viewBox="0 0 100 6"
+          aria-hidden="true"
+          className={`my-1.5 h-1.5 w-full overflow-hidden ${isPixel ? "rounded-none" : "rounded-full"}`}
+        >
+          <rect
+            x="0"
+            y="0"
+            width="100"
+            height="6"
+            rx={isPixel ? 0 : 3}
+            fill="var(--kuro-visual-track-bg, rgba(255,255,255,0.14))"
+          />
+          <rect x="0" y="0" width={entry.pct} height="6" rx={isPixel ? 0 : 3} fill={entry.accentHex} />
         </svg>
 
         <ul className="space-y-0.5">
@@ -112,19 +122,25 @@ export function ComparisonVisual({
 
   return (
     <div data-visual-diagram="comparison" data-side-count="2" className="space-y-1.5">
-      <h3 className="font-display whitespace-normal break-words text-xs leading-snug font-extrabold text-[var(--kuro-studio-ink)] sm:text-[13px]">
+      <h3
+        className={`whitespace-normal break-words text-xs leading-snug font-extrabold text-[var(--kuro-studio-ink)] sm:text-[13px] ${
+          isPixel ? "font-mono tracking-tight" : "font-display"
+        }`}
+      >
         {resolved.title}
       </h3>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1.5">
         {renderSideCard(leftSide)}
 
-        <div aria-hidden="true" className="flex flex-col items-center justify-center px-0.5">
-          <span className="h-3 w-px bg-[var(--kuro-studio-border)]" />
-          <span className="font-mono-kuro my-0.5 rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] px-1.5 py-0.5 text-[9px] font-extrabold text-[var(--kuro-studio-ink)]">
+        <div className="flex items-center justify-center" aria-hidden="true">
+          <span
+            className={`font-mono-kuro inline-flex h-6 w-6 items-center justify-center border border-[var(--kuro-visual-node-border,var(--kuro-studio-border))] bg-[var(--kuro-visual-node-active-bg,var(--kuro-studio-surface))] text-[9.5px] font-extrabold text-[var(--kuro-studio-ink)] ${
+              isPixel ? "rounded-none" : "rounded-full"
+            }`}
+          >
             VS
           </span>
-          <span className="h-3 w-px bg-[var(--kuro-studio-border)]" />
         </div>
 
         {renderSideCard(rightSide)}

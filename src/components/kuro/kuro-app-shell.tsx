@@ -13,7 +13,11 @@ import {
 import { AppNavigation } from "@/components/kuro/app-navigation";
 import { labelPart, useModuleSeries } from "./use-module-series";
 import type { ModulePlan } from "@/lib/modules/plan";
-import { CreationForm } from "@/components/kuro/creation-form";
+import { CreationForm, type CreateWorkspaceMode } from "@/components/kuro/creation-form";
+import {
+  FloatingKuroIsland,
+  type FloatingIslandMode,
+} from "@/components/kuro/episodes/floating-kuro-island";
 import { RecoverableErrorCard } from "@/components/kuro/form-error";
 import { GenerationStatus } from "@/components/kuro/generation-status";
 import { HomeScreen } from "@/components/kuro/home-screen";
@@ -21,9 +25,11 @@ import { EpisodePlayer } from "@/components/kuro/player/episode-player";
 import { SessionEpisodesScreen } from "@/components/kuro/session-episodes-screen";
 import { SplashScreen } from "@/components/kuro/splash-screen";
 import { useSessionEpisodes } from "@/hooks/use-session-episodes";
-import { getSampleEpisode } from "@/lib/episode/fixtures";
+import { getFixtureByHostCount, getSampleEpisode } from "@/lib/episode/fixtures";
 import {
+  computeHonestWarmupProgress,
   deriveBatchUnifiedLoadingView,
+  type BatchLoadingView,
   type ScriptLoadingPhase,
 } from "@/lib/episode/unified-loading-state";
 import {
@@ -40,6 +46,111 @@ import {
   validateKuromateDisplayNames,
   type StudioStyleConfig,
 } from "@/lib/experience/studio-style";
+
+const MOCK_LOADING_TOTAL_MS = 30_000;
+
+function buildMockLoadingPreviewView(elapsedMs: number, hostCount: 2 | 3): BatchLoadingView {
+  const clamped = Math.max(0, Math.min(MOCK_LOADING_TOTAL_MS, elapsedMs));
+  const voicesTargetCount = 6;
+  if (clamped < 5000) {
+    return {
+      stage: "generating_script",
+      showLoadingPanel: true,
+      showFullStudio: false,
+      panelTitle: "Preparing your conversation",
+      stepNumber: 1,
+      stepHeading: "Preparing your conversation",
+      statusText: "Structuring host turns, clear explanations, and visual cues...",
+      fallbackNotice: null,
+      voicesReadyCount: 0,
+      voicesTargetCount,
+      voiceCountText: `Compiling voices: 0/${voicesTargetCount} ready`,
+      canStartPodcast: false,
+      canRetry: false,
+      isConfigBlocked: false,
+      hostCount,
+      broadcastBeatNumber: 1,
+      broadcastBeatId: "studio_power_up",
+      broadcastBeatLabel: "Studio lights activate",
+      isLongWaitEligible: false,
+      canSkipIntroMotion: true,
+    };
+  }
+  if (clamped < 8500) {
+    return {
+      stage: "validating_script",
+      showLoadingPanel: true,
+      showFullStudio: false,
+      panelTitle: "Preparing your conversation",
+      stepNumber: 2,
+      stepHeading: "Checking the conversation",
+      statusText: "Verifying speaker balance, visual cues, and timing...",
+      fallbackNotice: null,
+      voicesReadyCount: 0,
+      voicesTargetCount,
+      voiceCountText: `Compiling voices: 0/${voicesTargetCount} ready`,
+      canStartPodcast: false,
+      canRetry: false,
+      isConfigBlocked: false,
+      hostCount,
+      broadcastBeatNumber: 2,
+      broadcastBeatId: "cast_arrival",
+      broadcastBeatLabel: "Setting up the broadcast room",
+      isLongWaitEligible: false,
+      canSkipIntroMotion: true,
+    };
+  }
+  if (clamped < 26_000) {
+    const voicesReadyCount = Math.min(
+      voicesTargetCount - 1,
+      Math.floor(((clamped - 8500) / 17_500) * voicesTargetCount),
+    );
+    return {
+      stage: "compiling_quick",
+      showLoadingPanel: true,
+      showFullStudio: false,
+      panelTitle: "Preparing your conversation",
+      stepNumber: 3,
+      stepHeading: "Recording host voices",
+      statusText: `Preparing ${voicesReadyCount} of ${voicesTargetCount} studio voices...`,
+      fallbackNotice: null,
+      voicesReadyCount,
+      voicesTargetCount,
+      voiceCountText: `Compiling voices: ${voicesReadyCount}/${voicesTargetCount} ready`,
+      canStartPodcast: false,
+      canRetry: false,
+      isConfigBlocked: false,
+      hostCount,
+      broadcastBeatNumber: 3,
+      broadcastBeatId: "mics_live",
+      broadcastBeatLabel: `Mic check (${voicesReadyCount}/${voicesTargetCount} voices)`,
+      isLongWaitEligible: false,
+      canSkipIntroMotion: true,
+    };
+  }
+  return {
+    stage: "ready_to_play",
+    showLoadingPanel: true,
+    showFullStudio: false,
+    panelTitle: "Preparing your conversation",
+    stepNumber: 4,
+    stepHeading: "Studio ready — On Air",
+    statusText: "All studio voices are ready. Tap to play the sample preview.",
+    fallbackNotice: null,
+    voicesReadyCount: voicesTargetCount,
+    voicesTargetCount,
+    voiceCountText: `Compiled voices: ${voicesTargetCount}/${voicesTargetCount} ready`,
+    canStartPodcast: true,
+    canRetry: false,
+    isConfigBlocked: false,
+    hostCount,
+    broadcastBeatNumber: 4,
+    broadcastBeatId: "ready_to_broadcast",
+    broadcastBeatLabel: "Studio ready — On Air",
+    isLongWaitEligible: false,
+    canSkipIntroMotion: true,
+  };
+}
 
 export interface KuroAppShellProps {
   ttsRequestIntervalMs?: number;
@@ -59,6 +170,10 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   const [isOnline, setIsOnline] = useState(true);
   const [savingOfflineIds, setSavingOfflineIds] = useState<Record<string, boolean>>({});
   const [preparingEntryId, setPreparingEntryId] = useState<string | null>(null);
+  const [workspaceModeRequest, setWorkspaceModeRequest] = useState<{
+    mode: CreateWorkspaceMode;
+    seq: number;
+  } | null>(null);
 
   const [input, setInput] = useState("");
   const [plan, setPlan] = useState<ModulePlan | null>(null);
@@ -71,6 +186,9 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
     cloneStudioStyleConfig(DEFAULT_STUDIO_STYLE_CONFIG),
   );
   const [scriptPhase, setScriptPhase] = useState<ScriptLoadingPhase>("idle");
+  const [mockLoadingStartMs, setMockLoadingStartMs] = useState<number | null>(null);
+  const [mockLoadingElapsedMs, setMockLoadingElapsedMs] = useState(0);
+  const [mockLoadingRunId, setMockLoadingRunId] = useState(0);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<{ message: string; retryable: boolean } | null>(
     null,
@@ -110,7 +228,11 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   });
 
   const navigateToScreen = useCallback(
-    (target: KuroScreen, pushHistory = true) => {
+    (
+      target: KuroScreen,
+      pushHistory = true,
+      options?: { preserveBackgroundPreparation?: boolean },
+    ) => {
       const liveState = store.getState();
       const liveContinue = store.getContinueListeningEntry();
       const livePreparing = preparingEntryId ? store.getEntryById(preparingEntryId) : null;
@@ -130,6 +252,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
           liveActive && liveActive.snapshot.hasStartedPodcast,
         ),
         hasAnyViewableEpisode: Boolean(liveContinue || liveState.sampleEntry),
+        preserveBackgroundPreparation: options?.preserveBackgroundPreparation ?? false,
       });
 
       if (plan.cancelActivePreparation) {
@@ -145,6 +268,11 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
 
       if (plan.pauseActivePlayer) {
         store.pauseActivePlayback();
+      }
+
+      if (plan.nextScreen !== "prepare") {
+        setMockLoadingStartMs(null);
+        setMockLoadingElapsedMs(0);
       }
 
       setScreen(plan.nextScreen);
@@ -458,8 +586,107 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   }
 
   function handleNavClick(dest: KuroNavDestination) {
-    navigateToScreen(dest);
+    const isBusyBackground =
+      scriptPhase !== "idle" ||
+      (preparingEntry !== null && !preparingEntry.snapshot.hasStartedPodcast);
+    navigateToScreen(dest, true, {
+      preserveBackgroundPreparation: isBusyBackground && screen === "prepare",
+    });
   }
+
+  function handleOpenBackgroundPreparation() {
+    if (loadingView.stage === "ready_to_play" && preparingEntry && loadingView.canStartPodcast) {
+      preparingEntry.controller.startPodcast();
+      if (preparingEntry.controller.getSnapshot().hasStartedPodcast) {
+        setPreparingEntryId(null);
+        setScreen("player");
+        if (typeof window !== "undefined" && window.location.hash !== "#player") {
+          window.history.pushState({ screen: "player" }, "", "#player");
+        }
+        return;
+      }
+    }
+    navigateToScreen("prepare", true, { preserveBackgroundPreparation: true });
+  }
+
+  const isBackgroundCooking =
+    loadingView.stage === "generating_script" ||
+    loadingView.stage === "validating_script" ||
+    loadingView.stage === "compiling_quick" ||
+    loadingView.stage === "compiling_opening";
+  const hasRealPreparation =
+    isBackgroundCooking ||
+    scriptPhase !== "idle" ||
+    (preparingEntry !== null && !preparingEntry.snapshot.hasStartedPodcast);
+  const isMockPreviewActive = mockLoadingStartMs !== null && !hasRealPreparation;
+
+  useEffect(() => {
+    if (!isMockPreviewActive || mockLoadingStartMs === null) return;
+    const id = window.setInterval(() => {
+      const nextElapsed = Math.min(MOCK_LOADING_TOTAL_MS, Date.now() - mockLoadingStartMs);
+      setMockLoadingElapsedMs(nextElapsed);
+      if (nextElapsed >= MOCK_LOADING_TOTAL_MS) {
+        window.clearInterval(id);
+      }
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [isMockPreviewActive, mockLoadingStartMs]);
+
+  function handleStartMockLoadingPreview() {
+    if (hasRealPreparation) return;
+    setMockLoadingStartMs(Date.now());
+    setMockLoadingElapsedMs(0);
+    setMockLoadingRunId((prev) => prev + 1);
+    setScreen("prepare");
+    if (typeof window !== "undefined" && window.location.hash !== "#prepare") {
+      window.history.pushState({ screen: "prepare" }, "", "#prepare");
+    }
+  }
+
+  function handleExitMockLoadingPreview() {
+    setMockLoadingStartMs(null);
+    setMockLoadingElapsedMs(0);
+    navigateToScreen("create");
+  }
+
+  const mockLoadingView = isMockPreviewActive
+    ? buildMockLoadingPreviewView(mockLoadingElapsedMs, hostCount)
+    : null;
+  const mockLoadingEpisode = isMockPreviewActive ? getFixtureByHostCount(hostCount) : null;
+
+  const isBackgroundReady =
+    loadingView.stage === "ready_to_play" &&
+    preparingEntry !== null &&
+    !preparingEntry.snapshot.hasStartedPodcast;
+  const backgroundPrepProgress = computeHonestWarmupProgress(loadingView);
+  const backgroundPrepHeadline =
+    loadingView.stage === "generating_script"
+      ? "Writing script..."
+      : loadingView.stage === "validating_script"
+        ? "Checking cues..."
+        : loadingView.stage === "compiling_quick" || loadingView.stage === "compiling_opening"
+          ? `Voices ${loadingView.voicesReadyCount}/${loadingView.voicesTargetCount}`
+          : isBackgroundReady
+            ? "Ready! Tap to watch"
+            : undefined;
+  const backgroundEpisodeTitle =
+    preparingEntry?.episode.title ?? (input.trim() || "Preparing your conversation");
+
+  // Episodes screen hides bottom-right island when empty & idle (Kuro perches on hero CTA instead),
+  // shows "cooking" while busy, and shows "create" once >= 1 episode exists.
+  const episodesFloatingMode: FloatingIslandMode = isBackgroundCooking
+    ? "cooking"
+    : state.entries.length === 0
+      ? "hidden"
+      : "create";
+  const shellFloatingMode: FloatingIslandMode =
+    screen === "home" || screen === "create"
+      ? isBackgroundCooking
+        ? "cooking"
+        : isBackgroundReady
+          ? "ready"
+          : "hidden"
+      : "hidden";
 
   const showMobileNavPadding = shouldShowMobileBottomNav(screen);
   const isImmersivePlayer = screen === "player";
@@ -492,6 +719,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
           sessionCount={state.entries.length}
           hasActivePreparation={screen === "prepare"}
           onNavigate={handleNavClick}
+          onLogoEasterEgg={handleStartMockLoadingPreview}
           tone={navTone}
         />
 
@@ -521,7 +749,10 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
           <HomeScreen
             sessionCount={state.entries.length}
             continueEntry={continueEntry}
-            onCreateNew={() => navigateToScreen("create")}
+            onCreateNew={() => {
+              setWorkspaceModeRequest((prev) => ({ mode: "create", seq: (prev?.seq ?? 0) + 1 }));
+              navigateToScreen("create");
+            }}
             onOpenEpisodes={() => navigateToScreen("episodes")}
             onContinueListening={(entryId) => handleOpenSessionEpisode(entryId, "continue")}
           />
@@ -553,6 +784,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               length={length}
               hostCount={hostCount}
               studioStyle={studioStyle}
+              workspaceModeRequest={workspaceModeRequest}
               isSubmitting={scriptPhase !== "idle"}
               fieldError={fieldError}
               textareaRef={textareaRef}
@@ -567,26 +799,49 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
         ) : null}
 
         {screen === "prepare" ? (
-          <GenerationStatus
-            view={loadingView}
-            episode={preparingEntry?.episode ?? null}
-            topicPreview={input}
-            studioStyle={preparingEntry?.studioStyle ?? studioStyle}
-            onStartPodcast={() => {
-              if (!preparingEntry) return;
-              preparingEntry.controller.startPodcast();
-              if (preparingEntry.controller.getSnapshot().hasStartedPodcast) {
-                setPreparingEntryId(null);
-                setScreen("player");
-                if (typeof window !== "undefined" && window.location.hash !== "#player") {
-                  window.history.pushState({ screen: "player" }, "", "#player");
+          isMockPreviewActive && mockLoadingView ? (
+            <GenerationStatus
+              key={`mock-loading-${mockLoadingRunId}`}
+              view={mockLoadingView}
+              episode={mockLoadingEpisode}
+              topicPreview="Studio Warm-Up Preview"
+              studioStyle={studioStyle}
+              isPreviewMode
+              onReplayPreview={handleStartMockLoadingPreview}
+              onExitPreview={handleExitMockLoadingPreview}
+              onStartPodcast={() => {
+                setMockLoadingStartMs(null);
+                setMockLoadingElapsedMs(0);
+                handleTrySample();
+              }}
+              onRetryFailedTurns={handleStartMockLoadingPreview}
+              onCancelAndEdit={handleExitMockLoadingPreview}
+            />
+          ) : (
+            <GenerationStatus
+              view={loadingView}
+              episode={preparingEntry?.episode ?? null}
+              topicPreview={input}
+              studioStyle={preparingEntry?.studioStyle ?? studioStyle}
+              onStartPodcast={() => {
+                if (!preparingEntry) return;
+                preparingEntry.controller.startPodcast();
+                if (preparingEntry.controller.getSnapshot().hasStartedPodcast) {
+                  setPreparingEntryId(null);
+                  setScreen("player");
+                  if (typeof window !== "undefined" && window.location.hash !== "#player") {
+                    window.history.pushState({ screen: "player" }, "", "#player");
+                  }
                 }
+              }}
+              onRetryFailedTurns={() => preparingEntry?.controller.retryFailedTurns()}
+              onCancelAndEdit={handleCancelPreparation}
+              onBrowseEpisodes={() =>
+                navigateToScreen("episodes", true, { preserveBackgroundPreparation: true })
               }
-            }}
-            onRetryFailedTurns={() => preparingEntry?.controller.retryFailedTurns()}
-            onCancelAndEdit={handleCancelPreparation}
-            onTrySample={handleTrySample}
-          />
+              onTrySample={handleTrySample}
+            />
+          )
         ) : null}
 
         {screen === "player" && activeEntry && activeQueue ? (
@@ -621,16 +876,35 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             evictedCount={state.evictedCount}
             isOnline={isOnline}
             savingOfflineIds={savingOfflineIds}
+            floatingIslandMode={episodesFloatingMode}
+            backgroundPrepHeadline={backgroundPrepHeadline}
+            backgroundPrepTitle={backgroundEpisodeTitle}
+            backgroundPrepProgress={backgroundPrepProgress}
+            onOpenBackgroundPreparation={handleOpenBackgroundPreparation}
             onPlayEpisode={handleOpenSessionEpisode}
             onSaveOffline={handleSaveOffline}
             onRemoveOfflineCopy={handleRemoveOfflineCopy}
             onRemoveEpisode={(entryId) => store.removeSessionEpisode(entryId)}
-            onCreateAnother={() => navigateToScreen("create")}
+            onCreateAnother={() =>
+              navigateToScreen("create", true, { preserveBackgroundPreparation: isBackgroundCooking })
+            }
             onSelectStarterTopic={handleSelectStarterTopic}
             onTrySample={handleTrySample}
           />
         ) : null}
         </main>
+
+        {shellFloatingMode !== "hidden" ? (
+          <FloatingKuroIsland
+            visible
+            mode={shellFloatingMode}
+            headline={backgroundPrepHeadline}
+            episodeTitle={backgroundEpisodeTitle}
+            progress={backgroundPrepProgress}
+            onOpenPreparation={handleOpenBackgroundPreparation}
+            onCreateEpisode={() => navigateToScreen("create")}
+          />
+        ) : null}
       </div>
     </div>
   );
