@@ -65,6 +65,7 @@ const proximityMod = await import("@/lib/experience/use-proximity-field");
 const rendererMod = await import("@/lib/experience/video-canvas-renderer");
 const compiledMod = await import("@/lib/experience/compiled-playback");
 const studioStyleMod = await import("@/lib/experience/studio-style");
+const artMotionMod = await import("@/lib/experience/art-style-motion");
 const { getFixtureByHostCount } = await import("@/lib/episode/fixtures");
 
 function createMockCanvasContext() {
@@ -283,7 +284,8 @@ function createMockCanvasContext() {
       islandSrc.includes("KuroMascotSvg") &&
       islandSrc.includes("overflow-visible") &&
       episodesSrc.includes('mode={floatingIslandMode === "ready" ? "create" : floatingIslandMode}') &&
-      shellSrc.includes('const episodesFloatingMode: FloatingIslandMode = isBackgroundCooking ? "cooking" : "create"'),
+      shellSrc.includes('? "hidden"') &&
+      shellSrc.includes('state.entries.length === 0'),
   );
 }
 
@@ -514,6 +516,79 @@ function createMockCanvasContext() {
       episodesSrc.includes('placement === "down" ? "top-full mt-2" : "bottom-full mb-2"') &&
       Boolean(heroArticleMatch) &&
       !heroArticleMatch[0].includes("overflow-hidden"),
+  );
+
+  // =========================================================================
+  // 4-SPLIT FINAL POLISH PASS CHECKS (Splits 1, 2, 3 & 4)
+  // =========================================================================
+  const mascotSvgSrc = read("src/components/kuro/mascot/kuro-mascot-svg.tsx");
+  const poofSvgSrc = read("src/components/kuro/mascot/kuro-poof-burst.tsx");
+  const mascot3dSrc = read("src/components/kuro/mascot/kuro-mascot-3d.tsx");
+  const mascotWrapSrc = read("src/components/kuro/mascot/kuro-mascot.tsx");
+  const bubbleSrc = read("src/components/kuro/mascot/speech-bubble.tsx");
+  const charSvgSrc = read("src/components/kuro/player/kuromate-character-svg.tsx");
+  const roomSrc = read("src/components/kuro/studio/studio-panoramic-room.tsx");
+  const navSrc = read("src/components/kuro/app-navigation.tsx");
+  const prepSrc = read("src/components/kuro/generation-status.tsx");
+  const shellSrc = read("src/components/kuro/kuro-app-shell.tsx");
+  const islandSrc = read("src/components/kuro/episodes/floating-kuro-island.tsx");
+
+  const hasBlinkTransformCollision = /<g[^>]*transform=[^>]*kuro-25d-blink|<g[^>]*kuro-25d-blink[^>]*transform=/.test(
+    mascotSvgSrc,
+  );
+  const catNormalized = studioStyleMod.cloneStudioStyleConfig({ castStyle: "cat" });
+  const dogNormalized = studioStyleMod.cloneStudioStyleConfig({ castStyle: "dog" });
+  const astroActive = artMotionMod.computeAstroZeroGravityMotion(1.2, 0, false);
+  const astroReduced = artMotionMod.computeAstroZeroGravityMotion(1.2, 0, true);
+
+  check(
+    "09. Splits 1-3: SVG Kuro eye-blink separation, KuroPoofBurstSvg, dynamic bubble, Home medallions, shorter necks, 6 Cast Styles + Astro zero-G & grounded backdrops",
+    !hasBlinkTransformCollision &&
+      poofSvgSrc.includes("export function KuroPoofBurstSvg") &&
+      mascot3dSrc.includes("<KuroPoofBurstSvg") &&
+      mascotWrapSrc.includes("<KuroPoofBurstSvg") &&
+      bubbleSrc.includes("w-fit") &&
+      cssSrc.includes("kuro-splash-wordmark-enter 420ms var(--kuro-ease-out) 240ms") &&
+      homeSrc.includes("Meet your Kuromates") &&
+      homeSrc.includes("Customize in Studio") &&
+      charSvgSrc.includes("HEAD_BASE_OFFSET_Y = 8.5") &&
+      charSvgSrc.includes('y="172"') &&
+      charSvgSrc.includes('height="36"') &&
+      JSON.stringify(studioStyleMod.STUDIO_CAST_STYLE_IDS) ===
+        JSON.stringify(["classic", "scholar", "noir", "pets", "robot", "astro"]) &&
+      catNormalized.castStyle === "pets" &&
+      dogNormalized.castStyle === "pets" &&
+      astroActive.floatY !== 0 &&
+      astroReduced.floatY === 0 &&
+      astroReduced.rollDeg === 0 &&
+      !roomSrc.includes('cx="720" cy="340" r="28"') &&
+      roomSrc.includes('x="524" y="462" width="392"') &&
+      roomSrc.includes('height="348"') &&
+      roomSrc.includes('cx="774" cy="192"') &&
+      roomSrc.includes('y="518" width="336"'),
+  );
+
+  check(
+    "10. Split 4: empty #episodes dedup + perched Kuro CTA, 3s fading topic alert, encapsulated upload capsule, header scrim, 5-click 30s mock loading & uniform 1:1 perimeter",
+    episodesSrc.includes('testId="episodes-empty-cta-kuro-svg"') &&
+      episodesSrc.includes("pl-[74px]") &&
+      islandSrc.includes("-top-1.5") &&
+      !formSrc.includes('id="kuro-create-lock-reason"') &&
+      formSrc.includes('data-kuro-topic-alert="true"') &&
+      formSrc.includes("text-[#FF7B6B]") &&
+      uploadSrc.includes('data-kuro-upload-capsule="true"') &&
+      uploadSrc.includes("kuro-upload-capsule-track") &&
+      uploadSrc.includes("inert={!isUploadOpen}") &&
+      navSrc.includes('data-kuro-sticky-header="true"') &&
+      navSrc.includes("bg-gradient-to-b from-[#141210] via-[#141210]/85 to-transparent") &&
+      navSrc.includes("onLogoEasterEgg") &&
+      shellSrc.includes("buildMockLoadingPreviewView") &&
+      shellSrc.includes("MOCK_LOADING_TOTAL_MS = 30_000") &&
+      prepSrc.includes('data-testid="warmup-preview-mode-badge"') &&
+      prepSrc.includes("Preview Mode · 30s Mock") &&
+      prepSrc.includes("ResizeObserver") &&
+      prepSrc.includes("pt-11 text-center sm:px-6 sm:pt-15") &&
+      prepSrc.includes("line-clamp-1"),
   );
 }
 

@@ -342,7 +342,8 @@ check(
     (formSrc.match(/type="submit"/g) ?? []).length === 1 &&
     formSrc.includes('aria-label="Open Kuro Studio"') &&
     formSrc.includes('aria-label="Return to episode creation"') &&
-    formSrc.includes('disabled={!readiness.canSubmit || isSubmitting}') &&
+    formSrc.includes('aria-disabled={!readiness.canSubmit || isSubmitting}') &&
+    formSrc.includes('data-kuro-topic-alert="true"') &&
     formSrc.includes("LockGlyph"),
 );
 

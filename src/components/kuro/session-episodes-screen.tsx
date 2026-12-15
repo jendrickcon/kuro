@@ -16,6 +16,7 @@ import {
   FloatingKuroIsland,
   type FloatingIslandMode,
 } from "@/components/kuro/episodes/floating-kuro-island";
+import { KuroMascotSvg } from "@/components/kuro/mascot/kuro-mascot-svg";
 import { getSampleEpisode } from "@/lib/episode/fixtures";
 import { buildCompiledEpisodeManifest } from "@/lib/experience/compiled-playback";
 import {
@@ -773,7 +774,7 @@ export function SessionEpisodesScreen({
               </article>
             </>
           ) : (
-            <article className="kuro-hw-surface flex flex-col justify-between gap-4 rounded-2xl border border-[#FAF7F2]/12 bg-[var(--kuro-studio-surface)] p-5 sm:flex-row sm:items-center">
+            <article className="kuro-hw-surface flex flex-col justify-between gap-4 overflow-visible rounded-2xl border border-[#FAF7F2]/12 bg-[var(--kuro-studio-surface)] p-5 sm:flex-row sm:items-center">
               <div className="space-y-1">
                 <h2 className="font-display text-lg font-bold text-[#FAF7F2]">
                   Ready for your first episode
@@ -783,15 +784,32 @@ export function SessionEpisodesScreen({
                   conversation, or try the Sample Preview below.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={onCreateAnother}
-                data-kuro-episodes-primary-create="true"
-                className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#D94B2B] px-6 py-2.5 text-xs font-bold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
-              >
-                <PlusGlyph className="h-4 w-4" />
-                <span>Create a new episode</span>
-              </button>
+              <div className="relative shrink-0 self-start overflow-visible pt-5 sm:self-center">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-1.5 left-1 z-20 h-[64px] w-[64px] overflow-visible"
+                >
+                  <KuroMascotSvg
+                    state="idle"
+                    finishMode="plush"
+                    reducedMotion={reducedMotion}
+                    enableParallax={!reducedMotion}
+                    interactive={false}
+                    className="h-full w-full drop-shadow-[0_10px_18px_rgba(0,0,0,0.48)]"
+                    ariaLabel="Kuro companion inviting you to create your first episode"
+                    testId="episodes-empty-cta-kuro-svg"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={onCreateAnother}
+                  data-kuro-episodes-primary-create="true"
+                  className="kuro-interactive kuro-hw-cta kuro-hw-press relative z-10 inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#D94B2B] py-2.5 pr-6 pl-[74px] text-xs font-bold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
+                >
+                  <PlusGlyph className="h-4 w-4" />
+                  <span>Create a new episode</span>
+                </button>
+              </div>
             </article>
           )}
         </section>

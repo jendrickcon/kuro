@@ -87,7 +87,14 @@ export function CreationForm({
   );
   const [hasSwitchedMode, setHasSwitchedMode] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [topicAlert, setTopicAlert] = useState<{
+    message: string;
+    fading: boolean;
+    seq: number;
+  } | null>(null);
   const lastWorkspaceReqSeqRef = useRef<number>(workspaceModeRequest?.seq ?? 0);
+  const alertFadeTimerRef = useRef<number | null>(null);
+  const alertClearTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!workspaceModeRequest || workspaceModeRequest.seq === lastWorkspaceReqSeqRef.current) {
@@ -119,8 +126,44 @@ export function CreationForm({
       if (focusTimerRef.current !== null) {
         window.clearTimeout(focusTimerRef.current);
       }
+      if (alertFadeTimerRef.current !== null) {
+        window.clearTimeout(alertFadeTimerRef.current);
+      }
+      if (alertClearTimerRef.current !== null) {
+        window.clearTimeout(alertClearTimerRef.current);
+      }
     };
   }, []);
+
+  const clearTopicAlert = () => {
+    if (alertFadeTimerRef.current !== null) {
+      window.clearTimeout(alertFadeTimerRef.current);
+      alertFadeTimerRef.current = null;
+    }
+    if (alertClearTimerRef.current !== null) {
+      window.clearTimeout(alertClearTimerRef.current);
+      alertClearTimerRef.current = null;
+    }
+    setTopicAlert(null);
+  };
+
+  const triggerTopicAlert = (message: string) => {
+    if (alertFadeTimerRef.current !== null) {
+      window.clearTimeout(alertFadeTimerRef.current);
+    }
+    if (alertClearTimerRef.current !== null) {
+      window.clearTimeout(alertClearTimerRef.current);
+    }
+    setTopicAlert((prev) => ({ message, fading: false, seq: (prev?.seq ?? 0) + 1 }));
+    alertFadeTimerRef.current = window.setTimeout(() => {
+      setTopicAlert((prev) => (prev ? { ...prev, fading: true } : null));
+    }, 2300);
+    alertClearTimerRef.current = window.setTimeout(() => {
+      setTopicAlert(null);
+      alertFadeTimerRef.current = null;
+      alertClearTimerRef.current = null;
+    }, 3000);
+  };
 
   const readiness = validateCreateDraftReadiness({
     input,
@@ -158,7 +201,19 @@ export function CreationForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (workspaceMode !== "create" || !readiness.canSubmit || isSubmitting) return;
+    if (workspaceMode !== "create" || isSubmitting) return;
+    if (!readiness.canSubmit) {
+      const nextMessage =
+        trimmedLen === 0
+          ? "Add a study topic or question to continue."
+          : trimmedLen < INPUT_MIN_CHARS
+            ? "Enter at least 10 characters or upload a PDF/DOCX."
+            : readiness.reason ?? "Add a study topic or question to continue.";
+      triggerTopicAlert(nextMessage);
+      textareaRef.current?.focus();
+      return;
+    }
+    clearTopicAlert();
     onSubmit();
   }
 
@@ -209,13 +264,14 @@ export function CreationForm({
                 <button
                   key="workspace-create-submit"
                   type="submit"
-                  disabled={!readiness.canSubmit || isSubmitting}
+                  disabled={isSubmitting}
+                  aria-disabled={!readiness.canSubmit || isSubmitting}
                   data-kuro-create-submit="true"
-                  className={`kuro-interactive kuro-hw-press inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-full px-5 font-display text-sm font-bold ${
+                  className={`kuro-interactive kuro-hw-press inline-flex h-12 min-h-12 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-full px-5 font-display text-sm font-bold transition-colors ${
                     readiness.canSubmit && !isSubmitting
                       ? "kuro-hw-cta bg-[#D94B2B] text-[#FAF7F2] hover:bg-[#E25A3B]"
-                      : "cursor-not-allowed border border-[#FAF7F2]/12 bg-[#1E1A17] text-[#A89A8B]"
-                  } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]`}
+                      : "cursor-pointer border border-[#FAF7F2]/12 bg-[#1E1A17] text-[#A89A8B] hover:border-[#FAF7F2]/24 hover:text-[#FAF7F2]"
+                  } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] disabled:cursor-not-allowed disabled:opacity-60`}
                 >
                   {!readiness.canSubmit && !isSubmitting ? (
                     <LockGlyph className="h-4 w-4 shrink-0" />
@@ -291,19 +347,10 @@ export function CreationForm({
                 </div>
               )}
             </div>
-
-            {isCreateMode && !readiness.canSubmit && !isSubmitting && readiness.reason ? (
-              <p
-                id="kuro-create-lock-reason"
-                className="text-xs font-medium text-[var(--kuro-studio-muted)]"
-              >
-                {readiness.reason}
-              </p>
-            ) : null}
           </div>
 
           {/* Directional Panel Transition (`Create` <-> `Kuromate Studio`) */}
-          <div data-kuro-workspace-panels="true" className="relative overflow-hidden">
+          <div data-kuro-workspace-panels="true" className="relative overflow-x-clip">
             {/* Create Panel */}
             <div
               id="kuro-workspace-create-panel"
@@ -327,7 +374,10 @@ export function CreationForm({
 
               <ModuleUpload
                 plan={plan}
-                onPlan={(next) => onPlan?.(next)}
+                onPlan={(next) => {
+                  if (next) clearTopicAlert();
+                  onPlan?.(next);
+                }}
                 busy={reading}
                 setBusy={setReading}
                 disabled={submitting}
@@ -348,12 +398,17 @@ export function CreationForm({
                     <div
                       data-kuro-input-shell="true"
                       data-kuro-upload-dragging={dragging ? "true" : undefined}
+                      data-kuro-topic-alert-active={topicAlert && !topicAlert.fading ? "true" : undefined}
                       className={`relative mt-2 flex flex-col rounded-xl border transition-colors focus-within:border-[#D94B2B] focus-within:ring-2 focus-within:ring-[#D94B2B]/25 ${
                         dragging
                           ? "border-dashed border-[#FFAA78] bg-[#D94B2B]/10"
-                          : fieldError
-                            ? "border-[var(--kuro-studio-danger-border)] bg-[#141210]"
-                            : "border-[#FAF7F2]/14 bg-[#141210]"
+                          : topicAlert && !topicAlert.fading
+                            ? `border-[#FF7B6B]/80 bg-[#141210] ring-2 ring-[#FF7B6B]/20 ${
+                                reducedMotion ? "" : "kuro-input-shake"
+                              }`
+                            : fieldError
+                              ? "border-[var(--kuro-studio-danger-border)] bg-[#141210]"
+                              : "border-[#FAF7F2]/14 bg-[#141210]"
                       }`}
                     >
                       <textarea
@@ -362,12 +417,30 @@ export function CreationForm({
                         rows={4}
                         value={input}
                         disabled={isSubmitting}
-                        onChange={(e) => onInputChange(e.target.value)}
+                        onChange={(e) => {
+                          if (e.target.value.trim().length >= INPUT_MIN_CHARS) {
+                            clearTopicAlert();
+                          }
+                          onInputChange(e.target.value);
+                        }}
                         placeholder="Paste lecture notes or enter a study topic..."
-                        aria-invalid={Boolean(fieldError)}
+                        aria-invalid={Boolean(fieldError || topicAlert)}
                         aria-describedby={describedBy}
                         className="kuro-console-input block w-full resize-none rounded-t-xl bg-transparent px-3.5 pt-3 pb-2 text-base text-[#FAF7F2] placeholder:text-[#7E7266] focus:outline-none disabled:opacity-60"
                       />
+                      {topicAlert ? (
+                        <p
+                          role="status"
+                          aria-live="polite"
+                          data-kuro-topic-alert="true"
+                          data-fading={topicAlert.fading ? "true" : "false"}
+                          className={`px-3.5 pb-1 text-xs font-semibold text-[#FF7B6B] transition-opacity duration-700 ease-out ${
+                            topicAlert.fading ? "opacity-0" : "opacity-100"
+                          }`}
+                        >
+                          {topicAlert.message}
+                        </p>
+                      ) : null}
                       <div className="relative flex flex-wrap items-center justify-between gap-x-2 gap-y-2 px-3 pt-1 pb-2.5">
                         {toolbar}
                         <span
@@ -394,6 +467,7 @@ export function CreationForm({
                         currentInput={input}
                         disabled={isSubmitting}
                         onApply={(val) => {
+                          clearTopicAlert();
                           onPlan?.(null);
                           onInputChange(val);
                         }}

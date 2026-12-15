@@ -87,6 +87,9 @@ export interface GenerationStatusProps {
   episode: Episode | null;
   topicPreview?: string;
   studioStyle?: StudioStyleConfig;
+  isPreviewMode?: boolean;
+  onReplayPreview?: () => void;
+  onExitPreview?: () => void;
   onStartPodcast: () => void;
   onRetryFailedTurns: () => void;
   onCancelAndEdit: () => void;
@@ -115,6 +118,9 @@ export function GenerationStatus({
   episode,
   topicPreview,
   studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
+  isPreviewMode = false,
+  onReplayPreview,
+  onExitPreview,
   onStartPodcast,
   onRetryFailedTurns,
   onCancelAndEdit,
@@ -147,6 +153,11 @@ export function GenerationStatus({
   const [happySignal, setHappySignal] = useState(0);
   const [celebrateSignal, setCelebrateSignal] = useState(0);
 
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [frameSize, setFrameSize] = useState<{ width: number; height: number }>({
+    width: 800,
+    height: 450,
+  });
   const roomRef = useRef<HTMLDivElement | null>(null);
   const actorRef = useRef<HTMLDivElement | null>(null);
   const pixelSvgRef = useRef<SVGSVGElement | null>(null);
@@ -192,6 +203,24 @@ export function GenerationStatus({
       window.cancelAnimationFrame(rafId);
       mq.removeEventListener("change", sync);
     };
+  }, []);
+
+  // Measure actual frame aspect ratio (1:1 on mobile, 16:9 on desktop) so SVG perimeter stroke stays uniform
+  useEffect(() => {
+    const node = frameRef.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const rect = node.getBoundingClientRect();
+      const nextW = Math.max(120, Math.round(rect.width));
+      const nextH = Math.max(120, Math.round(rect.height));
+      setFrameSize((prev) =>
+        prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH },
+      );
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(node);
+    return () => ro.disconnect();
   }, []);
 
   // Only reset interactive breakout state when a DIFFERENT episode begins preparing
@@ -586,7 +615,7 @@ export function GenerationStatus({
       className="mx-auto flex w-full max-w-[880px] flex-col items-center justify-center py-2 sm:py-4"
     >
       {/* Compact Header: Episode Title + Style Summary */}
-      <div className="mb-3.5 flex w-full items-center justify-between gap-3">
+      <div className="mb-3.5 flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div className="min-w-0">
           <h1 className="font-display truncate text-[20px] font-bold tracking-tight text-[#FAF7F2] sm:text-[24px]">
             {resolvedTitle}
@@ -596,35 +625,47 @@ export function GenerationStatus({
           </p>
         </div>
 
-        <span
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold whitespace-nowrap ${
-            isReady
-              ? "border-[#38E8FF]/50 bg-[#38E8FF]/14 text-[#38E8FF]"
-              : isFailure
-                ? "border-amber-400/45 bg-amber-500/14 text-amber-200"
-                : "border-[#FAF7F2]/14 bg-[#1E1A17] text-[#E6DDD2]"
-          }`}
-        >
+        <div className="flex shrink-0 flex-wrap items-center justify-start gap-2 sm:justify-end">
+          {isPreviewMode ? (
+            <span
+              data-testid="warmup-preview-mode-badge"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#F5BE58]/40 bg-[#F5BE58]/12 px-2.5 py-1 font-mono text-[10.5px] font-semibold tracking-wide whitespace-nowrap text-[#F5BE58]"
+            >
+              Preview Mode · 30s Mock
+            </span>
+          ) : null}
+
           <span
-            aria-hidden="true"
-            className={`h-1.5 w-1.5 rounded-full ${
-              isReady ? "bg-[#38E8FF]" : isFailure ? "bg-amber-400" : "bg-[#D94B2B]"
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold whitespace-nowrap ${
+              isReady
+                ? "border-[#38E8FF]/50 bg-[#38E8FF]/14 text-[#38E8FF]"
+                : isFailure
+                  ? "border-amber-400/45 bg-amber-500/14 text-amber-200"
+                  : "border-[#FAF7F2]/14 bg-[#1E1A17] text-[#E6DDD2]"
             }`}
-          />
-          {isReady
-            ? "On Air Ready"
-            : isFailure
-              ? view.isConfigBlocked
-                ? "Setup required"
-                : "Action needed"
-              : view.stage === "cancelled"
-                ? "Cancelled"
-                : "Studio Warm-Up"}
-        </span>
+          >
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${
+                isReady ? "bg-[#38E8FF]" : isFailure ? "bg-amber-400" : "bg-[#D94B2B]"
+              }`}
+            />
+            {isReady
+              ? "On Air Ready"
+              : isFailure
+                ? view.isConfigBlocked
+                  ? "Setup required"
+                  : "Action needed"
+                : view.stage === "cancelled"
+                  ? "Cancelled"
+                  : "Studio Warm-Up"}
+          </span>
+        </div>
       </div>
 
       {/* Panoramic Studio Warm-Up Frame Wrapped in Glowing Clockwise SVG Perimeter Trace */}
       <div
+        ref={frameRef}
         data-testid="warmup-perimeter-frame"
         data-kuro-prepare-stage="true"
         data-art-style={studioStyle.artStyle}
@@ -639,10 +680,10 @@ export function GenerationStatus({
             : "shadow-[0_28px_72px_rgba(0,0,0,0.62)]"
         }`}
       >
-        {/* Clockwise Animated SVG Perimeter Border driven strictly by real milestones */}
+        {/* Clockwise Animated SVG Perimeter Border matched 1:1 to rendered frame size (uniform 1:1 & 16:9 stroke) */}
         <svg
           aria-hidden="true"
-          viewBox="0 0 800 450"
+          viewBox={`0 0 ${frameSize.width} ${frameSize.height}`}
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 z-30 h-full w-full"
         >
@@ -664,9 +705,9 @@ export function GenerationStatus({
           <rect
             x="3"
             y="3"
-            width="794"
-            height="444"
-            rx="22"
+            width={Math.max(20, frameSize.width - 6)}
+            height={Math.max(20, frameSize.height - 6)}
+            rx="21"
             fill="none"
             stroke="rgba(250,247,242,0.1)"
             strokeWidth="3"
@@ -676,9 +717,9 @@ export function GenerationStatus({
             data-testid="warmup-perimeter-stroke"
             x="3"
             y="3"
-            width="794"
-            height="444"
-            rx="22"
+            width={Math.max(20, frameSize.width - 6)}
+            height={Math.max(20, frameSize.height - 6)}
+            rx="21"
             fill="none"
             stroke={isReady ? "#38E8FF" : isFailure ? "#F59E0B" : `url(#warmup-grad-${uid})`}
             strokeWidth={isReady ? "5.2" : "4.5"}
@@ -1196,18 +1237,18 @@ export function GenerationStatus({
           {timeline.showCompletionOverlay ? (
             <div
               data-testid="warmup-completion-overlay"
-              className="pointer-events-none absolute inset-0 z-25 flex flex-col items-center justify-start bg-[#120F0D]/62 px-5 pt-13 text-center sm:px-6 sm:pt-15"
+              className="pointer-events-none absolute inset-0 z-25 flex flex-col items-center justify-start bg-[#120F0D]/62 px-5 pt-11 text-center sm:px-6 sm:pt-15"
             >
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#38E8FF]/50 bg-[#38E8FF]/16 px-3.5 py-1 text-[12px] font-mono font-semibold tracking-wide text-[#38E8FF] shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
+              <div className="mb-1.5 inline-flex items-center gap-2 rounded-full border border-[#38E8FF]/50 bg-[#38E8FF]/16 px-3.5 py-1 text-[12px] font-mono font-semibold tracking-wide text-[#38E8FF] shadow-[0_6px_18px_rgba(0,0,0,0.35)] sm:mb-2">
                 <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Episode Ready</span>
               </div>
 
-              <h2 className="font-display max-w-[540px] text-[19px] leading-tight font-bold text-[#FAF7F2] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] sm:text-[25px]">
+              <h2 className="font-display line-clamp-1 max-w-[540px] text-[16.5px] leading-tight font-bold text-[#FAF7F2] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] sm:line-clamp-2 sm:text-[25px]">
                 {resolvedTitle}
               </h2>
 
-              <p className="mt-1 text-[12px] text-[#D6C7B6] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
+              <p className="mt-1 text-[11.5px] text-[#D6C7B6] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] sm:text-[12px]">
                 {seats.map((s) => s.name).join(" · ")}
               </p>
             </div>
@@ -1281,7 +1322,46 @@ export function GenerationStatus({
 
       {/* Bottom Action Row — All Controls `rounded-full` */}
       <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2.5 sm:mt-5">
-        {isReady ? (
+        {isPreviewMode ? (
+          <div
+            data-testid="warmup-preview-actions"
+            className="flex w-full max-w-[560px] flex-wrap items-center justify-center gap-2.5"
+          >
+            {isReady ? (
+              <button
+                type="button"
+                data-testid="play-the-episode-btn"
+                disabled={!display.canStartPodcast}
+                onClick={onStartPodcast}
+                className="kuro-interactive inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#D94B2B] px-5 text-sm font-semibold whitespace-nowrap text-[#FAF7F2] shadow-[0_12px_28px_rgba(217,75,43,0.34)] transition-[background-color,transform] hover:bg-[#E25A3B] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
+              >
+                <Play aria-hidden="true" className="h-4 w-4 fill-current" />
+                <span>Play sample preview</span>
+              </button>
+            ) : null}
+            {onReplayPreview ? (
+              <button
+                type="button"
+                data-testid="warmup-preview-replay-btn"
+                onClick={onReplayPreview}
+                className="kuro-interactive inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#F5BE58]/35 bg-[#1E1A17] px-5 text-xs font-semibold whitespace-nowrap text-[#F5BE58] transition-colors hover:bg-[#28221D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5BE58]"
+              >
+                <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Replay 30s</span>
+              </button>
+            ) : null}
+            {onExitPreview ? (
+              <button
+                type="button"
+                data-testid="warmup-preview-exit-btn"
+                onClick={onExitPreview}
+                className="kuro-interactive inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#FAF7F2]/16 bg-transparent px-5 text-xs font-semibold whitespace-nowrap text-[#C8B9A8] transition-colors hover:border-[#FAF7F2]/28 hover:bg-[#1E1A17] hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B]"
+              >
+                <span>Exit preview</span>
+              </button>
+            ) : null}
+          </div>
+        ) : isReady ? (
           <div
             data-testid="warmup-completion-actions"
             className="flex w-full max-w-[540px] flex-wrap items-center justify-center gap-2.5 sm:flex-nowrap"
