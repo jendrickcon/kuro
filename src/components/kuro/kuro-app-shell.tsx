@@ -628,7 +628,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       if (nextElapsed >= MOCK_LOADING_TOTAL_MS) {
         window.clearInterval(id);
       }
-    }, 200);
+    }, 100);
     return () => window.clearInterval(id);
   }, [isMockPreviewActive, mockLoadingStartMs]);
 

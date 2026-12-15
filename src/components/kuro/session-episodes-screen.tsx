@@ -781,13 +781,13 @@ export function SessionEpisodesScreen({
                 </h2>
                 <p className="text-xs text-[var(--kuro-studio-muted)] sm:text-sm">
                   Your generated episodes will appear here. Turn a topic or reading into an audio
-                  conversation, or try the Sample Preview below.
+                  conversation.
                 </p>
               </div>
-              <div className="relative shrink-0 self-start overflow-visible pt-5 sm:self-center">
+              <div className="relative shrink-0 self-start overflow-visible pt-5 sm:self-center md:pt-6">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-1.5 left-1 z-20 h-[64px] w-[64px] overflow-visible"
+                  className="pointer-events-none absolute -top-1.5 left-1 z-20 h-[64px] w-[64px] overflow-visible md:-top-2 md:left-1.5 md:h-[82px] md:w-[82px]"
                 >
                   <KuroMascotSvg
                     state="idle"
@@ -804,7 +804,7 @@ export function SessionEpisodesScreen({
                   type="button"
                   onClick={onCreateAnother}
                   data-kuro-episodes-primary-create="true"
-                  className="kuro-interactive kuro-hw-cta kuro-hw-press relative z-10 inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#D94B2B] py-2.5 pr-6 pl-[74px] text-xs font-bold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
+                  className="kuro-interactive kuro-hw-cta kuro-hw-press relative z-10 inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#D94B2B] py-2.5 pr-6 pl-[74px] text-xs font-bold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] md:min-h-[58px] md:px-6 md:pl-[92px] md:text-[15.5px]"
                 >
                   <PlusGlyph className="h-4 w-4" />
                   <span>Create a new episode</span>

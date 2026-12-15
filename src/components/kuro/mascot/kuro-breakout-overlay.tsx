@@ -13,6 +13,15 @@ import {
   type FreeRoamBodyState,
 } from "@/lib/experience/mascot-3d/plush-physics";
 
+export interface BreakoutStudioRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
 export interface KuroBreakoutOverlayProps {
   visible: boolean;
   initialPos: {
@@ -22,6 +31,7 @@ export interface KuroBreakoutOverlayProps {
     launchVy?: number;
     corner?: CornerName;
   };
+  studioRect?: BreakoutStudioRect | null;
   finishMode: KuroFinishMode;
   mascotState: KuroMascotState;
   reducedMotion: boolean;
@@ -57,6 +67,7 @@ const YARN_PUFF_COLORS = [
 export function KuroBreakoutOverlay({
   visible,
   initialPos,
+  studioRect = null,
   finishMode,
   mascotState,
   reducedMotion,
@@ -383,8 +394,20 @@ export function KuroBreakoutOverlay({
         </div>
       </div>
 
-      {/* Steady top-center dock bar (never overlaps bottom Play/Create actions) */}
-      <div className="pointer-events-auto fixed top-[72px] left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-[#32C5E9]/45 bg-[#1C1612] px-3 py-2 shadow-[0_16px_38px_rgba(0,0,0,0.7)]">
+      {/* Bottom-right dock pill aligned cleanly to the Loading Studio frame on desktop & safe bottom-right on mobile */}
+      <div
+        data-testid="breakout-dock-bar"
+        data-dock-placement="bottom-right"
+        style={
+          studioRect && typeof window !== "undefined" && window.innerWidth >= 768
+            ? {
+                right: `${Math.max(16, Math.round(window.innerWidth - studioRect.right + 14))}px`,
+                bottom: `${Math.max(16, Math.round(window.innerHeight - studioRect.bottom + 14))}px`,
+              }
+            : undefined
+        }
+        className="pointer-events-auto fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-50 flex items-center gap-2.5 rounded-full border border-[#32C5E9]/45 bg-[#1C1612]/96 px-3 py-2 shadow-[0_16px_38px_rgba(0,0,0,0.72)] backdrop-blur-md md:right-6 md:bottom-6"
+      >
         <span className="inline-flex items-center gap-1.5 pl-1 text-xs font-medium whitespace-nowrap text-[#32C5E9]">
           <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
           <span>

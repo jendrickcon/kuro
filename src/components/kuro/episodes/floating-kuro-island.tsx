@@ -55,10 +55,11 @@ export function FloatingKuroIsland({
         data-mode={mode}
         className={positionClass}
       >
-        <div className="relative overflow-visible pt-7">
+        <div className="relative flex items-center overflow-visible">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-1.5 left-1 z-20 h-[74px] w-[74px] overflow-visible"
+            data-floating-kuro-centered="true"
+            className="pointer-events-none absolute top-1/2 left-1.5 z-20 h-[72px] w-[72px] -translate-y-1/2 overflow-visible md:left-2 md:h-[86px] md:w-[86px]"
           >
             <KuroMascotSvg
               state={isReady ? "ready" : "preparing"}
@@ -77,7 +78,7 @@ export function FloatingKuroIsland({
             type="button"
             data-testid="floating-cooking-pill"
             onClick={onOpenPreparation ?? onCreateEpisode}
-            className={`kuro-interactive group relative z-10 w-[288px] cursor-pointer rounded-full border py-2.5 pr-4 pl-[82px] text-left shadow-[0_18px_42px_rgba(0,0,0,0.62)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B] sm:w-[316px] ${
+            className={`kuro-interactive group relative z-10 w-[288px] cursor-pointer rounded-full border py-2.5 pr-4 pl-[82px] text-left shadow-[0_18px_42px_rgba(0,0,0,0.62)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B] sm:w-[324px] md:w-[376px] md:py-3.5 md:pr-5 md:pl-[94px] ${
               isReady
                 ? "border-[#38E8FF]/55 bg-[#1D1814] hover:bg-[#261F1A]"
                 : "border-[#FAF7F2]/18 bg-[#1A1613] hover:bg-[#241E19]"
@@ -140,10 +141,10 @@ export function FloatingKuroIsland({
       data-mode="create"
       className={positionClass}
     >
-      <div className="relative overflow-visible pt-6">
+      <div className="relative overflow-visible pt-6 md:pt-7">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-1.5 left-1 z-20 h-[70px] w-[70px] overflow-visible"
+          className="pointer-events-none absolute -top-1.5 left-1 z-20 h-[70px] w-[70px] overflow-visible md:-top-2 md:left-1.5 md:h-[86px] md:w-[86px]"
         >
           <KuroMascotSvg
             state="idle"
@@ -163,7 +164,7 @@ export function FloatingKuroIsland({
           data-testid="floating-create-episode-btn"
           onClick={onCreateEpisode}
           aria-label="Create new episode with Kuro"
-          className="kuro-interactive kuro-floating-island-btn kuro-hw-cta kuro-hw-press relative z-10 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-[#FAF7F2]/20 bg-[#D94B2B] py-2.5 pr-5 pl-[78px] font-display text-[13.5px] font-semibold whitespace-nowrap text-[#FAF7F2] shadow-[0_16px_36px_rgba(217,75,43,0.36)] transition-[background-color,transform] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
+          className="kuro-interactive kuro-floating-island-btn kuro-hw-cta kuro-hw-press relative z-10 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-[#FAF7F2]/20 bg-[#D94B2B] py-2.5 pr-5 pl-[78px] font-display text-[13.5px] font-semibold whitespace-nowrap text-[#FAF7F2] shadow-[0_16px_36px_rgba(217,75,43,0.36)] transition-[background-color,transform] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] md:min-h-[58px] md:px-6 md:pl-[92px] md:text-[15.5px]"
         >
           <Plus aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>Create new episode</span>

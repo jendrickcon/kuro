@@ -2960,6 +2960,27 @@ html {
   background: oklch(0.54 0.032 54 / 0.85);
 }
 
+@keyframes kuro-warmup-checkpoint-pulse {
+  0%,
+  100% {
+    opacity: 0.14;
+  }
+  50% {
+    opacity: 0.52;
+  }
+}
+
+.kuro-warmup-perimeter-shimmer {
+  animation: kuro-warmup-checkpoint-pulse 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kuro-warmup-perimeter-shimmer {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
 /* Living animated Studio Preparation backdrop SVG layers */
 @keyframes kuro-prep-part-left {
   0% {

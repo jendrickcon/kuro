@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Library, Play, Plus, RotateCcw, Sparkles } from "lucide-react";
 import type { Episode } from "@contracts/episode.schema";
-import { KuroBreakoutOverlay } from "@/components/kuro/mascot/kuro-breakout-overlay";
+import {
+  KuroBreakoutOverlay,
+  type BreakoutStudioRect,
+} from "@/components/kuro/mascot/kuro-breakout-overlay";
 import { KuroMascot } from "@/components/kuro/mascot/kuro-mascot";
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import {
@@ -113,6 +116,17 @@ function resolveArrivalLookDirection(
  * fake timers, zero `1x/4x` speed switches). Keeps Kuro 100% interactive at 100% (never
  * auto-docking) while enforcing `NO AUDIO, NO ADVANCE`.
  */
+const QUARTERLY_PROGRESS_CEILINGS = [0.24, 0.49, 0.74, 0.94] as const;
+
+function resolveNextQuarterlyCeiling(realProgress: number): number {
+  for (const ceiling of QUARTERLY_PROGRESS_CEILINGS) {
+    if (realProgress < ceiling - 0.004) return ceiling;
+  }
+  return 0.94;
+}
+
+const KURO_PEEK_HOLD_MS = 5000;
+
 export function GenerationStatus({
   view,
   episode,
@@ -145,8 +159,13 @@ export function GenerationStatus({
     corner?: CornerName;
   }>({ x: 0.5, y: 0.5 });
 
-  const [roomPos, setRoomPos] = useState<{ x: number; y: number }>({ x: 0.5, y: 0.57 });
+  const [roomPos, setRoomPos] = useState<{ x: number; y: number }>({ x: 0.5, y: 0.54 });
+  const [studioRect, setStudioRect] = useState<BreakoutStudioRect | null>(null);
   const [wallSquish, setWallSquish] = useState<WallSquishState>(EMPTY_WALL_SQUISH);
+  const [mountElapsedMs, setMountElapsedMs] = useState(0);
+  const [visualProgress, setVisualProgress] = useState(() =>
+    computeHonestWarmupProgress(view),
+  );
   const [pokeSignal, setPokeSignal] = useState(0);
   const [pokeComboStep, setPokeComboStep] = useState(1);
   const [poofSignal, setPoofSignal] = useState(0);
@@ -164,7 +183,7 @@ export function GenerationStatus({
   const roamRef = useRef<RoomRoamState>({
     ...createInitialRoomRoamState(),
     x: 0.5,
-    y: 0.57,
+    y: 0.54,
   });
   const poofComboRef = useRef(createInitialPoofComboState());
   const prevEpisodeIdRef = useRef<string | null>(episode?.id ?? null);
@@ -234,15 +253,42 @@ export function GenerationStatus({
       setIsKuroEscaped(false);
       setHasUserMovedKuro(false);
       setWallSquish(EMPTY_WALL_SQUISH);
+      setMountElapsedMs(0);
+      setVisualProgress(0.08);
       roamRef.current = {
         ...createInitialRoomRoamState(),
         x: 0.5,
-        y: 0.57,
+        y: 0.54,
       };
-      setRoomPos({ x: 0.5, y: 0.57 });
+      setRoomPos({ x: 0.5, y: 0.54 });
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [episode?.id]);
+
+  // Keep studioRect synced while Kuro is escaped so the bottom-right dock pill aligns to the studio frame
+  useEffect(() => {
+    if (!isKuroEscaped) return;
+    const syncRect = () => {
+      const node = frameRef.current;
+      if (!node) return;
+      const r = node.getBoundingClientRect();
+      setStudioRect({
+        left: r.left,
+        top: r.top,
+        right: r.right,
+        bottom: r.bottom,
+        width: r.width,
+        height: r.height,
+      });
+    };
+    syncRect();
+    window.addEventListener("resize", syncRect);
+    window.addEventListener("scroll", syncRect, { passive: true });
+    return () => {
+      window.removeEventListener("resize", syncRect);
+      window.removeEventListener("scroll", syncRect);
+    };
+  }, [isKuroEscaped]);
 
   // Decorative studio pulse & joyful Kuro idle dance (stopped under reduced motion or hidden tab)
   useEffect(() => {
@@ -266,9 +312,52 @@ export function GenerationStatus({
   const isCompilingVoices =
     view.stage === "compiling_quick" || view.stage === "compiling_opening";
 
-  const progress = computeHonestWarmupProgress(view);
+  const realProgress = computeHonestWarmupProgress(view);
+  const progressMetaRef = useRef({ realProgress, isBusy, isReady });
+  useEffect(() => {
+    progressMetaRef.current = { realProgress, isBusy, isReady };
+  }, [realProgress, isBusy, isReady]);
+
+  // Continuous sub-milestone visual glide capped below the next quarterly checkpoint (never fakes 100%!)
+  // plus mount-elapsed clock driving Kuro's 0-5s head-only peek -> 5s jump to center.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      setMountElapsedMs((ms) => (ms >= 60_000 ? ms : ms + 100));
+      const { realProgress: target, isBusy: busy, isReady: ready } = progressMetaRef.current;
+      setVisualProgress((prev) => {
+        if (ready) return 1;
+        if (reducedMotion || !busy) return target;
+        if (prev < target) {
+          const step = Math.max(0.008, (target - prev) * 0.32);
+          return Math.min(target, Number((prev + step).toFixed(4)));
+        }
+        const ceiling = resolveNextQuarterlyCeiling(target);
+        if (prev >= ceiling) return prev;
+        const remaining = ceiling - prev;
+        const glideStep = Math.max(0.0014, Math.min(0.0032, remaining * 0.055));
+        return Math.min(ceiling, Number((prev + glideStep).toFixed(4)));
+      });
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [reducedMotion]);
+
+  const effectiveVisualProgress = isReady
+    ? 1
+    : reducedMotion || !isBusy
+      ? realProgress
+      : Math.max(realProgress, Math.min(0.94, visualProgress));
+  const nextCheckpointCeiling = resolveNextQuarterlyCeiling(realProgress);
+  const isWaitingAtCheckpoint =
+    isBusy &&
+    !reducedMotion &&
+    Math.abs(nextCheckpointCeiling - effectiveVisualProgress) < 0.012;
+
+  const progress = realProgress;
   const timeline = computeWarmupSetupMilestones(progress);
-  const dashOffset = Math.max(0, 1000 * (1 - progress));
+  const kuroIsPeeking = !isFailure && view.stage !== "cancelled";
+  const kuroIsCentered = mountElapsedMs >= KURO_PEEK_HOLD_MS || isReady || reducedMotion;
+  const dashOffset = Math.max(0, 1000 * (1 - effectiveVisualProgress));
 
   const baseHosts = useMemo(
     () =>
@@ -304,13 +393,13 @@ export function GenerationStatus({
     roamRef.current = {
       ...createInitialRoomRoamState(),
       x: 0.5,
-      y: 0.57,
+      y: 0.54,
     };
-    setRoomPos({ x: 0.5, y: 0.57 });
+    setRoomPos({ x: 0.5, y: 0.54 });
     setHappySignal((n) => n + 1);
   }, []);
 
-  // Trigger joyful Kuro reactions at real setup milestones — NEVER auto-dock at 100%!
+  // Trigger joyful Kuro reactions at real setup milestones & 5s center jump — NEVER auto-dock at 100%!
   const prevMilestonesRef = useRef({
     peek: false,
     kuro: false,
@@ -320,13 +409,13 @@ export function GenerationStatus({
   useEffect(() => {
     let triggerHappy = false;
     let triggerCelebrate = false;
-    if (!prevMilestonesRef.current.peek && timeline.kuroPeeking) triggerHappy = true;
-    if (!prevMilestonesRef.current.kuro && timeline.kuroPoppedIn) triggerHappy = true;
+    if (!prevMilestonesRef.current.peek && kuroIsPeeking) triggerHappy = true;
+    if (!prevMilestonesRef.current.kuro && kuroIsCentered) triggerHappy = true;
     if (!prevMilestonesRef.current.cast && timeline.castArriving) triggerHappy = true;
     if (!prevMilestonesRef.current.ready && timeline.showCompletionOverlay) triggerCelebrate = true;
     prevMilestonesRef.current = {
-      peek: timeline.kuroPeeking,
-      kuro: timeline.kuroPoppedIn,
+      peek: kuroIsPeeking,
+      kuro: kuroIsCentered,
       cast: timeline.castArriving,
       ready: timeline.showCompletionOverlay,
     };
@@ -337,8 +426,8 @@ export function GenerationStatus({
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [
-    timeline.kuroPeeking,
-    timeline.kuroPoppedIn,
+    kuroIsPeeking,
+    kuroIsCentered,
     timeline.castArriving,
     timeline.showCompletionOverlay,
   ]);
@@ -415,6 +504,17 @@ export function GenerationStatus({
         dragMetaRef.current.pointerId = null;
         setIsDraggingKuro(false);
         setWallSquish(EMPTY_WALL_SQUISH);
+        const fRect = frameRef.current?.getBoundingClientRect();
+        if (fRect) {
+          setStudioRect({
+            left: fRect.left,
+            top: fRect.top,
+            right: fRect.right,
+            bottom: fRect.bottom,
+            width: fRect.width,
+            height: fRect.height,
+          });
+        }
         setEscapeInitialPos({
           x: Math.max(0.08, Math.min(0.92, e.clientX / vw)),
           y: Math.max(0.1, Math.min(0.86, e.clientY / vh)),
@@ -494,7 +594,7 @@ export function GenerationStatus({
   }, [getKuroVisualExtents, isDraggingKuro]);
 
   const handleKuroPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!timeline.kuroPeeking || isKuroEscaped) return;
+    if (!kuroIsPeeking || isKuroEscaped) return;
     e.preventDefault();
     e.stopPropagation();
 
@@ -550,7 +650,7 @@ export function GenerationStatus({
 
   const isDancingInPlace =
     !reducedMotion &&
-    timeline.kuroPoppedIn &&
+    kuroIsCentered &&
     !isDraggingKuro &&
     !isKuroEscaped &&
     !isFailure;
@@ -568,10 +668,10 @@ export function GenerationStatus({
     isCelebrating && isDancingInPlace ? Math.sin(dancePhase * 2.45) * 7 : 0;
 
   const displayKuroLeftPct = (roomPos.x + danceOffsetX) * 100;
-  const displayKuroTopPct = !timeline.kuroPeeking
+  const displayKuroTopPct = !kuroIsPeeking
     ? 126
-    : !timeline.kuroPoppedIn
-      ? 86
+    : !kuroIsCentered
+      ? 97
       : (roomPos.y + danceOffsetY) * 100;
 
   const shouldAnimateWarmup = !reducedMotion && !isFailure && view.stage !== "cancelled";
@@ -728,8 +828,29 @@ export function GenerationStatus({
             strokeDasharray="1000"
             strokeDashoffset={dashOffset}
             filter={`url(#warmup-glow-${uid})`}
-            className="transition-[stroke-dashoffset] duration-500 ease-out"
+            className="transition-[stroke-dashoffset] duration-150 ease-out"
           />
+
+          {isWaitingAtCheckpoint ? (
+            <rect
+              data-testid="warmup-checkpoint-shimmer"
+              data-warmup-checkpoint-glow="true"
+              x="3"
+              y="3"
+              width={Math.max(20, frameSize.width - 6)}
+              height={Math.max(20, frameSize.height - 6)}
+              rx="21"
+              fill="none"
+              stroke="#FFE3A8"
+              strokeWidth="6.5"
+              strokeLinecap="round"
+              pathLength={1000}
+              strokeDasharray="1000"
+              strokeDashoffset={dashOffset}
+              filter={`url(#warmup-glow-${uid})`}
+              className="kuro-warmup-perimeter-shimmer"
+            />
+          ) : null}
         </svg>
 
         {/* Inner Panoramic Studio Room — Mobile 1:1 (max 48dvh) -> Desktop 16:9 */}
@@ -741,9 +862,9 @@ export function GenerationStatus({
           data-kuro-state={
             isKuroEscaped
               ? "escaped"
-              : timeline.kuroPoppedIn
+              : kuroIsCentered
                 ? "dancing"
-                : timeline.kuroPeeking
+                : kuroIsPeeking
                   ? "peeking"
                   : "hidden"
           }
@@ -1085,34 +1206,30 @@ export function GenerationStatus({
             </div>
           ) : null}
 
-          {/* Glowing Wall/Corner Tension Highlights as User Squishes Kuro Toward Breakout */}
+          {/* Localized Proximity Corner & Edge Contact Glow Tracking Kuro's Exact Pressed Coordinates */}
           {showTensionGlow ? (
             <div
               aria-hidden="true"
               data-testid="wall-squish-tension-glow"
-              className="pointer-events-none absolute inset-0 z-25 rounded-[18px] transition-opacity duration-100"
+              data-glow-origin={`${displayKuroLeftPct.toFixed(1)},${displayKuroTopPct.toFixed(1)}`}
+              className="pointer-events-none absolute inset-0 z-25 overflow-hidden rounded-[18px] transition-opacity duration-100"
               style={{
-                boxShadow: [
-                  wallSquish.edgeX === "left"
-                    ? `inset ${Math.round(18 + tensionStrength * 26)}px 0 ${Math.round(28 + tensionStrength * 24)}px -12px rgba(56, 232, 255, ${(0.38 + tensionStrength * 0.5).toFixed(2)})`
-                    : "",
-                  wallSquish.edgeX === "right"
-                    ? `inset -${Math.round(18 + tensionStrength * 26)}px 0 ${Math.round(28 + tensionStrength * 24)}px -12px rgba(56, 232, 255, ${(0.38 + tensionStrength * 0.5).toFixed(2)})`
-                    : "",
-                  wallSquish.edgeY === "top"
-                    ? `inset 0 ${Math.round(18 + tensionStrength * 26)}px ${Math.round(28 + tensionStrength * 24)}px -12px rgba(245, 190, 88, ${(0.38 + tensionStrength * 0.5).toFixed(2)})`
-                    : "",
-                  wallSquish.edgeY === "bottom"
-                    ? `inset 0 -${Math.round(18 + tensionStrength * 26)}px ${Math.round(28 + tensionStrength * 24)}px -12px rgba(217, 75, 43, ${(0.38 + tensionStrength * 0.5).toFixed(2)})`
-                    : "",
-                ]
-                  .filter(Boolean)
-                  .join(", "),
+                background: `radial-gradient(ellipse 48% 52% at ${displayKuroLeftPct.toFixed(1)}% ${displayKuroTopPct.toFixed(1)}%, rgba(56, 232, 255, ${(0.28 + tensionStrength * 0.44).toFixed(2)}) 0%, rgba(245, 190, 88, ${(0.18 + tensionStrength * 0.28).toFixed(2)}) 34%, transparent 72%)`,
               }}
-            />
+            >
+              <div
+                className="absolute inset-0 rounded-[18px] border-[4px] border-[#38E8FF]"
+                style={{
+                  opacity: Math.min(1, 0.42 + tensionStrength * 0.58),
+                  boxShadow: "inset 0 0 22px rgba(56, 232, 255, 0.72), inset 0 0 10px rgba(245, 190, 88, 0.48)",
+                  WebkitMaskImage: `radial-gradient(ellipse 52% 54% at ${displayKuroLeftPct.toFixed(1)}% ${displayKuroTopPct.toFixed(1)}%, black 0%, rgba(0,0,0,0.85) 26%, transparent 66%)`,
+                  maskImage: `radial-gradient(ellipse 52% 54% at ${displayKuroLeftPct.toFixed(1)}% ${displayKuroTopPct.toFixed(1)}%, black 0%, rgba(0,0,0,0.85) 26%, transparent 66%)`,
+                }}
+              />
+            </div>
           ) : null}
 
-          {/* Interactive Plush Kuro Mascot — Always Interactive at 100% Too */}
+          {/* Interactive Plush Kuro Mascot — 0-5s Head-Only Peek at Bottom -> 5s Jump to Center */}
           {!isKuroEscaped ? (
             <div
               ref={actorRef}
@@ -1121,7 +1238,7 @@ export function GenerationStatus({
               onPointerDown={handleKuroPointerDown}
               title="Poke, drag against any wall to escape, or toss Kuro!"
               className={`absolute z-30 h-[116px] w-[116px] touch-none sm:h-[158px] sm:w-[158px] ${
-                timeline.kuroPeeking
+                kuroIsPeeking
                   ? isDraggingKuro
                     ? "pointer-events-auto cursor-grabbing"
                     : "pointer-events-auto cursor-grab"
@@ -1130,13 +1247,13 @@ export function GenerationStatus({
               style={{
                 left: `${displayKuroLeftPct.toFixed(2)}%`,
                 top: `${displayKuroTopPct.toFixed(2)}%`,
-                opacity: timeline.kuroPeeking ? 1 : 0,
+                opacity: kuroIsPeeking ? 1 : 0,
                 transform: `translate(-50%, -50%) rotate(${celebratoryWiggleDeg.toFixed(1)}deg)`,
                 transition:
                   isDraggingKuro || reducedMotion
                     ? "none"
-                    : timeline.kuroPoppedIn
-                      ? "left 140ms linear, top 140ms linear, opacity 240ms ease-out"
+                    : kuroIsCentered
+                      ? "left 140ms linear, top 520ms cubic-bezier(0.34,1.56,0.64,1), opacity 240ms ease-out"
                       : "top 460ms cubic-bezier(0.34,1.56,0.64,1), opacity 220ms ease-out",
               }}
             >
@@ -1452,6 +1569,7 @@ export function GenerationStatus({
       <KuroBreakoutOverlay
         visible={isKuroEscaped}
         initialPos={escapeInitialPos}
+        studioRect={studioRect}
         finishMode={finishMode}
         mascotState={isReady ? "ready" : "preparing"}
         reducedMotion={reducedMotion}
