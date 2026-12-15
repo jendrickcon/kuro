@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { KuroMascotSvg } from "@/components/kuro/mascot/kuro-mascot-svg";
 import { KuroMascot3DLoader } from "@/components/kuro/mascot/kuro-mascot-3d-loader";
+import { KuroPoofBurstSvg } from "@/components/kuro/mascot/kuro-poof-burst";
 import {
   KURO_MASCOT_COPY,
   KURO_MASCOT_PERF_THRESHOLDS,
@@ -27,20 +28,6 @@ import {
   readBrowserHardwareConcurrency,
   readBrowserSaveData,
 } from "@/lib/experience/webgl/capabilities";
-
-const SVG_POOF_CLOUDS = Array.from({ length: 10 }, (_, idx) => {
-  const angle = (idx / 10) * Math.PI * 2 - Math.PI / 6;
-  const dist = idx % 2 === 0 ? 104 : 84;
-  const palette = ["#F9F1E2", "#47DDFC", "#F5C667", "#FFF9EC"];
-  return {
-    id: idx,
-    dx: Math.round(Math.cos(angle) * dist),
-    dy: Math.round(Math.sin(angle) * dist * 0.88),
-    size: idx % 2 === 0 ? 28 : 22,
-    color: palette[idx % palette.length],
-    delayMs: (idx % 3) * 24,
-  };
-});
 
 export interface KuroMascotProps {
   state: MascotState | KuroMascotState;
@@ -351,34 +338,11 @@ export function KuroMascot({
       ) : null}
 
       {svgPoofBurstId > 0 && showSvgFallback ? (
-        <div
-          key={svgPoofBurstId}
-          aria-hidden="true"
-          data-testid="kuro-poof-burst"
-          className="pointer-events-none absolute inset-0 z-30 overflow-visible"
-        >
-          <span
-            className="kuro-poof-ring absolute top-1/2 left-1/2 h-[156px] w-[156px] rounded-full border-2 border-[#FFF3DC]/75"
-            style={{ boxShadow: "0 0 24px rgba(71, 221, 252, 0.35)" }}
-          />
-          {SVG_POOF_CLOUDS.map((cloud) => (
-            <span
-              key={cloud.id}
-              className="kuro-poof-cloud absolute top-1/2 left-1/2 rounded-full"
-              style={
-                {
-                  width: `${cloud.size}px`,
-                  height: `${cloud.size}px`,
-                  backgroundColor: cloud.color,
-                  boxShadow: `0 4px 14px ${cloud.color}66`,
-                  animationDelay: `${cloud.delayMs}ms`,
-                  "--poof-x": `${cloud.dx}px`,
-                  "--poof-y": `${cloud.dy}px`,
-                } as CSSProperties
-              }
-            />
-          ))}
-        </div>
+        <KuroPoofBurstSvg
+          burstKey={svgPoofBurstId}
+          variant="compact"
+          reducedMotion={svgReducedMotion}
+        />
       ) : null}
 
       {mountThreeLoader ? (

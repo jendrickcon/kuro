@@ -49,6 +49,7 @@ export interface CreationFormProps {
   length: EpisodeLength;
   hostCount: 2 | 3;
   studioStyle?: StudioStyleConfig;
+  workspaceModeRequest?: { mode: CreateWorkspaceMode; seq: number } | null;
   isSubmitting: boolean;
   fieldError: string | null;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -68,6 +69,7 @@ export function CreationForm({
   length,
   hostCount,
   studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
+  workspaceModeRequest = null,
   isSubmitting: submitting,
   fieldError,
   textareaRef,
@@ -80,9 +82,24 @@ export function CreationForm({
 }: CreationFormProps) {
   const [reading, setReading] = useState(false);
   const isSubmitting = submitting || reading;
-  const [workspaceMode, setWorkspaceMode] = useState<CreateWorkspaceMode>("create");
+  const [workspaceMode, setWorkspaceMode] = useState<CreateWorkspaceMode>(
+    workspaceModeRequest?.mode ?? "create",
+  );
   const [hasSwitchedMode, setHasSwitchedMode] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const lastWorkspaceReqSeqRef = useRef<number>(workspaceModeRequest?.seq ?? 0);
+
+  useEffect(() => {
+    if (!workspaceModeRequest || workspaceModeRequest.seq === lastWorkspaceReqSeqRef.current) {
+      return;
+    }
+    lastWorkspaceReqSeqRef.current = workspaceModeRequest.seq;
+    const rafId = window.requestAnimationFrame(() => {
+      setHasSwitchedMode(true);
+      setWorkspaceMode(workspaceModeRequest.mode);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [workspaceModeRequest]);
 
   const containerRef = useRef<HTMLElement | null>(null);
   const createHeadingRef = useRef<HTMLHeadingElement | null>(null);

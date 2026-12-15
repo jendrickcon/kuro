@@ -50,43 +50,7 @@ import type {
 } from "@/lib/experience/mascot-3d/types";
 import { createPerformanceGuard } from "@/lib/experience/webgl/performance-guard";
 import { KuroMascotSvg } from "@/components/kuro/mascot/kuro-mascot-svg";
-
-interface PoofCloudSpec {
-  id: number;
-  dx: number;
-  dy: number;
-  size: number;
-  color: string;
-  delayMs: number;
-}
-
-const POOF_CLOUDS: PoofCloudSpec[] = Array.from({ length: 12 }, (_, idx) => {
-  const angle = (idx / 12) * Math.PI * 2 - Math.PI / 6;
-  const dist = idx % 2 === 0 ? 114 : 92;
-  const palette = ["#F9F1E2", "#47DDFC", "#F5C667", "#FFF9EC"];
-  return {
-    id: idx,
-    dx: Math.round(Math.cos(angle) * dist),
-    dy: Math.round(Math.sin(angle) * dist * 0.88),
-    size: idx % 3 === 0 ? 34 : idx % 3 === 1 ? 26 : 22,
-    color: palette[idx % palette.length],
-    delayMs: (idx % 3) * 24,
-  };
-});
-
-const POOF_SPARKLES = Array.from({ length: 8 }, (_, idx) => {
-  const angle = (idx / 8) * Math.PI * 2 + Math.PI / 8;
-  const dist = idx % 2 === 0 ? 138 : 118;
-  const palette = ["#FFE08A", "#5CE8FF", "#FFFBF0", "#F6C25B"];
-  return {
-    id: idx,
-    dx: Math.round(Math.cos(angle) * dist),
-    dy: Math.round(Math.sin(angle) * dist * 0.9),
-    size: idx % 2 === 0 ? 18 : 13,
-    color: palette[idx % palette.length],
-    delayMs: 30 + (idx % 4) * 20,
-  };
-});
+import { KuroPoofBurstSvg } from "@/components/kuro/mascot/kuro-poof-burst";
 
 const MASCOT_TAP_THROTTLE_MS = 450;
 
@@ -1492,59 +1456,9 @@ export function KuroMascot3D({
         }}
       />
 
-      {/* 5-Click *POOF!* Cute Cream / Cyan / Gold Puff Cloud & Sparkle Ring Burst */}
+      {/* 5-Click *POOF!* Stylized SVG Smoke Clouds, Twin-Star Sparkles & Speed Arcs */}
       {poofBurstId > 0 && !compact ? (
-        <div
-          key={poofBurstId}
-          aria-hidden="true"
-          data-testid="kuro-poof-burst"
-          className="pointer-events-none absolute inset-0 z-30 overflow-visible"
-        >
-          <span
-            className="kuro-poof-ring absolute top-1/2 left-1/2 h-[176px] w-[176px] rounded-full border-2 border-[#FFF3DC]/75"
-            style={{
-              boxShadow: "0 0 26px rgba(71, 221, 252, 0.35)",
-            }}
-          />
-          {POOF_CLOUDS.map((cloud) => (
-            <span
-              key={cloud.id}
-              className="kuro-poof-cloud absolute top-1/2 left-1/2 rounded-full"
-              style={
-                {
-                  width: `${cloud.size}px`,
-                  height: `${cloud.size}px`,
-                  backgroundColor: cloud.color,
-                  boxShadow: `0 4px 14px ${cloud.color}66`,
-                  animationDelay: `${cloud.delayMs}ms`,
-                  "--poof-x": `${cloud.dx}px`,
-                  "--poof-y": `${cloud.dy}px`,
-                } as React.CSSProperties
-              }
-            />
-          ))}
-          {POOF_SPARKLES.map((spark) => (
-            <svg
-              key={spark.id}
-              viewBox="0 0 24 24"
-              width={spark.size}
-              height={spark.size}
-              className="kuro-poof-sparkle absolute top-1/2 left-1/2"
-              style={
-                {
-                  animationDelay: `${spark.delayMs}ms`,
-                  "--spark-x": `${spark.dx}px`,
-                  "--spark-y": `${spark.dy}px`,
-                } as React.CSSProperties
-              }
-            >
-              <path
-                d="M12 1 L14.8 9.2 L23 12 L14.8 14.8 L12 23 L9.2 14.8 L1 12 L9.2 9.2 Z"
-                fill={spark.color}
-              />
-            </svg>
-          ))}
-        </div>
+        <KuroPoofBurstSvg burstKey={poofBurstId} reducedMotion={reducedMotion} />
       ) : null}
     </div>
   );

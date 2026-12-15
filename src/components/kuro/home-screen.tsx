@@ -1,11 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Sparkles } from "lucide-react";
 import type { SessionEpisodeRecord } from "@/lib/experience/session-episode-store";
 import { KuroMascot } from "@/components/kuro/mascot/kuro-mascot";
 import { SpeechBubble } from "@/components/kuro/mascot/speech-bubble";
+import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import { KURO_MASCOT_COPY } from "@/lib/experience/kuro-mascot-identity";
 import type { KuroFinishMode } from "@/lib/experience/mascot-3d/types";
+import type { SpeechFrameSample } from "@/lib/experience/speech-visemes";
+import type { CanonicalKuromateKey } from "@/lib/experience/studio-style";
 import {
   attachHeroInteraction,
   shouldDisableMascotMotion,
@@ -29,9 +33,58 @@ export interface HomeScreenProps {
   sessionCount: number;
   continueEntry: SessionEpisodeRecord | null;
   onCreateNew: () => void;
+  onOpenStudio?: () => void;
   onOpenEpisodes: () => void;
   onContinueListening: (entryId: string) => void;
 }
+
+const HOME_MEDALLION_SPEECH: SpeechFrameSample = {
+  viseme: "rest",
+  energy: 0.04,
+  headBobY: 0,
+  headTiltDeg: 0,
+  gestureAmount: 0,
+  earBounceDeg: 0,
+  eyebrowState: "happy",
+};
+
+const HOME_HOST_INTROS: ReadonlyArray<{
+  key: CanonicalKuromateKey;
+  id: string;
+  name: string;
+  voiceId: string;
+  accentColor: string;
+  ringColor: string;
+  intro: string;
+}> = Object.freeze([
+  {
+    key: "maya",
+    id: "host_maya",
+    name: "Maya",
+    voiceId: "kuromate_maya_v1",
+    accentColor: "#3B82F6",
+    ringColor: "#3B82F6",
+    intro: "That’s Maya — she turns tricky topics into crystal-clear stories.",
+  },
+  {
+    key: "leo",
+    id: "host_leo",
+    name: "Leo",
+    voiceId: "kuromate_leo_v1",
+    accentColor: "#F59E0B",
+    ringColor: "#F59E0B",
+    intro: "Meet Leo — always asking the sharp questions you’re thinking.",
+  },
+  {
+    key: "sam",
+    id: "host_sam",
+    name: "Sam",
+    voiceId: "kuromate_sam_v1",
+    accentColor: "#10B981",
+    ringColor: "#10B981",
+    intro: "And Sam — always ready to pressure-test every take and spot the edge cases!",
+  },
+]);
 
 interface BubbleState {
   message: MascotMessageState;
@@ -58,12 +111,14 @@ export function HomeScreen({
   sessionCount,
   continueEntry,
   onCreateNew,
+  onOpenStudio,
   onOpenEpisodes,
   onContinueListening,
 }: HomeScreenProps) {
   const [bubble, setBubble] = useState<BubbleState>(INITIAL_BUBBLE_STATE);
   const [finishMode, setFinishMode] = useState<KuroFinishMode>("plush");
   const [poofMessage, setPoofMessage] = useState<string | null>(null);
+  const [selectedHostKey, setSelectedHostKey] = useState<CanonicalKuromateKey | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [motionEnabled, setMotionEnabled] = useState(false);
   const [eyesOnly, setEyesOnly] = useState(false);
@@ -84,6 +139,12 @@ export function HomeScreen({
   const handleActivateMascot = useCallback(() => {
     const now = Date.now();
     tapSignalRef.current += 1;
+    setSelectedHostKey(null);
+    setPoofMessage(null);
+    if (poofTimerRef.current !== null) {
+      window.clearTimeout(poofTimerRef.current);
+      poofTimerRef.current = null;
+    }
     setBubble((prev) => {
       if (!canTapAdvance(prev.message, now)) return prev;
       return {
@@ -94,8 +155,30 @@ export function HomeScreen({
     });
   }, []);
 
+  // Intentional Kuromate medallion tap: Kuro reacts with a bounce & introduces the host.
+  const handleIntroduceHost = useCallback((host: (typeof HOME_HOST_INTROS)[number]) => {
+    const now = Date.now();
+    tapSignalRef.current += 1;
+    setSelectedHostKey(host.key);
+    setPoofMessage(host.intro);
+    setBubble((prev) => ({
+      ...prev,
+      timer: resetMascotTimer(prev.timer, now, MASCOT_ROTATION_INTERVAL_MS + 1800),
+      announce: false,
+    }));
+    if (poofTimerRef.current !== null) {
+      window.clearTimeout(poofTimerRef.current);
+    }
+    poofTimerRef.current = window.setTimeout(() => {
+      setPoofMessage(null);
+      setSelectedHostKey(null);
+      poofTimerRef.current = null;
+    }, 4800);
+  }, []);
+
   // 5-click *POOF!* toggles between Fluffy Plush and Studio finish with a polite speech-bubble toast.
   const handlePoofTransform = useCallback(() => {
+    setSelectedHostKey(null);
     setFinishMode((prev) => {
       const next: KuroFinishMode = prev === "plush" ? "studio" : "plush";
       setPoofMessage(next === "studio" ? "*Poof!* Studio finish!" : "*Poof!* Fluffy plush!");
@@ -308,6 +391,77 @@ export function HomeScreen({
             </button>
           </div>
 
+          {/* Meet your Kuromates — clickable bust medallions that make Kuro introduce each host */}
+          <div
+            data-kuro-home-hosts="true"
+            className="mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#FAF7F2]/10 bg-[#1B1714]/78 px-3.5 py-2.5 backdrop-blur-md sm:mt-5"
+          >
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[11px] font-bold tracking-[0.12em] text-[#A89A8B] uppercase">
+                Meet your Kuromates
+              </span>
+              <div className="flex items-center gap-2">
+                {HOME_HOST_INTROS.map((host, idx) => {
+                  const isActive = selectedHostKey === host.key;
+                  return (
+                    <button
+                      key={host.key}
+                      type="button"
+                      onClick={() => handleIntroduceHost(host)}
+                      aria-pressed={isActive}
+                      aria-label={`Meet ${host.name}`}
+                      data-kuro-home-host={host.key}
+                      className={`kuro-interactive inline-flex min-h-10 items-center gap-1.5 rounded-full border pr-2.5 pl-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] ${
+                        isActive
+                          ? "border-[#FAF7F2]/45 bg-[#2A231E] text-[#FAF7F2]"
+                          : "border-[#FAF7F2]/12 bg-[#141210]/85 text-[#D8CBBF] hover:border-[#FAF7F2]/28 hover:bg-[#221D19] hover:text-[#FAF7F2]"
+                      }`}
+                    >
+                      <span
+                        className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full bg-[#241E2E]"
+                        style={{
+                          boxShadow: `inset 0 0 0 2px ${host.ringColor}`,
+                        }}
+                      >
+                        <span className="pointer-events-none absolute -top-1 left-1/2 h-[54px] w-[44px] -translate-x-1/2">
+                          <KuromateCharacterSvg
+                            host={{
+                              id: host.id,
+                              name: host.name,
+                              accentColor: host.accentColor,
+                              voiceId: host.voiceId,
+                            }}
+                            hostIndex={idx}
+                            castStyle="classic"
+                            artStyle="editorial-vector"
+                            speech={HOME_MEDALLION_SPEECH}
+                            isSpeaking={isActive}
+                            lookDirection="center"
+                            elapsedSec={0}
+                            reducedMotion
+                          />
+                        </span>
+                      </span>
+                      <span className="text-xs font-semibold">{host.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {onOpenStudio ? (
+              <button
+                type="button"
+                onClick={onOpenStudio}
+                data-kuro-home-studio-shortcut="true"
+                className="kuro-interactive inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#F5BE58]/28 bg-[#F5BE58]/10 px-3 py-1.5 text-xs font-semibold text-[#F5D68E] transition-colors hover:border-[#F5BE58]/50 hover:bg-[#F5BE58]/18 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5BE58]"
+              >
+                <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-[#F5BE58]" />
+                <span>Customize in Studio</span>
+              </button>
+            ) : null}
+          </div>
+
           {continueEntry ? (
             <button
               type="button"
@@ -337,7 +491,7 @@ export function HomeScreen({
               announce={Boolean(poofMessage) || bubble.announce}
               reducedMotion={prefersReducedMotion}
               tone="studio"
-              className="kuro-speech-bubble mb-1 w-full max-w-[265px] sm:max-w-[330px] lg:-translate-x-6"
+              className="kuro-speech-bubble mb-1.5 lg:-translate-x-4"
             />
             <div className="w-full max-w-[min(220px,28dvh)] sm:max-w-[300px] lg:max-w-[min(450px,56dvh)] xl:max-w-[min(490px,60dvh)]">
               <KuroMascot

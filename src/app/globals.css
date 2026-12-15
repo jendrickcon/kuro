@@ -1862,7 +1862,7 @@
 }
 
 .kuro-splash-wordmark {
-  animation: kuro-splash-wordmark-enter 450ms var(--kuro-ease-out) 1250ms 1 both;
+  animation: kuro-splash-wordmark-enter 420ms var(--kuro-ease-out) 240ms 1 both;
 }
 
 @keyframes kuro-mascot-halo-enter {

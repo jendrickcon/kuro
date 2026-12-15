@@ -13,7 +13,7 @@ import {
 import { AppNavigation } from "@/components/kuro/app-navigation";
 import { labelPart, useModuleSeries } from "./use-module-series";
 import type { ModulePlan } from "@/lib/modules/plan";
-import { CreationForm } from "@/components/kuro/creation-form";
+import { CreationForm, type CreateWorkspaceMode } from "@/components/kuro/creation-form";
 import {
   FloatingKuroIsland,
   type FloatingIslandMode,
@@ -64,6 +64,10 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   const [isOnline, setIsOnline] = useState(true);
   const [savingOfflineIds, setSavingOfflineIds] = useState<Record<string, boolean>>({});
   const [preparingEntryId, setPreparingEntryId] = useState<string | null>(null);
+  const [workspaceModeRequest, setWorkspaceModeRequest] = useState<{
+    mode: CreateWorkspaceMode;
+    seq: number;
+  } | null>(null);
 
   const [input, setInput] = useState("");
   const [plan, setPlan] = useState<ModulePlan | null>(null);
@@ -586,7 +590,14 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
           <HomeScreen
             sessionCount={state.entries.length}
             continueEntry={continueEntry}
-            onCreateNew={() => navigateToScreen("create")}
+            onCreateNew={() => {
+              setWorkspaceModeRequest((prev) => ({ mode: "create", seq: (prev?.seq ?? 0) + 1 }));
+              navigateToScreen("create");
+            }}
+            onOpenStudio={() => {
+              setWorkspaceModeRequest((prev) => ({ mode: "studio", seq: (prev?.seq ?? 0) + 1 }));
+              navigateToScreen("create");
+            }}
             onOpenEpisodes={() => navigateToScreen("episodes")}
             onContinueListening={(entryId) => handleOpenSessionEpisode(entryId, "continue")}
           />
@@ -618,6 +629,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               length={length}
               hostCount={hostCount}
               studioStyle={studioStyle}
+              workspaceModeRequest={workspaceModeRequest}
               isSubmitting={scriptPhase !== "idle"}
               fieldError={fieldError}
               textareaRef={textareaRef}
