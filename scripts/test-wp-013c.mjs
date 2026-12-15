@@ -656,7 +656,7 @@ function createMockCanvasContext() {
       homeSrc.includes('data-kuro-mobile-host-peek=') &&
       homeSrc.includes("HOST_ORB_LOCK_MS = 5000") &&
       !/onPointerMove|onMouseMove/.test(homeSrc) &&
-      cssSrc.includes(".kuro-pixar-k--hop") &&
+      cssSrc.includes(".kuro-pixar-k-hop--idle") &&
       cssSrc.includes(".kuro-venn-drift-0") &&
       cssSrc.includes(".kuro-mobile-host-peek") &&
       formSrc.includes("{isCreateMode ? (") &&
@@ -724,6 +724,51 @@ function createMockCanvasContext() {
       Math.abs((settledFree.impactScaleX ?? 1) - 1) < 0.04 &&
       Math.abs(settledFree.angleDeg ?? 0) < 3,
     `roomScale=(${roomBounce.next.impactScaleX?.toFixed(2)},${roomBounce.next.impactScaleY?.toFixed(2)}), freeScale=(${freeBounce.impactScaleX?.toFixed(2)},${freeBounce.impactScaleY?.toFixed(2)}), settledAngle=${settledFree.angleDeg?.toFixed(2)}`,
+  );
+
+  // Commit 15 checks: floor -90deg K stance, idle hop + hover upright/twitch, zero-resize Kuro glide,
+  // 4 randomized personality descriptions per host (zero style labels in speech bubble), and calm orb clicks.
+  const cycleFnMatch = homeSrc.match(
+    /const handleCycleHostOrb = useCallback\([\s\S]*?\}, \[\]\);/,
+  );
+  const hoverFnMatch = homeSrc.match(
+    /const handleHoverEnterHost = useCallback\([\s\S]*?\}, \[\]\);/,
+  );
+  const descBlockMatch = homeSrc.match(
+    /export const HOME_HOST_DESCRIPTIONS[\s\S]*?\}\);/,
+  );
+  const descStrings = descBlockMatch
+    ? Array.from(descBlockMatch[0].matchAll(/"([^"]+)"/g)).map((m) => m[1])
+    : [];
+  const bannedDescTerms =
+    /Classic|Scholar|Noir|Pets|Robot|Astro|Editorial Vector|Risograph|Paper Cutout|Pixel Art|Claymation|Sketchbook|Classroom|Forest|Observatory|explainer|learner|skeptic|Kurzgesagt/i;
+
+  check(
+    "15. Commit 15: floor-level -90deg K -> upright 0deg hover/hop + twitch, zero-resize Kuro glide, 4 host descriptions (zero style labels) & calm orb clicks",
+    homeSrc.includes("export const HOME_HOST_DESCRIPTIONS") &&
+      homeSrc.includes("export function pickNextHostDescription") &&
+      descStrings.length === 12 &&
+      descStrings.every((s) => !bannedDescTerms.test(s)) &&
+      Boolean(cycleFnMatch) &&
+      !cycleFnMatch[0].includes("tapSignalRef.current += 1") &&
+      !cycleFnMatch[0].includes("CAST_LABEL_BY_ID") &&
+      !cycleFnMatch[0].includes("ART_LABEL_BY_ID") &&
+      Boolean(hoverFnMatch) &&
+      !hoverFnMatch[0].includes("CAST_LABEL_BY_ID") &&
+      !hoverFnMatch[0].includes("ART_LABEL_BY_ID") &&
+      homeSrc.includes('data-kuro-easter-slot="true"') &&
+      homeSrc.includes("md:mb-4 md:w-[64px] md:self-end lg:mb-6") &&
+      homeSrc.includes("md:w-[208px] md:self-center") &&
+      homeSrc.includes("w-[min(220px,26dvh)] shrink-0") &&
+      homeSrc.includes('aria-label={`Meet ${spec.name}`}') &&
+      cssSrc.includes("grid-template-columns: minmax(0, 1.06fr) minmax(0, 1.08fr);") &&
+      cssSrc.includes("transform: rotate(-90deg);") &&
+      cssSrc.includes("transform: rotate(0deg);") &&
+      cssSrc.includes("@keyframes kuro-pixar-k-idle-hop") &&
+      cssSrc.includes("@keyframes kuro-pixar-k-idle-rot") &&
+      cssSrc.includes("@keyframes kuro-pixar-k-hover-twitch") &&
+      cssSrc.includes(".kuro-easter-slot,"),
+    `descCount=${descStrings.length}`,
   );
 }
 

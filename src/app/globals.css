@@ -3001,19 +3001,26 @@ html {
   animation: kuro-warmup-checkpoint-pulse 2.2s ease-in-out infinite;
 }
 
-/* WP-013C Commit 13 — Home Pixar-Lamp "K" Easter Egg & Borderless Floating Venn Host Circles */
+/* WP-013C Commit 13/15 — Balanced Home Hero Grid, Pixar-Lamp Floor "K" & Borderless Floating Venn Host Circles */
+@media (min-width: 1024px) {
+  .kuro-hero-field {
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 1.08fr);
+  }
+}
+
 .kuro-pixar-k-magnet {
-  transform: translate3d(var(--kuro-k-pull-x, 0px), var(--kuro-k-pull-y, 0px), 0)
-    rotate(var(--kuro-k-tilt, 0deg));
+  transform: translate3d(var(--kuro-k-pull-x, 0px), var(--kuro-k-pull-y, 0px), 0);
   transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .kuro-pixar-k-btn {
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.kuro-pixar-k-btn:hover {
-  transform: scale(1.15);
+.kuro-pixar-k-btn:hover,
+.kuro-pixar-k-btn:focus-visible,
+.kuro-pixar-k-btn[data-hovered="true"] {
+  transform: translateY(-4px) scale(1.12);
 }
 
 .kuro-pixar-k-glow {
@@ -3029,41 +3036,113 @@ html {
     transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.kuro-pixar-k-btn:hover .kuro-pixar-k-glow {
-  opacity: 0.96;
-  transform: scale(1.22);
+.kuro-pixar-k-btn:hover .kuro-pixar-k-glow,
+.kuro-pixar-k-btn:focus-visible .kuro-pixar-k-glow,
+.kuro-pixar-k-btn[data-hovered="true"] .kuro-pixar-k-glow {
+  opacity: 0.98;
+  transform: scale(1.24);
+}
+
+.kuro-pixar-k-hop {
+  transform-origin: 50% 88%;
+}
+
+@keyframes kuro-pixar-k-idle-hop {
+  0% {
+    transform: translateY(0px) scale(1, 1);
+  }
+  9% {
+    transform: translateY(4px) scale(1.18, 0.8);
+  }
+  22% {
+    transform: translateY(-18px) scale(0.88, 1.15);
+  }
+  30% {
+    transform: translateY(2px) scale(1.1, 0.88);
+  }
+  36%,
+  54% {
+    transform: translateY(0px) scale(1, 1);
+  }
+  60% {
+    transform: translateY(3px) scale(1.12, 0.86);
+  }
+  72% {
+    transform: translateY(-14px) scale(0.9, 1.12);
+  }
+  84% {
+    transform: translateY(3px) scale(1.14, 0.84);
+  }
+  100% {
+    transform: translateY(0px) scale(1, 1);
+  }
+}
+
+@keyframes kuro-pixar-k-hover-twitch {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg);
+  }
+  16% {
+    transform: translate3d(1.4px, -1.2px, 0) rotate(4deg);
+  }
+  30% {
+    transform: translate3d(-1.4px, 0.4px, 0) rotate(-3.6deg);
+  }
+  44% {
+    transform: translate3d(0.8px, -1px, 0) rotate(2.2deg);
+  }
+  62% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg);
+  }
+  78% {
+    transform: translate3d(-1.2px, -1.2px, 0) rotate(-3.2deg);
+  }
+  90% {
+    transform: translate3d(1px, 0px, 0) rotate(2deg);
+  }
+}
+
+.kuro-pixar-k-hop--idle {
+  animation: kuro-pixar-k-idle-hop 1480ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+.kuro-pixar-k-hop--twitch {
+  animation: kuro-pixar-k-hover-twitch 1.6s ease-in-out infinite;
 }
 
 .kuro-pixar-k-glyph {
-  transform: rotate(-14deg);
-  transform-origin: 50% 86%;
-  transition: filter 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: rotate(-90deg);
+  transform-origin: 50% 54%;
+  transition:
+    transform 360ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.kuro-pixar-k-btn:hover .kuro-pixar-k-glyph {
-  filter: brightness(1.24) drop-shadow(0 0 12px rgba(255, 214, 160, 0.48));
+.kuro-pixar-k-btn:hover .kuro-pixar-k-glyph,
+.kuro-pixar-k-btn:focus-visible .kuro-pixar-k-glyph,
+.kuro-pixar-k-btn[data-hovered="true"] .kuro-pixar-k-glyph {
+  transform: rotate(0deg);
+  filter: brightness(1.26) drop-shadow(0 0 14px rgba(255, 214, 160, 0.56));
 }
 
-@keyframes kuro-pixar-k-hop {
-  0% {
-    transform: translateY(0px) rotate(-14deg) scale(1, 1);
+@keyframes kuro-pixar-k-idle-rot {
+  0%,
+  10% {
+    transform: rotate(-90deg);
   }
-  18% {
-    transform: translateY(4px) rotate(-18deg) scale(1.18, 0.8);
+  24%,
+  54% {
+    transform: rotate(0deg);
   }
-  48% {
-    transform: translateY(-16px) rotate(-8deg) scale(0.88, 1.15);
-  }
-  76% {
-    transform: translateY(3px) rotate(-16deg) scale(1.12, 0.86);
-  }
+  72%,
   100% {
-    transform: translateY(0px) rotate(-14deg) scale(1, 1);
+    transform: rotate(-90deg);
   }
 }
 
-.kuro-pixar-k--hop {
-  animation: kuro-pixar-k-hop 680ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+.kuro-pixar-k-glyph--idle {
+  animation: kuro-pixar-k-idle-rot 1480ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
 }
 
 @keyframes kuro-venn-reveal-in {
@@ -3191,7 +3270,9 @@ html {
 
 @media (prefers-reduced-motion: reduce) {
   .kuro-warmup-perimeter-shimmer,
-  .kuro-pixar-k--hop,
+  .kuro-pixar-k-hop--idle,
+  .kuro-pixar-k-hop--twitch,
+  .kuro-pixar-k-glyph--idle,
   .kuro-venn-reveal--animate,
   .kuro-venn-drift-0,
   .kuro-venn-drift-1,
@@ -3206,6 +3287,7 @@ html {
     opacity: 0 !important;
   }
 
+  .kuro-easter-slot,
   .kuro-pixar-k-magnet,
   .kuro-pixar-k-btn,
   .kuro-pixar-k-glow,

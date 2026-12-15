@@ -80,17 +80,47 @@ const ART_IDS: readonly StudioArtStyle[] = STUDIO_ART_STYLE_OPTIONS.map((o) => o
 const CAST_IDS: readonly StudioCastStyle[] = STUDIO_CAST_STYLE_OPTIONS.map((o) => o.value);
 const BACKDROP_IDS: readonly StudioBackdrop[] = STUDIO_BACKDROP_OPTIONS.map((o) => o.value);
 
-const ART_LABEL_BY_ID: Readonly<Record<StudioArtStyle, string>> = Object.fromEntries(
-  STUDIO_ART_STYLE_OPTIONS.map((o) => [o.value, o.label]),
-) as Record<StudioArtStyle, string>;
+export const HOME_HOST_DESCRIPTIONS: Record<
+  CanonicalKuromateKey,
+  readonly [string, string, string, string]
+> = Object.freeze({
+  maya: Object.freeze([
+    "Maya turns dense notes into stories that click.",
+    "Maya connects the big picture before diving deep.",
+    "Maya loves clean analogies for tricky ideas.",
+    "Maya keeps every episode flowing smoothly.",
+  ] as const),
+  leo: Object.freeze([
+    "Leo asks the exact question you were thinking.",
+    "Leo slows things down when a concept gets wild.",
+    "Leo brings curiosity and sharp follow-ups.",
+    "Leo tests big ideas with everyday examples.",
+  ] as const),
+  sam: Object.freeze([
+    "Sam pressure-tests every take and edge case.",
+    "Sam spots the hidden catch others walk right past.",
+    "Sam loves a friendly debate that sharpens ideas.",
+    "Sam keeps the trio honest with real-world nuance.",
+  ] as const),
+});
 
-const CAST_LABEL_BY_ID: Readonly<Record<StudioCastStyle, string>> = Object.fromEntries(
-  STUDIO_CAST_STYLE_OPTIONS.map((o) => [o.value, o.label]),
-) as Record<StudioCastStyle, string>;
-
-const BACKDROP_LABEL_BY_ID: Readonly<Record<StudioBackdrop, string>> = Object.fromEntries(
-  STUDIO_BACKDROP_OPTIONS.map((o) => [o.value, o.label]),
-) as Record<StudioBackdrop, string>;
+/**
+ * Picks a randomized personality description for a Kuromate, guaranteeing consecutive
+ * hovers or clicks never repeat the immediately preceding line.
+ */
+export function pickNextHostDescription(
+  key: CanonicalKuromateKey,
+  lastIndex: number | null,
+): { text: string; index: number } {
+  const pool = HOME_HOST_DESCRIPTIONS[key];
+  const candidates = [0, 1, 2, 3].filter((idx) => idx !== lastIndex);
+  const chosenIndex =
+    candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
+  return {
+    text: pool[chosenIndex] ?? pool[0],
+    index: chosenIndex,
+  };
+}
 
 /**
  * Pure deterministic host-orb style cycler guaranteeing Maya, Leo, and Sam always display
@@ -172,7 +202,6 @@ const HOME_HOST_SPECS: ReadonlyArray<{
   discGlow: string;
   activeShadow: string;
   driftClass: string;
-  shortPitch: string;
 }> = Object.freeze([
   {
     key: "maya",
@@ -184,7 +213,6 @@ const HOME_HOST_SPECS: ReadonlyArray<{
     discGlow: "0 0 26px rgba(59, 130, 246, 0.34), inset 0 1px 10px rgba(191, 219, 254, 0.32)",
     activeShadow: "0 14px 34px rgba(59, 130, 246, 0.45), 0 0 0 1.5px rgba(147, 197, 253, 0.42)",
     driftClass: "kuro-venn-drift-0",
-    shortPitch: "turns tricky topics into clear stories",
   },
   {
     key: "leo",
@@ -196,7 +224,6 @@ const HOME_HOST_SPECS: ReadonlyArray<{
     discGlow: "0 0 26px rgba(245, 158, 11, 0.34), inset 0 1px 10px rgba(254, 243, 199, 0.32)",
     activeShadow: "0 14px 34px rgba(245, 158, 11, 0.45), 0 0 0 1.5px rgba(253, 230, 138, 0.42)",
     driftClass: "kuro-venn-drift-1",
-    shortPitch: "asks the sharp questions you’re thinking",
   },
   {
     key: "sam",
@@ -208,7 +235,6 @@ const HOME_HOST_SPECS: ReadonlyArray<{
     discGlow: "0 0 26px rgba(16, 185, 129, 0.34), inset 0 1px 10px rgba(209, 250, 229, 0.32)",
     activeShadow: "0 14px 34px rgba(16, 185, 129, 0.45), 0 0 0 1.5px rgba(167, 243, 208, 0.42)",
     driftClass: "kuro-venn-drift-2",
-    shortPitch: "pressure-tests every take & edge case",
   },
 ]);
 
@@ -251,6 +277,7 @@ export function HomeScreen({
   const [poofMessage, setPoofMessage] = useState<string | null>(null);
   const [kuromatesRevealed, setKuromatesRevealed] = useState(false);
   const [pixarHopping, setPixarHopping] = useState(false);
+  const [isPixarKHovered, setIsPixarKHovered] = useState(false);
   const [hostCombos, setHostCombos] = useState<HomeHostComboMap>(INITIAL_HOME_HOST_COMBOS);
   const [hoveredHostKey, setHoveredHostKey] = useState<CanonicalKuromateKey | null>(null);
   const [activeTapHostKey, setActiveTapHostKey] = useState<CanonicalKuromateKey | null>(null);
@@ -275,6 +302,11 @@ export function HomeScreen({
     leo: false,
     sam: false,
   });
+  const lastDescIdxRef = useRef<Record<CanonicalKuromateKey, number | null>>({
+    maya: null,
+    leo: null,
+    sam: null,
+  });
   const pointerFieldRef = useRef<HeroPointerChannel>({
     x: 0,
     y: 0,
@@ -287,14 +319,15 @@ export function HomeScreen({
     hostCombosRef.current = hostCombos;
   }, [hostCombos]);
 
-  // Randomized Pixar-lamp squash-and-stretch hop on the unopened tilted "K" Easter egg (3.6s-6.2s)
+  // Randomized playful two-beat Pixar-lamp jump (spine-down -90deg -> upright 0deg hold -> back to -90deg)
+  // paused/cancelled immediately whenever hovered, focused, or revealed.
   useEffect(() => {
-    if (kuromatesRevealed || prefersReducedMotion || !motionEnabled) return;
+    if (kuromatesRevealed || isPixarKHovered || prefersReducedMotion || !motionEnabled) return;
     let cancelled = false;
 
     const scheduleNextHop = () => {
       if (cancelled) return;
-      const delayMs = 3600 + Math.round(Math.random() * 2600);
+      const delayMs = 4400 + Math.round(Math.random() * 2800);
       pixarHopTimeoutRef.current = window.setTimeout(() => {
         if (cancelled) return;
         if (!document.hidden) {
@@ -302,7 +335,7 @@ export function HomeScreen({
           pixarHopEndRef.current = window.setTimeout(() => {
             setPixarHopping(false);
             pixarHopEndRef.current = null;
-          }, 680);
+          }, 1480);
         }
         scheduleNextHop();
       }, delayMs);
@@ -322,7 +355,7 @@ export function HomeScreen({
       }
       setPixarHopping(false);
     };
-  }, [kuromatesRevealed, prefersReducedMotion, motionEnabled]);
+  }, [kuromatesRevealed, isPixarKHovered, prefersReducedMotion, motionEnabled]);
 
   // Magnetic pet-like proximity pull (~120px) on the unopened "K" via native pointermove + rAF (0 React re-renders!)
   useEffect(() => {
@@ -434,10 +467,11 @@ export function HomeScreen({
     });
   }, []);
 
-  // Reveal the 3 borderless floating Venn circles when the user discovers & clicks the tilted "K"
+  // Reveal the 3 borderless floating Venn circles when the user discovers & clicks the floor-resting "K"
   const handleRevealKuromates = useCallback(() => {
     setKuromatesRevealed(true);
     setPixarHopping(false);
+    setIsPixarKHovered(false);
     tapSignalRef.current += 1;
     setPoofMessage("Meet the Kuromates — hover or tap a color orb!");
     if (poofTimerRef.current !== null) {
@@ -450,7 +484,7 @@ export function HomeScreen({
   }, []);
 
   // Desktop hover enter on a Venn circle: cancels delayed revert, auto-cycles fresh combo after revert,
-  // expands the hovered orb, pushes the other 2 circles outward, and introduces the host via Kuro's bubble.
+  // expands the hovered orb, pushes the other 2 circles outward, and picks a fresh non-repeating personality line.
   const handleHoverEnterHost = useCallback((spec: (typeof HOME_HOST_SPECS)[number]) => {
     if (hoverLeaveTimerRef.current !== null) {
       window.clearTimeout(hoverLeaveTimerRef.current);
@@ -461,19 +495,17 @@ export function HomeScreen({
       poofTimerRef.current = null;
     }
 
-    let picked = hostCombosRef.current[spec.key];
     if (revertedSinceHoverRef.current[spec.key]) {
       revertedSinceHoverRef.current[spec.key] = false;
       const nextCombos = cycleUniqueHostCombo(hostCombosRef.current, spec.key);
       hostCombosRef.current = nextCombos;
       setHostCombos(nextCombos);
-      picked = nextCombos[spec.key];
     }
 
     setHoveredHostKey(spec.key);
-    const castLabel = CAST_LABEL_BY_ID[picked.castStyle] ?? picked.castStyle;
-    const artLabel = ART_LABEL_BY_ID[picked.artStyle] ?? picked.artStyle;
-    setPoofMessage(`Meet ${spec.name} — ${spec.shortPitch} (${castLabel} · ${artLabel})`);
+    const pickedDesc = pickNextHostDescription(spec.key, lastDescIdxRef.current[spec.key]);
+    lastDescIdxRef.current[spec.key] = pickedDesc.index;
+    setPoofMessage(pickedDesc.text);
   }, []);
 
   // Desktop hover leave: delays revert by ~1050ms (cancelled if re-entered), then marks orb ready to auto-cycle next hover.
@@ -490,7 +522,7 @@ export function HomeScreen({
   }, []);
 
   // Click / Tap on a Venn circle:
-  // - Desktop: cycles a fresh unique (Art x Cast x Backdrop) combo WITHOUT pinning open on hover-out!
+  // - Desktop: cycles a fresh unique (Art x Cast x Backdrop) combo & randomized description calmly (no Kuro tap spasm, no hover-out pin).
   // - Mobile / Touch (< 768px): cycles combo + raises transparent Kuromate bust behind z-30 bottom nav for 5s.
   const handleCycleHostOrb = useCallback((spec: (typeof HOME_HOST_SPECS)[number]) => {
     const now = Date.now();
@@ -502,16 +534,10 @@ export function HomeScreen({
     hostCombosRef.current = nextCombos;
     setHostCombos(nextCombos);
     revertedSinceHoverRef.current[spec.key] = false;
-    tapSignalRef.current += 1;
 
-    const picked = nextCombos[spec.key];
-    const castLabel = CAST_LABEL_BY_ID[picked.castStyle] ?? picked.castStyle;
-    const artLabel = ART_LABEL_BY_ID[picked.artStyle] ?? picked.artStyle;
-    const backdropLabel = BACKDROP_LABEL_BY_ID[picked.backdrop] ?? picked.backdrop;
-
-    setPoofMessage(
-      `Meet ${spec.name} — ${castLabel} · ${artLabel} · ${backdropLabel}!`,
-    );
+    const pickedDesc = pickNextHostDescription(spec.key, lastDescIdxRef.current[spec.key]);
+    lastDescIdxRef.current[spec.key] = pickedDesc.index;
+    setPoofMessage(pickedDesc.text);
     setBubble((prev) => ({
       ...prev,
       timer: resetMascotTimer(prev.timer, now, MASCOT_ROTATION_INTERVAL_MS + 2000),
@@ -807,7 +833,7 @@ export function HomeScreen({
 
         {/* Mascot + Pixar-Lamp "K" Easter Egg -> "Meet the Kuromates" Borderless Venn Circles */}
         <div className="order-1 flex min-w-0 flex-col items-center gap-3 md:flex-row md:items-center md:justify-center md:gap-4 lg:order-2">
-          <div className="relative flex w-full max-w-[min(220px,26dvh)] flex-col items-center sm:max-w-[270px] md:max-w-[300px] lg:max-w-[min(340px,49dvh)] xl:max-w-[min(370px,52dvh)]">
+          <div className="relative flex w-[min(220px,26dvh)] shrink-0 flex-col items-center sm:w-[250px] md:w-[268px] lg:w-[min(296px,44dvh)] xl:w-[min(320px,46dvh)]">
             <SpeechBubble
               message={poofMessage ?? bubbleMessage}
               announce={Boolean(poofMessage) || bubble.announce}
@@ -833,119 +859,153 @@ export function HomeScreen({
             </div>
           </div>
 
-          {/* Easter Egg Anchor: Default Tilted Pixar-Lamp "K" -> Click Morphs into Borderless Venn Circles */}
-          {!kuromatesRevealed ? (
-            <div
-              ref={pixarKRef}
-              className="kuro-pixar-k-magnet relative flex shrink-0 items-center justify-center py-1 md:self-center md:pl-1"
-            >
-              <button
-                type="button"
-                data-kuro-pixar-k="true"
-                aria-label="Meet the Kuromates"
-                aria-expanded="false"
-                onClick={handleRevealKuromates}
-                className="kuro-pixar-k-btn group relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#FAF7F2]/80"
-              >
-                {/* Faint mysterious warm internal glow (brightens smoothly on proximity / hover) */}
-                <span
-                  aria-hidden="true"
-                  className="kuro-pixar-k-glow pointer-events-none absolute inset-1 rounded-full"
-                />
-                {/* Sculptural tilted bold "K" (Pixar Luxo-lamp stance + randomized hop) */}
-                <span
-                  aria-hidden="true"
-                  className={`kuro-pixar-k-glyph relative z-10 inline-flex items-center justify-center ${
-                    pixarHopping && !prefersReducedMotion ? "kuro-pixar-k--hop" : ""
-                  }`}
-                >
-                  <svg
-                    viewBox="0 0 56 64"
-                    className="h-10 w-9 overflow-visible drop-shadow-[0_6px_14px_rgba(255,180,115,0.22)]"
-                  >
-                    <defs>
-                      <linearGradient id={`${homeUid}-pixar-k-fill`} x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#FFF7EB" stopOpacity="0.86" />
-                        <stop offset="52%" stopColor="#F5D7B2" stopOpacity="0.72" />
-                        <stop offset="100%" stopColor="#E69E73" stopOpacity="0.62" />
-                      </linearGradient>
-                    </defs>
-                    {/* Sleek vertical stem + playful lamp-head upper arm + grounded kick leg */}
-                    <path
-                      d="M14 9C14 6.8 15.8 5 18 5H22.2C24.4 5 26.2 6.8 26.2 9V28.4L39.6 12.2C41.1 10.4 43.8 10.2 45.6 11.7L47.3 13.1C49 14.6 49.2 17.2 47.7 19L35.4 33.4L48.6 50.8C50.1 52.8 49.6 55.6 47.6 57.1L45.8 58.4C43.8 59.9 41 59.4 39.5 57.4L26.2 39.4V54.8C26.2 57 24.4 58.8 22.2 58.8H18C15.8 58.8 14 57 14 54.8V9Z"
-                      fill={`url(#${homeUid}-pixar-k-fill)`}
-                    />
-                    {/* Subtle specular sheen edge */}
-                    <path
-                      d="M17.6 8.8V28.5M42.8 14.5L32.8 26.6"
-                      stroke="#FFFDF9"
-                      strokeOpacity="0.52"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </span>
-              </button>
-            </div>
-          ) : (
-            <div
-              data-kuro-venn-cluster="true"
-              className={`kuro-venn-reveal relative flex shrink-0 flex-col items-center gap-2 py-1 md:items-center ${
-                prefersReducedMotion ? "" : "kuro-venn-reveal--animate"
-              }`}
-            >
-              <p className="pointer-events-none select-none text-[11px] font-semibold tracking-[0.14em] text-[#FAF7F2]/68 uppercase">
-                Meet the Kuromates
-              </p>
-
+          {/* Persistent Smooth-Width Right Slot: slides Kuro sideways without resizing him when "K" opens */}
+          <div
+            data-kuro-easter-slot="true"
+            data-revealed={kuromatesRevealed ? "true" : "false"}
+            className={`kuro-easter-slot relative flex shrink-0 items-center justify-center transition-[width] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              kuromatesRevealed
+                ? "md:w-[208px] md:self-center"
+                : "md:mb-4 md:w-[64px] md:self-end lg:mb-6"
+            }`}
+          >
+            {!kuromatesRevealed ? (
               <div
-                role="group"
-                aria-label="Meet the Kuromates"
-                className="relative flex flex-row items-center justify-center px-4 py-3"
+                ref={pixarKRef}
+                className="kuro-pixar-k-magnet relative flex shrink-0 items-center justify-center py-1"
               >
-                {(() => {
-                  const activeKey = hoveredHostKey ?? activeTapHostKey;
-                  const activeIdx = activeKey
-                    ? HOME_HOST_SPECS.findIndex((s) => s.key === activeKey)
-                    : -1;
-
-                  return HOME_HOST_SPECS.map((spec, idx) => {
-                    const combo = hostCombos[spec.key];
-                    const isHovered = hoveredHostKey === spec.key;
-                    const isTapLocked = activeTapHostKey === spec.key;
-                    const isExpanded = isHovered || isTapLocked;
-                    const orbDefsUid = `${homeUid}-orb-${spec.key}`;
-                    const overlapClass = idx === 0 ? "" : "-ml-3.5 sm:-ml-4";
-
-                    let pushPx = 0;
-                    if (activeIdx !== -1 && activeIdx !== idx) {
-                      pushPx = idx < activeIdx ? -20 : 20;
-                    }
-
-                    const transformValue = isExpanded
-                      ? "translate3d(0px, -2px, 0) scale(1.38)"
-                      : pushPx !== 0
-                        ? `translate3d(${pushPx}px, 0px, 0) scale(0.95)`
-                        : "translate3d(0px, 0px, 0) scale(1)";
-
-                    return (
-                      <div
-                        key={spec.key}
-                        className={`relative shrink-0 ${overlapClass} ${
-                          isExpanded ? "z-30" : "z-10"
-                        } ${
-                          !isExpanded && !prefersReducedMotion ? spec.driftClass : ""
-                        }`}
+                <button
+                  type="button"
+                  data-kuro-pixar-k="true"
+                  data-hovered={isPixarKHovered ? "true" : "false"}
+                  aria-label="Meet the Kuromates"
+                  aria-expanded="false"
+                  onPointerEnter={() => {
+                    setPixarHopping(false);
+                    setIsPixarKHovered(true);
+                  }}
+                  onPointerLeave={() => setIsPixarKHovered(false)}
+                  onFocus={() => {
+                    setPixarHopping(false);
+                    setIsPixarKHovered(true);
+                  }}
+                  onBlur={() => setIsPixarKHovered(false)}
+                  onClick={handleRevealKuromates}
+                  className="kuro-pixar-k-btn group relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#FAF7F2]/80"
+                >
+                  {/* Faint mysterious warm internal glow (brightens smoothly on proximity / hover) */}
+                  <span
+                    aria-hidden="true"
+                    className="kuro-pixar-k-glow pointer-events-none absolute inset-1 rounded-full"
+                  />
+                  {/* Outer wrapper: screen-space hop squash-and-stretch + hover micro-twitch */}
+                  <span
+                    aria-hidden="true"
+                    className={`kuro-pixar-k-hop relative z-10 inline-flex items-center justify-center ${
+                      isPixarKHovered && !prefersReducedMotion
+                        ? "kuro-pixar-k-hop--twitch"
+                        : !isPixarKHovered && pixarHopping && !prefersReducedMotion
+                          ? "kuro-pixar-k-hop--idle"
+                          : ""
+                    }`}
+                  >
+                    {/* Inner glyph: spine-down resting -90deg -> upright 0deg on hover or idle hop */}
+                    <span
+                      data-kuro-pixar-k-glyph="true"
+                      className={`kuro-pixar-k-glyph inline-flex items-center justify-center ${
+                        !isPixarKHovered && pixarHopping && !prefersReducedMotion
+                          ? "kuro-pixar-k-glyph--idle"
+                          : ""
+                      }`}
+                    >
+                      <svg
+                        viewBox="0 0 56 64"
+                        className="h-10 w-9 overflow-visible drop-shadow-[0_6px_14px_rgba(255,180,115,0.22)]"
                       >
-                        <button
-                          type="button"
-                          data-kuro-venn-orb={spec.key}
-                          data-expanded={isExpanded ? "true" : "false"}
-                          data-art-style={combo.artStyle}
-                          data-cast-style={combo.castStyle}
-                          data-backdrop={combo.backdrop}
-                          aria-pressed={isTapLocked}
-                          aria-label={`Meet ${spec.name} (${CAST_LABEL_BY_ID[combo.castStyle]} · ${ART_LABEL_BY_ID[combo.artStyle]} · ${BACKDROP_LABEL_BY_ID[combo.backdrop]})`}
+                        <defs>
+                          <linearGradient id={`${homeUid}-pixar-k-fill`} x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stopColor="#FFF7EB" stopOpacity="0.86" />
+                            <stop offset="52%" stopColor="#F5D7B2" stopOpacity="0.72" />
+                            <stop offset="100%" stopColor="#E69E73" stopOpacity="0.62" />
+                          </linearGradient>
+                        </defs>
+                        {/* Sleek vertical stem + playful lamp-head upper arm + grounded kick leg */}
+                        <path
+                          d="M14 9C14 6.8 15.8 5 18 5H22.2C24.4 5 26.2 6.8 26.2 9V28.4L39.6 12.2C41.1 10.4 43.8 10.2 45.6 11.7L47.3 13.1C49 14.6 49.2 17.2 47.7 19L35.4 33.4L48.6 50.8C50.1 52.8 49.6 55.6 47.6 57.1L45.8 58.4C43.8 59.9 41 59.4 39.5 57.4L26.2 39.4V54.8C26.2 57 24.4 58.8 22.2 58.8H18C15.8 58.8 14 57 14 54.8V9Z"
+                          fill={`url(#${homeUid}-pixar-k-fill)`}
+                        />
+                        {/* Subtle specular sheen edge */}
+                        <path
+                          d="M17.6 8.8V28.5M42.8 14.5L32.8 26.6"
+                          stroke="#FFFDF9"
+                          strokeOpacity="0.52"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </span>
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <div
+                data-kuro-venn-cluster="true"
+                className={`kuro-venn-reveal relative flex shrink-0 flex-col items-center gap-2 py-1 md:items-center ${
+                  prefersReducedMotion ? "" : "kuro-venn-reveal--animate"
+                }`}
+              >
+                <p className="pointer-events-none select-none whitespace-nowrap text-[11px] font-semibold tracking-[0.14em] text-[#FAF7F2]/68 uppercase">
+                  Meet the Kuromates
+                </p>
+
+                <div
+                  role="group"
+                  aria-label="Meet the Kuromates"
+                  className="relative flex flex-row items-center justify-center px-4 py-3"
+                >
+                  {(() => {
+                    const activeKey = hoveredHostKey ?? activeTapHostKey;
+                    const activeIdx = activeKey
+                      ? HOME_HOST_SPECS.findIndex((s) => s.key === activeKey)
+                      : -1;
+
+                    return HOME_HOST_SPECS.map((spec, idx) => {
+                      const combo = hostCombos[spec.key];
+                      const isHovered = hoveredHostKey === spec.key;
+                      const isTapLocked = activeTapHostKey === spec.key;
+                      const isExpanded = isHovered || isTapLocked;
+                      const orbDefsUid = `${homeUid}-orb-${spec.key}`;
+                      const overlapClass = idx === 0 ? "" : "-ml-3.5 sm:-ml-4";
+
+                      let pushPx = 0;
+                      if (activeIdx !== -1 && activeIdx !== idx) {
+                        pushPx = idx < activeIdx ? -20 : 20;
+                      }
+
+                      const transformValue = isExpanded
+                        ? "translate3d(0px, -2px, 0) scale(1.38)"
+                        : pushPx !== 0
+                          ? `translate3d(${pushPx}px, 0px, 0) scale(0.95)`
+                          : "translate3d(0px, 0px, 0) scale(1)";
+
+                      return (
+                        <div
+                          key={spec.key}
+                          className={`pointer-events-none relative shrink-0 ${overlapClass} ${
+                            isExpanded ? "z-30" : "z-10"
+                          } ${
+                            !isExpanded && !prefersReducedMotion ? spec.driftClass : ""
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            data-kuro-venn-orb={spec.key}
+                            data-expanded={isExpanded ? "true" : "false"}
+                            data-art-style={combo.artStyle}
+                            data-cast-style={combo.castStyle}
+                            data-backdrop={combo.backdrop}
+                            aria-pressed={isTapLocked}
+                            aria-label={`Meet ${spec.name}`}
                           onPointerDown={(event) => {
                             lastPointerTypeRef.current = event.pointerType || "mouse";
                           }}
@@ -960,7 +1020,11 @@ export function HomeScreen({
                               handleHoverLeaveHost(spec.key);
                             }
                           }}
-                          onFocus={() => handleHoverEnterHost(spec)}
+                          onFocus={() => {
+                            if (hoveredHostKey !== spec.key) {
+                              handleHoverEnterHost(spec);
+                            }
+                          }}
                           onBlur={() => handleHoverLeaveHost(spec.key)}
                           onClick={() => handleCycleHostOrb(spec)}
                           style={{
@@ -968,7 +1032,7 @@ export function HomeScreen({
                             background: isExpanded ? "rgba(20, 17, 15, 0.94)" : spec.discFill,
                             boxShadow: isExpanded ? spec.activeShadow : spec.discGlow,
                           }}
-                          className="kuro-venn-circle-btn relative flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#FAF7F2] sm:h-[62px] sm:w-[62px] md:h-[66px] md:w-[66px]"
+                          className="kuro-venn-circle-btn pointer-events-auto relative flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#FAF7F2] sm:h-[62px] sm:w-[62px] md:h-[66px] md:w-[66px]"
                         >
                           {/* Active Lens Interior: Matching Studio Backdrop + Swaying Live Kuromate + Subtle Name */}
                           <div
@@ -1032,9 +1096,10 @@ export function HomeScreen({
                     );
                   });
                 })()}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
