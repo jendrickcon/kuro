@@ -775,19 +775,20 @@
 
 .kuromate-stage-light {
   position: absolute;
-  top: -48px;
+  top: -12%;
   left: 50%;
   transform: translateX(-50%);
-  transform-origin: 50% 60%;
-  width: 180%;
-  height: 165%;
+  transform-origin: 50% 48%;
+  width: 146%;
+  height: 122%;
+  border-radius: 50%;
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    ellipse at 50% 42%,
-    color-mix(in srgb, var(--kuromate-accent) 42%, transparent) 0%,
-    rgba(255, 255, 255, 0.08) 34%,
-    transparent 62%
+    ellipse 46% 44% at 50% 44%,
+    color-mix(in srgb, var(--kuromate-accent) 44%, transparent) 0%,
+    color-mix(in srgb, var(--kuromate-accent) 16%, transparent) 38%,
+    transparent 74%
   );
   transition-property: opacity, transform;
   transition-duration: var(--kuro-duration-base), 120ms;
@@ -2718,16 +2719,10 @@
 }
 
 /* Real PCM WAV / sample audio-energy motion driven via --kuro-audio-energy (0..1) */
+/* Keep torso body anchored flush behind the desk lip (head/ears/hands articulate inside SVG). */
 .kuromate-seat[data-state="speaking"] .kuromate-body,
 .kuromate-seat[data-audio-owner="true"][data-state="captioning"] .kuromate-body {
-  transform: translate3d(
-    0,
-    calc(var(--kuro-audio-energy, 0) * -4px),
-    0
-  );
-  transition-property: transform;
-  transition-duration: 90ms;
-  transition-timing-function: ease-out;
+  transform: none;
 }
 
 .kuromate-seat[data-state="speaking"] .kuromate-stage-light,
@@ -2752,7 +2747,7 @@
 }
 
 .kuromate-seat[data-state="reacting"] .kuromate-body {
-  transform: translate3d(0, calc(var(--kuro-audio-energy, 0) * -1.8px), 0);
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

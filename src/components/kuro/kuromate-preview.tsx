@@ -464,6 +464,7 @@ export function KuromatePreview({
             speechByHostId={effectiveSpeechByHost}
             elapsedSec={effectiveElapsedSec}
             turnProgress={effectiveTurnProgress}
+            tone={tone}
             reducedMotion={reducedMotion}
             disableTurbulence={perfDegraded}
             perfGuardState={perfDegraded ? "degraded" : "normal"}
@@ -555,6 +556,7 @@ export function KuromatePreview({
                       })}
                       elapsedSec={effectiveElapsedSec}
                       defsUid={mobilePixelDefsUid}
+                      tone={tone}
                       reducedMotion={reducedMotion}
                       disableTurbulence={perfDegraded}
                       embedded
@@ -633,6 +635,7 @@ export function KuromatePreview({
                         })}
                         elapsedSec={effectiveElapsedSec}
                         defsUid={compactDefsUid}
+                        tone={tone}
                         reducedMotion={reducedMotion}
                         disableTurbulence={perfDegraded}
                       />
@@ -701,6 +704,7 @@ export function KuromatePreview({
         speechByHostId={effectiveSpeechByHost}
         elapsedSec={effectiveElapsedSec}
         turnProgress={effectiveTurnProgress}
+        tone={tone}
         disableTurbulence={perfDegraded}
         perfGuardState={perfDegraded ? "degraded" : "normal"}
         activePhase={currentStep.phase}

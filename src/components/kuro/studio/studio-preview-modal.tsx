@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import type { Tone } from "@contracts/episode.schema";
 import { StudioPortraitStage } from "@/components/kuro/studio/studio-portrait-stage";
 import type { SpeechFrameSample } from "@/lib/experience/speech-visemes";
 import {
@@ -27,6 +28,7 @@ export interface StudioPreviewModalProps {
   speechByHostId?: Readonly<Record<string, SpeechFrameSample>>;
   elapsedSec?: number;
   turnProgress?: number;
+  tone?: Tone;
   disableTurbulence?: boolean;
   perfGuardState?: "normal" | "degraded";
   activePhase: AutoDirectorPhase;
@@ -52,6 +54,7 @@ export function StudioPreviewModal({
   speechByHostId,
   elapsedSec = 0,
   turnProgress = 0,
+  tone = "casual",
   disableTurbulence = false,
   perfGuardState = "normal",
   activePhase,
@@ -234,6 +237,7 @@ export function StudioPreviewModal({
               speechByHostId={speechByHostId}
               elapsedSec={elapsedSec}
               turnProgress={turnProgress}
+              tone={tone}
               reducedMotion={reducedMotion}
               disableTurbulence={disableTurbulence}
               perfGuardState={perfGuardState}

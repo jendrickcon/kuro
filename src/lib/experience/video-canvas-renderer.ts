@@ -2756,12 +2756,15 @@ function renderProcessDiagramHud(
       ctx.font = "700 12.5px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      ctx.fillText(`${step.order}. ${step.label}`, nx + nodeW / 2, y + 38, nodeW - 12);
+      ctx.fillText(`${step.order}. ${step.label}`, nx + nodeW / 2, y + 36, nodeW - 12);
 
       if (step.detail) {
         ctx.fillStyle = theme.muted;
         ctx.font = "500 10.5px sans-serif";
-        ctx.fillText(step.detail, nx + nodeW / 2, y + 58, nodeW - 12);
+        const detailLines = wrapCanvasText(ctx, step.detail, nodeW - 12, 2);
+        detailLines.forEach((line, lIdx) => {
+          ctx.fillText(line, nx + nodeW / 2, y + 56 + lIdx * 13, nodeW - 12);
+        });
       }
 
       if (idx < steps.length - 1) {
@@ -2810,11 +2813,14 @@ function renderProcessDiagramHud(
       ctx.font = "700 12px sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      ctx.fillText(`${step.order}. ${step.label}`, nx + 36, ny + 8, cellW - 44);
+      ctx.fillText(`${step.order}. ${step.label}`, nx + 36, ny + 7, cellW - 44);
       if (step.detail) {
         ctx.fillStyle = theme.muted;
-        ctx.font = "500 10.5px sans-serif";
-        ctx.fillText(step.detail, nx + 36, ny + 25, cellW - 44);
+        ctx.font = "500 10px sans-serif";
+        const detailLines = wrapCanvasText(ctx, step.detail, cellW - 44, 2);
+        detailLines.forEach((line, lIdx) => {
+          ctx.fillText(line, nx + 36, ny + 23 + lIdx * 12, cellW - 44);
+        });
       }
       ctx.restore();
     });
@@ -2880,10 +2886,20 @@ function renderComparisonDiagramHud(
     ctx.fill();
 
     ctx.fillStyle = theme.muted;
-    ctx.font = "500 11px sans-serif";
+    ctx.font = "500 10.5px sans-serif";
     ctx.textBaseline = "top";
-    entry.side.tokens.slice(0, 3).forEach((tok, idx) => {
-      ctx.fillText(tok, entry.x + 10, y + 48 + idx * 17, colW - 20);
+    let tokenY = y + 46;
+    const maxTokenY = y + h - 12;
+    entry.side.tokens.slice(0, 3).forEach((tok) => {
+      if (tokenY > maxTokenY) return;
+      const maxTokLines = tokenY + 24 <= maxTokenY + 12 ? 2 : 1;
+      const tokLines = wrapCanvasText(ctx, tok, colW - 20, maxTokLines);
+      tokLines.forEach((line) => {
+        if (tokenY > maxTokenY) return;
+        ctx.fillText(line, entry.x + 10, tokenY, colW - 20);
+        tokenY += 13;
+      });
+      tokenY += 2;
     });
   }
 
@@ -2978,8 +2994,11 @@ function renderTimelineDiagramHud(
     ctx.fillText(m.marker, bx + cardW / 2, y + 54, cardW - 10);
 
     ctx.fillStyle = theme.ink;
-    ctx.font = "600 11px sans-serif";
-    ctx.fillText(m.label, bx + cardW / 2, y + 70, cardW - 10);
+    ctx.font = "600 10.5px sans-serif";
+    const labelLines = wrapCanvasText(ctx, m.label, cardW - 10, 2);
+    labelLines.forEach((line, lIdx) => {
+      ctx.fillText(line, bx + cardW / 2, y + 68 + lIdx * 12, cardW - 10);
+    });
     ctx.restore();
   });
 }
@@ -2993,6 +3012,7 @@ function renderFactDiagramHud(
   h: number,
   theme: VisualHudTheme,
   turnProgress: number,
+  explanationLines?: readonly string[],
 ): void {
   drawRoundedRect(ctx, x, y, w, h, theme.isSketch ? 8 : 12);
   ctx.fillStyle = theme.nodeFill;
@@ -3032,15 +3052,20 @@ function renderFactDiagramHud(
   ctx.textBaseline = "top";
   ctx.fillStyle = theme.badgeText;
   ctx.font = "700 11px sans-serif";
-  ctx.fillText(model.label, x + 92, y + 14, w - 106);
+  ctx.fillText(model.label, x + 92, y + 12, w - 106);
 
   ctx.fillStyle = theme.ink;
-  ctx.font = "800 26px sans-serif";
-  ctx.fillText(formatProgressiveHeroValue(model.heroValue, turnProgress), x + 92, y + 32, w - 106);
+  ctx.font = "800 24px sans-serif";
+  ctx.fillText(formatProgressiveHeroValue(model.heroValue, turnProgress), x + 92, y + 28, w - 106);
 
   ctx.fillStyle = theme.muted;
-  ctx.font = "500 12.5px sans-serif";
-  ctx.fillText(model.supportingLine, x + 92, y + 66, w - 106);
+  ctx.font = "500 12px sans-serif";
+  const lines = explanationLines && explanationLines.length > 0
+    ? explanationLines
+    : wrapCanvasText(ctx, model.supportingLine, w - 106, 3);
+  lines.slice(0, 3).forEach((line, lIdx) => {
+    ctx.fillText(line, x + 92, y + 60 + lIdx * 16, w - 106);
+  });
 }
 
 export function renderVisualCueHud(
@@ -3055,7 +3080,21 @@ export function renderVisualCueHud(
 
   const theme = resolveVisualHudTheme(artStyle, castStyle);
   const { x: cardX, y: cardY, width: cardW } = VISUAL_HUD_BOUNDS;
-  const cardH = model.kind === "fact-card" ? 142 : 168;
+  const innerX = cardX + 16;
+  const innerW = cardW - 32;
+  let factExplanationLines: string[] = [];
+  let cardH = 168;
+  if (model.kind === "fact-card") {
+    const rawExplanation =
+      visualCue.type === "fact-card" && visualCue.explanation.trim().length > 0
+        ? visualCue.explanation.trim()
+        : model.supportingLine;
+    ctx.save();
+    ctx.font = "500 12px sans-serif";
+    factExplanationLines = wrapCanvasText(ctx, rawExplanation, innerW - 106, 3);
+    ctx.restore();
+    cardH = Math.max(148, Math.min(178, 120 + factExplanationLines.length * 18));
+  }
 
   ctx.save();
 
@@ -3154,9 +3193,6 @@ export function renderVisualCueHud(
     ctx.stroke();
   }
 
-  const innerX = cardX + 16;
-  const innerW = cardW - 32;
-
   ctx.fillStyle = theme.badgeText;
   ctx.font = theme.isPixel ? "700 11px monospace" : "700 11px sans-serif";
   ctx.textAlign = "left";
@@ -3172,7 +3208,17 @@ export function renderVisualCueHud(
   ctx.fillText(theme.isPixel ? badgeText.toUpperCase() : badgeText, innerX, cardY + 12);
 
   if (model.kind === "fact-card") {
-    renderFactDiagramHud(ctx, model, innerX, cardY + 32, innerW, cardH - 44, theme, turnProgress);
+    renderFactDiagramHud(
+      ctx,
+      model,
+      innerX,
+      cardY + 32,
+      innerW,
+      cardH - 44,
+      theme,
+      turnProgress,
+      factExplanationLines,
+    );
   } else {
     ctx.fillStyle = theme.ink;
     ctx.font = theme.isPixel ? "700 14px monospace" : "700 15px sans-serif";

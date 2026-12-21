@@ -124,7 +124,7 @@ function drawLiveCaptionPill(
   const pillW = Math.min(492, Math.max(120, Math.ceil(widest + padX * 2)));
   const pillH = wrapped.length * lineH + padY * 2;
   const pillX = (VIDEO_WIDTH - pillW) / 2;
-  const pillY = VIDEO_HEIGHT - 34 - pillH;
+  const pillY = VIDEO_HEIGHT - 56 - pillH;
 
   drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 10);
   ctx.fillStyle = "rgba(0, 0, 0, 0.82)";
@@ -334,17 +334,18 @@ export function createSvgStageVideoRenderer(): SvgStageVideoRenderer {
       mouthOpenByHost.set(host.id, sample.viseme !== "rest" && sample.viseme !== "closed-m");
       speechByHostId[host.id] = sample;
       poseKeyParts.push(
-        `${host.id}:${isSpeaker ? 1 : 0}:${buildQuantizedSpeechSampleKey(sample, quantizedElapsedSec, studioStyle.artStyle)}`,
+        `${host.id}:${isSpeaker ? 1 : 0}:${Math.round(sample.energy * 10)}:${buildQuantizedSpeechSampleKey(sample, quantizedElapsedSec, studioStyle.artStyle)}`,
       );
     }
 
-    // Breathing/sway cadence bucketed gently (6 Hz) while mouth visemes stay responsive;
+    // Breathing/sway cadence bucketed at 12 Hz while mouth visemes + energy stay responsive;
     // camera viewBox depends on camLayout + activeSpeakerId (not raw turnProgress).
-    const poseElapsedBucket = Math.round(quantizedElapsedSec * 6) / 6;
+    const poseElapsedBucket = Math.round(quantizedElapsedSec * 12) / 12;
     const stageCacheKey = [
       studioStyle.artStyle,
       studioStyle.castStyle,
       studioStyle.backdrop,
+      tone,
       camLayout,
       shotDecision.audioOwnerHostId,
       isSpeakingActive ? 1 : 0,

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Bookmark,
   Check,
   Download,
   FileAudio,
@@ -1133,15 +1134,16 @@ export function EpisodePlayer({
                         onClick={() => void handleToggleOfflineSave()}
                         className="kuro-interactive flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        <Check
-                          aria-hidden="true"
-                          className={`h-4 w-4 ${savedOffline ? "text-emerald-400" : "text-[#A89A8B]"}`}
-                        />
+                        {savedOffline ? (
+                          <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-400" />
+                        ) : (
+                          <Bookmark aria-hidden="true" className="h-4 w-4 shrink-0 text-[#A89A8B]" />
+                        )}
                         <span>
                           {isSavingOffline
                             ? "Saving offline..."
                             : savedOffline
-                              ? "Saved offline ✓ (remove)"
+                              ? "Remove offline copy"
                               : "Save offline"}
                         </span>
                       </button>
@@ -1351,9 +1353,33 @@ export function EpisodePlayer({
                     onClick={handleDownloadTranscriptFromMenu}
                     className="kuro-interactive flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#FAF7F2] hover:bg-[#FAF7F2]/8"
                   >
-                    <FileText aria-hidden="true" className="h-4 w-4 text-[#A89A8B]" />
+                    <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-[#A89A8B]" />
                     <span>Download transcript (.txt)</span>
                   </button>
+                  {!isSample && onSaveOffline ? (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={savedOffline}
+                      data-kuro-player-save-offline="true"
+                      disabled={(!savedOffline && !snapshot.canDownloadAudio) || isSavingOffline}
+                      onClick={() => void handleToggleOfflineSave()}
+                      className="kuro-interactive flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#FAF7F2] hover:bg-[#FAF7F2]/8 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {savedOffline ? (
+                        <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-400" />
+                      ) : (
+                        <Bookmark aria-hidden="true" className="h-4 w-4 shrink-0 text-[#A89A8B]" />
+                      )}
+                      <span>
+                        {isSavingOffline
+                          ? "Saving offline..."
+                          : savedOffline
+                            ? "Remove offline copy"
+                            : "Save offline"}
+                      </span>
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -1424,17 +1450,17 @@ export function EpisodePlayer({
             })}
           </ol>
 
-          {/* Clean Flush Bottom Action Bar: Save offline + Coral Download Video ONLY */}
-          <div className="shrink-0 space-y-2 border-t border-[#FAF7F2]/8 bg-[#191512] p-4">
+          {/* Clean Flush Bottom Action Bar: Download Audio (.wav) + Coral Download Video */}
+          <div className="relative shrink-0 space-y-2 border-t border-[#FAF7F2]/8 bg-[#191512] p-4">
             {videoExportStatus === "exporting" ? (
               <div
                 data-kuro-video-export-progress="true"
-                className="flex items-center gap-2 rounded-xl border border-[#FAF7F2]/14 bg-[#141210] px-3 py-2"
+                className="absolute inset-x-4 bottom-[calc(100%+10px)] z-30 flex items-center gap-3 rounded-2xl border border-[#FAF7F2]/16 bg-[#141210]/95 px-3.5 py-2.5 shadow-[0_14px_34px_rgba(0,0,0,0.68)] backdrop-blur-md"
               >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#FAF7F2]">
-                    <span>{videoExportLabel}</span>
-                    <span className="kuro-tabular font-mono-kuro">{videoExportPercent}%</span>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-[#FAF7F2]">
+                    <span className="truncate">{videoExportLabel}</span>
+                    <span className="kuro-tabular font-mono-kuro shrink-0">{videoExportPercent}%</span>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                     <div
@@ -1447,7 +1473,7 @@ export function EpisodePlayer({
                   type="button"
                   data-kuro-video-export-cancel="true"
                   onClick={handleCancelVideoExport}
-                  className="kuro-interactive min-h-10 shrink-0 rounded-full border border-[#FAF7F2]/14 bg-[#1E1A17] px-3.5 text-xs font-bold text-[#FAF7F2] hover:border-[#D94B2B]/60"
+                  className="kuro-interactive min-h-9 shrink-0 rounded-full border border-[#FAF7F2]/16 bg-[#1E1A17] px-3 text-xs font-bold text-[#FAF7F2] hover:border-[#D94B2B]/60"
                 >
                   Cancel
                 </button>
@@ -1464,37 +1490,20 @@ export function EpisodePlayer({
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                data-kuro-player-save-offline="true"
-                disabled={
-                  isSample ||
-                  !onSaveOffline ||
-                  (!savedOffline && !snapshot.canDownloadAudio) ||
-                  isSavingOffline
-                }
-                onClick={() => void handleToggleOfflineSave()}
-                aria-pressed={savedOffline}
+                data-kuro-player-download-audio="true"
+                disabled={isSample || !snapshot.canDownloadAudio}
+                onClick={handleDownloadWavFromMenu}
                 aria-label={
                   isSample
-                    ? "Save offline unavailable in Sample Preview"
-                    : savedOffline
-                      ? "Saved offline ✓"
-                      : "Save offline"
+                    ? "Download Audio unavailable in Sample Preview"
+                    : !snapshot.canDownloadAudio
+                      ? "Download Audio available after full episode compilation"
+                      : "Download Audio (.wav)"
                 }
-                className={`kuro-interactive kuro-hw-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B] ${
-                  savedOffline
-                    ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/20"
-                    : "border-[#FAF7F2]/12 bg-[#1E1A17] text-[#FAF7F2]/85 hover:bg-[#28221D]"
-                } disabled:cursor-not-allowed disabled:opacity-45`}
+                className="kuro-interactive kuro-hw-press inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#FAF7F2]/14 bg-[#1E1A17] px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-[#FAF7F2]/90 transition-colors hover:border-[#FAF7F2]/26 hover:bg-[#28221D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D94B2B] disabled:cursor-not-allowed disabled:opacity-45"
               >
-                {isSavingOffline ? (
-                  <span>Saving...</span>
-                ) : savedOffline ? (
-                  <>
-                    <span>Saved offline ✓</span>
-                  </>
-                ) : (
-                  <span>Save offline</span>
-                )}
+                <FileAudio aria-hidden="true" className="h-4 w-4 shrink-0 text-[#A89A8B]" />
+                <span>Download Audio</span>
               </button>
 
               <button
@@ -1517,11 +1526,7 @@ export function EpisodePlayer({
               >
                 <Download aria-hidden="true" className="h-4 w-4 shrink-0" />
                 <span>
-                  {videoExportStatus === "exporting"
-                    ? `Exporting ${videoExportPercent}%`
-                    : videoExportStatus === "saved"
-                      ? "Saved ✓"
-                      : "Download Video"}
+                  {videoExportStatus === "saved" ? "Video saved" : "Download Video"}
                 </span>
               </button>
             </div>

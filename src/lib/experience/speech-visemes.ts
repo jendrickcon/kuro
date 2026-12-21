@@ -395,21 +395,26 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
 
   if (!isPlaying || !isSpeaking || clampedEnergy < 0.08) {
     const idleEyebrow: EyebrowState =
-      emotion === "curious" ? "thoughtful" : emotion === "reacting" ? "happy" : "neutral";
+      tone === "serious"
+        ? emotion === "curious"
+          ? "thoughtful"
+          : "neutral"
+        : emotion === "curious"
+          ? "thoughtful"
+          : emotion === "reacting"
+            ? "happy"
+            : "neutral";
     const calmActive = isPlaying && !reducedMotion;
-    const breatheY = calmActive
-      ? Number((Math.sin(safeElapsed * 1.25) * 0.55 * toneProfile.scale).toFixed(2))
-      : 0;
     const idleTilt = calmActive
-      ? Number((Math.sin(safeElapsed * 0.72) * 0.75 * toneProfile.scale).toFixed(2))
+      ? Number((Math.sin(safeElapsed * 0.72) * 0.65 * toneProfile.scale).toFixed(2))
       : 0;
     const idleEar = calmActive
-      ? Number((Math.sin(safeElapsed * 1.1) * 0.65 * toneProfile.scale).toFixed(2))
+      ? Number((Math.sin(safeElapsed * 1.1) * 0.55 * toneProfile.scale).toFixed(2))
       : 0;
     return {
       viseme: "rest",
       energy: 0.04,
-      headBobY: breatheY,
+      headBobY: 0,
       headTiltDeg: idleTilt,
       gestureAmount: 0,
       earBounceDeg: idleEar,
@@ -440,34 +445,46 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
   let viseme: VisemeShape;
   if (!mouthOpen || clampedEnergy < 0.16) {
     viseme = "closed-m";
-  } else if (clampedEnergy >= 0.78 && (emotion === "reacting" || phonemeViseme === "grin-laugh")) {
+  } else if (
+    tone !== "serious" &&
+    clampedEnergy >= 0.74 &&
+    (emotion === "reacting" || phonemeViseme === "grin-laugh" || (tone === "playful" && clampedEnergy >= 0.86))
+  ) {
     viseme = "grin-laugh";
+  } else if (tone === "serious" && phonemeViseme === "grin-laugh") {
+    viseme = "wide-ee";
   } else if (phonemeViseme === "rest") {
     viseme = clampedEnergy >= 0.42 ? "closed-m" : "rest";
   } else {
     viseme = phonemeViseme;
   }
 
-  // Slow emotion + phrase waves decoupled from fast syllable energy, subtly shaped by episode tone.
+  // Slow emotion + phrase waves decoupled from fast syllable energy, shaped by episode tone.
   const slowBrowWave = Math.sin(safeElapsed * 0.65);
   const raiseThreshold =
-    toneProfile.browBias === "lively" ? 0.34 : toneProfile.browBias === "calm" ? 0.88 : 0.62;
+    toneProfile.browBias === "lively" ? 0.3 : toneProfile.browBias === "calm" ? 0.88 : 0.62;
   const thoughtThreshold =
-    toneProfile.browBias === "lively" ? -0.82 : toneProfile.browBias === "calm" ? -0.52 : -0.68;
+    toneProfile.browBias === "lively" ? -0.82 : toneProfile.browBias === "calm" ? -0.25 : -0.68;
   const eyebrowState: EyebrowState =
-    emotion === "reacting" || viseme === "grin-laugh"
-      ? "happy"
-      : emotion === "curious"
-        ? slowBrowWave > (toneProfile.browBias === "lively" ? -0.1 : 0.2)
-          ? "raised"
-          : "thoughtful"
+    tone === "serious"
+      ? emotion === "curious" || slowBrowWave < thoughtThreshold
+        ? "thoughtful"
         : slowBrowWave > raiseThreshold
-          ? toneProfile.browBias === "lively"
-            ? "happy"
-            : "raised"
-          : slowBrowWave < thoughtThreshold
-            ? "thoughtful"
-            : "neutral";
+          ? "raised"
+          : "neutral"
+      : emotion === "reacting" || viseme === "grin-laugh"
+        ? "happy"
+        : emotion === "curious"
+          ? slowBrowWave > (toneProfile.browBias === "lively" ? -0.1 : 0.2)
+            ? "raised"
+            : "thoughtful"
+          : slowBrowWave > raiseThreshold
+            ? toneProfile.browBias === "lively"
+              ? "happy"
+              : "raised"
+            : slowBrowWave < thoughtThreshold
+              ? "thoughtful"
+              : "neutral";
 
   if (reducedMotion) {
     return {

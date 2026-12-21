@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import type { Host } from "@contracts/episode.schema";
+import type { Host, Tone } from "@contracts/episode.schema";
 import {
   RISO_PALETTE,
   SKETCHBOOK_PALETTE,
@@ -961,6 +961,7 @@ export interface KuromateCharacterSvgProps {
   seatSide?: "left" | "center" | "right";
   showDeskEdge?: boolean;
   defsUid?: string;
+  tone?: Tone;
   reducedMotion?: boolean;
   disableTurbulence?: boolean;
   embedded?: boolean;
@@ -980,6 +981,7 @@ export function KuromateCharacterSvg({
   seatSide = "center",
   showDeskEdge = false,
   defsUid,
+  tone = "casual",
   reducedMotion = false,
   disableTurbulence = false,
   embedded = false,
@@ -1103,7 +1105,10 @@ export function KuromateCharacterSvg({
   const eyeShiftX = lookDirection === "left" ? -4.2 : lookDirection === "right" ? 4.2 : 0;
   const eyeShiftY = speech.eyebrowState === "raised" ? -1.0 : 0;
   const blinking = isHostBlinking(hostKey, steppedSec, reducedMotion);
-  const isBigLaugh = speech.viseme === "grin-laugh" && speech.energy > 0.55;
+  const isBigLaugh =
+    tone !== "serious" &&
+    ((speech.viseme === "grin-laugh" && speech.energy > 0.5) ||
+      (tone === "playful" && speech.eyebrowState === "happy" && isSpeaking && speech.energy > 0.58));
 
   const HEAD_BASE_OFFSET_Y = 8.5;
   const bobY = reducedMotion ? 0 : speech.headBobY * 0.9;
@@ -1979,17 +1984,25 @@ export function KuromateCharacterSvg({
     }
 
     const browRaise =
-      speech.eyebrowState === "raised"
-        ? -4.5
-        : speech.eyebrowState === "happy"
-          ? -3.5
+      tone === "serious"
+        ? speech.eyebrowState === "raised"
+          ? -2.2
           : speech.eyebrowState === "thoughtful"
-            ? -1.5
-            : 0;
+            ? 1.4
+            : 0.4
+        : speech.eyebrowState === "raised"
+          ? -4.5
+          : speech.eyebrowState === "happy"
+            ? -3.8
+            : speech.eyebrowState === "thoughtful"
+              ? -1.5
+              : 0;
     const browColor = isDog ? p.muzzle : isBunny ? p.skinShadow : p.hair;
+    const isSerious = tone === "serious";
+    const isPlayful = tone === "playful";
 
     return (
-      <g filter={surfaceSm}>
+      <g filter={surfaceSm} data-kuromate-tone={tone}>
         <g
           transform={smoothMotion ? undefined : `translate(0, ${browRaise})`}
           style={
@@ -2010,9 +2023,11 @@ export function KuromateCharacterSvg({
             <>
               <path
                 d={
-                  speech.eyebrowState === "thoughtful"
-                    ? `M${leftX - 10} 119 Q${leftX} 115 ${leftX + 9} 121`
-                    : `M${leftX - 10} 120 Q${leftX} 115 ${leftX + 9} 119`
+                  isSerious
+                    ? `M${leftX - 10} 118 L${leftX + 9} 122`
+                    : speech.eyebrowState === "thoughtful"
+                      ? `M${leftX - 10} 119 Q${leftX} 115 ${leftX + 9} 121`
+                      : `M${leftX - 10} 120 Q${leftX} 115 ${leftX + 9} 119`
                 }
                 fill="none"
                 stroke={browColor}
@@ -2021,9 +2036,11 @@ export function KuromateCharacterSvg({
               />
               <path
                 d={
-                  speech.eyebrowState === "thoughtful"
-                    ? `M${rightX - 9} 117 Q${rightX} 113 ${rightX + 10} 118`
-                    : `M${rightX - 9} 119 Q${rightX} 115 ${rightX + 10} 120`
+                  isSerious
+                    ? `M${rightX - 9} 122 L${rightX + 10} 118`
+                    : speech.eyebrowState === "thoughtful"
+                      ? `M${rightX - 9} 117 Q${rightX} 113 ${rightX + 10} 118`
+                      : `M${rightX - 9} 119 Q${rightX} 115 ${rightX + 10} 120`
                 }
                 fill="none"
                 stroke={browColor}
@@ -2043,6 +2060,20 @@ export function KuromateCharacterSvg({
           <>
             <path d={`M${leftX - 7} ${eyeY + 1} Q${leftX} ${eyeY + 5} ${leftX + 7} ${eyeY + 1}`} fill="none" stroke={p.eyeColor} strokeWidth="3.4" strokeLinecap="round" />
             <path d={`M${rightX - 7} ${eyeY + 1} Q${rightX} ${eyeY + 5} ${rightX + 7} ${eyeY + 1}`} fill="none" stroke={p.eyeColor} strokeWidth="3.4" strokeLinecap="round" />
+          </>
+        ) : isSerious ? (
+          <>
+            <rect x={leftX - 4.6} y={eyeY - 5.2} width="9.2" height="11.2" rx="4.2" fill={p.eyeColor} />
+            <rect x={rightX - 4.6} y={eyeY - 5.2} width="9.2" height="11.2" rx="4.2" fill={p.eyeColor} />
+            <line x1={leftX - 6} y1={eyeY - 5.2} x2={leftX + 6} y2={eyeY - 4.2} stroke={p.eyeColor} strokeWidth="2.1" strokeLinecap="round" />
+            <line x1={rightX - 6} y1={eyeY - 4.2} x2={rightX + 6} y2={eyeY - 5.2} stroke={p.eyeColor} strokeWidth="2.1" strokeLinecap="round" />
+          </>
+        ) : isPlayful ? (
+          <>
+            <rect x={leftX - 4.8} y={eyeY - 7.8} width="9.6" height="15.6" rx="4.8" fill={p.eyeColor} />
+            <rect x={rightX - 4.8} y={eyeY - 7.8} width="9.6" height="15.6" rx="4.8" fill={p.eyeColor} />
+            <circle cx={leftX - 1.6} cy={eyeY - 3.6} r="2.0" fill="#FFFFFF" opacity="0.94" />
+            <circle cx={rightX - 1.6} cy={eyeY - 3.6} r="2.0" fill="#FFFFFF" opacity="0.94" />
           </>
         ) : (
           <>
@@ -2316,6 +2347,18 @@ export function KuromateCharacterSvg({
           <g filter={pxOutline}>{renderCatTail()}</g>
           <g filter={pxOutline}>
             {renderOutfit()}
+            {/* Lower torso skirt extension prevents any visible gap above desk on peak bob */}
+            <g aria-hidden="true" data-kuromate-skirt-anchor="true">
+              <rect x="46" y="314" width="168" height="22" fill={p.outfitMain} />
+              <rect
+                x={isPaper ? 130 : 140}
+                y="314"
+                width="74"
+                height="22"
+                fill={p.outfitShadow}
+                opacity={isPaper ? "0.3" : isRiso ? "0.34" : isClay ? "0.26" : "0.45"}
+              />
+            </g>
             {isSketch && (
               <g clipPath={`url(#torso-clip-${clipUid})`} pointerEvents="none">
                 <path
@@ -2574,6 +2617,7 @@ export function KuromateCharacterSvg({
           height={embeddedBox.height}
           viewBox="0 0 260 320"
           preserveAspectRatio="xMidYMax meet"
+          overflow="visible"
           aria-hidden="true"
         >
           {innerContent}
@@ -2596,11 +2640,13 @@ export function KuromateCharacterSvg({
       <svg
         viewBox="0 0 260 320"
         preserveAspectRatio="xMidYMax meet"
+        overflow="visible"
         aria-hidden="true"
         data-kuromate-svg={hostKey}
         data-cast-style={effectiveCast}
         data-pet-species={petSpecies ?? undefined}
         data-art-style={artStyle}
+        data-kuromate-tone={tone}
         className={className}
       >
         {innerContent}

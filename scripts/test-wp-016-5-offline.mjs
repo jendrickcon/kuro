@@ -340,7 +340,7 @@ await runCheck("Episodes and Player expose offline greyed-out state, Save offlin
   assert.ok(episodesSrc.includes("Save offline"));
   assert.ok(episodesSrc.includes("Not downloaded · Connect to Wi-Fi"));
   assert.ok(playerSrc.includes('data-kuro-player-save-offline="true"'));
-  assert.ok(playerSrc.includes("Saved offline ✓"));
+  assert.ok(playerSrc.includes("Remove offline copy"));
   assert.ok(!/indexedDB|localStorage|sessionStorage/i.test(episodesSrc + playerSrc));
 });
 

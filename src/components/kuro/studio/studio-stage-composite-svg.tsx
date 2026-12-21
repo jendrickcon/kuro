@@ -122,6 +122,7 @@ export function StudioStageCompositeSvg({
   height = 960,
 }: StudioStageCompositeSvgProps) {
   const hostCount: 2 | 3 = episode.hosts.length === 3 ? 3 : 2;
+  const effectiveTone = episode.tone ?? "casual";
   const isPixel = studioStyle.artStyle === "pixel-art";
   const isNoir = studioStyle.castStyle === "noir";
   const deskApronColor = resolveCompositeDeskApronColor(
@@ -247,6 +248,7 @@ export function StudioStageCompositeSvg({
                 elapsedSec={elapsedSec}
                 seatSide={seat}
                 defsUid={defsUid}
+                tone={effectiveTone}
                 reducedMotion={reducedMotion}
                 disableTurbulence={disableTurbulence}
                 embedded
@@ -276,19 +278,17 @@ export function StudioStageCompositeSvg({
       ) : camLayout === "stacked-3" ? (
         <g>
           <rect x="0" y="0" width="540" height="960" fill={deskApronColor} />
-          {orderedCast.map(({ host: rowHost, seat }, rowIdx) => {
+          {orderedCast.map(({ host: rowHost, globalSeatIdx, seat }, rowIdx) => {
             const rowCount = orderedCast.length;
             const rowH = 792 / rowCount;
             const rowY = rowIdx * rowH;
             const rowClipId = `exp-stacked3-${defsUid}-${rowIdx}`;
-            const benchW = 832;
-            const benchX = rowIdx === 0 ? -11 : rowIdx === 1 ? -146 : -281;
-            const figH = rowH * 0.86;
+            const figH = rowH * 0.94;
             const figW = (figH * 260) / 320;
-            const deskH = rowH * 0.34;
+            const deskH = Math.round(rowH * 0.22);
             const deskY = rowY + rowH - deskH;
             return (
-              <g key={rowHost.id}>
+              <g key={rowHost.id} data-multicam-bench-row={rowIdx}>
                 <defs>
                   <clipPath id={rowClipId}>
                     <rect x="0" y={rowY} width="540" height={rowH} />
@@ -307,46 +307,39 @@ export function StudioStageCompositeSvg({
                     embedded
                     embeddedBox={{ x: 0, y: rowY, width: 540, height: rowH }}
                   />
-                  {orderedCast.map(({ host: castHost, globalSeatIdx, seat: castSeat }, castIdx) => {
-                    const cx =
-                      benchX +
-                      benchW * (castIdx === 0 ? 0.24 : castIdx === 1 ? 0.5 : 0.76);
-                    return (
-                      <KuromateCharacterSvg
-                        key={`${rowHost.id}-${castHost.id}`}
-                        host={castHost}
-                        hostIndex={globalSeatIdx}
-                        castStyle={studioStyle.castStyle}
-                        artStyle={studioStyle.artStyle}
-                        speech={speechByHostId[castHost.id] ?? DEFAULT_IDLE_SPEECH}
-                        isSpeaking={isHostTalking(castHost.id)}
-                        lookDirection={resolveLook(globalSeatIdx)}
-                        elapsedSec={elapsedSec}
-                        seatSide={castSeat}
-                        defsUid={defsUid}
-                        reducedMotion={reducedMotion}
-                        disableTurbulence={disableTurbulence}
-                        embedded
-                        embeddedBox={{
-                          x: cx - figW / 2,
-                          y: rowY + rowH * 0.91 - figH,
-                          width: figW,
-                          height: figH,
-                        }}
-                      />
-                    );
-                  })}
+                  <KuromateCharacterSvg
+                    host={rowHost}
+                    hostIndex={globalSeatIdx}
+                    castStyle={studioStyle.castStyle}
+                    artStyle={studioStyle.artStyle}
+                    speech={speechByHostId[rowHost.id] ?? DEFAULT_IDLE_SPEECH}
+                    isSpeaking={isHostTalking(rowHost.id)}
+                    lookDirection={resolveLook(globalSeatIdx)}
+                    elapsedSec={elapsedSec}
+                    seatSide={seat}
+                    defsUid={defsUid}
+                    tone={effectiveTone}
+                    reducedMotion={reducedMotion}
+                    disableTurbulence={disableTurbulence}
+                    embedded
+                    embeddedBox={{
+                      x: 270 - figW / 2,
+                      y: rowY + rowH * 0.97 - figH,
+                      width: figW,
+                      height: figH,
+                    }}
+                  />
                   <StudioDeskOverlay
                     artStyle={studioStyle.artStyle}
                     castStyle={studioStyle.castStyle}
-                    mode="wide-3"
-                    isSpeakingLeft={isHostTalking(orderedCast[0]?.host.id ?? "")}
-                    isSpeakingRight={isHostTalking(orderedCast[orderedCast.length - 1]?.host.id ?? "")}
+                    mode="strip"
+                    isSpeakingLeft={rowIdx === 0 && isHostTalking(rowHost.id)}
+                    isSpeakingRight={rowIdx === rowCount - 1 && isHostTalking(rowHost.id)}
                     defsUid={defsUid}
                     reducedMotion={reducedMotion}
                     disableTurbulence={disableTurbulence}
                     embedded
-                    embeddedBox={{ x: benchX, y: deskY, width: benchW, height: deskH }}
+                    embeddedBox={{ x: 0, y: deskY, width: 540, height: deskH }}
                   />
                 </g>
                 {rowIdx > 0 ? (
@@ -401,6 +394,7 @@ export function StudioStageCompositeSvg({
                     elapsedSec={elapsedSec}
                     seatSide={seat}
                     defsUid={defsUid}
+                    tone={effectiveTone}
                     reducedMotion={reducedMotion}
                     disableTurbulence={disableTurbulence}
                     embedded

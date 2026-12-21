@@ -736,7 +736,7 @@ check(
     hostCompSrc.includes("!hideFigureSvg ? <div aria-hidden=\"true\" className=\"kuromate-stage-light\" />") &&
     wideSvgCrop.width === 450 &&
     wideSvgCrop.x >= 0 &&
-    navSrc.includes('data-kuro-nav-island="desktop"') &&
+    navSrc.includes('data-kuro-nav-bar="full-width"') &&
     navSrc.includes('data-kuro-nav-island="mobile"') &&
     navSrc.includes("shouldHideMobileAppHeader") &&
     navSrc.includes("hidden md:block"),

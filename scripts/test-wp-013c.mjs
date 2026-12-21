@@ -615,7 +615,8 @@ function createMockCanvasContext() {
       deskSrc.includes('isWide3') &&
       deskSrc.includes('"-70 46 680 176"') &&
       portraitSrc2.includes("data-multicam-bench-row={rowIdx}") &&
-      portraitSrc2.includes('mode="wide-3"') &&
+      portraitSrc2.includes('mode="strip"') &&
+      portraitSrc2.includes('mode={hosts.length === 3 ? "wide-3" : "wide"}') &&
       podcastSrc2.includes("data-multicam-bench-row={rowIdx}") &&
       podcastSrc2.includes('cameraMode={hostCount === 3 ? "wide-3" : "wide"}') &&
       videoRendererSrc.includes("renderContinuousStudioScene") &&
@@ -1070,6 +1071,65 @@ function createMockCanvasContext() {
       islandSrc.includes('data-floating-kuro-centered="true"') &&
       islandSrc.includes("top-1/2 left-1.5") &&
       islandSrc.includes("-translate-y-1/2"),
+  );
+
+  // Commit 21 check: 1-host-per-row 3-split (3 hosts total), expressive tone faces, zero listener bob,
+  // torso skirt extension + unclipped talking halo, desktop [Download Audio]+[Download Video] bar,
+  // floating export island, single-icon offline toggle, centered Transcript Close, MP4 12Hz energy key & HUD wrapping.
+  const c21DrawerSrc = read("src/components/kuro/player/transcript-drawer.tsx");
+  const c21HostSrc = read("src/components/kuro/player/kuromate-host.tsx");
+  const c21ListenerSample = visemeMod.computeRealAudioSpeechSample({
+    captionText: "",
+    captionProgress: 0,
+    audioEnergy: 0,
+    tone: "playful",
+    emotion: "neutral",
+    elapsedSec: 1.7,
+    isSpeaking: false,
+    isPlaying: true,
+  });
+  const c21SeriousSample = visemeMod.computeRealAudioSpeechSample({
+    captionText: "haha great point",
+    captionProgress: 0.2,
+    audioEnergy: 0.85,
+    tone: "serious",
+    emotion: "reacting",
+    elapsedSec: 1.2,
+    isSpeaking: true,
+    isPlaying: true,
+    wasMouthOpen: true,
+  });
+
+  check(
+    "21. Commit 21: 1-host-per-row 3-split, tone faces, zero listener bob, skirt anchor & halo, Player bottom bar/island/menu & MP4 lip-sync + HUD wrapping",
+    c21ListenerSample.headBobY === 0 &&
+      c21SeriousSample.viseme !== "grin-laugh" &&
+      c21SeriousSample.eyebrowState !== "happy" &&
+      charSvgSrc.includes('data-kuromate-skirt-anchor="true"') &&
+      charSvgSrc.includes('data-kuromate-tone={tone}') &&
+      charSvgSrc.includes("isSerious ?") &&
+      charSvgSrc.includes("isPlayful ?") &&
+      c21HostSrc.includes("tone={tone}") &&
+      portraitSrc2.includes("data-multicam-bench-row={rowIdx}") &&
+      !portraitSrc2.includes("{hosts.map((castHost, castIdx) =>") &&
+      podcastSrc2.includes("data-multicam-bench-row={rowIdx}") &&
+      !podcastSrc2.includes("orderedCast.map(({ host: castHost, globalSeatIdx, seat: castSeat }") &&
+      compositeSvgSrc.includes("data-multicam-bench-row={rowIdx}") &&
+      !compositeSvgSrc.includes("orderedCast.map(({ host: castHost, globalSeatIdx, seat: castSeat }") &&
+      cssSrc.includes("ellipse 46% 44% at 50% 44%") &&
+      cssSrc.includes("transform: none;") &&
+      playerCompSrc.includes('data-kuro-player-download-audio="true"') &&
+      playerCompSrc.includes("bottom-[calc(100%+10px)]") &&
+      playerCompSrc.includes("Remove offline copy") &&
+      !playerCompSrc.includes("Saved offline ✓ (remove)") &&
+      playerCompSrc.includes("<Bookmark ") &&
+      c21DrawerSrc.includes("inline-flex min-h-10 min-w-11 shrink-0 items-center justify-center") &&
+      svgFrameRendererSrc.includes("Math.round(sample.energy * 10)") &&
+      svgFrameRendererSrc.includes("Math.round(quantizedElapsedSec * 12) / 12") &&
+      svgFrameRendererSrc.includes("VIDEO_HEIGHT - 56 - pillH") &&
+      videoRendererSrc.includes("explanationLines?: readonly string[]") &&
+      videoRendererSrc.includes("wrapCanvasText(ctx, rawExplanation, innerW - 106, 3)"),
+    `listenerBob=${c21ListenerSample.headBobY}, seriousViseme=${c21SeriousSample.viseme}`,
   );
 }
 
