@@ -517,8 +517,8 @@ export function KuroMascot3D({
       camera.position.set(0, 0.04, 5.65);
       camera.lookAt(0, -0.05, 0);
     } else {
-      camera.position.set(0, 0.04, 6.15);
-      camera.lookAt(0, -0.06, 0);
+      camera.position.set(0, -0.08, 6.45);
+      camera.lookAt(0, -0.08, 0);
     }
 
     // Procedural Studio Environment Map
@@ -965,9 +965,10 @@ export function KuroMascot3D({
           ? Math.max(-0.34, Math.min(0.34, phys.pullX * Math.min(0.85, pullStretch) * 0.34))
           : phys.pullX * pullStretch * 0.42
         : 0;
+      const maxDownY = 0.14;
       const pullShiftY = phys.isPulling
         ? isHomeDragActive
-          ? Math.max(-0.24, Math.min(0.24, phys.pullY * Math.min(0.85, pullStretch) * 0.24))
+          ? Math.max(-maxDownY, Math.min(0.24, phys.pullY * Math.min(0.85, pullStretch) * 0.24))
           : phys.pullY * pullStretch * 0.32
         : 0;
 
@@ -1432,7 +1433,7 @@ export function KuroMascot3D({
         const dirX = dx / rawDist;
         const dirY = dy / rawDist;
         const offX = dirX * clampedMag;
-        const offY = dirY * clampedMag;
+        const offY = Math.min(16, dirY * clampedMag);
         elasticDraggingRef.current = true;
         el.dataset.homeDragging = "true";
         el.style.transition = "none";

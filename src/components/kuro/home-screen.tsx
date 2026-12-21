@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SessionEpisodeRecord } from "@/lib/experience/session-episode-store";
 import { KuroMascot } from "@/components/kuro/mascot/kuro-mascot";
@@ -43,7 +43,7 @@ export interface HomeScreenProps {
   isActive?: boolean;
   sessionCount: number;
   continueEntry: SessionEpisodeRecord | null;
-  mobileIslandSlotRef?: RefObject<HTMLDivElement | null>;
+  mobileIslandSlotNode?: HTMLDivElement | null;
   onCreateNew: () => void;
   onOpenEpisodes: () => void;
   onContinueListening: (entryId: string) => void;
@@ -304,7 +304,7 @@ export function HomeScreen({
   isActive = true,
   sessionCount,
   continueEntry,
-  mobileIslandSlotRef,
+  mobileIslandSlotNode = null,
   onCreateNew,
   onOpenEpisodes,
   onContinueListening,
@@ -316,7 +316,7 @@ export function HomeScreen({
   const [kuromatesRevealed, setKuromatesRevealed] = useState(false);
   const [activeKMood, setActiveKMood] = useState<PixarKMood | null>(null);
   const [isPixarKHovered, setIsPixarKHovered] = useState(false);
-  const [mobileSlotEl, setMobileSlotEl] = useState<HTMLDivElement | null>(null);
+  const [activeRenderer, setActiveRenderer] = useState<"three" | "svg" | null>(null);
   const [hostCombos, setHostCombos] = useState<HomeHostComboMap>(INITIAL_HOME_HOST_COMBOS);
   const [hoveredHostKey, setHoveredHostKey] = useState<CanonicalKuromateKey | null>(null);
   const [activeTapHostKey, setActiveTapHostKey] = useState<CanonicalKuromateKey | null>(null);
@@ -368,10 +368,6 @@ export function HomeScreen({
   useEffect(() => {
     hostCombosRef.current = hostCombos;
   }, [hostCombos]);
-
-  useEffect(() => {
-    setMobileSlotEl(mobileIslandSlotRef?.current ?? null);
-  }, [mobileIslandSlotRef]);
 
   // Randomized 5-mood idle pool for the resting "K" (stand-up, stretch, peek, roll, shiver-yawn),
   // non-repeating every 4.4s-7.2s and cancelled immediately on hover, focus, or reveal.
@@ -878,9 +874,9 @@ export function HomeScreen({
                 type="button"
                 onClick={onOpenEpisodes}
                 data-kuro-home-episodes-cta="true"
-                className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--kuro-studio-border)] bg-transparent px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:min-h-12 sm:py-3"
+                className="kuro-interactive hidden min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--kuro-studio-border)] bg-transparent px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:inline-flex sm:min-h-12 sm:py-3"
               >
-                Episodes from this session
+                Your Kuro Episodes
                 <span className="font-mono-kuro rounded-full bg-[var(--kuro-studio-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-studio-muted)]">
                   {sessionCount}
                 </span>
@@ -911,7 +907,7 @@ export function HomeScreen({
         </div>
 
         {/* Mascot + Pixar-Lamp "K" Easter Egg -> "Meet the Kuromates" Borderless Venn Circles */}
-        <div className="order-1 flex min-w-0 flex-col items-center gap-3 sm:flex-row sm:items-center sm:justify-center sm:gap-4 lg:order-2 lg:pl-10 xl:pl-14">
+        <div className="order-1 flex min-w-0 flex-col items-center gap-3 pt-12 sm:flex-row sm:items-center sm:justify-center sm:gap-4 sm:pt-0 lg:order-2 lg:pl-10 xl:pl-14">
           <div
             data-kuro-mascot-column="true"
             className="relative -my-4 flex w-[min(220px,26dvh)] shrink-0 flex-col items-center pt-[4.5rem] sm:-my-5 sm:w-[254px] sm:pt-[4.75rem] md:w-[296px] lg:w-[min(368px,52dvh)] xl:w-[min(408px,56dvh)]"
@@ -922,7 +918,10 @@ export function HomeScreen({
                 className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 flex w-[min(86vw,21rem)] -translate-x-1/2 justify-center"
               >
                 <SpeechBubble
-                  message={poofMessage ?? bubbleMessage}
+                  message={
+                    poofMessage ??
+                    (activeRenderer === "svg" ? "Where did Kuro go?" : bubbleMessage)
+                  }
                   announce={Boolean(poofMessage) || bubble.announce}
                   reducedMotion={prefersReducedMotion}
                   tone="studio"
@@ -943,6 +942,7 @@ export function HomeScreen({
                 tapSignalRef={tapSignalRef}
                 onActivate={handleActivateMascot}
                 onPoofTransform={handlePoofTransform}
+                onRendererStatus={(renderer) => setActiveRenderer(renderer)}
                 activationLabel={KURO_MASCOT_COPY.activationLabel}
                 className="w-full"
               />
@@ -1217,8 +1217,8 @@ export function HomeScreen({
         </div>
       </div>
 
-      {/* Mobile Top Sticky Bar Easter Egg (< 768px): small K peeking from bottom edge of top bar -> overlay row of 3 name-only circles */}
-      {isActive && mobileSlotEl
+      {/* Mobile Top Sticky Bar Easter Egg (< 640px): small K peeking from behind bottom edge of top bar -> overlay row of 3 name-only circles */}
+      {isActive && mobileIslandSlotNode
         ? createPortal(
             !kuromatesRevealed ? (
               <button
@@ -1313,7 +1313,7 @@ export function HomeScreen({
                 </div>
               </div>
             ),
-            mobileSlotEl,
+            mobileIslandSlotNode,
           )
         : null}
 

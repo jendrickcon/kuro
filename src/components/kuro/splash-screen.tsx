@@ -19,6 +19,7 @@ const SPLASH_REDUCED_DONE_MS = 380;
 export function SplashScreen({ onFinish }: SplashScreenProps) {
   const [isExiting, setIsExiting] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [splashImgFailed, setSplashImgFailed] = useState(false);
   const dismissedRef = useRef(false);
   const timersRef = useRef<number[]>([]);
 
@@ -95,16 +96,33 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
       className="kuro-splash-overlay fixed inset-0 z-50 flex h-dvh w-full flex-col items-center justify-center overflow-hidden px-4 text-[var(--kuro-studio-ink)]"
     >
       <div className="flex w-full max-w-sm flex-col items-center justify-center gap-3 text-center">
-        <KuroMascotSvg
-          state="idle"
-          finishMode="plush"
-          reducedMotion={prefersReducedMotion}
-          enableParallax={false}
-          interactive={false}
-          ariaLabel="Kuro studio guide mascot"
-          testId="splash-kuro-svg"
-          className="w-[min(64vw,248px)] max-h-[46dvh] aspect-[348/352]"
-        />
+        {!splashImgFailed ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src="/kuro-splash-3d.png"
+            alt="Kuro studio guide mascot"
+            width={512}
+            height={512}
+            decoding="sync"
+            data-kuro-splash-3d="true"
+            data-testid="splash-kuro-3d-img"
+            onError={() => setSplashImgFailed(true)}
+            className={`w-[min(66vw,264px)] max-h-[48dvh] aspect-square object-contain drop-shadow-[0_24px_42px_rgba(0,0,0,0.48)] ${
+              prefersReducedMotion ? "" : "kuro-splash-3d-enter kuro-25d-float"
+            }`}
+          />
+        ) : (
+          <KuroMascotSvg
+            state="idle"
+            finishMode="plush"
+            reducedMotion={prefersReducedMotion}
+            enableParallax={false}
+            interactive={false}
+            ariaLabel="Kuro studio guide mascot"
+            testId="splash-kuro-svg"
+            className="w-[min(64vw,248px)] max-h-[46dvh] aspect-[348/352]"
+          />
+        )}
 
         <div className="kuro-splash-wordmark space-y-1">
           <p className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">

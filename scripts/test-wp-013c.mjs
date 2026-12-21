@@ -583,7 +583,8 @@ function createMockCanvasContext() {
       uploadSrc.includes("kuro-upload-capsule-track") &&
       uploadSrc.includes("inert={!isUploadOpen}") &&
       navSrc.includes('data-kuro-sticky-header="true"') &&
-      navSrc.includes("sticky top-0 z-40 w-full border-b") &&
+      navSrc.includes("sticky top-0 z-40 w-full") &&
+      navSrc.includes("relative z-40 w-full border-b") &&
       navSrc.includes('data-kuro-nav-bar="full-width"') &&
       navSrc.includes("onLogoEasterEgg") &&
       shellSrc.includes("buildMockLoadingPreviewView") &&
@@ -790,8 +791,8 @@ function createMockCanvasContext() {
       homeSrc.includes('data-kuro-mobile-venn-overlay="true"') &&
       homeSrc.includes('data-kuro-mobile-venn-orb={spec.key}') &&
       navSrc.includes('data-kuro-mobile-island-slot="true"') &&
-      navSrc.includes('currentScreen === "home" && mobileIslandSlotRef') &&
-      shellSrc.includes("mobileIslandSlotRef") &&
+      navSrc.includes('currentScreen === "home" && mobileSlotRef') &&
+      shellSrc.includes("setMobileSlotNode") &&
       cssSrc.includes("@keyframes kuro-pixar-k-stretch-hop") &&
       cssSrc.includes("@keyframes kuro-pixar-k-peek-glyph") &&
       cssSrc.includes("@keyframes kuro-pixar-k-roll-glyph") &&
@@ -1044,7 +1045,8 @@ function createMockCanvasContext() {
   const c20Mascot3dSrc = read("src/components/kuro/mascot/kuro-mascot-3d.tsx");
   check(
     "20. Commit 20: full-width sticky header, PWA InstallAppModal, paused mounted Home 3D, clean drag/ring clearance, 1-row doc buttons & centered island Kuro",
-    navSrc.includes("sticky top-0 z-40 w-full border-b") &&
+    navSrc.includes("sticky top-0 z-40 w-full") &&
+      navSrc.includes("relative z-40 w-full border-b") &&
       navSrc.includes('data-kuro-nav-bar="full-width"') &&
       navSrc.includes('data-kuro-nav-island="mobile"') &&
       navSrc.includes('data-kuro-install-trigger="desktop"') &&
@@ -1141,13 +1143,15 @@ function createMockCanvasContext() {
   const kuro192Size = fs.statSync(path.join(root, "public/kuro-192.png")).size;
   const kuro512Size = fs.statSync(path.join(root, "public/kuro-512.png")).size;
   check(
-    "22. Commit 22: Kuro Fluffy Face logo & PNG icons, sw v2, device-aware InstallAppModal, zero mobile saved pill, square PWA & magnetic orb reset",
+    "22. Commit 22/24: Kuro logo & PNG icons, sw v3, device-aware InstallAppModal, zero mobile saved pill, square PWA & magnetic orb reset",
     logoMarkSrc.includes("export function KuroLogoMark") &&
+      logoMarkSrc.includes('src="/kuro-192.png"') &&
       appIconSvg.includes("#5CEEFF") &&
       pubIconSvg.includes("#5CEEFF") &&
-      kuro192Size > 5000 &&
-      kuro512Size > 15000 &&
-      swSrc.includes('CACHE_PREFIX + "v2"') &&
+      kuro192Size > 10000 &&
+      kuro512Size > 50000 &&
+      swSrc.includes('CACHE_PREFIX + "v3"') &&
+      swSrc.includes('"/kuro-splash-3d.png"') &&
       navSrc.includes("<KuroLogoMark") &&
       !navSrc.includes("{sessionCount} saved") &&
       navSrc.includes("sm:hidden") &&
@@ -1163,7 +1167,7 @@ function createMockCanvasContext() {
       previewCompSrc.includes("aspect-[16/9]") &&
       playerCompSrc.includes("lg:rounded-3xl lg:border") &&
       !playerCompSrc.includes('className="kuro-hw-surface w-full lg:grid') &&
-      c20Mascot3dSrc.includes("camera.position.set(0, 0.04, 6.15)") &&
+      c20Mascot3dSrc.includes("camera.position.set(0, -0.08, 6.45)") &&
       formSrc.includes("resetStudioOrbOffset") &&
       cssSrc.includes('[data-kuro-magnetic-orb="true"].kuro-magnetic-orb'),
     `kuro192=${kuro192Size}B, kuro512=${kuro512Size}B`,
@@ -1227,6 +1231,32 @@ function createMockCanvasContext() {
       episodesSrc.includes("Resume where you left off") &&
       episodesSrc.includes("Click to watch"),
     `rem0=${rem0}, rem3=${rem3}, nextDay=${remNextDay}`,
+  );
+  // Commit 24 check: full-bleed 3D splash/logo PNGs, "Where did Kuro go?" dashed silhouette fallback,
+  // zero bottom 3D ring clip (z=6.45, maxDownY=0.14), reactive mobile K portal behind z-40 bar, and Home mobile fixes.
+  const splashSrc24 = read("src/components/kuro/splash-screen.tsx");
+  const svgSrc24 = read("src/components/kuro/mascot/kuro-mascot-svg.tsx");
+  const splash3dSize = fs.statSync(path.join(root, "public/kuro-splash-3d.png")).size;
+  check(
+    "24. Commit 24: full-bleed 3D Kuro logo & splash PNG, 'Where did Kuro go?' silhouette fallback, zero bottom clip & mobile Home/K fixes",
+    splash3dSize > 50000 &&
+      splashSrc24.includes('src="/kuro-splash-3d.png"') &&
+      splashSrc24.includes('data-kuro-splash-3d="true"') &&
+      splashSrc24.includes("<KuroMascotSvg") &&
+      svgSrc24.includes('variant?: "full" | "missing-silhouette"') &&
+      svgSrc24.includes('data-kuro-missing-silhouette="true"') &&
+      svgSrc24.includes('strokeDasharray="7 6"') &&
+      mascotWrapSrc.includes('variant={isHomeRoute && enable3D ? "missing-silhouette" : "full"}') &&
+      homeSrc.includes('"Where did Kuro go?"') &&
+      homeSrc.includes("onRendererStatus") &&
+      homeSrc.includes("Your Kuro Episodes") &&
+      homeSrc.includes("hidden min-h-11") &&
+      homeSrc.includes("pt-12 sm:flex-row") &&
+      c20Mascot3dSrc.includes("const maxDownY = 0.14;") &&
+      navSrc.includes("relative z-40 w-full border-b") &&
+      navSrc.includes("top-[calc(100%-2px)] z-30 flex flex-col items-center sm:hidden") &&
+      shellSrc.includes("mobileIslandSlotNode={mobileSlotNode}"),
+    `splash3d=${splash3dSize}B`,
   );
 }
 

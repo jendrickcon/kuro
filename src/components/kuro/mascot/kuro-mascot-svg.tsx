@@ -11,6 +11,7 @@ import type {
 export interface KuroMascotSvgProps {
   state?: KuroMascotState | SharedMascotState;
   finishMode?: KuroFinishMode;
+  variant?: "full" | "missing-silhouette";
   eyeExpressionOverride?: KuroEyeExpression;
   reducedMotion?: boolean;
   /** Enable subtle 2.5D cursor/hover depth parallax across Kuro's layers */
@@ -43,6 +44,7 @@ const EYE_Y = 131.5;
 export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
   state = "idle",
   finishMode = "plush",
+  variant = "full",
   eyeExpressionOverride = "normal",
   reducedMotion = false,
   enableParallax = true,
@@ -321,6 +323,7 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
       data-testid={testId}
       data-mascot-state={normalizedState}
       data-finish-mode={finishMode}
+      data-mascot-variant={variant}
       onMouseEnter={() => interactive && setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={interactive || onClick ? handleClick : undefined}
@@ -329,6 +332,140 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
       } ${className}`}
       style={squishStyle}
     >
+      {variant === "missing-silhouette" ? (
+        <svg
+          viewBox="-16 -18 348 352"
+          overflow="visible"
+          role="img"
+          aria-label={ariaLabel}
+          data-kuro-missing-silhouette="true"
+          className="w-full h-full block overflow-visible"
+        >
+          {/* Floating base ring silhouette */}
+          <g style={ringLayerStyle}>
+            <g className={reducedMotion ? undefined : "kuro-25d-ring-float"}>
+              <ellipse
+                cx="158"
+                cy="279"
+                rx="63"
+                ry="15.5"
+                fill="rgba(168, 162, 158, 0.14)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+              />
+            </g>
+          </g>
+
+          {/* Dashed translucent grey Kuro silhouette + bold friendly "?" */}
+          <g className={reducedMotion ? undefined : "kuro-25d-float"}>
+            <g style={rearLayerStyle}>
+              {/* Cat ears */}
+              <path
+                d="M 86 59 Q 72 20 100 15 Q 119 24 128 49 Z"
+                fill="rgba(168, 162, 158, 0.22)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M 230 59 Q 244 20 216 15 Q 197 24 188 49 Z"
+                fill="rgba(168, 162, 158, 0.22)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+                strokeLinejoin="round"
+              />
+              {/* Headband arch */}
+              <path
+                d="M 55 154 C 52 60, 100 34, 158 34 C 216 34, 264 60, 261 154"
+                fill="none"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+                strokeLinecap="round"
+              />
+              {/* U-yoke */}
+              <path
+                d="M 69 166 L 69 206 C 69 245, 110 258, 158 258 C 206 258, 247 245, 247 206 L 247 166"
+                fill="none"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+                strokeLinecap="round"
+              />
+            </g>
+
+            {/* Body silhouette */}
+            <g style={bodyLayerStyle}>
+              <rect
+                x="78"
+                y="64"
+                width="160"
+                height="174"
+                rx="70"
+                fill="rgba(168, 162, 158, 0.22)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+              />
+            </g>
+
+            {/* Side earcups silhouette */}
+            <g style={cupLayerStyle}>
+              <rect
+                x="38"
+                y="107"
+                width="30"
+                height="66"
+                rx="15"
+                fill="rgba(168, 162, 158, 0.22)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+              />
+              <rect
+                x="248"
+                y="107"
+                width="30"
+                height="66"
+                rx="15"
+                fill="rgba(168, 162, 158, 0.22)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+              />
+            </g>
+
+            {/* Face visor + bold "?" */}
+            <g style={faceLayerStyle}>
+              <rect
+                x="100"
+                y="100"
+                width="116"
+                height="76"
+                rx="27"
+                fill="rgba(120, 113, 108, 0.16)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+              />
+              <text
+                x="158"
+                y="153"
+                textAnchor="middle"
+                fill="rgba(231, 229, 228, 0.86)"
+                fontSize="58"
+                fontWeight="800"
+                fontFamily="system-ui, -apple-system, sans-serif"
+              >
+                ?
+              </text>
+            </g>
+          </g>
+        </svg>
+      ) : (
       <svg
         viewBox="-16 -18 348 352"
         overflow="visible"
@@ -978,6 +1115,7 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
           </g>
         </g>
       </svg>
+      )}
     </div>
   );
 };

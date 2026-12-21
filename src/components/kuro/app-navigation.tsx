@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type RefObject } from "react";
+import { useRef } from "react";
 import { Download } from "lucide-react";
 import { KuroLogoMark } from "@/components/kuro/kuro-logo-mark";
 import {
@@ -19,8 +19,8 @@ export interface AppNavigationProps {
   onNavigate: (target: KuroNavDestination) => void;
   /** Optional hidden 5-click Kuro logo callback launching isolated preview mode. */
   onLogoEasterEgg?: () => void;
-  /** Mobile-only `#home` portal target anchored under the top sticky bar. */
-  mobileIslandSlotRef?: RefObject<HTMLDivElement | null>;
+  /** Mobile-only `#home` portal target anchored behind the bottom edge of the top sticky bar. */
+  mobileSlotRef?: (node: HTMLDivElement | null) => void;
   /** `studio` renders the nav on the dark broadcast surface (Home/Episodes). */
   tone?: "default" | "studio";
 }
@@ -39,7 +39,7 @@ export function AppNavigation({
   onOpenInstall,
   onNavigate,
   onLogoEasterEgg,
-  mobileIslandSlotRef,
+  mobileSlotRef,
   tone = "default",
 }: AppNavigationProps) {
   const logoTapTimesRef = useRef<number[]>([]);
@@ -66,8 +66,9 @@ export function AppNavigation({
         data-kuro-sticky-header="true"
         className={`${
           hideMobileHeader ? "hidden md:block" : "block"
-        } sticky top-0 z-40 w-full border-b border-[#FAF7F2]/10 bg-[#141210]/90 backdrop-blur-md`}
+        } sticky top-0 z-40 w-full`}
       >
+        <div className="relative z-40 w-full border-b border-[#FAF7F2]/10 bg-[#141210]/90 backdrop-blur-md">
         <div
           data-kuro-nav-bar="full-width"
           className="relative mx-auto flex h-14 w-full max-w-[1180px] items-center justify-between gap-3 px-4 sm:px-6"
@@ -183,14 +184,16 @@ export function AppNavigation({
             ) : null}
           </div>
 
-          {currentScreen === "home" && mobileIslandSlotRef ? (
-            <div
-              ref={mobileIslandSlotRef}
-              data-kuro-mobile-island-slot="true"
-              className="pointer-events-none absolute inset-x-0 top-[calc(100%-2px)] z-10 flex flex-col items-center sm:hidden"
-            />
-          ) : null}
         </div>
+        </div>
+
+        {currentScreen === "home" && mobileSlotRef ? (
+          <div
+            ref={mobileSlotRef}
+            data-kuro-mobile-island-slot="true"
+            className="pointer-events-none absolute inset-x-0 top-[calc(100%-2px)] z-30 flex flex-col items-center sm:hidden"
+          />
+        ) : null}
       </header>
 
       {showMobileNav ? (

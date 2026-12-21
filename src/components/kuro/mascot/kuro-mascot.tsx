@@ -467,6 +467,7 @@ export function KuroMascot({
         <KuroMascotSvg
           state={state}
           finishMode={finishMode}
+          variant={isHomeRoute && enable3D ? "missing-silhouette" : "full"}
           eyeExpressionOverride={effectiveSvgEye}
           reducedMotion={svgReducedMotion}
           enableParallax={motionEnabled && !roomRoamMode}
