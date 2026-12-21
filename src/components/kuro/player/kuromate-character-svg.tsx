@@ -2178,6 +2178,24 @@ export function KuromateCharacterSvg({
           {viseme === "round-oo" && (
             <circle cx="130" cy={my + 3.5} r="6.5" fill="none" stroke={led} strokeWidth="3.2" />
           )}
+          {viseme === "f-v" && (
+            <g>
+              <rect x="115" y={my - 1} width="30" height="4.2" rx="1.6" fill={led} />
+              <rect x="120" y={my + 4.4} width="20" height="2.6" rx="1.3" fill={p.accentPin} opacity="0.88" />
+            </g>
+          )}
+          {viseme === "th-l" && (
+            <g>
+              <rect x="116" y={my - 2} width="28" height="10" rx="5" fill="none" stroke={led} strokeWidth="2.8" />
+              <rect x="123" y={my + 2.2} width="14" height="3.2" rx="1.6" fill={p.accentPin} />
+            </g>
+          )}
+          {viseme === "ch-sh" && (
+            <g>
+              <rect x="121" y={my - 2} width="18" height="11" rx="3.2" fill="none" stroke={led} strokeWidth="2.8" />
+              <rect x="125" y={my + 2.5} width="10" height="2.6" rx="1.2" fill={led} opacity="0.9" />
+            </g>
+          )}
           {viseme === "grin-laugh" && (
             <path d={`M114 ${my - 1} L146 ${my - 1} Q144 ${my + 13} 130 ${my + 13} Q116 ${my + 13} 114 ${my - 1} Z`} fill={led} />
           )}
@@ -2228,6 +2246,27 @@ export function KuromateCharacterSvg({
           <g>
             <ellipse cx="130" cy={my + 6} rx="8" ry="9" fill={mouthDark} />
             <ellipse cx="130" cy={my + 11} rx="4.2" ry="2.4" fill={tongueFill} />
+          </g>
+        )}
+        {viseme === "f-v" && (
+          <g>
+            <path d={`M116 ${my + 1} Q130 ${my + 2.5} 144 ${my + 1} Q142 ${my + 9} 130 ${my + 9.2} Q118 ${my + 9} 116 ${my + 1} Z`} fill={mouthDark} />
+            <path d={`M118 ${my + 0.4} Q130 ${my - 0.5} 142 ${my + 0.4} L141 ${my + 4.8} Q130 ${my + 5.6} 119 ${my + 4.8} Z`} fill={teethFill} />
+            <path d={`M119 ${my + 6.4} Q130 ${my + 9.8} 141 ${my + 6.4}`} fill="none" stroke={lipStroke} strokeWidth="2.6" strokeLinecap="round" />
+          </g>
+        )}
+        {viseme === "th-l" && (
+          <g>
+            <path d={`M116 ${my} Q130 ${my - 1.5} 144 ${my} Q143 ${my + 10.5} 130 ${my + 10.5} Q117 ${my + 10.5} 116 ${my} Z`} fill={mouthDark} />
+            <path d={`M119 ${my + 0.2} Q130 ${my - 0.8} 141 ${my + 0.2} L140 ${my + 3.4} L120 ${my + 3.4} Z`} fill={teethFill} />
+            <ellipse cx="130" cy={my + 6.6} rx="6.6" ry="3.2" fill={tongueFill} />
+          </g>
+        )}
+        {viseme === "ch-sh" && (
+          <g>
+            <rect x="120.5" y={my - 1} width="19" height="12.5" rx="4.5" fill={mouthDark} />
+            <rect x="123" y={my + 0.8} width="14" height="3.2" rx="1.2" fill={teethFill} />
+            <ellipse cx="130" cy={my + 8.6} rx="4.5" ry="2.2" fill={tongueFill} />
           </g>
         )}
         {viseme === "grin-laugh" && (

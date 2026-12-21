@@ -93,6 +93,7 @@ export function EpisodePlayer({
   episode,
   source,
   queue,
+  requestedOptions,
   studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
   savedOffline = false,
   isSavingOffline = false,
@@ -103,6 +104,7 @@ export function EpisodePlayer({
   onOpenEpisodes,
 }: EpisodePlayerProps) {
   const { snapshot } = queue;
+  const effectiveTone: Tone = episode.tone ?? requestedOptions?.tone ?? "casual";
 
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
@@ -125,6 +127,7 @@ export function EpisodePlayer({
 
   const stageRef = useRef<HTMLElement | null>(null);
   const smoothedEnergyRef = useRef(0);
+  const prevEnergyByHostRef = useRef<Record<string, number>>({});
   const lastSpeechKeyRef = useRef("");
   const mouthOpenByHostRef = useRef<Record<string, boolean>>({});
   const playerPerfGuardRef = useRef(createAdaptivePerfGuard(67));
@@ -133,6 +136,7 @@ export function EpisodePlayer({
     activeSpeakerId: string;
     segmentId: string;
     captionText: string;
+    tone: Tone;
     emotion: "neutral" | "curious" | "explaining" | "reacting";
     durationMs: number;
     baseIntraMs: number;
@@ -509,6 +513,7 @@ export function EpisodePlayer({
           activeSpeakerId: snapshot?.activeSpeakerId ?? currentSegment.speakerId,
           segmentId: currentSegment.id,
           captionText: currentSegment.text,
+          tone: effectiveTone,
           emotion: currentSegment.emotion,
           durationMs: Math.max(1, timingWindow.durationMs),
           baseIntraMs: timingWindow.intraElapsedMs,
@@ -529,6 +534,7 @@ export function EpisodePlayer({
     isAudioSpeaking,
     studioStyle.artStyle,
     prefersReducedMotion,
+    effectiveTone,
   ]);
 
   // Parent-owned bounded speech scheduler (15 Hz smooth / 10 Hz Sketchbook / 9 fps Pixel / 8 fps Clay),
@@ -537,6 +543,7 @@ export function EpisodePlayer({
     if (!isSpeechTimerRunning) {
       lastSpeechKeyRef.current = "";
       mouthOpenByHostRef.current = {};
+      prevEnergyByHostRef.current = {};
       return;
     }
 
@@ -572,10 +579,14 @@ export function EpisodePlayer({
       for (const host of ctx.hosts) {
         const isHostSpeaking = ctx.isAudioSpeaking && host.id === ctx.activeSpeakerId;
         const wasMouthOpen = Boolean(mouthOpenByHostRef.current[host.id]);
+        const hostEnergy = isHostSpeaking ? energy : 0;
+        const prevEnergy = prevEnergyByHostRef.current[host.id];
         const sample = computeRealAudioSpeechSample({
           captionText: ctx.captionText,
           captionProgress,
-          audioEnergy: isHostSpeaking ? energy : 0,
+          audioEnergy: hostEnergy,
+          prevAudioEnergy: prevEnergy,
+          tone: ctx.tone,
           emotion: ctx.emotion,
           elapsedSec: quantizedSec,
           isSpeaking: isHostSpeaking,
@@ -584,6 +595,7 @@ export function EpisodePlayer({
           wasMouthOpen,
         });
         mouthOpenByHostRef.current[host.id] = isHostSpeaking ? Boolean(sample.mouthOpen) : false;
+        prevEnergyByHostRef.current[host.id] = hostEnergy;
         byHostId[host.id] = sample;
         keyParts.push(`${host.id}:${buildQuantizedSpeechSampleKey(sample, quantizedSec, ctx.artStyle)}`);
       }
@@ -626,6 +638,7 @@ export function EpisodePlayer({
         captionText: seg?.text ?? "",
         captionProgress,
         audioEnergy: speakingHere ? (prefersReducedMotion ? 0.65 : 0.45) : 0,
+        tone: effectiveTone,
         emotion: seg?.emotion ?? "neutral",
         elapsedSec,
         isSpeaking: speakingHere,
@@ -636,6 +649,7 @@ export function EpisodePlayer({
     return out;
   }, [
     currentSegment,
+    effectiveTone,
     episode.hosts,
     isAudioSpeaking,
     prefersReducedMotion,

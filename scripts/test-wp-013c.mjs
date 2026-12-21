@@ -805,6 +805,137 @@ function createMockCanvasContext() {
       prepSrc.includes("h-[var(--prep-desk-h)]") &&
       prepSrc.includes("const baseY = isThree ? 204 : 186;"),
   );
+
+  // Commit 17 checks: weighted grapheme->viseme tokenizer, 9 visemes (f-v/th-l/ch-sh), Robot LED mouths,
+  // monotonic captionProgress indexing (zero modulo looping), rising-onset vowel assist, and tone-aware motion.
+  const visemeMod = await import("@/lib/experience/speech-visemes");
+  const previewCompSrc = read("src/components/kuro/kuromate-preview.tsx");
+  const playerCompSrc = read("src/components/kuro/player/episode-player.tsx");
+
+  const photoTokens = visemeMod.tokenizeCaptionVisemes("photosynthesis", "explaining");
+  const photoShapes = photoTokens.map((t) => t.shape);
+  const fvShapes = visemeMod.extractCaptionVisemes("five very fast", "explaining");
+  const thShapes = visemeMod.extractCaptionVisemes("think the", "explaining");
+  const shShapes = visemeMod.extractCaptionVisemes("she", "explaining");
+  const momBobShapes = visemeMod.extractCaptionVisemes("mom bob", "neutral");
+  const noPunctShapes = visemeMod.extractCaptionVisemes("one two three four five six", "neutral");
+  const withPunctShapes = visemeMod.extractCaptionVisemes("hello, world", "neutral");
+
+  const startSample = visemeMod.computeRealAudioSpeechSample({
+    captionText: "mom bob five think she",
+    captionProgress: 0,
+    audioEnergy: 0.52,
+    emotion: "explaining",
+    elapsedSec: 1.5,
+    isSpeaking: true,
+    isPlaying: true,
+    wasMouthOpen: true,
+  });
+  const endSample = visemeMod.computeRealAudioSpeechSample({
+    captionText: "mom bob five think she",
+    captionProgress: 1,
+    audioEnergy: 0.52,
+    emotion: "explaining",
+    elapsedSec: 1.5,
+    isSpeaking: true,
+    isPlaying: true,
+    wasMouthOpen: true,
+  });
+  // Verify captionProgress=1 lands on final token ("wide-ee" in "she") even when elapsedSec varies
+  const endSampleLaterClock = visemeMod.computeRealAudioSpeechSample({
+    captionText: "mom bob five think she",
+    captionProgress: 1,
+    audioEnergy: 0.52,
+    emotion: "explaining",
+    elapsedSec: 9.75,
+    isSpeaking: true,
+    isPlaying: true,
+    wasMouthOpen: true,
+  });
+  // Verify rising-onset vowel assist steps forward from initial consonant ("closed-m" in "mom") to "round-oo"
+  const onsetAssistSample = visemeMod.computeRealAudioSpeechSample({
+    captionText: "mom bob",
+    captionProgress: 0,
+    audioEnergy: 0.6,
+    prevAudioEnergy: 0.1,
+    emotion: "explaining",
+    elapsedSec: 1.5,
+    isSpeaking: true,
+    isPlaying: true,
+    wasMouthOpen: true,
+  });
+
+  // Verify playful > casual > serious tone scaling on gesture, head bob, tilt, and ear bounce
+  const toneSerious = visemeMod.computeRealAudioSpeechSample({
+    captionText: "Look at how calmly cells replicate DNA.",
+    captionProgress: 0.45,
+    audioEnergy: 0.62,
+    tone: "serious",
+    emotion: "explaining",
+    elapsedSec: 1.5,
+    isSpeaking: true,
+    isPlaying: true,
+  });
+  const toneCasual = visemeMod.computeRealAudioSpeechSample({
+    captionText: "Look at how calmly cells replicate DNA.",
+    captionProgress: 0.45,
+    audioEnergy: 0.62,
+    tone: "casual",
+    emotion: "explaining",
+    elapsedSec: 1.5,
+    isSpeaking: true,
+    isPlaying: true,
+  });
+  const tonePlayful = visemeMod.computeRealAudioSpeechSample({
+    captionText: "Look at how calmly cells replicate DNA.",
+    captionProgress: 0.45,
+    audioEnergy: 0.62,
+    tone: "playful",
+    emotion: "explaining",
+    elapsedSec: 1.5,
+    isSpeaking: true,
+    isPlaying: true,
+  });
+
+  check(
+    "17. Commit 17: 9 visemes (f-v/th-l/ch-sh), weighted grapheme tokenizer, monotonic progress, Robot LED mouths & tone motion profiles",
+    visemeMod.VISEME_SHAPES.length === 9 &&
+      visemeMod.VISEME_SHAPES.includes("f-v") &&
+      visemeMod.VISEME_SHAPES.includes("th-l") &&
+      visemeMod.VISEME_SHAPES.includes("ch-sh") &&
+      photoShapes.includes("f-v") &&
+      photoShapes.includes("th-l") &&
+      !photoShapes.every((s) => s === "round-oo") &&
+      fvShapes.includes("f-v") &&
+      thShapes.includes("th-l") &&
+      shShapes.includes("ch-sh") &&
+      momBobShapes[0] === "closed-m" &&
+      momBobShapes[momBobShapes.length - 1] === "closed-m" &&
+      !noPunctShapes.includes("rest") &&
+      withPunctShapes.includes("rest") &&
+      startSample.viseme === "closed-m" &&
+      endSample.viseme === endSampleLaterClock.viseme &&
+      onsetAssistSample.viseme === "round-oo" &&
+      tonePlayful.gestureAmount > toneCasual.gestureAmount &&
+      toneCasual.gestureAmount > toneSerious.gestureAmount &&
+      Math.abs(tonePlayful.headBobY) > Math.abs(toneCasual.headBobY) &&
+      Math.abs(toneCasual.headBobY) > Math.abs(toneSerious.headBobY) &&
+      Math.abs(tonePlayful.earBounceDeg) > Math.abs(toneCasual.earBounceDeg) &&
+      Math.abs(toneCasual.earBounceDeg) > Math.abs(toneSerious.earBounceDeg) &&
+      charSvgSrc.includes('viseme === "f-v"') &&
+      charSvgSrc.includes('viseme === "th-l"') &&
+      charSvgSrc.includes('viseme === "ch-sh"') &&
+      videoRendererSrc.includes('viseme === "f-v"') &&
+      videoRendererSrc.includes('viseme === "th-l"') &&
+      videoRendererSrc.includes('viseme === "ch-sh"') &&
+      videoRendererSrc.includes("if (isRobot)") &&
+      formSrc.includes("tone={tone}") &&
+      previewCompSrc.includes("prevAudioEnergy: prevEnergy") &&
+      playerCompSrc.includes("const effectiveTone: Tone = episode.tone ?? requestedOptions?.tone ?? \"casual\";") &&
+      playerCompSrc.includes("prevAudioEnergy: prevEnergy") &&
+      videoRendererSrc.includes("tone: episode.tone ?? \"casual\""),
+    `photo=${photoShapes.join(",")}, toneGest=(${toneSerious.gestureAmount},${toneCasual.gestureAmount},${tonePlayful.gestureAmount})`,
+  );
 }
 
 console.log(`\nWP-013C verification tests complete: ${passed} passed, ${failed} failed.`);

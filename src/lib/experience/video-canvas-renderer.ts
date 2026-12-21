@@ -1419,12 +1419,88 @@ function renderHostVisemeMouth(
   mouthY: number,
   scaleMultiplier: number,
   energy: number,
+  options?: {
+    isRobot?: boolean;
+    ledColor?: string;
+    accentColor?: string;
+    isNoir?: boolean;
+  },
 ): void {
   const s = scaleMultiplier;
-  const ink = "#111014";
+  const isRobot = Boolean(options?.isRobot);
+  const isNoir = Boolean(options?.isNoir);
+  const ink = isRobot ? (options?.ledColor ?? "#38E8FF") : isNoir ? "#18181F" : "#111014";
+  const accent = isRobot ? (options?.accentColor ?? "#F5BE58") : isNoir ? "#71717A" : "#FB7185";
+  const teeth = "#FFFDF9";
   const strokeW = Math.max(1.5, (artStyle === "pixel-art" ? 2.1 : 1.7) * s);
 
   ctx.save();
+  if (isRobot) {
+    if (viseme === "closed-m") {
+      drawRoundedRect(ctx, mouthX - 9 * s, mouthY - 1.2 * s, 18 * s, 2.8 * s, 1.4 * s);
+      ctx.fillStyle = ink;
+      ctx.fill();
+    } else if (viseme === "round-oo") {
+      const r = Math.max(3.2, (4.8 + energy * 1.2) * s);
+      ctx.beginPath();
+      ctx.arc(mouthX, mouthY + 0.5 * s, r, 0, Math.PI * 2);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(1.8, 2.4 * s);
+      ctx.stroke();
+    } else if (viseme === "f-v") {
+      drawRoundedRect(ctx, mouthX - 10 * s, mouthY - 2.6 * s, 20 * s, 2.8 * s, 1.1 * s);
+      ctx.fillStyle = ink;
+      ctx.fill();
+      drawRoundedRect(ctx, mouthX - 7 * s, mouthY + 1.4 * s, 14 * s, 2.0 * s, 1.0 * s);
+      ctx.fillStyle = accent;
+      ctx.fill();
+    } else if (viseme === "th-l") {
+      drawRoundedRect(ctx, mouthX - 9.5 * s, mouthY - 3.6 * s, 19 * s, 7.6 * s, 3.6 * s);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(1.6, 2.0 * s);
+      ctx.stroke();
+      drawRoundedRect(ctx, mouthX - 4.8 * s, mouthY - 0.5 * s, 9.6 * s, 2.3 * s, 1.1 * s);
+      ctx.fillStyle = accent;
+      ctx.fill();
+    } else if (viseme === "ch-sh") {
+      drawRoundedRect(ctx, mouthX - 6.6 * s, mouthY - 3.8 * s, 13.2 * s, 8.2 * s, 2.4 * s);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(1.6, 2.0 * s);
+      ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.fillRect(mouthX - 3.5 * s, mouthY - 0.6 * s, 7 * s, Math.max(1.5, 1.9 * s));
+    } else if (viseme === "wide-ee") {
+      ctx.fillStyle = ink;
+      drawRoundedRect(ctx, mouthX - 10.5 * s, mouthY - 2.4 * s, 4.5 * s, 5 * s, 1.6 * s);
+      ctx.fill();
+      drawRoundedRect(ctx, mouthX - 4.5 * s, mouthY - 3.8 * s, 9 * s, 7.8 * s, 2.2 * s);
+      ctx.fill();
+      drawRoundedRect(ctx, mouthX + 6 * s, mouthY - 2.4 * s, 4.5 * s, 5 * s, 1.6 * s);
+      ctx.fill();
+    } else if (viseme === "grin-laugh") {
+      drawRoundedRect(ctx, mouthX - 11 * s, mouthY - 3.4 * s, 22 * s, 9.4 * s, 4.4 * s);
+      ctx.fillStyle = ink;
+      ctx.fill();
+    } else if (viseme === "open-ah") {
+      drawRoundedRect(ctx, mouthX - 8 * s, mouthY - 3.6 * s, 16 * s, 8.6 * s, 4.0 * s);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(1.8, 2.2 * s);
+      ctx.stroke();
+      drawRoundedRect(ctx, mouthX - 4.2 * s, mouthY - 0.2 * s, 8.4 * s, 2.6 * s, 1.2 * s);
+      ctx.fillStyle = accent;
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(mouthX - 7 * s, mouthY - 0.4 * s);
+      ctx.quadraticCurveTo?.(mouthX, mouthY + 3.8 * s, mouthX + 7 * s, mouthY - 0.4 * s);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = strokeW;
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
   if (viseme === "closed-m") {
     ctx.beginPath();
     ctx.moveTo(mouthX - 7 * s, mouthY);
@@ -1432,6 +1508,42 @@ function renderHostVisemeMouth(
     ctx.strokeStyle = ink;
     ctx.lineWidth = strokeW;
     ctx.stroke();
+  } else if (viseme === "f-v") {
+    const w = 16 * s;
+    const h = 6.2 * s;
+    drawRoundedRect(ctx, mouthX - w / 2, mouthY - h * 0.42, w, h, h * 0.42);
+    ctx.fillStyle = ink;
+    ctx.fill();
+    ctx.fillStyle = teeth;
+    ctx.fillRect(mouthX - w * 0.4, mouthY - h * 0.4, w * 0.8, Math.max(1.8, h * 0.42));
+  } else if (viseme === "th-l") {
+    const w = 15.5 * s;
+    const h = 7.4 * s;
+    drawRoundedRect(ctx, mouthX - w / 2, mouthY - h * 0.45, w, h, h * 0.45);
+    ctx.fillStyle = ink;
+    ctx.fill();
+    ctx.fillStyle = teeth;
+    ctx.fillRect(mouthX - w * 0.36, mouthY - h * 0.42, w * 0.72, Math.max(1.5, h * 0.28));
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    if (ctx.ellipse) {
+      ctx.ellipse(mouthX, mouthY + h * 0.16, w * 0.28, h * 0.26, 0, 0, Math.PI * 2);
+    } else {
+      ctx.arc(mouthX, mouthY + h * 0.16, w * 0.24, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  } else if (viseme === "ch-sh") {
+    const w = 12 * s;
+    const h = 8.4 * s;
+    drawRoundedRect(ctx, mouthX - w / 2, mouthY - h * 0.48, w, h, 3 * s);
+    ctx.fillStyle = ink;
+    ctx.fill();
+    ctx.fillStyle = teeth;
+    ctx.fillRect(mouthX - w * 0.34, mouthY - h * 0.36, w * 0.68, Math.max(1.4, h * 0.24));
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(mouthX, mouthY + h * 0.22, w * 0.22, 0, Math.PI);
+    ctx.fill();
   } else if (viseme === "round-oo") {
     const rX = Math.max(3.2, (4.2 + energy * 1.6) * s);
     const rY = Math.max(3.8, (5.2 + energy * 2.1) * s);
@@ -1450,7 +1562,7 @@ function renderHostVisemeMouth(
     ctx.fillStyle = ink;
     ctx.fill();
     // Bright top tooth strip
-    ctx.fillStyle = "#FFFDF9";
+    ctx.fillStyle = teeth;
     ctx.fillRect(mouthX - w * 0.34, mouthY - h * 0.35, w * 0.68, Math.max(1.5, h * 0.32));
   } else if (viseme === "grin-laugh") {
     const w = (19 + energy * 3) * s;
@@ -1458,9 +1570,9 @@ function renderHostVisemeMouth(
     drawRoundedRect(ctx, mouthX - w / 2, mouthY - h * 0.45, w, h, h * 0.45);
     ctx.fillStyle = ink;
     ctx.fill();
-    ctx.fillStyle = "#FFFDF9";
+    ctx.fillStyle = teeth;
     ctx.fillRect(mouthX - w * 0.36, mouthY - h * 0.36, w * 0.72, Math.max(1.8, h * 0.28));
-    ctx.fillStyle = "#FB7185";
+    ctx.fillStyle = accent;
     ctx.beginPath();
     ctx.arc(mouthX, mouthY + h * 0.22, w * 0.22, 0, Math.PI);
     ctx.fill();
@@ -1470,7 +1582,7 @@ function renderHostVisemeMouth(
     drawRoundedRect(ctx, mouthX - w / 2, mouthY - h / 2, w, h, w * 0.42);
     ctx.fillStyle = ink;
     ctx.fill();
-    ctx.fillStyle = "#F472B6";
+    ctx.fillStyle = accent;
     ctx.beginPath();
     ctx.arc(mouthX, mouthY + h * 0.18, w * 0.26, 0, Math.PI);
     ctx.fill();
@@ -2097,9 +2209,14 @@ function renderKuromateCell(
     );
   }
 
-  // 6 true phoneme viseme shapes synced to caption & PCM energy
+  // 9 true phoneme viseme shapes synced to caption progress, PCM energy & Robot LED visor contrast
   const mouthY = headCenterY + headH * 0.18;
-  renderHostVisemeMouth(ctx, speechSample.viseme, artStyle, anchorX, mouthY, scaleMultiplier, speechSample.energy);
+  renderHostVisemeMouth(ctx, speechSample.viseme, artStyle, anchorX, mouthY, scaleMultiplier, speechSample.energy, {
+    isRobot,
+    ledColor: palette.accent,
+    accentColor: "#F5BE58",
+    isNoir,
+  });
 
   // Curved tinted glass visor dome + specular highlight over Astro face
   if (isAstro) {
@@ -3188,6 +3305,7 @@ export function renderEpisodeVideoFrame(
       captionText: activeSegment?.text ?? "",
       captionProgress,
       audioEnergy: hostEnergy,
+      tone: episode.tone ?? "casual",
       emotion: entry.isReacting && !speakingNow ? "reacting" : speechEmotion,
       elapsedSec: steppedSec,
       isSpeaking: speakingNow,

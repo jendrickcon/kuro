@@ -239,6 +239,7 @@ export function CreationForm({
         <div className="min-w-0 lg:sticky lg:top-[76px] lg:self-start">
           <KuromatePreview
             hostCount={hostCount}
+            tone={tone}
             styleConfig={studioStyle}
             reducedMotion={reducedMotion}
           />

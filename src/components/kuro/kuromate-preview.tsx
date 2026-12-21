@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Maximize2 } from "lucide-react";
+import type { Tone } from "@contracts/episode.schema";
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import { ArtStyleDefs, RISO_PALETTE, StageArtStyleDefsRoot } from "@/components/kuro/studio/art-style-defs";
 import { PixelArtCanvas } from "@/components/kuro/studio/pixel-art-canvas";
@@ -73,6 +74,7 @@ const CALM_REDUCED_SPEECH: SpeechFrameSample = {
 
 export interface KuromatePreviewProps {
   hostCount: 2 | 3;
+  tone?: Tone;
   styleConfig?: StudioStyleConfig;
   reducedMotion?: boolean;
   className?: string;
@@ -85,6 +87,7 @@ export interface KuromatePreviewProps {
  */
 export function KuromatePreview({
   hostCount,
+  tone = "casual",
   styleConfig = DEFAULT_STUDIO_STYLE_CONFIG,
   reducedMotion = false,
   className = "",
@@ -116,6 +119,7 @@ export function KuromatePreview({
   const prevStepKeyRef = useRef<string>("");
   const prevStyleSigRef = useRef<string>("");
   const mouthOpenByHostRef = useRef<Record<string, boolean>>({});
+  const prevEnergyByHostRef = useRef<Record<string, number>>({});
   const perfGuardRef = useRef(createAdaptivePerfGuard(85));
 
   const sequence = getAutoDirectorPreviewSequence(hostCount);
@@ -337,10 +341,13 @@ export function KuromatePreview({
             ? computePreviewSpeechCadence(stepElapsedMs / 1000, sampleLine.emotion)
             : 0;
           const wasOpen = Boolean(mouthOpenByHostRef.current[host.id]);
+          const prevEnergy = prevEnergyByHostRef.current[host.id];
           const sample = computeRealAudioSpeechSample({
             captionText: sampleLine.text,
             captionProgress: turnProgress,
             audioEnergy: energy,
+            prevAudioEnergy: prevEnergy,
+            tone,
             emotion: sampleLine.emotion,
             elapsedSec: quantizedSec,
             isSpeaking: isSpeakingHere,
@@ -349,6 +356,7 @@ export function KuromatePreview({
             wasMouthOpen: wasOpen,
           });
           mouthOpenByHostRef.current[host.id] = Boolean(sample.mouthOpen);
+          prevEnergyByHostRef.current[host.id] = energy;
           speechByHostId[host.id] = sample;
           sigParts.push(`${host.id}:${buildQuantizedSpeechSampleKey(sample, quantizedSec, styleConfig.artStyle)}`);
         }
@@ -385,6 +393,7 @@ export function KuromatePreview({
     perfDegraded,
     reducedMotion,
     styleConfig.artStyle,
+    tone,
   ]);
 
   const effectiveSpeechByHost: Record<string, SpeechFrameSample> = reducedMotion
