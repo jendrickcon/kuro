@@ -767,13 +767,11 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   const backgroundEpisodeTitle =
     preparingEntry?.episode.title ?? (input.trim() || "Preparing your conversation");
 
-  // Episodes screen hides bottom-right island when empty & idle (Kuro perches on hero CTA instead),
-  // shows "cooking" while busy, and shows "create" once >= 1 episode exists.
+  // Reserve FloatingKuroIsland strictly for active background generation on #episodes
+  // (+ Create new episode sits naturally in the Your Kuro Episodes heading row once >= 1 episode exists).
   const episodesFloatingMode: FloatingIslandMode = isBackgroundCooking
     ? "cooking"
-    : state.entries.length === 0
-      ? "hidden"
-      : "create";
+    : "hidden";
   const shellFloatingMode: FloatingIslandMode =
     screen === "home" || screen === "create"
       ? isBackgroundCooking
@@ -828,7 +826,11 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               : isStudioScreen
                 ? `relative z-10 w-full ${screen === "episodes" && showMobileNavPadding ? "pb-24 md:pb-0" : "pb-0"}`
                 : `relative z-10 mx-auto w-full max-w-[1160px] px-3 pt-4 sm:px-6 sm:pt-6 ${
-                    showMobileNavPadding ? "pb-24 md:pb-10" : "pb-8"
+                    screen === "prepare"
+                      ? "pb-0 md:pb-6"
+                      : showMobileNavPadding
+                        ? "pb-24 md:pb-10"
+                        : "pb-8"
                   }`
           }
         >

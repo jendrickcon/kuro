@@ -283,9 +283,9 @@ function createMockCanvasContext() {
       roomSrc.includes('if (panoramicLandscape) return "220 90 1000 562.5"') &&
       islandSrc.includes("KuroMascotSvg") &&
       islandSrc.includes("overflow-visible") &&
-      episodesSrc.includes('mode={floatingIslandMode === "ready" ? "create" : floatingIslandMode}') &&
-      shellSrc.includes('? "hidden"') &&
-      shellSrc.includes('state.entries.length === 0'),
+      episodesSrc.includes('visible={!exportingVideoState && activeFloatingMode === "cooking"}') &&
+      shellSrc.includes('? "cooking"') &&
+      shellSrc.includes(': "hidden";'),
   );
 }
 
@@ -1257,6 +1257,37 @@ function createMockCanvasContext() {
       navSrc.includes("top-[calc(100%-2px)] z-30 flex flex-col items-center sm:hidden") &&
       shellSrc.includes("mobileIslandSlotNode={mobileSlotNode}"),
     `splash3d=${splash3dSize}B`,
+  );
+  // Commit 25 check: mobile bottom nav stays visible during preparing (zero dock overlap),
+  // Episodes heading Create CTA (no duplicate idle island), larger readable type/pills,
+  // and 5-click "Your Kuro Episodes" mock preview Easter egg.
+  const libMod25 = await import("@/lib/experience/episodes-library");
+  const mockEntries25 = libMod25.buildMockEpisodesPreviewEntries();
+  const mockArtStyles25 = new Set(mockEntries25.map((e) => e.studioStyle?.artStyle));
+  check(
+    "25. Commit 25: mobile nav during preparing, Episodes heading Create CTA, larger readable type & 5-click mock episodes/loading preview",
+    navMod.shouldShowMobileBottomNav("prepare") === true &&
+      navMod.shouldShowMobileBottomNav("player") === false &&
+      prepSrc.includes("pt-2 pb-24 sm:pt-4 md:pb-6") &&
+      breakoutSrc2.includes("bottom-[max(5.25rem,calc(env(safe-area-inset-bottom)+4.75rem))]") &&
+      episodesSrc.includes('data-kuro-episodes-heading-create="true"') &&
+      episodesSrc.includes('testId="episodes-heading-cta-kuro-svg"') &&
+      episodesSrc.includes('data-kuro-episodes-mock-exit="true"') &&
+      episodesSrc.includes('data-kuro-episodes-mock-generating="true"') &&
+      episodesSrc.includes("lg:text-[15.5px]") &&
+      episodesSrc.includes("lg:text-[13.5px]") &&
+      episodesSrc.includes("lg:text-[13px]") &&
+      episodesSrc.includes("p-5 lg:gap-4 lg:p-7") &&
+      episodesSrc.includes("buildMockEpisodesPreviewEntries") &&
+      mockEntries25.length === 4 &&
+      mockArtStyles25.has("editorial-vector") &&
+      mockArtStyles25.has("sketchbook") &&
+      mockArtStyles25.has("claymation") &&
+      mockArtStyles25.has("pixel-art") &&
+      mockEntries25.some((e) => e.snapshot.elapsedMs > 0) &&
+      mockEntries25.some((e) => !e.savedOffline) &&
+      mockEntries25.some((e) => e.episode.hosts.length === 3),
+    `mockCount=${mockEntries25.length}, styles=${[...mockArtStyles25].join(",")}`,
   );
 }
 

@@ -28,6 +28,7 @@ import {
 import { exportEpisodeVideo } from "@/lib/experience/video-exporter";
 import {
   buildFeaturedPlayAriaLabel,
+  buildMockEpisodesPreviewEntries,
   deriveEpisodePlaybackMeta,
   SAMPLE_PREVIEW_DURATION_LABEL,
   selectFeaturedEpisode,
@@ -321,7 +322,10 @@ export function SessionEpisodesScreen({
   } | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [episodesMockPreview, setEpisodesMockPreview] = useState(false);
+  const [mockCookingPct, setMockCookingPct] = useState(34);
 
+  const headingTapTimesRef = useRef<number[]>([]);
   const episodesContainerRef = useRef<HTMLElement | null>(null);
   const videoExportAbortRef = useRef<AbortController | null>(null);
   const videoExportCleanupsRef = useRef<Array<() => void>>([]);
@@ -341,18 +345,49 @@ export function SessionEpisodesScreen({
   useProximityField(episodesContainerRef, { reducedMotion });
 
   const sampleEpisode = useMemo(() => getSampleEpisode(), []);
+  const mockPreviewEntries = useMemo(
+    () => (episodesMockPreview ? buildMockEpisodesPreviewEntries() : []),
+    [episodesMockPreview],
+  );
+
+  // Smooth looping mock background generation bar (12% -> 92%) strictly inside isolated Preview Mode.
+  useEffect(() => {
+    if (!episodesMockPreview || reducedMotion) return;
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      setMockCookingPct((prev) => (prev >= 92 ? 12 : prev + 2));
+    }, 180);
+    return () => window.clearInterval(id);
+  }, [episodesMockPreview, reducedMotion]);
+
+  function handleHeadingClick() {
+    const now = Date.now();
+    const recent = headingTapTimesRef.current.filter((ts) => now - ts <= 2500);
+    recent.push(now);
+    if (recent.length >= 5) {
+      headingTapTimesRef.current = [];
+      setOpenMenuId(null);
+      setMockCookingPct(12);
+      setEpisodesMockPreview((prev) => !prev);
+      setDownloadFeedback(null);
+      return;
+    }
+    headingTapTimesRef.current = recent;
+  }
+
+  const effectiveEntries = episodesMockPreview ? mockPreviewEntries : entries;
 
   // Deduplicate entries and implement Hero priority: Continue Watching (if in progress) else Recently Created.
   const deduplicatedEntries = useMemo(() => {
     const seen = new Set<string>();
     const unique: SessionEpisodeRecord[] = [];
-    for (const entry of entries) {
+    for (const entry of effectiveEntries) {
       if (seen.has(entry.entryId)) continue;
       seen.add(entry.entryId);
       unique.push(entry);
     }
     return unique;
-  }, [entries]);
+  }, [effectiveEntries]);
 
   const { featuredEntry, heroMode } = useMemo(() => {
     if (deduplicatedEntries.length === 0) {
@@ -444,7 +479,26 @@ export function SessionEpisodesScreen({
   );
   const hasSessionEpisodes = deduplicatedEntries.length > 0;
 
+  const activeFloatingMode: FloatingIslandMode = episodesMockPreview
+    ? "cooking"
+    : floatingIslandMode === "cooking"
+      ? "cooking"
+      : "hidden";
+  const effectivePrepHeadline = episodesMockPreview
+    ? "Creating new episode…"
+    : backgroundPrepHeadline;
+  const effectivePrepTitle = episodesMockPreview
+    ? "How Quantum Memory Works"
+    : backgroundPrepTitle;
+  const effectivePrepProgress = episodesMockPreview
+    ? (reducedMotion ? 56 : mockCookingPct) / 100
+    : backgroundPrepProgress;
+
   async function triggerSaveOffline(entryId: string) {
+    if (episodesMockPreview) {
+      setDownloadFeedback("Preview Mode — exit to modify real episodes.");
+      return;
+    }
     if (!onSaveOffline) return;
     const res = await onSaveOffline(entryId);
     if (!res || res.ok) {
@@ -455,6 +509,10 @@ export function SessionEpisodesScreen({
   }
 
   async function triggerRemoveOfflineCopy(entryId: string) {
+    if (episodesMockPreview) {
+      setDownloadFeedback("Preview Mode — exit to modify real episodes.");
+      return;
+    }
     if (!onRemoveOfflineCopy) return;
     const res = await onRemoveOfflineCopy(entryId);
     if (!res || res.ok) {
@@ -544,12 +602,93 @@ export function SessionEpisodesScreen({
       className="kuro-episodes relative min-h-[70vh] bg-transparent px-4 pt-3 pb-24 text-[var(--kuro-studio-ink)] sm:px-6 sm:pt-6 sm:pb-20"
     >
       <div className="mx-auto w-full max-w-[1040px] space-y-3 sm:space-y-6">
-        {/* A. Crisp Page Header */}
-        <header>
-          <h1 className="font-display text-[22px] leading-[1.15] font-semibold tracking-tight text-[var(--kuro-studio-ink)] sm:text-3xl">
-            Your Kuro Episodes
-          </h1>
+        {/* A. Crisp Page Header with Natural Heading Create CTA (when >= 1 episode exists) & 5-Click Preview Toggle */}
+        <header className="flex flex-wrap items-center justify-between gap-4 pt-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <h1
+              onClick={handleHeadingClick}
+              data-kuro-episodes-heading="true"
+              className="cursor-default select-none font-display text-[22px] leading-[1.15] font-semibold tracking-tight text-[var(--kuro-studio-ink)] sm:text-3xl"
+            >
+              Your Kuro Episodes
+            </h1>
+            {episodesMockPreview ? (
+              <button
+                type="button"
+                data-kuro-episodes-mock-exit="true"
+                onClick={() => {
+                  setEpisodesMockPreview(false);
+                  setDownloadFeedback(null);
+                }}
+                className="kuro-interactive inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#F5BE58]/45 bg-[#F5BE58]/14 px-3 py-1 font-mono text-[11px] font-semibold tracking-wide whitespace-nowrap text-[#F5BE58] hover:bg-[#F5BE58]/22 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5BE58]"
+              >
+                <span>Preview Mode · Exit</span>
+              </button>
+            ) : null}
+          </div>
+
+          {hasSessionEpisodes ? (
+            <div className="relative mt-2 shrink-0 overflow-visible sm:mt-0">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-5 left-0 z-20 h-[56px] w-[56px] overflow-visible sm:-top-6 sm:h-[64px] sm:w-[64px]"
+              >
+                <KuroMascotSvg
+                  state="idle"
+                  finishMode="plush"
+                  reducedMotion={reducedMotion}
+                  enableParallax={!reducedMotion}
+                  interactive={false}
+                  className="h-full w-full drop-shadow-[0_8px_14px_rgba(0,0,0,0.48)]"
+                  ariaLabel="Kuro companion inviting you to create a new episode"
+                  testId="episodes-heading-cta-kuro-svg"
+                />
+              </div>
+              <button
+                type="button"
+                data-kuro-episodes-heading-create="true"
+                onClick={onCreateAnother}
+                className="kuro-interactive kuro-hw-cta kuro-hw-press relative z-10 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-[#D94B2B] py-2 pr-4 pl-[58px] font-display text-[13px] font-semibold whitespace-nowrap text-[#FAF7F2] shadow-[0_12px_28px_rgba(217,75,43,0.34)] transition-[background-color,transform] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] sm:min-h-12 sm:pr-5 sm:pl-[68px] sm:text-sm"
+              >
+                <PlusGlyph className="h-4 w-4 shrink-0" />
+                <span className="sm:hidden">Create</span>
+                <span className="hidden sm:inline">Create new episode</span>
+              </button>
+            </div>
+          ) : null}
         </header>
+
+        {episodesMockPreview ? (
+          <div
+            role="status"
+            data-kuro-episodes-mock-generating="true"
+            className="kuro-hw-surface space-y-2 rounded-2xl border border-[#D94B2B]/35 bg-[#201915]/92 px-4 py-3 text-xs text-[#FAF7F2] sm:px-5 sm:py-3.5"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full bg-[#D94B2B]"
+                />
+                <span className="truncate font-display text-sm font-semibold text-[#FAF7F2]">
+                  Creating new episode…
+                </span>
+                <span className="hidden truncate text-[#C8B9A8] sm:inline">
+                  How Quantum Memory Works
+                </span>
+              </div>
+              <span className="kuro-tabular font-mono-kuro shrink-0 text-xs font-semibold text-[#FFAA78]">
+                {reducedMotion ? 56 : mockCookingPct}%
+              </span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-[#FAF7F2]/10">
+              <div
+                className="h-full rounded-full bg-[#D94B2B] transition-[width] duration-200"
+                style={{ width: `${reducedMotion ? 56 : mockCookingPct}%` }}
+              />
+            </div>
+          </div>
+        ) : null}
 
         {!isOnline ? (
           <div
@@ -631,7 +770,11 @@ export function SessionEpisodesScreen({
                   type="button"
                   disabled={!featuredCanOpen}
                   aria-disabled={!featuredCanOpen}
-                  onClick={() => onPlayEpisode(featuredEntry.entryId, featuredMeta.ctaMode)}
+                  onClick={() =>
+                    episodesMockPreview
+                      ? onTrySample()
+                      : onPlayEpisode(featuredEntry.entryId, featuredMeta.ctaMode)
+                  }
                   aria-label={
                     featuredIsOfflineUnavailable
                       ? `${featuredEntry.episode.title} not downloaded for offline playback`
@@ -671,7 +814,7 @@ export function SessionEpisodesScreen({
                   ) : null}
                 </div>
 
-                <div className="pointer-events-none flex min-w-0 flex-col justify-between gap-4 p-5 sm:p-6">
+                <div className="pointer-events-none flex min-w-0 flex-col justify-between gap-3.5 p-5 lg:gap-4 lg:p-7">
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-display min-w-0 flex-1 text-lg leading-snug font-bold text-[#FAF7F2] break-words sm:text-[21px]">
@@ -693,22 +836,42 @@ export function SessionEpisodesScreen({
                           onSaveOffline={() => void triggerSaveOffline(featuredEntry.entryId)}
                           onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(featuredEntry.entryId)}
                           onDownloadWav={() => {
+                            if (episodesMockPreview) {
+                              setDownloadFeedback("Preview Mode — exit to download real episodes.");
+                              return;
+                            }
                             const res = downloadCompiledEpisodeWav(featuredEntry.controller);
                             if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
                           }}
-                          onDownloadVideo={() => void triggerDownloadVideo(featuredEntry)}
+                          onDownloadVideo={() => {
+                            if (episodesMockPreview) {
+                              setDownloadFeedback("Preview Mode — exit to export real episodes.");
+                              return;
+                            }
+                            void triggerDownloadVideo(featuredEntry);
+                          }}
                           onDownloadTranscript={() => {
+                            if (episodesMockPreview) {
+                              setDownloadFeedback("Preview Mode — exit to download real transcripts.");
+                              return;
+                            }
                             const res = downloadEpisodeTranscriptFile(featuredEntry.episode);
                             setDownloadFeedback(`Downloaded transcript (${res.filename})`);
                           }}
-                          onRemove={() => onRemoveEpisode(featuredEntry.entryId)}
+                          onRemove={() => {
+                            if (episodesMockPreview) {
+                              setDownloadFeedback("Preview Mode — exit to remove real episodes.");
+                              return;
+                            }
+                            onRemoveEpisode(featuredEntry.entryId);
+                          }}
                           compactButton
                           placement="down"
                         />
                       </div>
                     </div>
 
-                    <p className="text-sm text-[#A89A8B]">
+                    <p className="text-sm text-[#C8B9A8] lg:text-[15.5px]">
                       {formatEpisodeCardSubtext({
                         length: featuredEntry.episode.length,
                         hostNames: featuredHostNames,
@@ -717,22 +880,22 @@ export function SessionEpisodesScreen({
 
                     <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-[var(--kuro-studio-muted)]">
                       {featuredEntry.savedOffline ? (
-                        <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
+                        <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-200 lg:text-[13px]">
                           Saved offline ✓
                         </span>
                       ) : featuredIsOfflineUnavailable ? (
-                        <span className="rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--kuro-studio-muted)]">
+                        <span className="rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-3 py-1 text-xs font-semibold text-[var(--kuro-studio-muted)] lg:text-[13px]">
                           Not downloaded · Connect to Wi-Fi
                         </span>
                       ) : featuredEntry.needsAudioHydration && !featuredEntry.hasInMemoryAudio ? (
-                        <span className="rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--kuro-studio-muted)]">
+                        <span className="rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-3 py-1 text-xs font-medium text-[var(--kuro-studio-muted)] lg:text-[13px]">
                           Audio not saved
                         </span>
                       ) : null}
-                      <span className="font-mono-kuro rounded-full border border-[#FAF7F2]/12 bg-[#141210]/70 px-2.5 py-0.5 text-[11px] text-[#D6C7B6]">
+                      <span className="font-mono-kuro rounded-full border border-[#FAF7F2]/12 bg-[#141210]/70 px-3 py-1 text-xs text-[#D6C7B6] lg:text-[13px]">
                         {featuredMeta.durationLabel}
                       </span>
-                      <span className="rounded-full border border-[#FAF7F2]/10 bg-[#141210]/50 px-2.5 py-0.5 text-[11px] text-[#A89A8B]">
+                      <span className="rounded-full border border-[#FAF7F2]/10 bg-[#141210]/50 px-3 py-1 text-xs text-[#C8B9A8] lg:text-[13px]">
                         {formatStudioStyleSummary(
                           featuredEntry.studioStyle ?? DEFAULT_STUDIO_STYLE_CONFIG,
                         )}
@@ -754,7 +917,7 @@ export function SessionEpisodesScreen({
                         </span>
                       </div>
                     ) : null}
-                    <p className="text-xs font-medium text-[#A89A8B]">
+                    <p className="text-xs font-medium text-[#C8B9A8] lg:text-sm">
                       {featuredIsOfflineUnavailable
                         ? "Connect to Wi-Fi to replay"
                         : featuredMeta.isInProgress
@@ -869,7 +1032,11 @@ export function SessionEpisodesScreen({
                       type="button"
                       disabled={!canOpenCard}
                       aria-disabled={!canOpenCard}
-                      onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
+                      onClick={() =>
+                        episodesMockPreview
+                          ? onTrySample()
+                          : onPlayEpisode(entry.entryId, meta.ctaMode)
+                      }
                       aria-label={
                         isOfflineUnavailable
                           ? `${entry.episode.title} not downloaded for offline playback`
@@ -933,15 +1100,35 @@ export function SessionEpisodesScreen({
                         onSaveOffline={() => void triggerSaveOffline(entry.entryId)}
                         onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(entry.entryId)}
                         onDownloadWav={() => {
+                          if (episodesMockPreview) {
+                            setDownloadFeedback("Preview Mode — exit to download real episodes.");
+                            return;
+                          }
                           const res = downloadCompiledEpisodeWav(entry.controller);
                           if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
                         }}
-                        onDownloadVideo={() => void triggerDownloadVideo(entry)}
+                        onDownloadVideo={() => {
+                          if (episodesMockPreview) {
+                            setDownloadFeedback("Preview Mode — exit to export real episodes.");
+                            return;
+                          }
+                          void triggerDownloadVideo(entry);
+                        }}
                         onDownloadTranscript={() => {
+                          if (episodesMockPreview) {
+                            setDownloadFeedback("Preview Mode — exit to download real transcripts.");
+                            return;
+                          }
                           const res = downloadEpisodeTranscriptFile(entry.episode);
                           setDownloadFeedback(`Downloaded transcript (${res.filename})`);
                         }}
-                        onRemove={() => onRemoveEpisode(entry.entryId)}
+                        onRemove={() => {
+                          if (episodesMockPreview) {
+                            setDownloadFeedback("Preview Mode — exit to remove real episodes.");
+                            return;
+                          }
+                          onRemoveEpisode(entry.entryId);
+                        }}
                         compactButton
                         placement="up"
                       />
@@ -954,7 +1141,11 @@ export function SessionEpisodesScreen({
                       type="button"
                       disabled={!canOpenCard}
                       aria-disabled={!canOpenCard}
-                      onClick={() => onPlayEpisode(entry.entryId, meta.ctaMode)}
+                      onClick={() =>
+                        episodesMockPreview
+                          ? onTrySample()
+                          : onPlayEpisode(entry.entryId, meta.ctaMode)
+                      }
                       aria-label={
                         isOfflineUnavailable
                           ? `${entry.episode.title} not downloaded for offline playback`
@@ -979,10 +1170,10 @@ export function SessionEpisodesScreen({
                       </div>
 
                       <div className="space-y-1 px-4 pt-3.5 pb-2.5">
-                        <h3 className="kuro-clamp-2 font-display text-[15px] leading-snug font-semibold text-[var(--kuro-studio-ink)]">
+                        <h3 className="kuro-clamp-2 font-display text-[15px] leading-snug font-semibold text-[var(--kuro-studio-ink)] lg:text-base">
                           {entry.episode.title}
                         </h3>
-                        <p className="text-xs leading-snug text-[#A89A8B]">{cardSubtext}</p>
+                        <p className="text-xs leading-snug text-[#C8B9A8] lg:text-[13.5px]">{cardSubtext}</p>
                         {meta.isInProgress ? (
                           <p className="kuro-tabular font-mono-kuro pt-0.5 text-[11px] font-medium text-[var(--kuro-studio-ink)]/80">
                             {meta.progressPercent}% watched
@@ -1033,15 +1224,35 @@ export function SessionEpisodesScreen({
                         onSaveOffline={() => void triggerSaveOffline(entry.entryId)}
                         onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(entry.entryId)}
                         onDownloadWav={() => {
+                          if (episodesMockPreview) {
+                            setDownloadFeedback("Preview Mode — exit to download real episodes.");
+                            return;
+                          }
                           const res = downloadCompiledEpisodeWav(entry.controller);
                           if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
                         }}
-                        onDownloadVideo={() => void triggerDownloadVideo(entry)}
+                        onDownloadVideo={() => {
+                          if (episodesMockPreview) {
+                            setDownloadFeedback("Preview Mode — exit to export real episodes.");
+                            return;
+                          }
+                          void triggerDownloadVideo(entry);
+                        }}
                         onDownloadTranscript={() => {
+                          if (episodesMockPreview) {
+                            setDownloadFeedback("Preview Mode — exit to download real transcripts.");
+                            return;
+                          }
                           const res = downloadEpisodeTranscriptFile(entry.episode);
                           setDownloadFeedback(`Downloaded transcript (${res.filename})`);
                         }}
-                        onRemove={() => onRemoveEpisode(entry.entryId)}
+                        onRemove={() => {
+                          if (episodesMockPreview) {
+                            setDownloadFeedback("Preview Mode — exit to remove real episodes.");
+                            return;
+                          }
+                          onRemoveEpisode(entry.entryId);
+                        }}
                         compactButton
                         placement="up"
                       />
@@ -1076,10 +1287,10 @@ export function SessionEpisodesScreen({
                 />
 
                 <div className="space-y-1 px-4 py-3.5">
-                  <h3 className="kuro-clamp-2 font-display text-[15px] leading-snug font-semibold text-[var(--kuro-studio-ink)]">
+                  <h3 className="kuro-clamp-2 font-display text-[15px] leading-snug font-semibold text-[var(--kuro-studio-ink)] lg:text-base">
                     {sampleEpisode.title}
                   </h3>
-                  <p className="text-xs leading-snug text-[#A89A8B]">
+                  <p className="text-xs leading-snug text-[#C8B9A8] lg:text-[13.5px]">
                     {formatEpisodeCardSubtext({
                       length: sampleEpisode.length,
                       hostNames: sampleHostNames,
@@ -1093,12 +1304,17 @@ export function SessionEpisodesScreen({
       </div>
 
       <FloatingKuroIsland
-        visible={!exportingVideoState}
-        mode={floatingIslandMode === "ready" ? "create" : floatingIslandMode}
-        headline={backgroundPrepHeadline}
-        episodeTitle={backgroundPrepTitle}
-        progress={backgroundPrepProgress}
-        onOpenPreparation={onOpenBackgroundPreparation}
+        visible={!exportingVideoState && activeFloatingMode === "cooking"}
+        mode={activeFloatingMode}
+        headline={effectivePrepHeadline}
+        episodeTitle={effectivePrepTitle}
+        progress={effectivePrepProgress}
+        reducedMotion={reducedMotion}
+        onOpenPreparation={
+          episodesMockPreview
+            ? () => setEpisodesMockPreview(false)
+            : onOpenBackgroundPreparation
+        }
         onCreateEpisode={onCreateAnother}
       />
     </section>

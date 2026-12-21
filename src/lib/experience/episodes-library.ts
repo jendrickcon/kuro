@@ -1,6 +1,13 @@
-import type { EpisodeLength } from "@contracts/episode.schema";
-import type { EpisodeBatchCompilerSnapshot } from "@/lib/tts/episode-batch-compiler";
+import type { Episode, EpisodeLength } from "@contracts/episode.schema";
+import type {
+  EpisodeBatchCompilerController,
+  EpisodeBatchCompilerSnapshot,
+} from "@/lib/tts/episode-batch-compiler";
 import type { SessionEpisodeRecord } from "@/lib/experience/session-episode-store";
+import {
+  DEFAULT_STUDIO_STYLE_CONFIG,
+  type StudioStyleConfig,
+} from "@/lib/experience/studio-style";
 
 export interface EpisodeStarterTopic {
   id: string;
@@ -371,4 +378,264 @@ export function deriveEpisodePlaybackMeta(
     ctaMode,
     featuredLabel,
   };
+}
+
+function buildMockStubController(snapshot: EpisodeBatchCompilerSnapshot): EpisodeBatchCompilerController {
+  return {
+    subscribe(listener) {
+      listener(snapshot);
+      return () => {};
+    },
+    getSnapshot: () => snapshot,
+    startCompilation() {},
+    startPodcast() {},
+    play() {},
+    pause() {},
+    togglePlayPause() {},
+    previous() {},
+    next() {},
+    seekToMs() {},
+    restart() {},
+    replay() {},
+    syncClock() {},
+    retryFailedTurns() {},
+    cancel() {},
+    dispose() {},
+    getFullWavBlob: () => null,
+    getBatchWavBlob: () => null,
+  };
+}
+
+/**
+ * Pure non-destructive mock shelf entries for the 5-click "Your Kuro Episodes" heading
+ * preview Easter egg (zero persistent storage or session-store writes).
+ */
+export function buildMockEpisodesPreviewEntries(): SessionEpisodeRecord[] {
+  const baseHosts2 = [
+    {
+      id: "host_maya",
+      name: "Maya",
+      role: "explainer" as const,
+      voiceId: "kuromate_maya_v1",
+      accentColor: "#3B82F6",
+      avatarId: "maya_01",
+    },
+    {
+      id: "host_leo",
+      name: "Leo",
+      role: "learner" as const,
+      voiceId: "kuromate_leo_v1",
+      accentColor: "#F59E0B",
+      avatarId: "leo_01",
+    },
+  ];
+  const baseHosts3 = [
+    ...baseHosts2,
+    {
+      id: "host_sam",
+      name: "Sam",
+      role: "skeptic" as const,
+      voiceId: "kuromate_sam_v1",
+      accentColor: "#10B981",
+      avatarId: "sam_01",
+    },
+  ];
+
+  const specs: Array<{
+    entryId: string;
+    title: string;
+    topic: string;
+    length: EpisodeLength;
+    tone: "casual" | "serious" | "playful";
+    hosts: Episode["hosts"];
+    durationMs: number;
+    elapsedMs: number;
+    savedOffline: boolean;
+    createdAtMs: number;
+    lastPlayedAtMs: number | null;
+    studioStyle: StudioStyleConfig;
+  }> = [
+    {
+      entryId: "mock-preview-1",
+      title: "Why Caching Changes Everything",
+      topic: "Memoization in Dynamic Programming",
+      length: "quick",
+      tone: "casual",
+      hosts: baseHosts2,
+      durationMs: 112_000,
+      elapsedMs: 42_560, // 38% partial playback -> Continue Watching hero
+      savedOffline: true,
+      createdAtMs: 1_797_800_400_000,
+      lastPlayedAtMs: 1_797_800_900_000,
+      studioStyle: {
+        ...DEFAULT_STUDIO_STYLE_CONFIG,
+        artStyle: "editorial-vector",
+        castStyle: "classic",
+        backdrop: "classic-studio",
+      },
+    },
+    {
+      entryId: "mock-preview-2",
+      title: "Bayes' Theorem Without the Tears",
+      topic: "Conditional probability and base rates",
+      length: "detailed",
+      tone: "serious",
+      hosts: baseHosts2,
+      durationMs: 194_000,
+      elapsedMs: 0,
+      savedOffline: true,
+      createdAtMs: 1_797_800_300_000,
+      lastPlayedAtMs: null,
+      studioStyle: {
+        ...DEFAULT_STUDIO_STYLE_CONFIG,
+        artStyle: "sketchbook",
+        castStyle: "scholar",
+        backdrop: "classroom",
+      },
+    },
+    {
+      entryId: "mock-preview-3",
+      title: "Why Forest Fires Reset Ecosystems",
+      topic: "Ecological succession and soil nutrients",
+      length: "quick",
+      tone: "playful",
+      hosts: baseHosts3,
+      durationMs: 138_000,
+      elapsedMs: 0,
+      savedOffline: false,
+      createdAtMs: 1_797_800_200_000,
+      lastPlayedAtMs: null,
+      studioStyle: {
+        ...DEFAULT_STUDIO_STYLE_CONFIG,
+        artStyle: "claymation",
+        castStyle: "pets",
+        backdrop: "forest",
+      },
+    },
+    {
+      entryId: "mock-preview-4",
+      title: "How Satellites Keep Falling Around Earth",
+      topic: "Orbital velocity and microgravity",
+      length: "deep",
+      tone: "playful",
+      hosts: baseHosts2,
+      durationMs: 306_000,
+      elapsedMs: 0,
+      savedOffline: true,
+      createdAtMs: 1_797_800_100_000,
+      lastPlayedAtMs: null,
+      studioStyle: {
+        ...DEFAULT_STUDIO_STYLE_CONFIG,
+        artStyle: "pixel-art",
+        castStyle: "astro",
+        backdrop: "observatory",
+      },
+    },
+  ];
+
+  return specs.map((spec, idx) => {
+    const episode: Episode = {
+      id: `ep_${spec.entryId}`,
+      title: spec.title,
+      topic: spec.topic,
+      tone: spec.tone,
+      length: spec.length,
+      status: "ready",
+      hosts: spec.hosts,
+      segments: [
+        {
+          id: `${spec.entryId}_seg_1`,
+          order: 0,
+          speakerId: spec.hosts[0].id,
+          text: `${spec.title} — preview segment.`,
+          emotion: "explaining",
+          visualCue: { type: "none" },
+        },
+        {
+          id: `${spec.entryId}_seg_2`,
+          order: 1,
+          speakerId: spec.hosts[1].id,
+          text: "Makes total sense once you picture it!",
+          emotion: "reacting",
+          visualCue: { type: "none" },
+        },
+      ],
+      createdAt: new Date(spec.createdAtMs).toISOString(),
+    };
+
+    const snapshot: EpisodeBatchCompilerSnapshot = {
+      sessionId: 900 + idx,
+      episodeId: episode.id,
+      source: "mock",
+      isSamplePreview: false,
+      compilationState: "complete",
+      playbackStatus: spec.elapsedMs > 0 ? "paused" : "idle",
+      isAutoplayBlocked: false,
+      hasStartedPodcast: spec.elapsedMs > 0,
+      canPlay: true,
+      canScrub: true,
+      canDownloadAudio: false,
+      isConfigBlocked: false,
+      isBufferingAtBoundary: false,
+      bufferingTurnRange: null,
+      boundaryFailedBatchIndex: null,
+      providerFallbackActivated: false,
+      effectiveConcurrency: 1,
+      activeRequests: 0,
+      peakConcurrentRequests: 0,
+      ttsRequestCount: 0,
+      replayCount: 0,
+      activeBatchIndex: 0,
+      totalBatches: 1,
+      completedTurns: episode.segments.length,
+      totalTurns: episode.segments.length,
+      openingBatchReadyCount: episode.segments.length,
+      openingBatchTotalCount: episode.segments.length,
+      failedTurnIds: [],
+      failureMessage: null,
+      hasRetryableFailure: false,
+      hasBlockingFailure: false,
+      compiledDurationMs: spec.durationMs,
+      fullDurationMs: spec.durationMs,
+      elapsedMs: spec.elapsedMs,
+      playableRangeMs: spec.durationMs,
+      activeSegmentIndex: 0,
+      activeSegment: episode.segments[0],
+      previousSegment: null,
+      activeSpeakerId: episode.segments[0].speakerId,
+      activeHost: episode.hosts[0],
+      previousHost: undefined,
+      isSpeaking: false,
+      isInPadding: false,
+      reactionHostId: null,
+      downloadFilename: `${spec.entryId}.wav`,
+      fullAudioUrl: null,
+      turns: [],
+      batches: [],
+      timeline: [],
+      hostIdentities: {},
+      objectUrlCount: 0,
+    };
+
+    return {
+      entryId: spec.entryId,
+      episode,
+      source: "mock",
+      usedFallback: false,
+      requestedOptions: {
+        tone: spec.tone,
+        length: spec.length,
+        hostCount: spec.hosts.length === 3 ? 3 : 2,
+      },
+      studioStyle: spec.studioStyle,
+      createdAtMs: spec.createdAtMs,
+      lastPlayedAtMs: spec.lastPlayedAtMs,
+      compiledDurationMs: spec.durationMs,
+      savedOffline: spec.savedOffline,
+      hasInMemoryAudio: true,
+      needsAudioHydration: false,
+      snapshot,
+      controller: buildMockStubController(snapshot),
+    };
+  });
 }

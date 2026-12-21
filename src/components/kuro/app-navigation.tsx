@@ -204,7 +204,9 @@ export function AppNavigation({
         >
           <div className="grid grid-cols-3 gap-1">
             {NAV_ITEMS.map((item) => {
-              const isCurrent = currentScreen === item.id;
+              const isCurrent =
+                currentScreen === item.id ||
+                (item.id === "create" && currentScreen === "prepare");
               return (
                 <button
                   key={item.id}

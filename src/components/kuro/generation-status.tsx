@@ -790,7 +790,7 @@ export function GenerationStatus({
   return (
     <section
       aria-label="Preparing your conversation"
-      className="mx-auto flex w-full max-w-[880px] flex-col items-center justify-center py-2 sm:py-4"
+      className="mx-auto flex w-full max-w-[880px] flex-col items-center justify-center pt-2 pb-24 sm:pt-4 md:pb-6"
     >
       {/* Compact Header: Episode Title + Style Summary */}
       <div className="mb-3.5 flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">

@@ -494,7 +494,7 @@ export function KuroBreakoutOverlay({
               }
             : undefined
         }
-        className="pointer-events-auto fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-40 flex max-w-[calc(100vw-1.5rem)] items-center justify-between gap-2 rounded-full border border-[#32C5E9]/45 bg-[#1C1612]/96 px-2.5 py-1.5 shadow-[0_16px_38px_rgba(0,0,0,0.72)] backdrop-blur-md sm:inset-x-auto sm:right-4 sm:w-auto sm:justify-start sm:gap-2.5 sm:px-3 sm:py-2 md:right-6 md:bottom-6"
+        className="pointer-events-auto fixed inset-x-3 bottom-[max(5.25rem,calc(env(safe-area-inset-bottom)+4.75rem))] z-40 flex max-w-[calc(100vw-1.5rem)] items-center justify-between gap-2 rounded-full border border-[#32C5E9]/45 bg-[#1C1612]/96 px-2.5 py-1.5 shadow-[0_16px_38px_rgba(0,0,0,0.72)] backdrop-blur-md sm:inset-x-auto sm:right-4 sm:w-auto sm:justify-start sm:gap-2.5 sm:px-3 sm:py-2 md:right-6 md:bottom-4"
       >
         <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 pl-1 text-xs font-medium text-[#32C5E9] sm:flex-initial">
           <Sparkles aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
