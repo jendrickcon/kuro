@@ -141,10 +141,11 @@ export function FloatingKuroIsland({
       data-mode="create"
       className={positionClass}
     >
-      <div className="relative overflow-visible pt-8 md:pt-9">
+      <div className="relative flex items-center overflow-visible">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-3.5 left-1 z-20 h-[70px] w-[70px] overflow-visible md:-top-4 md:left-1.5 md:h-[86px] md:w-[86px]"
+          data-floating-kuro-centered="true"
+          className="pointer-events-none absolute top-1/2 left-1.5 z-20 h-[66px] w-[66px] -translate-y-1/2 overflow-visible md:left-2 md:h-[78px] md:w-[78px]"
         >
           <KuroMascotSvg
             state="idle"
@@ -164,7 +165,7 @@ export function FloatingKuroIsland({
           data-testid="floating-create-episode-btn"
           onClick={onCreateEpisode}
           aria-label="Create new episode with Kuro"
-          className="kuro-interactive kuro-floating-island-btn kuro-hw-cta kuro-hw-press relative z-10 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-[#FAF7F2]/20 bg-[#D94B2B] py-2.5 pr-5 pl-[78px] font-display text-[13.5px] font-semibold whitespace-nowrap text-[#FAF7F2] shadow-[0_16px_36px_rgba(217,75,43,0.36)] transition-[background-color,transform] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] md:min-h-[58px] md:px-6 md:pl-[92px] md:text-[15.5px]"
+          className="kuro-interactive kuro-floating-island-btn kuro-hw-cta kuro-hw-press relative z-10 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-[#FAF7F2]/20 bg-[#D94B2B] py-2.5 pr-5 pl-[78px] font-display text-[13.5px] font-semibold whitespace-nowrap text-[#FAF7F2] shadow-[0_16px_36px_rgba(217,75,43,0.36)] transition-[background-color,transform] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] md:min-h-[58px] md:px-6 md:pl-[90px] md:text-[15.5px]"
         >
           <Plus aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>Create new episode</span>

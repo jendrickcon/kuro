@@ -46,6 +46,8 @@ export interface KuroMascotProps {
   activationLabel?: string;
   /** Enable procedural Three.js renderer when capability & performance gates pass. */
   enable3D?: boolean;
+  /** Pauses 3D rAF while hidden without disposing the WebGL context (zero-blink return). */
+  isActive?: boolean;
   /** Route guard ensuring 3D loads only on approved mascot surfaces. */
   isHomeRoute?: boolean;
   /** Allows 3D mascot on approved WP-013C Loading Studio & Breakout surfaces. */
@@ -114,6 +116,7 @@ export function KuroMascot({
   onPoofTransform,
   activationLabel,
   enable3D = false,
+  isActive = true,
   isHomeRoute = true,
   allowMascot3DSurface = false,
   homeElasticDrag = false,
@@ -497,6 +500,7 @@ export function KuroMascot({
             maxDpr={maxDpr}
             lowPower={lowPower}
             reducedMotion={!motionEnabled}
+            isActive={isActive}
             activationLabel={activationLabel ?? KURO_MASCOT_COPY.activationLabel}
             onMascotTap={onActivate}
             onPoofTransform={onPoofTransform}

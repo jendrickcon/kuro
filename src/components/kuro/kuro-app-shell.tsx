@@ -24,6 +24,7 @@ import { HomeScreen } from "@/components/kuro/home-screen";
 import { EpisodePlayer } from "@/components/kuro/player/episode-player";
 import { SessionEpisodesScreen } from "@/components/kuro/session-episodes-screen";
 import { SplashScreen } from "@/components/kuro/splash-screen";
+import { InstallAppModal } from "@/components/kuro/pwa/install-app-modal";
 import { useSessionEpisodes } from "@/hooks/use-session-episodes";
 import { getFixtureByHostCount, getSampleEpisode } from "@/lib/episode/fixtures";
 import {
@@ -170,6 +171,13 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   const [isOnline, setIsOnline] = useState(true);
   const [savingOfflineIds, setSavingOfflineIds] = useState<Record<string, boolean>>({});
   const [preparingEntryId, setPreparingEntryId] = useState<string | null>(null);
+  const [isStandalone, setIsStandalone] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<{
+    prompt: () => Promise<void>;
+    userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+  } | null>(null);
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [isInstallingPwa, setIsInstallingPwa] = useState(false);
   const [workspaceModeRequest, setWorkspaceModeRequest] = useState<{
     mode: CreateWorkspaceMode;
     seq: number;
@@ -219,6 +227,59 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       });
     }
   }, []);
+
+  useEffect(() => {
+    const checkStandalone = () => {
+      const standaloneMq = window.matchMedia("(display-mode: standalone)").matches;
+      const iosStandalone = Boolean(
+        (navigator as Navigator & { standalone?: boolean }).standalone,
+      );
+      setIsStandalone(standaloneMq || iosStandalone);
+    };
+    const handleBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setDeferredInstallPrompt(
+        event as unknown as {
+          prompt: () => Promise<void>;
+          userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+        },
+      );
+    };
+    const handleAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+      setIsInstallModalOpen(false);
+      setIsStandalone(true);
+    };
+
+    const raf = window.requestAnimationFrame(checkStandalone);
+    const mq = window.matchMedia("(display-mode: standalone)");
+    mq.addEventListener("change", checkStandalone);
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener("appinstalled", handleAppInstalled);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      mq.removeEventListener("change", checkStandalone);
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      window.removeEventListener("appinstalled", handleAppInstalled);
+    };
+  }, []);
+
+  const handlePromptInstall = useCallback(async () => {
+    if (!deferredInstallPrompt || isInstallingPwa) return;
+    setIsInstallingPwa(true);
+    try {
+      await deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        setDeferredInstallPrompt(null);
+        setIsInstallModalOpen(false);
+      }
+    } catch {
+      // Ignore user cancellation / platform refusal cleanly.
+    } finally {
+      setIsInstallingPwa(false);
+    }
+  }, [deferredInstallPrompt, isInstallingPwa]);
 
   const preparingEntry = preparingEntryId ? store.getEntryById(preparingEntryId) : null;
   const loadingView = deriveBatchUnifiedLoadingView({
@@ -719,6 +780,8 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
           currentScreen={screen}
           sessionCount={state.entries.length}
           hasActivePreparation={screen === "prepare"}
+          showInstallButton={!isStandalone}
+          onOpenInstall={() => setIsInstallModalOpen(true)}
           onNavigate={handleNavClick}
           onLogoEasterEgg={handleStartMockLoadingPreview}
           mobileIslandSlotRef={mobileIslandSlotRef}
@@ -747,18 +810,26 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             </div>
           </div>
         )}
-        {screen === "home" ? (
-          <HomeScreen
-            sessionCount={state.entries.length}
-            continueEntry={continueEntry}
-            mobileIslandSlotRef={mobileIslandSlotRef}
-            onCreateNew={() => {
-              setWorkspaceModeRequest((prev) => ({ mode: "create", seq: (prev?.seq ?? 0) + 1 }));
-              navigateToScreen("create");
-            }}
-            onOpenEpisodes={() => navigateToScreen("episodes")}
-            onContinueListening={(entryId) => handleOpenSessionEpisode(entryId, "continue")}
-          />
+        {/* Keep HomeScreen mounted & paused on Create/Episodes/Player so returning to Home renders 3D Kuro on frame 0 with zero SVG flash; unmount only on Prepare so LoadingStudio owns WebGL. */}
+        {screen !== "prepare" ? (
+          <div
+            hidden={screen !== "home"}
+            inert={screen !== "home" ? true : undefined}
+            aria-hidden={screen !== "home" ? true : undefined}
+          >
+            <HomeScreen
+              isActive={screen === "home"}
+              sessionCount={state.entries.length}
+              continueEntry={continueEntry}
+              mobileIslandSlotRef={mobileIslandSlotRef}
+              onCreateNew={() => {
+                setWorkspaceModeRequest((prev) => ({ mode: "create", seq: (prev?.seq ?? 0) + 1 }));
+                navigateToScreen("create");
+              }}
+              onOpenEpisodes={() => navigateToScreen("episodes")}
+              onContinueListening={(entryId) => handleOpenSessionEpisode(entryId, "continue")}
+            />
+          </div>
         ) : null}
 
         {screen === "create" ? (
@@ -908,6 +979,13 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
             onCreateEpisode={() => navigateToScreen("create")}
           />
         ) : null}
+      <InstallAppModal
+        isOpen={isInstallModalOpen}
+        canPromptInstall={Boolean(deferredInstallPrompt)}
+        isInstalling={isInstallingPwa}
+        onPromptInstall={() => void handlePromptInstall()}
+        onClose={() => setIsInstallModalOpen(false)}
+      />
       </div>
     </div>
   );

@@ -357,15 +357,19 @@ export function ModuleUpload({
                 </p>
               ) : null}
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div
+                data-kuro-doc-actions="true"
+                className="flex flex-nowrap items-center gap-2 pt-1"
+              >
                 <button
                   type="button"
                   disabled={disabled}
                   onClick={() => inputRef.current?.click()}
-                  className={`${pillAction} border-dashed border-[#FFAA78]/45 bg-[#FFAA78]/10 text-[#FFC49F] hover:border-[#FFAA78]/70 hover:bg-[#FFAA78]/18`}
+                  className={`${pillAction} flex-1 whitespace-nowrap border-dashed border-[#FFAA78]/45 bg-[#FFAA78]/10 text-[#FFC49F] hover:border-[#FFAA78]/70 hover:bg-[#FFAA78]/18 sm:flex-none`}
                 >
-                  <FileUp aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>Replace document</span>
+                  <FileUp aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">Replace</span>
+                  <span className="hidden sm:inline">Replace document</span>
                 </button>
                 <button
                   type="button"
@@ -374,10 +378,10 @@ export function ModuleUpload({
                     setError("");
                     onPlan(null);
                   }}
-                  className={`${pillAction} border-[#FAF7F2]/16 bg-[#1C1815] text-[#D8CBBF] hover:border-[#FAF7F2]/30 hover:bg-[#26201B] hover:text-[#FAF7F2]`}
+                  className={`${pillAction} flex-1 whitespace-nowrap border-[#FAF7F2]/16 bg-[#1C1815] text-[#D8CBBF] hover:border-[#FAF7F2]/30 hover:bg-[#26201B] hover:text-[#FAF7F2] sm:flex-none`}
                 >
-                  <X aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>Remove document</span>
+                  <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span>Remove</span>
                 </button>
               </div>
             </>

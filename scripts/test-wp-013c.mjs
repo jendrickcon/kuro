@@ -575,7 +575,7 @@ function createMockCanvasContext() {
     episodesSrc.includes('testId="episodes-empty-cta-kuro-svg"') &&
       episodesSrc.includes("pl-[88px]") &&
       episodesSrc.includes("h-[84px] w-[84px] overflow-visible sm:-top-10 sm:left-1 sm:h-[98px] sm:w-[98px]") &&
-      islandSrc.includes("-top-3.5") &&
+      islandSrc.includes("-translate-y-1/2") &&
       !formSrc.includes('id="kuro-create-lock-reason"') &&
       formSrc.includes('data-kuro-topic-alert="true"') &&
       formSrc.includes("text-[#FF7B6B]") &&
@@ -583,7 +583,8 @@ function createMockCanvasContext() {
       uploadSrc.includes("kuro-upload-capsule-track") &&
       uploadSrc.includes("inert={!isUploadOpen}") &&
       navSrc.includes('data-kuro-sticky-header="true"') &&
-      navSrc.includes("bg-gradient-to-b from-[#141210] via-[#141210]/85 to-transparent") &&
+      navSrc.includes("sticky top-0 z-40 w-full border-b") &&
+      navSrc.includes('data-kuro-nav-bar="full-width"') &&
       navSrc.includes("onLogoEasterEgg") &&
       shellSrc.includes("buildMockLoadingPreviewView") &&
       shellSrc.includes("MOCK_LOADING_TOTAL_MS = 30_000") &&
@@ -798,8 +799,8 @@ function createMockCanvasContext() {
       episodesSrc.includes("-top-9") &&
       episodesSrc.includes("sm:-top-10") &&
       islandSrc.includes("-translate-y-[calc(50%+7px)]") &&
-      islandSrc.includes("-top-3.5") &&
-      islandSrc.includes("md:-top-4") &&
+      islandSrc.includes("top-1/2 left-1.5 z-20 h-[66px] w-[66px] -translate-y-1/2") &&
+      islandSrc.includes("md:h-[78px] md:w-[78px]") &&
       prepSrc.includes("[--prep-desk-h:48px]") &&
       prepSrc.includes("bottom-[calc(var(--prep-desk-h)*0.22)]") &&
       prepSrc.includes("h-[var(--prep-desk-h)]") &&
@@ -1033,6 +1034,42 @@ function createMockCanvasContext() {
       videoExporterSrc.includes("createSvgStageVideoRenderer") &&
       videoExporterSrc.includes("svgStageRenderer.dispose()") &&
       videoExporterSrc.includes("renderEpisodeVideoFrame"),
+  );
+
+  // Commit 20 check: full-width sticky header + floating mobile bottom nav, PWA Install modal,
+  // zero-blink mounted/paused Home 3D + non-balloon drag & gold-ring clearance, 1-row doc actions,
+  // and centered Create Floating Island Kuro.
+  const installModalSrc = read("src/components/kuro/pwa/install-app-modal.tsx");
+  const c20Mascot3dSrc = read("src/components/kuro/mascot/kuro-mascot-3d.tsx");
+  check(
+    "20. Commit 20: full-width sticky header, PWA InstallAppModal, paused mounted Home 3D, clean drag/ring clearance, 1-row doc buttons & centered island Kuro",
+    navSrc.includes("sticky top-0 z-40 w-full border-b") &&
+      navSrc.includes('data-kuro-nav-bar="full-width"') &&
+      navSrc.includes('data-kuro-nav-island="mobile"') &&
+      navSrc.includes('data-kuro-install-trigger="desktop"') &&
+      navSrc.includes('data-kuro-install-trigger="mobile"') &&
+      navSrc.includes("showInstallButton") &&
+      navSrc.includes("top-[calc(100%-2px)]") &&
+      installModalSrc.includes("export function InstallAppModal") &&
+      installModalSrc.includes('data-kuro-install-modal="true"') &&
+      installModalSrc.includes('data-kuro-install-confirm="true"') &&
+      installModalSrc.includes("Add to Home Screen") &&
+      shellSrc.includes("beforeinstallprompt") &&
+      shellSrc.includes("appinstalled") &&
+      shellSrc.includes("isActive={screen === \"home\"}") &&
+      shellSrc.includes("<InstallAppModal") &&
+      homeSrc.includes("sm:inline-flex sm:w-fit sm:max-w-full sm:flex-col") &&
+      homeSrc.includes("lg:pl-10 xl:pl-14") &&
+      homeSrc.includes("isActive") &&
+      c20Mascot3dSrc.includes("dragSquashY") &&
+      c20Mascot3dSrc.includes("safeHaloY") &&
+      c20Mascot3dSrc.includes("bodyBottomFloorY - 0.08") &&
+      uploadSrc.includes('data-kuro-doc-actions="true"') &&
+      uploadSrc.includes("flex flex-nowrap items-center gap-2") &&
+      uploadSrc.includes('<span className="sm:hidden">Replace</span>') &&
+      islandSrc.includes('data-floating-kuro-centered="true"') &&
+      islandSrc.includes("top-1/2 left-1.5") &&
+      islandSrc.includes("-translate-y-1/2"),
   );
 }
 

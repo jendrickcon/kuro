@@ -40,6 +40,7 @@ import {
 } from "@/lib/experience/mascot-messages";
 
 export interface HomeScreenProps {
+  isActive?: boolean;
   sessionCount: number;
   continueEntry: SessionEpisodeRecord | null;
   mobileIslandSlotRef?: RefObject<HTMLDivElement | null>;
@@ -300,6 +301,7 @@ const INITIAL_BUBBLE_STATE: BubbleState = {
  * rotation, and unconditional "Episodes from this session" CTA.
  */
 export function HomeScreen({
+  isActive = true,
   sessionCount,
   continueEntry,
   mobileIslandSlotRef,
@@ -374,7 +376,7 @@ export function HomeScreen({
   // Randomized 5-mood idle pool for the resting "K" (stand-up, stretch, peek, roll, shiver-yawn),
   // non-repeating every 4.4s-7.2s and cancelled immediately on hover, focus, or reveal.
   useEffect(() => {
-    if (kuromatesRevealed || isPixarKHovered || prefersReducedMotion || !motionEnabled) return;
+    if (!isActive || kuromatesRevealed || isPixarKHovered || prefersReducedMotion || !motionEnabled) return;
     let cancelled = false;
 
     const scheduleNextMood = () => {
@@ -409,12 +411,12 @@ export function HomeScreen({
       }
       setActiveKMood(null);
     };
-  }, [kuromatesRevealed, isPixarKHovered, prefersReducedMotion, motionEnabled]);
+  }, [isActive, kuromatesRevealed, isPixarKHovered, prefersReducedMotion, motionEnabled]);
 
   // Magnetic pet-like proximity pull (~120px) on the unopened "K" via native pointermove + rAF (0 React re-renders!)
   useEffect(() => {
     const el = pixarKRef.current;
-    if (!el || kuromatesRevealed || prefersReducedMotion || !motionEnabled) {
+    if (!el || !isActive || kuromatesRevealed || prefersReducedMotion || !motionEnabled) {
       if (el) {
         el.style.setProperty("--kuro-k-pull-x", "0px");
         el.style.setProperty("--kuro-k-pull-y", "0px");
@@ -484,10 +486,10 @@ export function HomeScreen({
       document.removeEventListener("mouseleave", resetPull);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [kuromatesRevealed, prefersReducedMotion, motionEnabled]);
+  }, [isActive, kuromatesRevealed, prefersReducedMotion, motionEnabled]);
 
   // Gentle swaying animation clock only while a Venn host circle is hovered or tap-active
-  const hasAnyActiveOrb = hoveredHostKey !== null || activeTapHostKey !== null;
+  const hasAnyActiveOrb = isActive && (hoveredHostKey !== null || activeTapHostKey !== null);
   useEffect(() => {
     if (!hasAnyActiveOrb || prefersReducedMotion) return;
     const id = window.setInterval(() => {
@@ -710,7 +712,7 @@ export function HomeScreen({
     const hero = heroRef.current;
     const surface = fieldSurfaceRef.current;
     const dwellLayer = dwellLayerRef.current;
-    if (!hero || !surface) return;
+    if (!hero || !surface || !isActive) return;
 
     if (!motionEnabled && !eyesOnly) {
       surface.style.setProperty("--kuro-hero-x", "0");
@@ -763,10 +765,11 @@ export function HomeScreen({
       dwellCleanupTimers.clear();
       if (dwellLayer) dwellLayer.replaceChildren();
     };
-  }, [motionEnabled, eyesOnly, prefersReducedMotion]);
+  }, [isActive, motionEnabled, eyesOnly, prefersReducedMotion]);
 
   // Automatic silent speech-bubble rotation; starts on mount when visible, pauses when hidden.
   useEffect(() => {
+    if (!isActive) return;
     const syncToVisibility = () => {
       const now = Date.now();
       setBubble((prev) => ({
@@ -804,7 +807,7 @@ export function HomeScreen({
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", syncToVisibility);
     };
-  }, []);
+  }, [isActive]);
 
   const bubbleMessage = getCurrentMascotMessage(bubble.message);
   const activeMobileSpec = activeTapHostKey
@@ -856,56 +859,59 @@ export function HomeScreen({
             podcast—with synced captions and downloadable audio.
           </p>
 
-          <div
-            data-kuro-home-cta-row="true"
-            className="mt-4 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 lg:flex-nowrap"
-          >
-            <button
-              type="button"
-              onClick={onCreateNew}
-              data-kuro-home-primary-cta="true"
-              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--kuro-studio-accent)] px-6 py-2.5 text-[15px] font-bold whitespace-nowrap text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)] sm:min-h-12 sm:py-3"
+          <div className="mt-4 flex flex-col gap-2.5 sm:mt-7 sm:inline-flex sm:w-fit sm:max-w-full sm:flex-col sm:gap-3.5">
+            <div
+              data-kuro-home-cta-row="true"
+              className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 lg:flex-nowrap"
             >
-              Create a new episode
-              <span aria-hidden="true">→</span>
-            </button>
+              <button
+                type="button"
+                onClick={onCreateNew}
+                data-kuro-home-primary-cta="true"
+                className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--kuro-studio-accent)] px-6 py-2.5 text-[15px] font-bold whitespace-nowrap text-[#1A0F0A] shadow-[0_10px_30px_-12px_rgba(255,122,77,0.75)] hover:bg-[var(--kuro-studio-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-ink)] sm:min-h-12 sm:py-3"
+              >
+                Create a new episode
+                <span aria-hidden="true">→</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={onOpenEpisodes}
-              data-kuro-home-episodes-cta="true"
-              className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--kuro-studio-border)] bg-transparent px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:min-h-12 sm:py-3"
-            >
-              Episodes from this session
-              <span className="font-mono-kuro rounded-full bg-[var(--kuro-studio-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-studio-muted)]">
-                {sessionCount}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={onOpenEpisodes}
+                data-kuro-home-episodes-cta="true"
+                className="kuro-interactive inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--kuro-studio-border)] bg-transparent px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-[var(--kuro-studio-ink)] hover:border-[var(--kuro-studio-border-strong)] hover:bg-[var(--kuro-studio-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:min-h-12 sm:py-3"
+              >
+                Episodes from this session
+                <span className="font-mono-kuro rounded-full bg-[var(--kuro-studio-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--kuro-studio-muted)]">
+                  {sessionCount}
+                </span>
+              </button>
+            </div>
+
+            {continueEntry ? (
+              <button
+                type="button"
+                data-kuro-home-continue-cta="true"
+                onClick={() => onContinueListening(continueEntry.entryId)}
+                className="kuro-interactive flex w-full overflow-hidden items-center justify-between gap-3 rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 px-5 py-2.5 text-left hover:border-[var(--kuro-studio-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:py-3"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[10px] font-bold tracking-[0.12em] text-[var(--kuro-studio-accent)] uppercase">
+                    Continue listening
+                  </span>
+                  <span className="mt-0.5 block truncate font-display text-sm font-extrabold text-[var(--kuro-studio-ink)]">
+                    {continueEntry.episode.title}
+                  </span>
+                </span>
+                <span aria-hidden="true" className="shrink-0 text-[var(--kuro-studio-muted)]">
+                  →
+                </span>
+              </button>
+            ) : null}
           </div>
-
-          {continueEntry ? (
-            <button
-              type="button"
-              onClick={() => onContinueListening(continueEntry.entryId)}
-              className="kuro-interactive mt-3 flex w-full max-w-sm items-center justify-between gap-3 rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)]/60 px-5 py-2.5 text-left hover:border-[var(--kuro-studio-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] sm:mt-4 sm:py-3"
-            >
-              <span className="min-w-0">
-                <span className="block text-[10px] font-bold tracking-[0.12em] text-[var(--kuro-studio-accent)] uppercase">
-                  Continue listening
-                </span>
-                <span className="mt-0.5 block truncate font-display text-sm font-extrabold text-[var(--kuro-studio-ink)]">
-                  {continueEntry.episode.title}
-                </span>
-              </span>
-              <span aria-hidden="true" className="shrink-0 text-[var(--kuro-studio-muted)]">
-                →
-              </span>
-            </button>
-          ) : null}
         </div>
 
         {/* Mascot + Pixar-Lamp "K" Easter Egg -> "Meet the Kuromates" Borderless Venn Circles */}
-        <div className="order-1 flex min-w-0 flex-col items-center gap-3 md:flex-row md:items-center md:justify-center md:gap-4 lg:order-2 lg:pl-6 xl:pl-8">
+        <div className="order-1 flex min-w-0 flex-col items-center gap-3 md:flex-row md:items-center md:justify-center md:gap-4 lg:order-2 lg:pl-10 xl:pl-14">
           <div
             data-kuro-mascot-column="true"
             className="relative flex w-[min(220px,26dvh)] shrink-0 flex-col items-center pt-[4.5rem] sm:w-[254px] sm:pt-[4.75rem] md:w-[296px] lg:w-[min(368px,52dvh)] xl:w-[min(408px,56dvh)]"
@@ -928,6 +934,7 @@ export function HomeScreen({
                 finishMode={finishMode}
                 motionEnabled={motionEnabled}
                 enable3D
+                isActive={isActive}
                 isHomeRoute
                 homeElasticDrag
                 onDizzyTrigger={handleDizzyBubble}
@@ -1210,8 +1217,8 @@ export function HomeScreen({
         </div>
       </div>
 
-      {/* Mobile Top Floating Island Easter Egg (< 768px): small K peeking from bottom edge of top nav pill -> overlay row of 3 name-only circles */}
-      {mobileSlotEl
+      {/* Mobile Top Sticky Bar Easter Egg (< 768px): small K peeking from bottom edge of top bar -> overlay row of 3 name-only circles */}
+      {isActive && mobileSlotEl
         ? createPortal(
             !kuromatesRevealed ? (
               <button
