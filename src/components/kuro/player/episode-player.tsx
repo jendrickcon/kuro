@@ -951,7 +951,7 @@ export function EpisodePlayer({
     <article aria-label={episode.title} className="relative mx-auto w-full lg:max-w-[1160px]">
       <div
         data-kuro-player-split="true"
-        className="kuro-hw-surface w-full lg:grid lg:h-[min(760px,calc(100dvh-104px))] lg:min-h-[540px] lg:grid-cols-[minmax(0,1fr)_390px] lg:items-stretch lg:overflow-hidden lg:rounded-2xl lg:border lg:border-[#FAF7F2]/10 lg:bg-[#181411]"
+        className="w-full lg:grid lg:h-[min(760px,calc(100dvh-104px))] lg:min-h-[540px] lg:grid-cols-[minmax(0,1fr)_390px] lg:items-stretch lg:overflow-hidden lg:rounded-3xl lg:border lg:border-[#FAF7F2]/10 lg:bg-[#181412] lg:shadow-[inset_0_1px_0_rgba(250,247,242,0.14),0_12px_32px_rgba(0,0,0,0.42)]"
       >
         {/* 9:16 Immersive Portrait Broadcast Frame inside Unified Dark Split Stage */}
         <div className="relative w-full lg:flex lg:h-full lg:min-h-0 lg:items-center lg:justify-center lg:overflow-hidden lg:bg-[#110F0D] lg:p-4">

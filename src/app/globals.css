@@ -4008,7 +4008,7 @@ svg[data-animate-warmup="true"] .kuro-prep-planet-drift {
     );
   }
 
-  .kuro-magnetic-orb {
+  [data-kuro-magnetic-orb="true"].kuro-magnetic-orb {
     transform: translate3d(var(--kuro-mag-x, 0px), var(--kuro-mag-y, 0px), 0);
     transition-property: transform;
     transition-duration: 420ms;

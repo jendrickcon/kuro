@@ -759,8 +759,8 @@ function createMockCanvasContext() {
       !hoverFnMatch[0].includes("CAST_LABEL_BY_ID") &&
       !hoverFnMatch[0].includes("ART_LABEL_BY_ID") &&
       homeSrc.includes('data-kuro-easter-slot="true"') &&
-      homeSrc.includes("md:mb-4 md:w-[64px] md:self-end lg:mb-6") &&
-      homeSrc.includes("md:w-[208px] md:self-center") &&
+      homeSrc.includes("sm:mb-4 sm:w-[64px] sm:self-end lg:mb-6") &&
+      homeSrc.includes("sm:w-[208px] sm:self-center") &&
       homeSrc.includes("w-[min(220px,26dvh)] shrink-0") &&
       homeSrc.includes('aria-label={`Meet ${spec.name}`}') &&
       cssSrc.includes("grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.16fr);") &&
@@ -1130,6 +1130,43 @@ function createMockCanvasContext() {
       videoRendererSrc.includes("explanationLines?: readonly string[]") &&
       videoRendererSrc.includes("wrapCanvasText(ctx, rawExplanation, innerW - 106, 3)"),
     `listenerBob=${c21ListenerSample.headBobY}, seriousViseme=${c21SeriousSample.viseme}`,
+  );
+
+  // Commit 22 check: Kuro Fluffy Face logo & PNG icons, device-aware InstallAppModal (zero duplicate Close),
+  // zero mobile header saved pill, square PWA Home/Create/Player responsiveness, camera z=6.15 & magnetic orb reset.
+  const logoMarkSrc = read("src/components/kuro/kuro-logo-mark.tsx");
+  const appIconSvg = read("src/app/icon.svg");
+  const pubIconSvg = read("public/icon.svg");
+  const swSrc = read("public/sw.js");
+  const kuro192Size = fs.statSync(path.join(root, "public/kuro-192.png")).size;
+  const kuro512Size = fs.statSync(path.join(root, "public/kuro-512.png")).size;
+  check(
+    "22. Commit 22: Kuro Fluffy Face logo & PNG icons, sw v2, device-aware InstallAppModal, zero mobile saved pill, square PWA & magnetic orb reset",
+    logoMarkSrc.includes("export function KuroLogoMark") &&
+      appIconSvg.includes("#5CEEFF") &&
+      pubIconSvg.includes("#5CEEFF") &&
+      kuro192Size > 5000 &&
+      kuro512Size > 15000 &&
+      swSrc.includes('CACHE_PREFIX + "v2"') &&
+      navSrc.includes("<KuroLogoMark") &&
+      !navSrc.includes("{sessionCount} saved") &&
+      navSrc.includes("sm:hidden") &&
+      installModalSrc.includes("Install Kuro on Desktop") &&
+      installModalSrc.includes("Add Kuro to Home Screen") &&
+      installModalSrc.includes("Install Kuro on Phone") &&
+      installModalSrc.includes("<Monitor") &&
+      installModalSrc.includes("<MoreVertical") &&
+      !installModalSrc.includes(">Close<") &&
+      homeSrc.includes("items-center text-center lg:order-1 lg:items-start lg:pr-1 lg:text-left") &&
+      homeSrc.includes("aspect-square w-full") &&
+      previewCompSrc.includes("max-w-[520px]") &&
+      previewCompSrc.includes("aspect-[16/9]") &&
+      playerCompSrc.includes("lg:rounded-3xl lg:border") &&
+      !playerCompSrc.includes('className="kuro-hw-surface w-full lg:grid') &&
+      c20Mascot3dSrc.includes("camera.position.set(0, 0.04, 6.15)") &&
+      formSrc.includes("resetStudioOrbOffset") &&
+      cssSrc.includes('[data-kuro-magnetic-orb="true"].kuro-magnetic-orb'),
+    `kuro192=${kuro192Size}B, kuro512=${kuro512Size}B`,
   );
 }
 

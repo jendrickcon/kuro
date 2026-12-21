@@ -841,8 +841,8 @@ export function HomeScreen({
         ref={fieldSurfaceRef}
         className="kuro-hero-field relative z-10 mx-auto grid w-full max-w-[1180px] items-center gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.95fr)] lg:gap-4"
       >
-        {/* Copy + actions (desktop: left; mobile: below mascot & squircles) */}
-        <div className="order-2 min-w-0 lg:order-1 lg:pr-1">
+        {/* Copy + actions (desktop: left; tablet/square/mobile: centered below mascot) */}
+        <div className="order-2 flex min-w-0 flex-col items-center text-center lg:order-1 lg:items-start lg:pr-1 lg:text-left">
           <p className="text-[11px] font-bold tracking-[0.18em] text-[var(--kuro-studio-accent)] uppercase">
             More voices. Clearer ideas.
           </p>
@@ -859,7 +859,7 @@ export function HomeScreen({
             podcast—with synced captions and downloadable audio.
           </p>
 
-          <div className="mt-4 flex flex-col gap-2.5 sm:mt-7 sm:inline-flex sm:w-fit sm:max-w-full sm:flex-col sm:gap-3.5">
+          <div className="mx-auto mt-4 flex w-full max-w-[460px] flex-col gap-2.5 sm:mt-7 sm:inline-flex sm:w-fit sm:max-w-full sm:flex-col sm:gap-3.5 lg:mx-0">
             <div
               data-kuro-home-cta-row="true"
               className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 lg:flex-nowrap"
@@ -911,12 +911,12 @@ export function HomeScreen({
         </div>
 
         {/* Mascot + Pixar-Lamp "K" Easter Egg -> "Meet the Kuromates" Borderless Venn Circles */}
-        <div className="order-1 flex min-w-0 flex-col items-center gap-3 md:flex-row md:items-center md:justify-center md:gap-4 lg:order-2 lg:pl-10 xl:pl-14">
+        <div className="order-1 flex min-w-0 flex-col items-center gap-3 sm:flex-row sm:items-center sm:justify-center sm:gap-4 lg:order-2 lg:pl-10 xl:pl-14">
           <div
             data-kuro-mascot-column="true"
-            className="relative flex w-[min(220px,26dvh)] shrink-0 flex-col items-center pt-[4.5rem] sm:w-[254px] sm:pt-[4.75rem] md:w-[296px] lg:w-[min(368px,52dvh)] xl:w-[min(408px,56dvh)]"
+            className="relative -my-4 flex w-[min(220px,26dvh)] shrink-0 flex-col items-center pt-[4.5rem] sm:-my-5 sm:w-[254px] sm:pt-[4.75rem] md:w-[296px] lg:w-[min(368px,52dvh)] xl:w-[min(408px,56dvh)]"
           >
-            <div className="relative w-full">
+            <div className="relative aspect-square w-full">
               <div
                 data-kuro-bubble-anchor="true"
                 className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 flex w-[min(86vw,21rem)] -translate-x-1/2 justify-center"
@@ -949,14 +949,14 @@ export function HomeScreen({
             </div>
           </div>
 
-          {/* Desktop-Only Smooth-Width Right Slot: slides Kuro sideways without resizing him when "K" opens */}
+          {/* Desktop/Square-PWA Smooth-Width Right Slot: slides Kuro sideways without resizing him when "K" opens */}
           <div
             data-kuro-easter-slot="true"
             data-revealed={kuromatesRevealed ? "true" : "false"}
-            className={`kuro-easter-slot relative hidden shrink-0 items-center justify-center transition-[width] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:flex ${
+            className={`kuro-easter-slot relative hidden shrink-0 items-center justify-center transition-[width] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:flex ${
               kuromatesRevealed
-                ? "md:w-[208px] md:self-center md:pt-12"
-                : "md:mb-4 md:w-[64px] md:self-end lg:mb-6"
+                ? "sm:w-[208px] sm:self-center sm:pt-12"
+                : "sm:mb-4 sm:w-[64px] sm:self-end lg:mb-6"
             }`}
           >
             {!kuromatesRevealed ? (

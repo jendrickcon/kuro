@@ -517,8 +517,8 @@ export function KuroMascot3D({
       camera.position.set(0, 0.04, 5.65);
       camera.lookAt(0, -0.05, 0);
     } else {
-      camera.position.set(0, 0.05, 5.35);
-      camera.lookAt(0, -0.08, 0);
+      camera.position.set(0, 0.04, 6.15);
+      camera.lookAt(0, -0.06, 0);
     }
 
     // Procedural Studio Environment Map

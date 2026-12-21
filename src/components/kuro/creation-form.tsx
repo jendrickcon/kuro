@@ -109,11 +109,25 @@ export function CreationForm({
   }, [workspaceModeRequest]);
 
   const containerRef = useRef<HTMLElement | null>(null);
+  const studioOrbRef = useRef<HTMLDivElement | null>(null);
   const createHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const studioHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const focusTimerRef = useRef<number | null>(null);
 
   useProximityField(containerRef, { reducedMotion });
+
+  const resetStudioOrbOffset = () => {
+    const el = studioOrbRef.current;
+    if (!el) return;
+    el.style.setProperty("--kuro-mag-x", "0px");
+    el.style.setProperty("--kuro-mag-y", "0px");
+  };
+
+  useEffect(() => {
+    if (workspaceMode !== "create") {
+      resetStudioOrbOffset();
+    }
+  }, [workspaceMode]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -183,6 +197,9 @@ export function CreationForm({
 
   const switchWorkspaceMode = (nextMode: CreateWorkspaceMode) => {
     if (nextMode === workspaceMode) return;
+    if (nextMode === "studio") {
+      resetStudioOrbOffset();
+    }
     setHasSwitchedMode(true);
     setWorkspaceMode(nextMode);
     if (focusTimerRef.current !== null) {
@@ -306,6 +323,7 @@ export function CreationForm({
 
               {/* Right Persistent Liquid Slot: Circular glowing Kuro Studio trigger <-> Expanded warm-white Kuro Studio pill */}
               <div
+                ref={studioOrbRef}
                 data-kuro-magnetic-orb={isCreateMode ? "true" : undefined}
                 data-kuro-studio-orb="true"
                 className="kuro-magnetic-orb kuro-workspace-slot kuro-workspace-slot--right relative flex h-12 min-w-12 items-center justify-center"
@@ -336,6 +354,7 @@ export function CreationForm({
                   disabled={isSubmitting}
                   onClick={() => {
                     if (isCreateMode) {
+                      resetStudioOrbOffset();
                       switchWorkspaceMode("studio");
                     }
                   }}

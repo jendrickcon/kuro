@@ -2,6 +2,7 @@
 
 import { useRef, type RefObject } from "react";
 import { Download } from "lucide-react";
+import { KuroLogoMark } from "@/components/kuro/kuro-logo-mark";
 import {
   shouldHideMobileAppHeader,
   shouldShowMobileBottomNav,
@@ -83,18 +84,7 @@ export function AppNavigation({
                   : "hover:bg-[var(--kuro-surface-muted)]"
               }`}
             >
-              <svg
-                width="26"
-                height="26"
-                viewBox="0 0 28 28"
-                fill="none"
-                aria-hidden="true"
-                className="shrink-0"
-              >
-                <rect width="28" height="28" rx="8" fill="var(--kuro-studio-bg)" />
-                <circle cx="11" cy="14" r="4.2" fill="var(--kuro-accent)" />
-                <circle cx="18.5" cy="14" r="3.2" fill="var(--kuro-studio-ink)" />
-              </svg>
+              <KuroLogoMark className="h-7 w-7 shrink-0" />
               <span
                 className={`font-display text-lg font-extrabold tracking-tight ${
                   isStudio ? "text-[var(--kuro-studio-ink)]" : "text-[var(--kuro-ink)]"
@@ -190,24 +180,14 @@ export function AppNavigation({
               >
                 Preparing
               </span>
-            ) : (
-              <span
-                className={`font-mono-kuro rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${
-                  isStudio
-                    ? "border-[#FAF7F2]/12 bg-[#141210] text-[#A89A8B]"
-                    : "border-[var(--kuro-border)] bg-[var(--kuro-surface-muted)] text-[var(--kuro-ink-muted)]"
-                }`}
-              >
-                {sessionCount} saved
-              </span>
-            )}
+            ) : null}
           </div>
 
           {currentScreen === "home" && mobileIslandSlotRef ? (
             <div
               ref={mobileIslandSlotRef}
               data-kuro-mobile-island-slot="true"
-              className="pointer-events-none absolute inset-x-0 top-[calc(100%-2px)] z-10 flex flex-col items-center md:hidden"
+              className="pointer-events-none absolute inset-x-0 top-[calc(100%-2px)] z-10 flex flex-col items-center sm:hidden"
             />
           ) : null}
         </div>

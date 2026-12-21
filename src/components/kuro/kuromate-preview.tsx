@@ -484,19 +484,19 @@ export function KuromatePreview({
         </div>
       </div>
 
-      {/* Mobile & Tablet (`< 1024px`) compact tappable stage opening fullscreen 9:16 modal */}
+      {/* Mobile & Tablet/Square PWA (`< 1024px`) balanced 16:9 tappable stage opening fullscreen 9:16 modal */}
       <button
         ref={mobileExpandRef}
         type="button"
         onClick={openFromMobile}
         aria-label="Open full 9:16 studio preview"
         data-kuro-preview-expand-mobile="true"
-        className="kuro-interactive group block w-full rounded-[var(--kuro-radius-md)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] lg:hidden"
+        className="kuro-interactive group mx-auto block w-full max-w-[520px] rounded-[var(--kuro-radius-md)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] lg:hidden"
       >
         <div
           aria-hidden="true"
           style={cameraVars}
-          className={`kuro-studio-stage kuro-art-${styleConfig.artStyle} relative overflow-hidden rounded-[var(--kuro-radius-md)] border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] transition-colors group-hover:border-[var(--kuro-studio-border-strong)]`}
+          className={`kuro-studio-stage kuro-art-${styleConfig.artStyle} relative aspect-[16/9] w-full overflow-hidden rounded-[var(--kuro-radius-md)] border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-surface)] transition-colors group-hover:border-[var(--kuro-studio-border-strong)]`}
         >
           <StageArtStyleDefsRoot
             uid={compactDefsUid}
@@ -606,7 +606,7 @@ export function KuromatePreview({
             />
           ) : null}
 
-          <div className={`kuro-studio-camera-rig relative ${isPixelMode ? "opacity-0" : ""}`}>
+          <div className={`kuro-studio-camera-rig relative flex h-full w-full flex-col justify-end ${isPixelMode ? "opacity-0" : ""}`}>
             <div className="kuro-studio-camera-fg relative flex items-end justify-center gap-6 px-4 pt-6 pb-0 sm:gap-10">
               {hosts.map((host, idx) => {
                 const isTalking = !reducedMotion && idx === effectiveActiveHostIdx;
@@ -617,7 +617,7 @@ export function KuromatePreview({
                     title={displayNames[idx]}
                   >
                     {/* Preserve legible h-9 w-11 minimum host footprint (WP-012.6 Check 6b) */}
-                    <div className="relative flex h-[88px] w-[72px] items-end justify-center sm:h-[98px] sm:w-[80px]">
+                    <div className="relative flex h-[112px] w-[92px] items-end justify-center sm:h-[138px] sm:w-[112px]">
                       <span className="sr-only h-9 w-11" />
                       <KuromateCharacterSvg
                         host={host}
