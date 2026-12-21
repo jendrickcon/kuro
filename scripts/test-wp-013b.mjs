@@ -755,7 +755,10 @@ check(
     playerSrc.includes('data-kuro-download-video="true"') &&
     controlsSrc.includes('data-kuro-seek-back="true"') &&
     controlsSrc.includes('data-kuro-seek-forward="true"') &&
-    controlsSrc.includes("SEEK_STEP_MS = 10_000") &&
+    controlsSrc.includes("<SkipBack") &&
+    controlsSrc.includes("<SkipForward") &&
+    controlsSrc.includes("onPrevious") &&
+    controlsSrc.includes("onNext") &&
     controlsSrc.includes("onSeekToMs") &&
     ![
       read("src/components/kuro/visuals/comparison-visual.tsx"),

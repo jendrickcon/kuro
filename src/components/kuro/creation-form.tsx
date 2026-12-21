@@ -8,6 +8,8 @@ import {
   type RefObject,
 } from "react";
 import { Lock, Plus } from "lucide-react";
+import { KuroLogoMark } from "@/components/kuro/kuro-logo-mark";
+import { DAILY_EPISODE_LIMIT } from "@/lib/experience/daily-generation-limit";
 import {
   INPUT_MAX_CHARS,
   INPUT_MIN_CHARS,
@@ -50,6 +52,8 @@ export interface CreationFormProps {
   hostCount: 2 | 3;
   studioStyle?: StudioStyleConfig;
   workspaceModeRequest?: { mode: CreateWorkspaceMode; seq: number } | null;
+  dailyRemaining?: number;
+  dailyLimitReached?: boolean;
   isSubmitting: boolean;
   fieldError: string | null;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -58,6 +62,7 @@ export interface CreationFormProps {
   onLengthChange: (length: EpisodeLength) => void;
   onHostCountChange: (hostCount: 2 | 3) => void;
   onStudioStyleChange?: (next: StudioStyleConfig) => void;
+  onOpenEpisodes?: () => void;
   onSubmit: () => void;
 }
 
@@ -70,6 +75,8 @@ export function CreationForm({
   hostCount,
   studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
   workspaceModeRequest = null,
+  dailyRemaining = DAILY_EPISODE_LIMIT,
+  dailyLimitReached = false,
   isSubmitting: submitting,
   fieldError,
   textareaRef,
@@ -78,6 +85,7 @@ export function CreationForm({
   onLengthChange,
   onHostCountChange,
   onStudioStyleChange,
+  onOpenEpisodes,
   onSubmit,
 }: CreationFormProps) {
   const [reading, setReading] = useState(false);
@@ -281,8 +289,12 @@ export function CreationForm({
               {/* Left Persistent Liquid Slot: Create episode <-> circular + Return button */}
               <button
                 type={isCreateMode ? "submit" : "button"}
-                disabled={isSubmitting}
-                aria-disabled={isCreateMode ? !readiness.canSubmit || isSubmitting : isSubmitting}
+                disabled={isSubmitting || (isCreateMode && dailyLimitReached)}
+                aria-disabled={
+                  isCreateMode
+                    ? !readiness.canSubmit || isSubmitting || dailyLimitReached
+                    : isSubmitting
+                }
                 aria-label={isCreateMode ? undefined : "Return to episode creation"}
                 onClick={
                   isCreateMode
@@ -296,13 +308,13 @@ export function CreationForm({
                 data-kuro-workspace-return={!isCreateMode ? "true" : undefined}
                 className={`kuro-interactive kuro-hw-press kuro-workspace-slot kuro-workspace-slot--left kuro-workspace-slot-btn inline-flex h-12 min-h-12 min-w-12 items-center justify-center overflow-hidden rounded-full font-display text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
                   isCreateMode
-                    ? readiness.canSubmit && !isSubmitting
+                    ? readiness.canSubmit && !isSubmitting && !dailyLimitReached
                       ? "kuro-hw-cta bg-[#D94B2B] px-5 text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-[#FAF7F2]"
                       : "cursor-pointer border border-[#FAF7F2]/12 bg-[#1E1A17] px-5 text-[#A89A8B] hover:border-[#FAF7F2]/24 hover:text-[#FAF7F2] focus-visible:outline-[#FAF7F2]"
                     : "cursor-pointer border border-[#FAF7F2]/14 bg-[#1E1A17] px-0 text-[#D6C7B6] hover:border-[#D94B2B]/60 hover:bg-[#29231F] hover:text-[#FAF7F2] focus-visible:outline-[#D94B2B]"
                 }`}
               >
-                {isCreateMode && !readiness.canSubmit && !isSubmitting ? (
+                {isCreateMode && (!readiness.canSubmit || dailyLimitReached) && !isSubmitting ? (
                   <LockGlyph className="h-4 w-4 shrink-0" />
                 ) : (
                   <PlusGlyph className="h-4 w-4 shrink-0" />
@@ -316,7 +328,11 @@ export function CreationForm({
                   }`}
                 >
                   <span className="kuro-workspace-label min-w-0 truncate whitespace-nowrap">
-                    {isSubmitting ? "Preparing broadcast..." : "Create episode"}
+                    {isSubmitting
+                      ? "Preparing broadcast..."
+                      : dailyLimitReached
+                        ? "Daily limit reached"
+                        : "Create episode"}
                   </span>
                 </span>
               </button>
@@ -390,6 +406,58 @@ export function CreationForm({
                 </button>
               </div>
             </div>
+
+            {isCreateMode && !dailyLimitReached ? (
+              <p
+                data-kuro-daily-remaining="true"
+                className="px-2 text-right text-[11px] font-medium text-[#9A8C7E]"
+              >
+                {dailyRemaining} of {DAILY_EPISODE_LIMIT} daily episodes remaining
+              </p>
+            ) : null}
+
+            {isCreateMode && dailyLimitReached ? (
+              <div
+                role="status"
+                aria-live="polite"
+                data-kuro-daily-limit-notice="true"
+                className="rounded-2xl border border-[#F5BE58]/28 bg-[#161310] p-4 text-[#FAF7F2] shadow-inner"
+              >
+                <div className="flex items-start gap-3">
+                  <KuroLogoMark className="h-10 w-10 shrink-0" />
+                  <div className="min-w-0 space-y-1.5">
+                    <h2 className="font-display text-sm font-bold text-[#FAF7F2]">
+                      Hi there! You&apos;ve hit today&apos;s 3-episode limit
+                    </h2>
+                    <p className="text-xs leading-relaxed text-[#C8B9A8]">
+                      For this early Kuro preview, we&apos;re limiting generation to 3 episodes per
+                      day so everyone can try it smoothly. You can still replay your saved episodes,
+                      explore Kuro Studio, and export videos anytime — or follow our progress and
+                      reach out to the developers on GitHub!
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                      {onOpenEpisodes ? (
+                        <button
+                          type="button"
+                          onClick={onOpenEpisodes}
+                          className="kuro-interactive inline-flex min-h-9 items-center justify-center rounded-full bg-[#D94B2B] px-4 text-xs font-semibold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
+                        >
+                          Open Episodes
+                        </button>
+                      ) : null}
+                      <a
+                        href="https://github.com/jendrickcon/kuro"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="kuro-interactive inline-flex min-h-9 items-center justify-center rounded-full border border-[#FAF7F2]/16 bg-[#1E1A17] px-4 text-xs font-semibold text-[#E6DBD0] hover:border-[#FFAA78]/55 hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5BE58]"
+                      >
+                        Contact developers / Follow progress
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {/* Directional Panel Transition (`Create` <-> `Kuromate Studio`) */}

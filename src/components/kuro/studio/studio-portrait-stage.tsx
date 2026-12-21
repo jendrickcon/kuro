@@ -457,9 +457,9 @@ export function StudioPortraitStage({
                   const rowH = 640 / hosts.length;
                   const rowY = rowIdx * rowH;
                   const rowClipId = `px-stacked3-row-${pixelDefsUid}-${rowIdx}`;
-                  const figH = rowH * 0.94;
+                  const figH = rowH * 1.22;
                   const figW = (figH * 260) / 320;
-                  const deskH = Math.round(rowH * 0.22);
+                  const deskH = Math.round(rowH * 0.19);
                   const deskY = rowY + rowH - deskH;
                   const isTalking = !reducedMotion && rowIdx === safeHostIdx;
                   return (
@@ -505,7 +505,7 @@ export function StudioPortraitStage({
                           embedded
                           embeddedBox={{
                             x: 180 - figW / 2,
-                            y: rowY + rowH * 0.97 - figH,
+                            y: rowY + rowH * 1.07 - figH,
                             width: figW,
                             height: figH,
                           }}
@@ -749,7 +749,7 @@ export function StudioPortraitStage({
                     return (
                       <div
                         data-kuro-portrait-head="true"
-                        className={`relative mb-[4%] flex h-[94%] shrink-0 items-end justify-center aspect-[260/320] ${
+                        className={`relative -mb-[10%] flex h-[122%] shrink-0 items-end justify-center aspect-[260/320] ${
                           isActive ? "z-20" : "z-10"
                         }`}
                       >
@@ -781,7 +781,7 @@ export function StudioPortraitStage({
                   {!isPixelMode ? (
                     <div
                       data-studio-desk-ledge="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-[22%] w-full"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-[19%] w-full"
                     >
                       <StudioDeskOverlay
                         artStyle={styleConfig.artStyle}

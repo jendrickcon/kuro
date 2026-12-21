@@ -8,7 +8,6 @@ import {
   MoreHorizontal,
   Play,
   Plus,
-  RotateCcw,
   Trash2,
 } from "lucide-react";
 import { EpisodeMiniThumbnail } from "@/components/kuro/episodes/episode-mini-thumbnail";
@@ -40,6 +39,7 @@ import {
 import {
   DEFAULT_STUDIO_STYLE_CONFIG,
   formatEpisodeCardSubtext,
+  formatStudioStyleSummary,
   resolveKuromateDisplayName,
 } from "@/lib/experience/studio-style";
 import { useProximityField } from "@/lib/experience/use-proximity-field";
@@ -68,10 +68,6 @@ function PlayGlyph({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <Play aria-hidden="true" className={`${className} translate-x-[0.5px]`} fill="currentColor" />
   );
-}
-
-function ReplayGlyph({ className = "h-4 w-4" }: { className?: string }) {
-  return <RotateCcw aria-hidden="true" className={className} strokeWidth={1.9} />;
 }
 
 function PlusGlyph({ className = "h-4 w-4" }: { className?: string }) {
@@ -627,7 +623,7 @@ export function SessionEpisodesScreen({
                 data-kuro-spotlight="true"
                 data-saved-offline={featuredEntry.savedOffline ? "true" : undefined}
                 data-offline-unavailable={featuredIsOfflineUnavailable ? "true" : undefined}
-                className={`kuro-hw-surface kuro-spotlight-card relative grid grid-cols-1 rounded-2xl border border-[#FAF7F2]/12 bg-[var(--kuro-studio-surface)] sm:grid-cols-[300px_minmax(0,1fr)] md:grid-cols-[340px_minmax(0,1fr)] ${
+                className={`kuro-hw-surface kuro-spotlight-card group/hero relative grid grid-cols-1 rounded-2xl border border-[#FAF7F2]/12 bg-[var(--kuro-studio-surface)] transition-colors hover:border-[#FAF7F2]/24 sm:grid-cols-[300px_minmax(0,1fr)] md:grid-cols-[340px_minmax(0,1fr)] ${
                   openMenuId === `featured-${featuredEntry.entryId}` ? "z-30" : "z-0"
                 }`}
               >
@@ -644,12 +640,14 @@ export function SessionEpisodesScreen({
                           featuredEntry.episode.title,
                         )
                   }
-                  className={`kuro-interactive group block w-full overflow-hidden rounded-t-2xl text-left transition-transform duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed sm:h-full sm:rounded-l-2xl sm:rounded-tr-none ${
+                  className={`kuro-interactive absolute inset-0 z-10 cursor-pointer rounded-2xl transition-transform duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed ${
                     featuredIsOfflineUnavailable
                       ? "kuro-episode-offline-unavailable"
                       : "disabled:opacity-60"
                   }`}
-                >
+                />
+
+                <div className="pointer-events-none relative overflow-hidden rounded-t-2xl sm:h-full sm:rounded-l-2xl sm:rounded-tr-none">
                   <EpisodeMiniThumbnail
                     hosts={featuredEntry.episode.hosts}
                     studioStyle={featuredEntry.studioStyle ?? DEFAULT_STUDIO_STYLE_CONFIG}
@@ -661,41 +659,53 @@ export function SessionEpisodesScreen({
                     offlineBlocked={featuredIsOfflineUnavailable}
                     variant="hero-split"
                   />
-                </button>
+                  {featuredCanOpen ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/22 opacity-0 transition-opacity duration-200 group-hover/hero:opacity-100"
+                    >
+                      <span className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-[#141210]/78 text-white shadow-lg backdrop-blur-xs">
+                        <PlayGlyph className="ml-0.5 h-5 w-5" />
+                      </span>
+                    </span>
+                  ) : null}
+                </div>
 
-                <div className="flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-5">
-                  <div className="space-y-2">
+                <div className="pointer-events-none flex min-w-0 flex-col justify-between gap-4 p-5 sm:p-6">
+                  <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-display min-w-0 flex-1 text-lg leading-snug font-bold text-[#FAF7F2] break-words sm:text-[21px]">
                         {featuredEntry.episode.title}
                       </h3>
-                      <EpisodeOverflowMenu
-                        menuId={`featured-${featuredEntry.entryId}`}
-                        openMenuId={openMenuId}
-                        onToggleMenu={setOpenMenuId}
-                        title={featuredEntry.episode.title}
-                        wavReady={featuredWavReady}
-                        transcriptReady={featuredTranscriptReady}
-                        savedOffline={featuredEntry.savedOffline}
-                        canSaveOffline={featuredWavReady}
-                        isSavingOffline={featuredIsSavingOffline}
-                        isExportingThisVideo={exportingVideoState?.entryId === featuredEntry.entryId}
-                        isAnyVideoExporting={Boolean(exportingVideoState)}
-                        onSaveOffline={() => void triggerSaveOffline(featuredEntry.entryId)}
-                        onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(featuredEntry.entryId)}
-                        onDownloadWav={() => {
-                          const res = downloadCompiledEpisodeWav(featuredEntry.controller);
-                          if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
-                        }}
-                        onDownloadVideo={() => void triggerDownloadVideo(featuredEntry)}
-                        onDownloadTranscript={() => {
-                          const res = downloadEpisodeTranscriptFile(featuredEntry.episode);
-                          setDownloadFeedback(`Downloaded transcript (${res.filename})`);
-                        }}
-                        onRemove={() => onRemoveEpisode(featuredEntry.entryId)}
-                        compactButton
-                        placement="down"
-                      />
+                      <div className="pointer-events-auto relative z-20 shrink-0">
+                        <EpisodeOverflowMenu
+                          menuId={`featured-${featuredEntry.entryId}`}
+                          openMenuId={openMenuId}
+                          onToggleMenu={setOpenMenuId}
+                          title={featuredEntry.episode.title}
+                          wavReady={featuredWavReady}
+                          transcriptReady={featuredTranscriptReady}
+                          savedOffline={featuredEntry.savedOffline}
+                          canSaveOffline={featuredWavReady}
+                          isSavingOffline={featuredIsSavingOffline}
+                          isExportingThisVideo={exportingVideoState?.entryId === featuredEntry.entryId}
+                          isAnyVideoExporting={Boolean(exportingVideoState)}
+                          onSaveOffline={() => void triggerSaveOffline(featuredEntry.entryId)}
+                          onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(featuredEntry.entryId)}
+                          onDownloadWav={() => {
+                            const res = downloadCompiledEpisodeWav(featuredEntry.controller);
+                            if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
+                          }}
+                          onDownloadVideo={() => void triggerDownloadVideo(featuredEntry)}
+                          onDownloadTranscript={() => {
+                            const res = downloadEpisodeTranscriptFile(featuredEntry.episode);
+                            setDownloadFeedback(`Downloaded transcript (${res.filename})`);
+                          }}
+                          onRemove={() => onRemoveEpisode(featuredEntry.entryId)}
+                          compactButton
+                          placement="down"
+                        />
+                      </div>
                     </div>
 
                     <p className="text-sm text-[#A89A8B]">
@@ -705,70 +715,54 @@ export function SessionEpisodesScreen({
                       })}
                     </p>
 
-                    {featuredEntry.savedOffline ||
-                    featuredIsOfflineUnavailable ||
-                    (featuredEntry.needsAudioHydration && !featuredEntry.hasInMemoryAudio) ? (
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--kuro-studio-muted)]">
-                        {featuredEntry.savedOffline ? (
-                          <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-200">
-                            Saved offline ✓
-                          </span>
-                        ) : featuredIsOfflineUnavailable ? (
-                          <span className="rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--kuro-studio-muted)]">
-                            Not downloaded · Connect to Wi-Fi
-                          </span>
-                        ) : (
-                          <span className="rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--kuro-studio-muted)]">
-                            Audio not saved
-                          </span>
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-[var(--kuro-studio-muted)]">
+                      {featuredEntry.savedOffline ? (
+                        <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
+                          Saved offline ✓
+                        </span>
+                      ) : featuredIsOfflineUnavailable ? (
+                        <span className="rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--kuro-studio-muted)]">
+                          Not downloaded · Connect to Wi-Fi
+                        </span>
+                      ) : featuredEntry.needsAudioHydration && !featuredEntry.hasInMemoryAudio ? (
+                        <span className="rounded-full border border-[var(--kuro-studio-border)] bg-[var(--kuro-studio-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--kuro-studio-muted)]">
+                          Audio not saved
+                        </span>
+                      ) : null}
+                      <span className="font-mono-kuro rounded-full border border-[#FAF7F2]/12 bg-[#141210]/70 px-2.5 py-0.5 text-[11px] text-[#D6C7B6]">
+                        {featuredMeta.durationLabel}
+                      </span>
+                      <span className="rounded-full border border-[#FAF7F2]/10 bg-[#141210]/50 px-2.5 py-0.5 text-[11px] text-[#A89A8B]">
+                        {formatStudioStyleSummary(
+                          featuredEntry.studioStyle ?? DEFAULT_STUDIO_STYLE_CONFIG,
                         )}
-                      </div>
-                    ) : null}
+                      </span>
+                    </div>
+                  </div>
 
-                    {featuredMeta.isInProgress ? (
-                      <div className="flex max-w-[280px] items-center gap-2.5 pt-1">
+                  <div className="space-y-2 border-t border-[#FAF7F2]/8 pt-3.5">
+                    {featuredMeta.progressPercent > 0 ? (
+                      <div className="flex w-full items-center gap-3">
                         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#FAF7F2]/12">
                           <div
                             className="h-full rounded-full bg-[#D94B2B]"
                             style={{ width: `${featuredMeta.progressPercent}%` }}
                           />
                         </div>
-                        <span className="kuro-tabular font-mono-kuro text-[11px] text-[#A89A8B]">
+                        <span className="kuro-tabular font-mono-kuro shrink-0 text-[11px] font-semibold text-[#D6C7B6]">
                           {featuredMeta.progressPercent}%
                         </span>
                       </div>
                     ) : null}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      disabled={!featuredCanOpen}
-                      aria-disabled={!featuredCanOpen}
-                      onClick={() => onPlayEpisode(featuredEntry.entryId, featuredMeta.ctaMode)}
-                      className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 items-center gap-2 rounded-full bg-[#D94B2B] px-6 py-2.5 text-sm font-semibold text-[#FAF7F2] hover:bg-[#E25A3B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
-                    >
-                      {featuredMeta.ctaMode === "replay" ? (
-                        <ReplayGlyph className="h-3.5 w-3.5" />
-                      ) : (
-                        <PlayGlyph className="h-3.5 w-3.5" />
-                      )}
-                      <span>
-                        {featuredIsOfflineUnavailable ? "Connect to Wi-Fi" : featuredMeta.ctaLabel}
-                      </span>
-                    </button>
-
-                    {!featuredEntry.savedOffline && featuredWavReady && onSaveOffline ? (
-                      <button
-                        type="button"
-                        data-kuro-save-offline="true"
-                        disabled={featuredIsSavingOffline}
-                        onClick={() => void triggerSaveOffline(featuredEntry.entryId)}
-                        className="kuro-interactive min-h-11 rounded-full border border-[#FAF7F2]/14 bg-[#141210] px-4 py-2 text-xs font-semibold text-[#FAF7F2] hover:border-[#D94B2B]/60 disabled:opacity-50"
-                      >
-                        {featuredIsSavingOffline ? "Saving..." : "Save offline"}
-                      </button>
-                    ) : null}
+                    <p className="text-xs font-medium text-[#A89A8B]">
+                      {featuredIsOfflineUnavailable
+                        ? "Connect to Wi-Fi to replay"
+                        : featuredMeta.isInProgress
+                          ? "Resume where you left off"
+                          : featuredMeta.ctaMode === "replay"
+                            ? "Finished · Click to replay"
+                            : "Click to watch"}
+                    </p>
                   </div>
                 </div>
               </article>

@@ -81,7 +81,7 @@ function EpisodeMiniThumbnailInner({
         isCompact
           ? "h-[64px] w-24 shrink-0 rounded-lg border border-[var(--kuro-studio-border)]"
           : isHeroSplit
-            ? "aspect-video w-full border-b border-[#FAF7F2]/8 sm:aspect-auto sm:h-full sm:min-h-[188px] sm:border-r sm:border-b-0"
+            ? "aspect-video w-full leading-[0] border-b border-[#FAF7F2]/8 sm:aspect-auto sm:h-full sm:min-h-[196px] sm:border-r sm:border-b-0"
             : isFeatured
               ? "aspect-video max-h-[208px] w-full rounded-xl border border-[var(--kuro-studio-border)] sm:max-h-[256px]"
               : "aspect-video w-full border-b border-[#FAF7F2]/8"
@@ -93,7 +93,7 @@ function EpisodeMiniThumbnailInner({
         viewBox="0 0 640 360"
         preserveAspectRatio="xMidYMid slice"
         shapeRendering={isPixel ? "crispEdges" : undefined}
-        className="pointer-events-none absolute inset-0 h-full w-full"
+        className="pointer-events-none absolute inset-0 block h-full w-full"
       >
         <StageArtStyleDefsRoot
           uid={defsUid}
@@ -199,7 +199,7 @@ function EpisodeMiniThumbnailInner({
             </span>
           ) : (
             <span className="min-w-0">
-              {savedOffline ? (
+              {!isHeroSplit && savedOffline ? (
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-[#0D1A15]/88 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
                   <span>Saved offline ✓</span>
                 </span>

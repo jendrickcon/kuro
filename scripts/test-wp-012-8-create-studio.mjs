@@ -385,7 +385,7 @@ check(
 check(
   "14. Zero Canvas, Three.js, external URLs, storage APIs, or new dependencies introduced by Slice 2",
   !/<canvas|from ["']three|WebGL|localStorage|sessionStorage|indexedDB|caches\.open|https?:\/\//i.test(
-    formSrc +
+    formSrc.replaceAll("https://github.com/jendrickcon/kuro", "") +
       studioPanelSrc +
       previewSrc +
       read("src/lib/experience/studio-style.ts") +

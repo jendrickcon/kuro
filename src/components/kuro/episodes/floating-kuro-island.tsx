@@ -145,7 +145,7 @@ export function FloatingKuroIsland({
         <div
           aria-hidden="true"
           data-floating-kuro-centered="true"
-          className="pointer-events-none absolute top-1/2 left-1.5 z-20 h-[66px] w-[66px] -translate-y-1/2 overflow-visible md:left-2 md:h-[78px] md:w-[78px]"
+          className="pointer-events-none absolute top-[40%] left-1.5 z-20 h-[66px] w-[66px] -translate-y-1/2 overflow-visible md:left-2 md:h-[78px] md:w-[78px]"
         >
           <KuroMascotSvg
             state="idle"

@@ -25,6 +25,12 @@ import { EpisodePlayer } from "@/components/kuro/player/episode-player";
 import { SessionEpisodesScreen } from "@/components/kuro/session-episodes-screen";
 import { SplashScreen } from "@/components/kuro/splash-screen";
 import { InstallAppModal } from "@/components/kuro/pwa/install-app-modal";
+import {
+  DAILY_EPISODE_LIMIT,
+  getDailyGenerationsRemaining,
+  isDailyGenerationLimitReached,
+  recordDailyGenerationSuccess,
+} from "@/lib/experience/daily-generation-limit";
 import { useSessionEpisodes } from "@/hooks/use-session-episodes";
 import { getFixtureByHostCount, getSampleEpisode } from "@/lib/episode/fixtures";
 import {
@@ -178,6 +184,8 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   } | null>(null);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [isInstallingPwa, setIsInstallingPwa] = useState(false);
+  const [dailyRemaining, setDailyRemaining] = useState(DAILY_EPISODE_LIMIT);
+  const [dailyLimitReached, setDailyLimitReached] = useState(false);
   const [workspaceModeRequest, setWorkspaceModeRequest] = useState<{
     mode: CreateWorkspaceMode;
     seq: number;
@@ -212,6 +220,11 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   useEffect(() => {
     if (didInitHashRef.current) return;
     didInitHashRef.current = true;
+    window.requestAnimationFrame(() => {
+      const remaining = getDailyGenerationsRemaining();
+      setDailyRemaining(remaining);
+      setDailyLimitReached(remaining === 0);
+    });
     const initialScreen = hashToScreen(window.location.hash);
     if (initialScreen && initialScreen !== "home") {
       const plan = resolveScreenNavigation({
@@ -446,6 +459,14 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       return;
     }
 
+    if (dailyLimitReached || isDailyGenerationLimitReached()) {
+      setDailyRemaining(0);
+      setDailyLimitReached(true);
+      setFieldError(null);
+      setRequestError(null);
+      return;
+    }
+
     const controller = new AbortController();
     scriptAbortRef.current = controller;
     isSubmittingRef.current = true;
@@ -513,6 +534,12 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
 
       if (!parsed.data.ok) {
         returnToCreateOnError();
+        if (response.status === 429 && response.headers.get("x-kuro-limit-scope") === "daily") {
+          setDailyRemaining(0);
+          setDailyLimitReached(true);
+          setRequestError(null);
+          return;
+        }
         if (parsed.data.error.code === "INVALID_INPUT") {
           setFieldError(parsed.data.error.message);
           focusTextarea();
@@ -539,6 +566,12 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
 
       const usedFallback = response.headers.get("x-kuro-fallback-used") === "true";
       const source = episodeCheck.data.status === "ready" ? "generated" : "mock";
+      if (source === "generated") {
+        const updated = recordDailyGenerationSuccess();
+        const nextRemaining = Math.max(0, DAILY_EPISODE_LIMIT - updated.count);
+        setDailyRemaining(nextRemaining);
+        setDailyLimitReached(nextRemaining === 0);
+      }
       const created = store.createSessionEpisode({
         episode: plan ? labelPart(episodeCheck.data, plan, crypto.randomUUID(), 0) : episodeCheck.data,
         source,
@@ -859,6 +892,8 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               hostCount={hostCount}
               studioStyle={studioStyle}
               workspaceModeRequest={workspaceModeRequest}
+              dailyRemaining={dailyRemaining}
+              dailyLimitReached={dailyLimitReached}
               isSubmitting={scriptPhase !== "idle"}
               fieldError={fieldError}
               textareaRef={textareaRef}
@@ -867,6 +902,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
               onLengthChange={setLength}
               onHostCountChange={setHostCount}
               onStudioStyleChange={setStudioStyle}
+              onOpenEpisodes={() => handleNavClick("episodes")}
               onSubmit={handleSubmit}
             />
           </div>

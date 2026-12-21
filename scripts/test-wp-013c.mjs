@@ -800,7 +800,7 @@ function createMockCanvasContext() {
       episodesSrc.includes("-top-9") &&
       episodesSrc.includes("sm:-top-10") &&
       islandSrc.includes("-translate-y-[calc(50%+7px)]") &&
-      islandSrc.includes("top-1/2 left-1.5 z-20 h-[66px] w-[66px] -translate-y-1/2") &&
+      islandSrc.includes("top-[40%] left-1.5 z-20 h-[66px] w-[66px] -translate-y-1/2") &&
       islandSrc.includes("md:h-[78px] md:w-[78px]") &&
       prepSrc.includes("[--prep-desk-h:48px]") &&
       prepSrc.includes("bottom-[calc(var(--prep-desk-h)*0.22)]") &&
@@ -1069,7 +1069,7 @@ function createMockCanvasContext() {
       uploadSrc.includes("flex flex-nowrap items-center gap-2") &&
       uploadSrc.includes('<span className="sm:hidden">Replace</span>') &&
       islandSrc.includes('data-floating-kuro-centered="true"') &&
-      islandSrc.includes("top-1/2 left-1.5") &&
+      islandSrc.includes("top-[40%] left-1.5") &&
       islandSrc.includes("-translate-y-1/2"),
   );
 
@@ -1167,6 +1167,66 @@ function createMockCanvasContext() {
       formSrc.includes("resetStudioOrbOffset") &&
       cssSrc.includes('[data-kuro-magnetic-orb="true"].kuro-magnetic-orb'),
     `kuro192=${kuro192Size}B, kuro512=${kuro512Size}B`,
+  );
+
+  // Commit 23 check: closer 3-split zoom (1.22x), SkipBack/SkipForward controls (zero "10"),
+  // raised Create island Kuro, clean Episodes hero (no button/duplicate badge/gap), and 3/day early-Kuro limit.
+  const limitMod = await import("@/lib/experience/daily-generation-limit");
+  const memStore = new Map();
+  const fakeStorage = {
+    getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+    setItem: (k, v) => {
+      memStore.set(k, v);
+    },
+  };
+  const day1 = new Date(2026, 11, 21, 14, 0, 0);
+  const day2 = new Date(2026, 11, 22, 0, 5, 0);
+  const rem0 = limitMod.getDailyGenerationsRemaining(fakeStorage, day1);
+  limitMod.recordDailyGenerationSuccess(fakeStorage, day1);
+  limitMod.recordDailyGenerationSuccess(fakeStorage, day1);
+  limitMod.recordDailyGenerationSuccess(fakeStorage, day1);
+  const rem3 = limitMod.getDailyGenerationsRemaining(fakeStorage, day1);
+  const reachedDay1 = limitMod.isDailyGenerationLimitReached(fakeStorage, day1);
+  const remNextDay = limitMod.getDailyGenerationsRemaining(fakeStorage, day2);
+  const reachedNextDay = limitMod.isDailyGenerationLimitReached(fakeStorage, day2);
+
+  const controlsSrc23 = read("src/components/kuro/player/playback-controls.tsx");
+  const thumbSrc23 = read("src/components/kuro/episodes/episode-mini-thumbnail.tsx");
+  const rateSrc23 = read("src/lib/security/rate-limit.ts");
+  const epRouteSrc23 = read("src/app/api/episodes/route.ts");
+
+  check(
+    "23. Commit 23: closer 1.22x 3-split zoom, SkipBack/SkipForward transport, Episodes hero cleanup, raised island & 3/day early-Kuro limit",
+    rem0 === 3 &&
+      rem3 === 0 &&
+      reachedDay1 === true &&
+      remNextDay === 3 &&
+      reachedNextDay === false &&
+      rateSrc23.includes("EPISODES_DAILY_LIMIT_MAX_DEFAULT = 3") &&
+      rateSrc23.includes("resolveDailyEpisodeLimit") &&
+      epRouteSrc23.includes('"X-Kuro-Limit-Scope": "daily"') &&
+      epRouteSrc23.includes("episodesDailyLimiter.check(clientIp)") &&
+      formSrc.includes('data-kuro-daily-limit-notice="true"') &&
+      formSrc.includes("hit today&apos;s 3-episode limit") &&
+      formSrc.includes("https://github.com/jendrickcon/kuro") &&
+      shellSrc.includes("recordDailyGenerationSuccess") &&
+      portraitSrc2.includes("h-[122%]") &&
+      portraitSrc2.includes("rowH * 1.22") &&
+      podcastSrc2.includes("h-[122%]") &&
+      podcastSrc2.includes("rowH * 1.22") &&
+      compositeSvgSrc.includes("rowH * 1.22") &&
+      controlsSrc23.includes("<SkipBack") &&
+      controlsSrc23.includes("<SkipForward") &&
+      controlsSrc23.includes('aria-label="Previous turn"') &&
+      controlsSrc23.includes('aria-label="Next turn"') &&
+      !controlsSrc23.includes("SEEK_STEP_MS") &&
+      islandSrc.includes("top-[40%]") &&
+      thumbSrc23.includes("!isHeroSplit && savedOffline") &&
+      thumbSrc23.includes("block h-full w-full") &&
+      !episodesSrc.includes("kuro-hw-cta kuro-hw-press inline-flex min-h-11 items-center gap-2 rounded-full bg-[#D94B2B]") &&
+      episodesSrc.includes("Resume where you left off") &&
+      episodesSrc.includes("Click to watch"),
+    `rem0=${rem0}, rem3=${rem3}, nextDay=${remNextDay}`,
   );
 }
 

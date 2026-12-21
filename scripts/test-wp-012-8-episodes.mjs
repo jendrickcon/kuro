@@ -410,12 +410,14 @@ const featuredSection = episodesSrc.slice(
   episodesSrc.indexOf('data-kuro-episodes-featured="true"'),
   episodesSrc.indexOf('data-kuro-episodes-recent="true"'),
 );
-const previewButtonMatch = featuredSection.match(/<button[\s\S]*?<EpisodeMiniThumbnail[\s\S]*?<\/button>/);
+const heroArticleMatch = featuredSection.match(/<article[\s\S]*?data-kuro-episodes-hero-split="true"[\s\S]*?<\/article>/);
+const heroCardButtonCount = heroArticleMatch ? (heroArticleMatch[0].match(/<button\b/g) ?? []).length : 0;
 check(
   "13. Featured preview renders horizontal split Continue Watching / Recently Created hero with EpisodeMiniThumbnail and zero external Play buttons inside thumbnail",
   thumbSrc.includes("EpisodeMiniThumbnail") &&
-    Boolean(previewButtonMatch) &&
-    (previewButtonMatch[0].match(/<button\b/g) ?? []).length === 1 &&
+    Boolean(heroArticleMatch) &&
+    heroCardButtonCount === 1 &&
+    heroArticleMatch[0].includes("<EpisodeMiniThumbnail") &&
     episodesSrc.includes('data-kuro-episodes-hero-split="true"') &&
     episodesSrc.includes("sm:grid-cols-[300px_minmax(0,1fr)]") &&
     episodesSrc.includes('"Continue Watching"') &&
