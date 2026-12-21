@@ -1008,7 +1008,16 @@ export function EpisodePlayer({
                 return next;
               });
             }}
-            onFocusCapture={() => setIsControlsFocusWithin(true)}
+            onFocusCapture={(event) => {
+              const target = event.target as HTMLElement | null;
+              let isKeyboardFocus = false;
+              try {
+                isKeyboardFocus = Boolean(target?.matches(":focus-visible"));
+              } catch {
+                isKeyboardFocus = false;
+              }
+              setIsControlsFocusWithin(isKeyboardFocus);
+            }}
             onBlurCapture={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
                 setIsControlsFocusWithin(false);

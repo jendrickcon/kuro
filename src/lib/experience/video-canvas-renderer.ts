@@ -3043,7 +3043,7 @@ function renderFactDiagramHud(
   ctx.fillText(model.supportingLine, x + 92, y + 66, w - 106);
 }
 
-function renderVisualCueHud(
+export function renderVisualCueHud(
   ctx: Canvas2DContextLike,
   visualCue: VisualCue,
   artStyle: StudioArtStyle = "editorial-vector",

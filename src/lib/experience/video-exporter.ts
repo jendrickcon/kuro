@@ -24,6 +24,7 @@ import {
   type Canvas2DContextLike,
   type VideoPixelStageBuffer,
 } from "@/lib/experience/video-canvas-renderer";
+import type { SvgStageVideoRenderer } from "@/lib/experience/video-svg-frame-renderer";
 
 export type VideoContainerExtension = "mp4" | "webm";
 export type VideoExportMode = "primary-mp4" | "fallback-mp4" | "fallback-webm";
@@ -533,6 +534,15 @@ async function exportPrimaryWebCodecsMp4(
     throw new Error("Unable to initialize 2D canvas context for MP4 export.");
   }
   const pixelStageBuffer = createVideoPixelStageBuffer(studioStyle?.artStyle ?? "editorial-vector");
+  let svgStageRenderer: SvgStageVideoRenderer | null = null;
+  if (typeof document !== "undefined") {
+    try {
+      const mod = await import("@/lib/experience/video-svg-frame-renderer");
+      svgStageRenderer = mod.createSvgStageVideoRenderer();
+    } catch {
+      svgStageRenderer = null;
+    }
+  }
 
   const target = new BufferTarget();
   const output = new Output({
@@ -625,6 +635,7 @@ async function exportPrimaryWebCodecsMp4(
     // 2. Render & encode deterministic 30 FPS VideoFrames faster-than-real-time
     let previousSegmentId: string | null = null;
     let lastKeyframeIndex = -KEYFRAME_INTERVAL_FRAMES;
+    let prevAudioEnergy = 0;
 
     for (let frameIdx = 0; frameIdx < totalFrames; frameIdx += 1) {
       if (signal?.aborted) throw createAbortError();
@@ -648,14 +659,50 @@ async function exportPrimaryWebCodecsMp4(
         frameIdx - lastKeyframeIndex >= 12;
       previousSegmentId = segmentId;
 
-      renderEpisodeVideoFrame(ctx, {
-        episode,
-        manifest,
-        studioStyle,
-        elapsedMs,
-        audioEnergy,
-        pixelStageBuffer,
-      });
+      if (svgStageRenderer) {
+        try {
+          await svgStageRenderer.renderFrame(
+            ctx,
+            {
+              episode,
+              manifest,
+              studioStyle,
+              elapsedMs,
+              audioEnergy,
+              prevAudioEnergy,
+            },
+            signal,
+          );
+        } catch (err) {
+          if (
+            signal?.aborted ||
+            (err instanceof DOMException && err.name === "AbortError") ||
+            (err instanceof Error && err.name === "AbortError")
+          ) {
+            throw err;
+          }
+          svgStageRenderer.dispose();
+          svgStageRenderer = null;
+          renderEpisodeVideoFrame(ctx, {
+            episode,
+            manifest,
+            studioStyle,
+            elapsedMs,
+            audioEnergy,
+            pixelStageBuffer,
+          });
+        }
+      } else {
+        renderEpisodeVideoFrame(ctx, {
+          episode,
+          manifest,
+          studioStyle,
+          elapsedMs,
+          audioEnergy,
+          pixelStageBuffer,
+        });
+      }
+      prevAudioEnergy = audioEnergy;
 
       const isKeyFrame =
         frameIdx === 0 ||
@@ -718,6 +765,8 @@ async function exportPrimaryWebCodecsMp4(
       codecString: `${probe.videoConfig.codec},${probe.audioConfig.codec}`,
     };
   } finally {
+    svgStageRenderer?.dispose();
+    svgStageRenderer = null;
     disposeVideoPixelStageBuffer(pixelStageBuffer);
     canvas.width = 0;
     canvas.height = 0;
@@ -766,6 +815,7 @@ async function exportWithMediaRecorderFallback(
   let stream: MediaStream | null = null;
   let renderTimerId: number | null = null;
   let pixelStageBuffer: VideoPixelStageBuffer | null = null;
+  let svgStageRenderer: SvgStageVideoRenderer | null = null;
 
   try {
     if (audioCtx.state === "suspended") {
@@ -789,15 +839,59 @@ async function exportWithMediaRecorderFallback(
       throw new Error("Unable to initialize compatibility canvas context for video export.");
     }
     pixelStageBuffer = createVideoPixelStageBuffer(studioStyle?.artStyle ?? "editorial-vector");
+    if (typeof document !== "undefined") {
+      try {
+        const mod = await import("@/lib/experience/video-svg-frame-renderer");
+        svgStageRenderer = mod.createSvgStageVideoRenderer();
+      } catch {
+        svgStageRenderer = null;
+      }
+    }
 
-    renderEpisodeVideoFrame(ctx, {
-      episode,
-      manifest,
-      studioStyle,
-      elapsedMs: 0,
-      audioEnergy: sampleAudioEnvelopeAtMs(envelope, 0),
-      pixelStageBuffer,
-    });
+    const initialEnergy = sampleAudioEnvelopeAtMs(envelope, 0);
+    if (svgStageRenderer) {
+      try {
+        await svgStageRenderer.renderFrame(
+          ctx,
+          {
+            episode,
+            manifest,
+            studioStyle,
+            elapsedMs: 0,
+            audioEnergy: initialEnergy,
+            prevAudioEnergy: 0,
+          },
+          signal,
+        );
+      } catch (err) {
+        if (
+          signal?.aborted ||
+          (err instanceof DOMException && err.name === "AbortError") ||
+          (err instanceof Error && err.name === "AbortError")
+        ) {
+          throw err;
+        }
+        svgStageRenderer.dispose();
+        svgStageRenderer = null;
+        renderEpisodeVideoFrame(ctx, {
+          episode,
+          manifest,
+          studioStyle,
+          elapsedMs: 0,
+          audioEnergy: initialEnergy,
+          pixelStageBuffer,
+        });
+      }
+    } else {
+      renderEpisodeVideoFrame(ctx, {
+        episode,
+        manifest,
+        studioStyle,
+        elapsedMs: 0,
+        audioEnergy: initialEnergy,
+        pixelStageBuffer,
+      });
+    }
 
     const destination = audioCtx.createMediaStreamDestination();
     sourceNode = audioCtx.createBufferSource();
@@ -883,32 +977,75 @@ async function exportWithMediaRecorderFallback(
         }
       };
 
+      let prevFallbackEnergy = initialEnergy;
+      let renderingFrame = false;
       renderTimerId = window.setInterval(() => {
-        if (signal?.aborted || stoppedRecording) return;
+        if (signal?.aborted || stoppedRecording || renderingFrame) return;
         const elapsedMs = Math.max(
           0,
           Math.min(totalDurationMs, (audioCtx.currentTime - startAudioTime) * 1000),
         );
         const energy = sampleAudioEnvelopeAtMs(envelope, elapsedMs);
-        renderEpisodeVideoFrame(ctx, {
-          episode,
-          manifest,
-          studioStyle,
-          elapsedMs,
-          audioEnergy: energy,
-          pixelStageBuffer,
-        });
-        onProgress?.(Math.min(99, Math.max(0, Math.round((elapsedMs / totalDurationMs) * 100))));
-        if (elapsedMs >= totalDurationMs) {
-          stoppedRecording = true;
-          if (renderTimerId !== null) {
-            window.clearInterval(renderTimerId);
-            renderTimerId = null;
+        const prevEnergy = prevFallbackEnergy;
+        prevFallbackEnergy = energy;
+
+        const finishIfDone = () => {
+          onProgress?.(Math.min(99, Math.max(0, Math.round((elapsedMs / totalDurationMs) * 100))));
+          if (elapsedMs >= totalDurationMs && !stoppedRecording) {
+            stoppedRecording = true;
+            if (renderTimerId !== null) {
+              window.clearInterval(renderTimerId);
+              renderTimerId = null;
+            }
+            onProgress?.(100);
+            if (recorder && recorder.state !== "inactive") {
+              recorder.stop();
+            }
           }
-          onProgress?.(100);
-          if (recorder && recorder.state !== "inactive") {
-            recorder.stop();
-          }
+        };
+
+        if (svgStageRenderer) {
+          renderingFrame = true;
+          void svgStageRenderer
+            .renderFrame(
+              ctx,
+              {
+                episode,
+                manifest,
+                studioStyle,
+                elapsedMs,
+                audioEnergy: energy,
+                prevAudioEnergy: prevEnergy,
+              },
+              signal,
+            )
+            .catch(() => {
+              if (signal?.aborted) return;
+              svgStageRenderer?.dispose();
+              svgStageRenderer = null;
+              renderEpisodeVideoFrame(ctx, {
+                episode,
+                manifest,
+                studioStyle,
+                elapsedMs,
+                audioEnergy: energy,
+                pixelStageBuffer,
+              });
+            })
+            .finally(() => {
+              renderingFrame = false;
+              finishIfDone();
+            });
+        } else {
+          renderEpisodeVideoFrame(ctx, {
+            episode,
+            manifest,
+            studioStyle,
+            elapsedMs,
+            audioEnergy: energy,
+            pixelStageBuffer,
+          });
+          finishIfDone();
         }
       }, frameIntervalMs);
     });
@@ -935,6 +1072,8 @@ async function exportWithMediaRecorderFallback(
       codecString: actualMime,
     };
   } finally {
+    svgStageRenderer?.dispose();
+    svgStageRenderer = null;
     disposeVideoPixelStageBuffer(pixelStageBuffer);
     if (renderTimerId !== null) window.clearInterval(renderTimerId);
     if (sourceNode) {

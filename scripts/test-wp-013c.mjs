@@ -1003,6 +1003,37 @@ function createMockCanvasContext() {
       playerCompSrc.includes("top-[3.6rem]"),
     `reactions=${[...new Set(seenReactions)].join(",")}, topics=${c18LibraryMod.EPISODE_STARTER_TOPICS.length}`,
   );
+
+  // Commit 19 check: exact live-SVG broadcast stage compositor & cached Mediabunny MP4 frame renderer
+  const compositeSvgSrc = read("src/components/kuro/studio/studio-stage-composite-svg.tsx");
+  const svgFrameRendererSrc = read("src/lib/experience/video-svg-frame-renderer.tsx");
+  const videoExporterSrc = read("src/lib/experience/video-exporter.ts");
+
+  check(
+    "19. Commit 19: StudioStageCompositeSvg & createSvgStageVideoRenderer wired into video-exporter with frame caching, pixel-art snapping & zero react-dom/server",
+    compositeSvgSrc.includes("export function StudioStageCompositeSvg") &&
+      compositeSvgSrc.includes("<ArtStyleDefs") &&
+      compositeSvgSrc.includes("<StudioPanoramicRoom") &&
+      compositeSvgSrc.includes("<KuromateCharacterSvg") &&
+      compositeSvgSrc.includes("<StudioDeskOverlay") &&
+      compositeSvgSrc.includes("stacked-3") &&
+      compositeSvgSrc.includes("split-vertical") &&
+      svgFrameRendererSrc.includes("export function createSvgStageVideoRenderer") &&
+      svgFrameRendererSrc.includes("flushSync") &&
+      svgFrameRendererSrc.includes("createRoot") &&
+      !/react-dom\/server/.test(svgFrameRendererSrc + compositeSvgSrc + videoExporterSrc) &&
+      svgFrameRendererSrc.includes("XMLSerializer") &&
+      svgFrameRendererSrc.includes("snapCrispCelPixelBuffer") &&
+      svgFrameRendererSrc.includes("PIXEL_BUFFER_W = 150") &&
+      svgFrameRendererSrc.includes("PIXEL_BUFFER_H = 266") &&
+      svgFrameRendererSrc.includes("renderVisualCueHud") &&
+      svgFrameRendererSrc.includes("rgba(0, 0, 0, 0.82)") &&
+      svgFrameRendererSrc.includes("dispose:") &&
+      videoRendererSrc.includes("export function renderVisualCueHud") &&
+      videoExporterSrc.includes("createSvgStageVideoRenderer") &&
+      videoExporterSrc.includes("svgStageRenderer.dispose()") &&
+      videoExporterSrc.includes("renderEpisodeVideoFrame"),
+  );
 }
 
 console.log(`\nWP-013C verification tests complete: ${passed} passed, ${failed} failed.`);
