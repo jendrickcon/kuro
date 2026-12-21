@@ -1,7 +1,7 @@
 /* Only the public shell belongs here. User episodes and audio live in IndexedDB. */
 const CACHE_PREFIX = "kuro-shell-";
-const CACHE = CACHE_PREFIX + "v3";
-const icons = ["/manifest.webmanifest", "/icon.svg", "/kuro-192.png", "/kuro-512.png", "/kuro-splash-3d.png"];
+const CACHE = CACHE_PREFIX + "v4";
+const icons = ["/manifest.webmanifest", "/icon.svg", "/kuro-192.png", "/kuro-512.png", "/kuro-splash-3d.png", "/kuro-splash-3d-sheet.webp"];
 
 function isAsset(url) {
   return url.origin === self.location.origin &&

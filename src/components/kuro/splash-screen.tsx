@@ -97,20 +97,27 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
     >
       <div className="flex w-full max-w-sm flex-col items-center justify-center gap-3 text-center">
         {!splashImgFailed ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src="/kuro-splash-3d.png"
-            alt="Kuro studio guide mascot"
-            width={512}
-            height={512}
-            decoding="sync"
-            data-kuro-splash-3d="true"
-            data-testid="splash-kuro-3d-img"
-            onError={() => setSplashImgFailed(true)}
-            className={`w-[min(66vw,264px)] max-h-[48dvh] aspect-square object-contain drop-shadow-[0_24px_42px_rgba(0,0,0,0.48)] ${
-              prefersReducedMotion ? "" : "kuro-splash-3d-enter kuro-25d-float"
-            }`}
-          />
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/kuro-splash-3d-sheet.webp"
+              alt=""
+              aria-hidden="true"
+              decoding="sync"
+              onError={() => setSplashImgFailed(true)}
+              className="hidden"
+            />
+            <div
+              role="img"
+              aria-label="Kuro studio guide mascot"
+              data-kuro-splash-3d="true"
+              data-kuro-splash-sprite="true"
+              data-testid="splash-kuro-3d-img"
+              className={`kuro-splash-3d-sprite aspect-square w-[min(66vw,264px)] max-h-[48dvh] drop-shadow-[0_24px_42px_rgba(0,0,0,0.48)] ${
+                prefersReducedMotion ? "kuro-splash-3d-sprite--static" : ""
+              }`}
+            />
+          </>
         ) : (
           <KuroMascotSvg
             state="idle"

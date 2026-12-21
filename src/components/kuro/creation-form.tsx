@@ -407,15 +407,6 @@ export function CreationForm({
               </div>
             </div>
 
-            {isCreateMode && !dailyLimitReached ? (
-              <p
-                data-kuro-daily-remaining="true"
-                className="px-2 text-right text-[11px] font-medium text-[#9A8C7E]"
-              >
-                {dailyRemaining} of {DAILY_EPISODE_LIMIT} daily episodes remaining
-              </p>
-            ) : null}
-
             {isCreateMode && dailyLimitReached ? (
               <div
                 role="status"
@@ -495,12 +486,22 @@ export function CreationForm({
               >
                 {({ dragging, toolbar, dropOverlay, errorBanner }) => (
                   <>
-                    <label
-                      htmlFor="kuro-topic-input"
-                      className="block text-sm font-bold text-[var(--kuro-studio-ink)]"
-                    >
-                      Topic or pasted study material
-                    </label>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <label
+                        htmlFor="kuro-topic-input"
+                        className="block text-sm font-bold text-[var(--kuro-studio-ink)]"
+                      >
+                        Topic or pasted study material
+                      </label>
+                      {!dailyLimitReached ? (
+                        <span
+                          data-kuro-daily-remaining="true"
+                          className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#9A8C7E]"
+                        >
+                          {dailyRemaining} of {DAILY_EPISODE_LIMIT} left today
+                        </span>
+                      ) : null}
+                    </div>
                     <p id="kuro-topic-help" className="mt-1 text-xs text-[var(--kuro-studio-muted)]">
                       Enter {INPUT_MIN_CHARS} to {INPUT_MAX_CHARS.toLocaleString()} characters — paste
                       lecture notes, a reading excerpt, or drop a PDF/DOCX.

@@ -56,6 +56,8 @@ export interface KuroMascotProps {
   homeElasticDrag?: boolean;
   /** Fired when rapid circular rubbing or hover sweeps trigger dizzy eyes. */
   onDizzyTrigger?: () => void;
+  /** Increment to manually reset transient fallback state and force-rebuild 3D Kuro. */
+  retrySignal?: number;
   /** Low-power hint passed to the 3D renderer (caps DPR & reduces load). */
   lowPower?: boolean;
   /** Shared mutable full-hero pointer ref (zero React commits per frame). */
@@ -121,6 +123,7 @@ export function KuroMascot({
   allowMascot3DSurface = false,
   homeElasticDrag = false,
   onDizzyTrigger,
+  retrySignal = 0,
   lowPower = false,
   pointerFieldRef,
   tapSignalRef,
@@ -139,7 +142,6 @@ export function KuroMascot({
   const onRendererStatusRef = useRef(onRendererStatus);
   const svgPoofComboRef = useRef(createInitialPoofComboState());
   const svgPoofTimerRef = useRef<number | null>(null);
-  const activeLowFpsRetriesRef = useRef(0);
   const recoveryTimerRef = useRef<number | null>(null);
   const recoverAnimTimerRef = useRef<number | null>(null);
   const wasTransientFallbackRef = useRef(false);
@@ -192,12 +194,51 @@ export function KuroMascot({
     };
   }, []);
 
-  // Auto-recover 3D Kuro smoothly when window regains focus after a transient fallback.
+  // Manual retry trigger (from silhouette Refresh button) immediately clears transient fallback and rebuilds WebGL.
+  const prevRetrySignalRef = useRef(retrySignal);
+  useEffect(() => {
+    if (retrySignal <= prevRetrySignalRef.current) return;
+    prevRetrySignalRef.current = retrySignal;
+    if (recoveryTimerRef.current !== null) {
+      window.clearTimeout(recoveryTimerRef.current);
+      recoveryTimerRef.current = null;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      const probe = probeBrowserWebGLSupport();
+      const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const decision = evaluateWebGLCapability({
+        isHomeRoute,
+        allowMascot3DSurface,
+        reducedMotion: motionQuery.matches,
+        saveData: readBrowserSaveData(),
+        hardwareConcurrency: readBrowserHardwareConcurrency(),
+        webglSupported: probe.supported,
+        isSoftwareRenderer: probe.isSoftwareRenderer,
+        performanceDowngraded: false,
+      });
+      if (!decision.allowWebGL) {
+        onRendererStatusRef.current?.("svg", decision.fallbackReason);
+        return;
+      }
+      session3DCache.permanentlyDowngraded = false;
+      session3DCache.downgradeReason = null;
+      setPermanentlyDowngraded(false);
+      setTransientFallback(false);
+      setThreeReady(false);
+      setMaxDpr(decision.maxDpr);
+      setShouldEnable3D(true);
+      setFallbackReason("loading");
+      setThreeRecoveryKey((k) => k + 1);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [retrySignal, isHomeRoute, allowMascot3DSurface]);
+
+  // Auto-recover 3D Kuro smoothly when window regains focus or 500ms after context eviction.
   useEffect(() => {
     if (!transientFallback || permanentlyDowngraded || !enable3D) return;
     if (typeof window === "undefined") return;
 
-    const triggerRecoveryAttempt = () => {
+    const triggerRecoveryAttempt = (delayMs = 500) => {
       if (permanentlyDowngraded || document.hidden || !document.hasFocus()) return;
       if (recoveryTimerRef.current !== null) {
         window.clearTimeout(recoveryTimerRef.current);
@@ -208,24 +249,19 @@ export function KuroMascot({
         if (permanentlyDowngraded || document.hidden || !document.hasFocus()) return;
         setShouldEnable3D(true);
         setThreeRecoveryKey((k) => k + 1);
-      }, 420);
+      }, delayMs);
     };
 
     const onFocusOrVisible = () => {
       if (!document.hidden && document.hasFocus()) {
-        triggerRecoveryAttempt();
+        triggerRecoveryAttempt(500);
       }
     };
 
     window.addEventListener("focus", onFocusOrVisible);
     document.addEventListener("visibilitychange", onFocusOrVisible);
     if (!document.hidden && document.hasFocus()) {
-      recoveryTimerRef.current = window.setTimeout(() => {
-        recoveryTimerRef.current = null;
-        if (permanentlyDowngraded || document.hidden || !document.hasFocus()) return;
-        setShouldEnable3D(true);
-        setThreeRecoveryKey((k) => k + 1);
-      }, 1600);
+      triggerRecoveryAttempt(500);
     }
 
     return () => {
@@ -314,41 +350,14 @@ export function KuroMascot({
   }, [enable3D, isHomeRoute, allowMascot3DSurface, permanentlyDowngraded]);
 
   const handle3DFallback = (reason: MascotFallbackReason) => {
-    const isUnrecoverable =
+    // Only true hardware impossibility locks out 3D permanently; context loss & transient low-fps ALWAYS recover.
+    const isHardwareImpossible =
       reason === "webgl-unavailable" ||
-      reason === "webgl-init-error" ||
       reason === "software-renderer" ||
-      reason === "error-boundary" ||
       reason === "reduced-motion" ||
       reason === "save-data";
 
-    if (reason === "webgl-context-lost") {
-      wasTransientFallbackRef.current = true;
-      setTransientFallback(true);
-      setThreeReady(false);
-      setFallbackReason(reason);
-      onRendererStatusRef.current?.("svg", reason);
-      return;
-    }
-
-    if (reason === "low-fps") {
-      const isFocusedNow =
-        typeof document === "undefined" ? true : !document.hidden && document.hasFocus();
-      if (isFocusedNow) {
-        activeLowFpsRetriesRef.current += 1;
-      }
-      if (isFocusedNow && activeLowFpsRetriesRef.current >= 2) {
-        session3DCache.verified = false;
-        session3DCache.permanentlyDowngraded = true;
-        session3DCache.downgradeReason = reason;
-        setTransientFallback(false);
-        setPermanentlyDowngraded(true);
-        setShouldEnable3D(false);
-        setThreeReady(false);
-        setFallbackReason(reason);
-        onRendererStatusRef.current?.("svg", reason);
-        return;
-      }
+    if (reason === "webgl-context-lost" || reason === "low-fps") {
       wasTransientFallbackRef.current = true;
       setTransientFallback(true);
       setShouldEnable3D(false);
@@ -358,7 +367,7 @@ export function KuroMascot({
       return;
     }
 
-    if (isUnrecoverable) {
+    if (isHardwareImpossible) {
       session3DCache.verified = false;
       session3DCache.permanentlyDowngraded = true;
       session3DCache.downgradeReason = reason;
@@ -373,6 +382,7 @@ export function KuroMascot({
 
     wasTransientFallbackRef.current = true;
     setTransientFallback(true);
+    setShouldEnable3D(false);
     setThreeReady(false);
     setFallbackReason(reason);
     onRendererStatusRef.current?.("svg", reason);
@@ -400,6 +410,11 @@ export function KuroMascot({
   };
 
   const handleSvgActivate = () => {
+    // Disable 5-click *POOF!* on the Home missing-Kuro silhouette — clicking only cycles messages.
+    if (isHomeRoute && enable3D) {
+      onActivate?.();
+      return;
+    }
     const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
     const combo = registerKuroPokeCombo(svgPoofComboRef.current, nowMs);
     svgPoofComboRef.current = combo.next;

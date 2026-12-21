@@ -517,8 +517,8 @@ export function KuroMascot3D({
       camera.position.set(0, 0.04, 5.65);
       camera.lookAt(0, -0.05, 0);
     } else {
-      camera.position.set(0, -0.08, 6.45);
-      camera.lookAt(0, -0.08, 0);
+      camera.position.set(0, -0.05, 5.75);
+      camera.lookAt(0, -0.06, 0);
     }
 
     // Procedural Studio Environment Map
@@ -634,6 +634,8 @@ export function KuroMascot3D({
 
     const perfGuard = createPerformanceGuard();
     perfGuard.start(lastTimeMs);
+    const RESUME_GRACE_MS = 4000;
+    let resumeGraceUntilMs = lastTimeMs + RESUME_GRACE_MS;
 
     let fpsFrames = 0;
     let fpsWindowStart = performance.now();
@@ -1259,7 +1261,7 @@ export function KuroMascot3D({
         isIntersecting &&
         rawDt <= 0.25;
       if (!isSoftwareGl && !lowPowerModeRef.current && !compact) {
-        if (isFocusedActive) {
+        if (isFocusedActive && nowMs >= resumeGraceUntilMs) {
           const perfStatus = perfGuard.recordFrame(nowMs, "active");
           if (perfStatus.downgraded) {
             disposed = true;
@@ -1295,6 +1297,7 @@ export function KuroMascot3D({
       isWindowFocused = true;
       if (!disposed && !isContextLost && isIntersecting && !document.hidden) {
         lastTimeMs = performance.now();
+        resumeGraceUntilMs = lastTimeMs + RESUME_GRACE_MS;
         perfGuard.start(lastTimeMs);
         scheduleNextFrame();
       }
@@ -1308,6 +1311,7 @@ export function KuroMascot3D({
         clearTimeout(timeoutId);
       } else if (!disposed && !isContextLost && isIntersecting) {
         lastTimeMs = performance.now();
+        resumeGraceUntilMs = lastTimeMs + RESUME_GRACE_MS;
         perfGuard.start(lastTimeMs);
         scheduleNextFrame();
       }
