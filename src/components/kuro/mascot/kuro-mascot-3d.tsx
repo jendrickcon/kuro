@@ -89,6 +89,7 @@ export interface KuroMascot3DProps {
   wallSquish?: WallSquishState;
   roomRoamMode?: boolean;
   pullToEscapeEnabled?: boolean;
+  homeElasticDrag?: boolean;
   pullThresholdPx?: number;
   onPullTensionChange?: (tension: number) => void;
   onEscapeFrame?: (initialViewportPos: { x: number; y: number }) => void;
@@ -150,6 +151,7 @@ export function KuroMascot3D({
   wallSquish,
   roomRoamMode = false,
   pullToEscapeEnabled = false,
+  homeElasticDrag = false,
   pullThresholdPx = PULL_ESCAPE_THRESHOLD_PX,
   onPullTensionChange,
   onEscapeFrame,
@@ -191,6 +193,7 @@ export function KuroMascot3D({
   });
   const roomRoamModeRef = useRef(roomRoamMode);
   const pullEnabledRef = useRef(pullToEscapeEnabled);
+  const homeElasticDragRef = useRef(homeElasticDrag);
   const pullThresholdRef = useRef(pullThresholdPx);
   const onReadyRef = useRef(onReady);
   const onFallbackRef = useRef(onFallback);
@@ -217,6 +220,7 @@ export function KuroMascot3D({
     wallSquishRef.current = wallSquish ?? { edge: null, amount: 0, px: 0, py: 0 };
     roomRoamModeRef.current = roomRoamMode;
     pullEnabledRef.current = pullToEscapeEnabled;
+    homeElasticDragRef.current = homeElasticDrag;
     pullThresholdRef.current = pullThresholdPx;
     onReadyRef.current = onReady;
     onFallbackRef.current = onFallback;
@@ -242,6 +246,7 @@ export function KuroMascot3D({
     wallSquish,
     roomRoamMode,
     pullToEscapeEnabled,
+    homeElasticDrag,
     pullThresholdPx,
     onReady,
     onFallback,
@@ -267,8 +272,11 @@ export function KuroMascot3D({
   const activePointerIdRef = useRef<number | null>(null);
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const escapedDuringDragRef = useRef(false);
+  const elasticDraggingRef = useRef(false);
+  const hoverOrbitLastMsRef = useRef(0);
   const lastReportedTensionRef = useRef(0);
   const lastDisplayedExprRef = useRef<KuroEyeExpression>(eyeExpressionOverride ?? "normal");
+  const [lastPokeReaction, setLastPokeReaction] = useState<string>("none");
 
   const triggerPoofBurst = () => {
     setPoofBurstId((n) => n + 1);
@@ -369,6 +377,36 @@ export function KuroMascot3D({
         window.innerHeight || 800,
       );
       localPointerRef.current = { x, y, active: true };
+
+      // Fast intentional circular cursor orbit around Kuro (~145px) triggers dizzy (@ @) without holding mouse down.
+      if (
+        !roomRoamModeRef.current &&
+        !reducedMotionRef.current &&
+        !physicsRef.current.isPulling &&
+        physicsRef.current.dizzyTimerSec <= 0
+      ) {
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        const relX = e.clientX - cx;
+        const relY = e.clientY - cy;
+        const dist = Math.hypot(relX, relY);
+        const nowMs = performance.now();
+        const prevMs = hoverOrbitLastMsRef.current || nowMs;
+        const dtSec = Math.min(0.25, Math.max(0.008, (nowMs - prevMs) / 1000));
+        hoverOrbitLastMsRef.current = nowMs;
+        if (dist >= 16 && dist <= 145) {
+          const becameDizzy = feedCircularRubSample(physicsRef.current, relX, relY, {
+            dtSec,
+            minAngularSpeedRadPerSec: 4.2,
+            thresholdRad: Math.PI * 3.6,
+          });
+          if (becameDizzy) {
+            onDizzyTriggerRef.current?.();
+          }
+        } else {
+          physicsRef.current.lastDragAngle = null;
+        }
+      }
     };
 
     const onWindowPointerReset = () => {
@@ -453,7 +491,9 @@ export function KuroMascot3D({
     canvas.style.height = "100%";
     canvas.style.display = "block";
     canvas.style.touchAction =
-      pullEnabledRef.current || roomRoamModeRef.current ? "none" : "pan-y";
+      pullEnabledRef.current || roomRoamModeRef.current || homeElasticDragRef.current
+        ? "none"
+        : "pan-y";
     hostEl.appendChild(canvas);
 
     // Scene & Camera (hero portrait on Home, extra breathing headroom in roomRoamMode so bulge never clips)
@@ -554,15 +594,11 @@ export function KuroMascot3D({
       renderer.compile(scene, camera);
     }
 
-    const handleContextLost = (e: Event) => {
-      e.preventDefault();
-      setWebglFailed(true);
-      onFallbackRef.current?.("webgl-context-lost");
-    };
-    canvas.addEventListener("webglcontextlost", handleContextLost);
-
     let disposed = false;
+    let isContextLost = false;
     let isIntersecting = true;
+    let isWindowFocused =
+      typeof document === "undefined" ? true : document.hasFocus();
     let rafId = 0;
     let timeoutId = 0;
     let lastTimeMs = performance.now();
@@ -593,7 +629,29 @@ export function KuroMascot3D({
     let lastAppliedLowPower = lowPowerModeRef.current;
 
     const shouldPauseLoop = () =>
-      disposed || (typeof document !== "undefined" && document.hidden) || !isIntersecting;
+      disposed ||
+      isContextLost ||
+      (typeof document !== "undefined" && document.hidden) ||
+      !isIntersecting;
+
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+      isContextLost = true;
+      cancelAnimationFrame(rafId);
+      clearTimeout(timeoutId);
+      onFallbackRef.current?.("webgl-context-lost");
+    };
+    const handleContextRestored = () => {
+      if (disposed) return;
+      isContextLost = false;
+      lastTimeMs = performance.now();
+      perfGuard.start(lastTimeMs);
+      updateSize();
+      onReadyRef.current?.();
+      scheduleNextFrame();
+    };
+    canvas.addEventListener("webglcontextlost", handleContextLost);
+    canvas.addEventListener("webglcontextrestored", handleContextRestored);
 
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -903,29 +961,73 @@ export function KuroMascot3D({
       const poofPopHopY =
         poofProgress > 0 ? Math.sin(poofProgress * Math.PI) * 0.24 : 0;
 
+      // Non-repeating varied click reactions (squish-pop, hop-twirl, shy-lean, giggle-wiggle, camera-boop)
+      let reactHopY = 0;
+      let reactYaw = 0;
+      let reactPitch = 0;
+      let reactTiltZ = 0;
+      let reactZ = 0;
+      if (phys.activePokeReaction && phys.pokeReactionTimerSec > 0) {
+        const dur = Math.max(0.2, phys.pokeReactionDurationSec);
+        const p = Math.max(0, Math.min(1, 1 - phys.pokeReactionTimerSec / dur));
+        const env = Math.sin(p * Math.PI);
+        const rSign = phys.pokeReactionSign || 1;
+        switch (phys.activePokeReaction) {
+          case "squish-pop":
+            reactHopY = Math.sin(p * Math.PI * 2) * 0.055 * (1 - p);
+            break;
+          case "hop-twirl":
+            reactHopY = env * 0.26;
+            reactYaw = (1 - Math.pow(1 - p, 2.4)) * Math.PI * 2 * rSign;
+            break;
+          case "shy-lean":
+            reactPitch = -env * 0.22;
+            reactTiltZ = env * 0.18 * -rSign;
+            reactZ = -env * 0.22;
+            break;
+          case "giggle-wiggle":
+            reactYaw = Math.sin(p * Math.PI * 4) * 0.28 * (1 - p * 0.65);
+            reactTiltZ = Math.sin(p * Math.PI * 4) * 0.16 * (1 - p * 0.65);
+            break;
+          case "camera-boop":
+            reactZ = env * 0.48;
+            reactPitch = env * 0.14;
+            reactHopY = env * 0.08;
+            break;
+        }
+      }
+
+      const dizzyWobbleZ =
+        phys.dizzyTimerSec > 0 ? Math.sin(elapsedSec * 9.5) * 0.14 : 0;
+
       rig.micPivot.position.set(
         phys.leanX.value * 0.35 + pullShiftX * 0.45,
         floatY +
           bodyAssembleY +
           celebrateHopY +
           poofPopHopY +
+          reactHopY +
           stageBeatBobY * floatDamp +
           phys.leanY.value * 0.28 +
           pullShiftY * 0.45 +
           squashVal * 0.14,
-        0,
+        reactZ,
       );
       rig.micPivot.rotation.set(
         rigTargets.headPitchRad +
           currentStateMix.leanForward +
-          stageNodPitch -
+          stageNodPitch +
+          reactPitch -
           phys.leanY.value * 0.25,
         rigTargets.headYawRad +
           preparingYaw +
           shakeOffYaw +
           poofSpinYaw +
+          reactYaw +
           phys.twistZ.value * 0.22,
-        currentStateMix.tiltZ -
+        currentStateMix.tiltZ +
+          reactTiltZ +
+          dizzyWobbleZ -
           phys.leanX.value * 0.28 +
           phys.twistZ.value * 0.26 +
           wallDef.cornerTiltZ +
@@ -1109,15 +1211,25 @@ export function KuroMascot3D({
 
       renderer.render(scene, camera);
 
+      // Never count unfocused Chromium rAF throttling or resume spikes as slow GPU!
+      const isFocusedActive =
+        isWindowFocused &&
+        (typeof document === "undefined" ? true : !document.hidden) &&
+        isIntersecting &&
+        rawDt <= 0.25;
       if (!isSoftwareGl && !lowPowerModeRef.current && !compact) {
-        const perfStatus = perfGuard.recordFrame(nowMs, "active");
-        if (perfStatus.downgraded) {
-          disposed = true;
-          cancelAnimationFrame(rafId);
-          clearTimeout(timeoutId);
-          setWebglFailed(true);
-          onFallbackRef.current?.("low-fps");
-          return;
+        if (isFocusedActive) {
+          const perfStatus = perfGuard.recordFrame(nowMs, "active");
+          if (perfStatus.downgraded) {
+            disposed = true;
+            cancelAnimationFrame(rafId);
+            clearTimeout(timeoutId);
+            setWebglFailed(true);
+            onFallbackRef.current?.("low-fps");
+            return;
+          }
+        } else {
+          perfGuard.recordFrame(nowMs, "idle");
         }
       }
 
@@ -1138,15 +1250,29 @@ export function KuroMascot3D({
       scheduleNextFrame();
     };
 
+    const handleWindowFocus = () => {
+      isWindowFocused = true;
+      if (!disposed && !isContextLost && isIntersecting && !document.hidden) {
+        lastTimeMs = performance.now();
+        perfGuard.start(lastTimeMs);
+        scheduleNextFrame();
+      }
+    };
+    const handleWindowBlur = () => {
+      isWindowFocused = false;
+    };
     const handleVisibilityChange = () => {
       if (document.hidden) {
         cancelAnimationFrame(rafId);
         clearTimeout(timeoutId);
-      } else if (!disposed && isIntersecting) {
+      } else if (!disposed && !isContextLost && isIntersecting) {
         lastTimeMs = performance.now();
+        perfGuard.start(lastTimeMs);
         scheduleNextFrame();
       }
     };
+    window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener("blur", handleWindowBlur);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     let intersectionObserver: IntersectionObserver | null = null;
@@ -1176,8 +1302,11 @@ export function KuroMascot3D({
       rigRef.current = null;
       cancelAnimationFrame(rafId);
       clearTimeout(timeoutId);
+      window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener("blur", handleWindowBlur);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       canvas.removeEventListener("webglcontextlost", handleContextLost);
+      canvas.removeEventListener("webglcontextrestored", handleContextRestored);
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
       rig.dispose();
@@ -1196,6 +1325,17 @@ export function KuroMascot3D({
     phys.pullY = 0;
     phys.pullTension = 0;
     phys.lastDragAngle = null;
+    if (elasticDraggingRef.current) {
+      elasticDraggingRef.current = false;
+      const el = stageRef.current;
+      if (el) {
+        el.dataset.homeDragging = "false";
+        el.style.transition = reducedMotionRef.current
+          ? "none"
+          : "transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)";
+        el.style.transform = "translate3d(0px, 0px, 0)";
+      }
+    }
     if (lastReportedTensionRef.current !== 0) {
       lastReportedTensionRef.current = 0;
       onPullTensionRef.current?.(0);
@@ -1227,6 +1367,28 @@ export function KuroMascot3D({
     );
     if (becameDizzy) {
       onDizzyTriggerRef.current?.();
+    }
+
+    if (homeElasticDragRef.current && !pullEnabledRef.current) {
+      const rawDist = Math.hypot(dx, dy);
+      if (rawDist > 6) {
+        const maxElasticPx = 64;
+        const clampedMag = maxElasticPx * Math.tanh(rawDist / 90);
+        const dirX = dx / rawDist;
+        const dirY = dy / rawDist;
+        const offX = dirX * clampedMag;
+        const offY = dirY * clampedMag;
+        elasticDraggingRef.current = true;
+        el.dataset.homeDragging = "true";
+        el.style.transition = "none";
+        el.style.transform = `translate3d(${offX.toFixed(1)}px, ${offY.toFixed(1)}px, 0)`;
+        phys.isPulling = true;
+        phys.pullX = dirX;
+        phys.pullY = -dirY;
+        phys.pullTension = Math.min(1.05, rawDist / 85);
+        phys.squintTimerSec = Math.max(phys.squintTimerSec, 0.16);
+      }
+      return;
     }
 
     if (pullEnabledRef.current) {
@@ -1279,7 +1441,7 @@ export function KuroMascot3D({
     escapedDuringDragRef.current = false;
     physicsRef.current.lastDragAngle = null;
 
-    if (pullEnabledRef.current) {
+    if (pullEnabledRef.current || homeElasticDragRef.current) {
       try {
         el.setPointerCapture(e.pointerId);
         activePointerIdRef.current = e.pointerId;
@@ -1333,14 +1495,16 @@ export function KuroMascot3D({
           setDisplayedEyeExpr("starry");
           onPoofTransformRef.current?.();
         } else {
-          triggerPlushPoke(
+          const pickedReaction = triggerPlushPoke(
             physicsRef.current,
             localPointerRef.current.x,
             combo.step,
           );
-          rigRef.current?.setEyeExpression("squint");
-          lastDisplayedExprRef.current = "squint";
-          setDisplayedEyeExpr("squint");
+          setLastPokeReaction(pickedReaction);
+          const nextExpr = resolveActiveEyeExpression(physicsRef.current, eyeOverrideRef.current);
+          rigRef.current?.setEyeExpression(nextExpr);
+          lastDisplayedExprRef.current = nextExpr;
+          setDisplayedEyeExpr(nextExpr);
           if (nowMs - lastTapMsRef.current >= MASCOT_TAP_THROTTLE_MS) {
             lastTapMsRef.current = nowMs;
             onMascotTapRef.current?.();
@@ -1426,6 +1590,8 @@ export function KuroMascot3D({
       data-mascot-state={normalizedState}
       data-finish-mode={finishMode}
       data-eye-expression={displayedEyeExpr}
+      data-poke-reaction={lastPokeReaction}
+      data-home-dragging="false"
       data-wall-squish={
         wallSquish?.corner
           ? `${wallSquish.corner}:${wallSquish.amount.toFixed(2)}`
@@ -1445,14 +1611,14 @@ export function KuroMascot3D({
           : "cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#32C5E9]/60 rounded-full"
       } ${className}`}
       style={{
-        touchAction: pullToEscapeEnabled || roomRoamMode ? "none" : "pan-y",
+        touchAction: pullToEscapeEnabled || roomRoamMode || homeElasticDrag ? "none" : "pan-y",
       }}
     >
       <div
         ref={canvasHostRef}
         className="h-full w-full"
         style={{
-          touchAction: pullToEscapeEnabled || roomRoamMode ? "none" : "pan-y",
+          touchAction: pullToEscapeEnabled || roomRoamMode || homeElasticDrag ? "none" : "pan-y",
         }}
       />
 

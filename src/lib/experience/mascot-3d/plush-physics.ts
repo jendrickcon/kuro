@@ -68,6 +68,21 @@ export interface RoomRoamState {
   impactStrength?: number;
 }
 
+export type PlushPokeReaction =
+  | "squish-pop"
+  | "hop-twirl"
+  | "shy-lean"
+  | "giggle-wiggle"
+  | "camera-boop";
+
+export const PLUSH_POKE_REACTIONS: readonly PlushPokeReaction[] = Object.freeze([
+  "squish-pop",
+  "hop-twirl",
+  "shy-lean",
+  "giggle-wiggle",
+  "camera-boop",
+] as const);
+
 export interface PlushPhysicsState {
   squash: SpringScalar;
   leanX: SpringScalar;
@@ -90,9 +105,17 @@ export interface PlushPhysicsState {
   shakeOffTimerSec: number;
   /** Remaining duration (sec) for celebratory starry jump */
   celebrateTimerSec: number;
-  /** Remaining duration (sec) for 5-click *POOF!* 360Â° celebratory spin & pop */
+  /** Remaining duration (sec) for brief starry flash on camera-boop poke */
+  pokeStarryTimerSec: number;
+  /** Remaining duration (sec) for 5-click *POOF!* 360° celebratory spin & pop */
   poofSpinTimerSec: number;
-  /** Accumulated angular sweep (rad) from recent circular drags */
+  /** Non-repeating click reaction pool state (combo steps 1..4) */
+  lastPokeReaction: PlushPokeReaction | null;
+  activePokeReaction: PlushPokeReaction | null;
+  pokeReactionTimerSec: number;
+  pokeReactionDurationSec: number;
+  pokeReactionSign: number;
+  /** Accumulated angular sweep (rad) from recent circular drags or fast hover orbits */
   rubAngleAccum: number;
   lastDragAngle: number | null;
 }
@@ -236,7 +259,13 @@ export function createInitialPlushPhysics(): PlushPhysicsState {
     dizzyTimerSec: 0,
     shakeOffTimerSec: 0,
     celebrateTimerSec: 0,
+    pokeStarryTimerSec: 0,
     poofSpinTimerSec: 0,
+    lastPokeReaction: null,
+    activePokeReaction: null,
+    pokeReactionTimerSec: 0,
+    pokeReactionDurationSec: 0.65,
+    pokeReactionSign: 1,
     rubAngleAccum: 0,
     lastDragAngle: null,
   };
@@ -372,24 +401,89 @@ export function stepSpringInPlace(
 }
 
 /**
- * Triggers a plush poke squish-and-rebound impulse with > < happy squint.
- * Consecutive clicks 1..4 softly escalate bounce & playful wobble leading up to click 5 *POOF!*.
+ * Picks a randomized non-repeating click reaction from the 5-reaction pool.
+ */
+export function pickNextPlushPokeReaction(
+  lastReaction: PlushPokeReaction | null,
+): PlushPokeReaction {
+  const candidates = PLUSH_POKE_REACTIONS.filter((r) => r !== lastReaction);
+  return candidates[Math.floor(Math.random() * candidates.length)] ?? "squish-pop";
+}
+
+/**
+ * Triggers a varied non-repeating plush click reaction (combo steps 1..4) across
+ * squish-pop, hop-twirl, shy-lean, giggle-wiggle, and camera-boop.
  */
 export function triggerPlushPoke(
   physics: PlushPhysicsState,
   hitOffsetX = 0,
   comboStep = 1
-): void {
+): PlushPokeReaction {
   const safeStep = Math.max(1, Math.min(POOF_COMBO_TARGET, comboStep));
-  const boost = 1 + (safeStep - 1) * 0.14;
-  physics.squash.velocity -= 6.8 * boost;
-  physics.squash.value = Math.max(-0.28, physics.squash.value - 0.14 * Math.min(1.25, boost));
-  physics.leanX.velocity += -hitOffsetX * 3.2 * boost;
-  physics.twistZ.velocity += (safeStep % 2 === 0 ? 1 : -1) * (safeStep - 1) * 1.4;
-  physics.earFlop.velocity += 5.4 * boost;
-  physics.ringWobbleX.velocity += 4.2 * boost;
-  physics.ringWobbleZ.velocity += (hitOffsetX >= 0 ? 1 : -1) * 3.8 * boost;
-  physics.squintTimerSec = 0.72;
+  const boost = 1 + (safeStep - 1) * 0.1;
+  const reaction = pickNextPlushPokeReaction(physics.lastPokeReaction);
+  const sign = hitOffsetX >= 0 ? 1 : -1;
+
+  physics.lastPokeReaction = reaction;
+  physics.activePokeReaction = reaction;
+  physics.pokeReactionSign = sign;
+  physics.squintTimerSec = 0;
+  physics.happyTimerSec = 0;
+  physics.pokeStarryTimerSec = 0;
+
+  switch (reaction) {
+    case "squish-pop":
+      physics.pokeReactionDurationSec = 0.62;
+      physics.pokeReactionTimerSec = 0.62;
+      physics.squash.velocity -= 7.2 * boost;
+      physics.squash.value = Math.max(-0.28, physics.squash.value - 0.16 * Math.min(1.25, boost));
+      physics.leanX.velocity += -hitOffsetX * 2.8 * boost;
+      physics.earFlop.velocity += 5.8 * boost;
+      physics.ringWobbleX.velocity += 4.2 * boost;
+      physics.squintTimerSec = 0.66;
+      break;
+    case "hop-twirl":
+      physics.pokeReactionDurationSec = 0.72;
+      physics.pokeReactionTimerSec = 0.72;
+      physics.squash.velocity += 6.2 * boost;
+      physics.earFlop.velocity += 7.2 * boost;
+      physics.twistZ.velocity += sign * 3.8;
+      physics.ringWobbleZ.velocity += sign * 4.8;
+      physics.happyTimerSec = 0.82;
+      break;
+    case "shy-lean":
+      physics.pokeReactionDurationSec = 0.68;
+      physics.pokeReactionTimerSec = 0.68;
+      physics.squash.velocity -= 3.6 * boost;
+      physics.leanX.velocity += -sign * 4.4 * boost;
+      physics.leanY.velocity -= 3.4 * boost;
+      physics.twistZ.velocity += -sign * 3.2;
+      physics.earFlop.velocity += 8.6 * boost;
+      physics.ringWobbleX.velocity -= 4.2;
+      physics.squintTimerSec = 0.72;
+      break;
+    case "giggle-wiggle":
+      physics.pokeReactionDurationSec = 0.7;
+      physics.pokeReactionTimerSec = 0.7;
+      physics.squash.velocity -= 4.4 * boost;
+      physics.twistZ.velocity += sign * 5.6 * boost;
+      physics.earFlop.velocity += 6.8 * boost;
+      physics.ringWobbleZ.velocity += sign * 5.8;
+      physics.happyTimerSec = 0.82;
+      break;
+    case "camera-boop":
+      physics.pokeReactionDurationSec = 0.64;
+      physics.pokeReactionTimerSec = 0.64;
+      physics.squash.velocity += 4.8 * boost;
+      physics.leanY.velocity += 3.8 * boost;
+      physics.earFlop.velocity += 5.2 * boost;
+      physics.ringWobbleX.velocity += 6.6 * boost;
+      physics.ringWobbleZ.velocity += sign * 3.8;
+      physics.pokeStarryTimerSec = 0.74;
+      break;
+  }
+
+  return reaction;
 }
 
 /**
@@ -427,13 +521,18 @@ export function triggerPlushHappy(physics: PlushPhysicsState): void {
 }
 
 /**
- * Feeds pointer drag deltas (relative to mascot center) to detect rapid
- * circular rubbing -> dizzy spiral eyes + twist. Returns true when dizzy triggers.
+ * Feeds pointer drag or rapid circular hover deltas (relative to mascot center) to detect
+ * rapid circular rubbing -> dizzy spiral eyes + twist. Returns true when dizzy triggers.
  */
 export function feedCircularRubSample(
   physics: PlushPhysicsState,
   relX: number,
-  relY: number
+  relY: number,
+  opts?: {
+    dtSec?: number;
+    minAngularSpeedRadPerSec?: number;
+    thresholdRad?: number;
+  }
 ): boolean {
   const radius = Math.hypot(relX, relY);
   if (radius < 14) return false;
@@ -449,17 +548,29 @@ export function feedCircularRubSample(
   while (delta < -Math.PI) delta += Math.PI * 2;
   physics.lastDragAngle = angle;
 
-  if (Math.abs(delta) > 0.03 && Math.abs(delta) < 1.35) {
-    physics.rubAngleAccum += Math.abs(delta);
-    physics.twistZ.velocity += delta * 2.8;
-    physics.earFlop.velocity += delta * 2.2;
+  const minSpeed = opts?.minAngularSpeedRadPerSec ?? 0;
+  const dt = opts?.dtSec ?? 0;
+  if (minSpeed > 0 && dt > 0) {
+    const angularSpeed = Math.abs(delta) / Math.max(0.004, dt);
+    if (angularSpeed < minSpeed) {
+      physics.rubAngleAccum = Math.max(0, physics.rubAngleAccum - dt * 4.2);
+      return false;
+    }
   }
 
-  if (physics.rubAngleAccum >= DIZZY_RUB_THRESHOLD_RAD) {
+  if (Math.abs(delta) > 0.03 && Math.abs(delta) < 1.35) {
+    physics.rubAngleAccum += Math.abs(delta);
+    physics.twistZ.velocity += delta * (minSpeed > 0 ? 1.4 : 2.8);
+    physics.earFlop.velocity += delta * (minSpeed > 0 ? 1.1 : 2.2);
+  }
+
+  const threshold = opts?.thresholdRad ?? DIZZY_RUB_THRESHOLD_RAD;
+  if (physics.rubAngleAccum >= threshold) {
     physics.rubAngleAccum = 0;
     physics.dizzyTimerSec = 2.4;
     physics.shakeOffTimerSec = 0;
     physics.squintTimerSec = 0;
+    physics.pokeStarryTimerSec = 0;
     physics.twistZ.velocity += 4.5;
     physics.ringWobbleZ.velocity += 5.5;
     return true;
@@ -776,6 +887,15 @@ export function stepPlushPhysics(
   if (physics.celebrateTimerSec > 0) {
     physics.celebrateTimerSec = Math.max(0, physics.celebrateTimerSec - dt);
   }
+  if (physics.pokeStarryTimerSec > 0) {
+    physics.pokeStarryTimerSec = Math.max(0, physics.pokeStarryTimerSec - dt);
+  }
+  if (physics.pokeReactionTimerSec > 0) {
+    physics.pokeReactionTimerSec = Math.max(0, physics.pokeReactionTimerSec - dt);
+    if (physics.pokeReactionTimerSec === 0) {
+      physics.activePokeReaction = null;
+    }
+  }
   if (physics.poofSpinTimerSec > 0) {
     physics.poofSpinTimerSec = Math.max(0, physics.poofSpinTimerSec - dt);
   }
@@ -790,7 +910,7 @@ export function stepPlushPhysics(
     physics.shakeOffTimerSec = Math.max(0, physics.shakeOffTimerSec - dt);
   }
 
-  physics.rubAngleAccum = Math.max(0, physics.rubAngleAccum - dt * 1.4);
+  physics.rubAngleAccum = Math.max(0, physics.rubAngleAccum - dt * 2.4);
 
   if (reducedMotion) {
     physics.squash.value = 0;
@@ -830,6 +950,7 @@ export function resolveActiveEyeExpression(
   override?: KuroEyeExpression
 ): KuroEyeExpression {
   if (physics.dizzyTimerSec > 0) return "dizzy";
+  if (physics.pokeStarryTimerSec > 0) return "starry";
   if (physics.squintTimerSec > 0) return "squint";
   if (physics.celebrateTimerSec > 0) return "starry";
   if (physics.happyTimerSec > 0) return "happy";

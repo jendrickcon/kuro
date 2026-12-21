@@ -301,12 +301,19 @@ check(
 // =========================================================================
 const uniqueTopicIds = new Set(library.EPISODE_STARTER_TOPICS.map((t) => t.id));
 check(
-  "10a. Curated starter pool has 12-15 unique college-study items with valid prompts",
-  library.EPISODE_STARTER_TOPICS.length >= 12 &&
-    library.EPISODE_STARTER_TOPICS.length <= 15 &&
+  "10a. Curated starter pool has 24+ unique broad topics with 3+ distinct specific prompts each",
+  library.EPISODE_STARTER_TOPICS.length >= 24 &&
     uniqueTopicIds.size === library.EPISODE_STARTER_TOPICS.length &&
     library.STARTER_TOPIC_BATCH_SIZE === 3 &&
-    library.EPISODE_STARTER_TOPICS.every((t) => t.label.trim().length > 0 && t.prompt.trim().length >= 20),
+    library.EPISODE_STARTER_TOPICS.every(
+      (t) =>
+        t.label.trim().length > 0 &&
+        Array.isArray(t.prompts) &&
+        t.prompts.length >= 3 &&
+        new Set(t.prompts.map((p) => p.trim())).size === t.prompts.length &&
+        t.prompts.every((p) => p.trim().length >= 20) &&
+        t.prompt === t.prompts[0],
+    ),
 );
 
 const initA = library.getInitialStarterTopicBatch();

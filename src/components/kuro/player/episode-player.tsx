@@ -108,6 +108,11 @@ export function EpisodePlayer({
 
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
+  const [isPointerInsideStage, setIsPointerInsideStage] = useState(false);
+  const [isPointerIdleHidden, setIsPointerIdleHidden] = useState(false);
+  const [isControlsFocusWithin, setIsControlsFocusWithin] = useState(false);
+  const [mobileControlsVisible, setMobileControlsVisible] = useState(true);
+  const [isTouchStage, setIsTouchStage] = useState(false);
   const [sampleResetNonce, setSampleResetNonce] = useState(0);
   const [actionStatusMessage, setActionStatusMessage] = useState<string | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
@@ -166,13 +171,23 @@ export function EpisodePlayer({
   const exportCleanupsRef = useRef<Array<() => void>>([]);
   const videoExportAbortRef = useRef<AbortController | null>(null);
   const videoExportSavedTimerRef = useRef<number | null>(null);
+  const desktopControlsIdleTimerRef = useRef<number | null>(null);
+  const mobileControlsHideTimerRef = useRef<number | null>(null);
+  const lastStagePointerTypeRef = useRef<string>("mouse");
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => setPrefersReducedMotion(mq.matches);
     sync();
     mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
+    const hoverMq = window.matchMedia("(hover: hover)");
+    const syncHover = () => setIsTouchStage(!hoverMq.matches);
+    syncHover();
+    hoverMq.addEventListener("change", syncHover);
+    return () => {
+      mq.removeEventListener("change", sync);
+      hoverMq.removeEventListener("change", syncHover);
+    };
   }, []);
 
   useEffect(() => {
@@ -181,12 +196,68 @@ export function EpisodePlayer({
         window.clearTimeout(videoExportSavedTimerRef.current);
         videoExportSavedTimerRef.current = null;
       }
+      if (desktopControlsIdleTimerRef.current !== null) {
+        window.clearTimeout(desktopControlsIdleTimerRef.current);
+        desktopControlsIdleTimerRef.current = null;
+      }
+      if (mobileControlsHideTimerRef.current !== null) {
+        window.clearTimeout(mobileControlsHideTimerRef.current);
+        mobileControlsHideTimerRef.current = null;
+      }
       videoExportAbortRef.current?.abort();
       videoExportAbortRef.current = null;
       exportCleanupsRef.current.forEach((cleanup) => cleanup());
       exportCleanupsRef.current = [];
     };
   }, []);
+
+  const clearControlsTimers = useCallback(() => {
+    if (desktopControlsIdleTimerRef.current !== null) {
+      window.clearTimeout(desktopControlsIdleTimerRef.current);
+      desktopControlsIdleTimerRef.current = null;
+    }
+    if (mobileControlsHideTimerRef.current !== null) {
+      window.clearTimeout(mobileControlsHideTimerRef.current);
+      mobileControlsHideTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleDesktopIdleHide = useCallback(() => {
+    if (desktopControlsIdleTimerRef.current !== null) {
+      window.clearTimeout(desktopControlsIdleTimerRef.current);
+    }
+    desktopControlsIdleTimerRef.current = window.setTimeout(() => {
+      desktopControlsIdleTimerRef.current = null;
+      setIsPointerIdleHidden(true);
+    }, 2500);
+  }, []);
+
+  const scheduleMobileAutoHide = useCallback(() => {
+    if (mobileControlsHideTimerRef.current !== null) {
+      window.clearTimeout(mobileControlsHideTimerRef.current);
+    }
+    mobileControlsHideTimerRef.current = window.setTimeout(() => {
+      mobileControlsHideTimerRef.current = null;
+      setMobileControlsVisible(false);
+    }, 3000);
+  }, []);
+
+  const isPlayingNow = snapshot?.playbackStatus === "playing";
+  useEffect(() => {
+    if (!isPlayingNow) {
+      clearControlsTimers();
+      const raf = window.requestAnimationFrame(() => {
+        setIsPointerIdleHidden(false);
+        setMobileControlsVisible(true);
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
+    if (isPointerInsideStage) {
+      scheduleDesktopIdleHide();
+    }
+    scheduleMobileAutoHide();
+    return clearControlsTimers;
+  }, [isPlayingNow, isPointerInsideStage, clearControlsTimers, scheduleDesktopIdleHide, scheduleMobileAutoHide]);
 
   const handleTogglePlayPause = useCallback(() => {
     if (snapshot?.playbackStatus === "complete") {
@@ -863,6 +934,17 @@ export function EpisodePlayer({
 
   const isSample = snapshot.isSamplePreview || source === "sample";
   const styleSummaryLine = formatStudioStyleSummary(studioStyle);
+  const canAutoHideControls =
+    snapshot.playbackStatus === "playing" &&
+    !snapshot.isBufferingAtBoundary &&
+    !isActionsMenuOpen &&
+    !isTranscriptOpen &&
+    !isControlsFocusWithin;
+  const showControlsOverlay = !canAutoHideControls
+    ? true
+    : isTouchStage
+      ? mobileControlsVisible
+      : isPointerInsideStage && !isPointerIdleHidden;
 
   return (
     <article aria-label={episode.title} className="relative mx-auto w-full lg:max-w-[1160px]">
@@ -872,9 +954,78 @@ export function EpisodePlayer({
       >
         {/* 9:16 Immersive Portrait Broadcast Frame inside Unified Dark Split Stage */}
         <div className="relative w-full lg:flex lg:h-full lg:min-h-0 lg:items-center lg:justify-center lg:overflow-hidden lg:bg-[#110F0D] lg:p-4">
-          <div className="kuro-portrait-frame relative flex flex-col lg:h-full lg:w-auto lg:aspect-[9/16] lg:max-h-full lg:max-w-full lg:rounded-2xl lg:border lg:border-[#FAF7F2]/12">
-            {/* Depth Plane 4 Mobile Top Overlay HUD */}
-            <div className="kuro-player-top-scrim absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-1.5 px-2 pt-[max(0.45rem,env(safe-area-inset-top))] pb-3 text-white lg:hidden">
+          <div
+            data-kuro-player-watch-frame="true"
+            data-kuro-controls-visible={showControlsOverlay ? "true" : "false"}
+            onPointerEnter={(event) => {
+              const pType = event.pointerType || "mouse";
+              lastStagePointerTypeRef.current = pType;
+              if (pType === "touch") {
+                setIsTouchStage(true);
+              } else {
+                setIsTouchStage(false);
+                setIsPointerInsideStage(true);
+                setIsPointerIdleHidden(false);
+                if (snapshot.playbackStatus === "playing") {
+                  scheduleDesktopIdleHide();
+                }
+              }
+            }}
+            onPointerMove={(event) => {
+              const pType = event.pointerType || "mouse";
+              lastStagePointerTypeRef.current = pType;
+              if (pType === "touch") {
+                setIsTouchStage(true);
+              } else {
+                setIsTouchStage(false);
+                setIsPointerInsideStage(true);
+                if (isPointerIdleHidden) setIsPointerIdleHidden(false);
+                if (snapshot.playbackStatus === "playing") {
+                  scheduleDesktopIdleHide();
+                }
+              }
+            }}
+            onPointerLeave={(event) => {
+              if (event.pointerType !== "touch") {
+                setIsPointerInsideStage(false);
+                if (desktopControlsIdleTimerRef.current !== null) {
+                  window.clearTimeout(desktopControlsIdleTimerRef.current);
+                  desktopControlsIdleTimerRef.current = null;
+                }
+              }
+            }}
+            onClick={(event) => {
+              if (lastStagePointerTypeRef.current !== "touch" && !isTouchStage) return;
+              const target = event.target as HTMLElement | null;
+              if (target && target.closest("button, input, a, [role='menu'], [data-player-actions-root='true']")) {
+                return;
+              }
+              setMobileControlsVisible((visible) => {
+                const next = !visible;
+                if (next && snapshot.playbackStatus === "playing") {
+                  scheduleMobileAutoHide();
+                }
+                return next;
+              });
+            }}
+            onFocusCapture={() => setIsControlsFocusWithin(true)}
+            onBlurCapture={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setIsControlsFocusWithin(false);
+              }
+            }}
+            className="kuro-portrait-frame relative flex flex-col lg:h-full lg:w-auto lg:aspect-[9/16] lg:max-h-full lg:max-w-full lg:rounded-2xl lg:border lg:border-[#FAF7F2]/12"
+          >
+            {/* Depth Plane 4 Mobile Top Overlay HUD (auto-hides smoothly alongside playback controls) */}
+            <div
+              className={`kuro-player-top-scrim kuro-player-controls-overlay absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-1.5 px-2 pt-[max(0.45rem,env(safe-area-inset-top))] pb-3 text-white lg:hidden ${
+                showControlsOverlay
+                  ? "opacity-100 translate-y-0"
+                  : prefersReducedMotion
+                    ? "pointer-events-none opacity-0"
+                    : "pointer-events-none opacity-0 -translate-y-1.5"
+              }`}
+            >
               <button
                 type="button"
                 onClick={onBack}
@@ -1047,63 +1198,85 @@ export function EpisodePlayer({
               perfGuardState={perfDegraded ? "degraded" : "normal"}
             />
 
-            {/* Depth Plane 4: Full-Bleed Gradient Scrim + Recovery + 1–2 Line Subtitles + Seek Transport */}
+            {/* Compact Slim Top Export Pill tucked under top chrome (never covers hosts or captions) */}
+            {videoExportStatus === "exporting" ? (
+              <div
+                data-kuro-video-export-progress="mobile"
+                className="pointer-events-auto absolute top-[3.6rem] left-1/2 z-40 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-black/82 px-3 py-1 text-[11px] text-white shadow-lg backdrop-blur-sm lg:hidden"
+              >
+                <span className="kuro-tabular font-mono-kuro truncate">
+                  Exporting 9:16… {videoExportPercent}%
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCancelVideoExport}
+                  aria-label="Cancel video export"
+                  className="kuro-interactive inline-flex min-h-7 shrink-0 items-center rounded-full border border-white/22 px-2 text-[10.5px] font-bold text-white hover:bg-white/15"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : null}
+
+            {/* Depth Plane 4: Full-Bleed Gradient Scrim + Always-Visible Captions + Auto-Hiding Transport Controls */}
             <div
               data-kuro-player-scrim="true"
               className="kuro-player-bottom-dock absolute inset-x-0 bottom-0 z-30 pt-9 pb-[max(0.55rem,env(safe-area-inset-bottom))]"
             >
-              {videoExportStatus === "exporting" ? (
-                <div
-                  data-kuro-video-export-progress="mobile"
-                  className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/75 px-3 py-1.5 text-xs text-white backdrop-blur-xs lg:hidden"
-                >
-                  <span className="kuro-tabular font-mono-kuro truncate">
-                    Exporting 9:16 video… {videoExportPercent}%
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCancelVideoExport}
-                    className="kuro-interactive inline-flex min-h-11 shrink-0 items-center rounded-full border border-white/20 px-3 text-xs font-bold text-white hover:bg-white/15"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : null}
+              <div
+                data-kuro-player-captions-glide="true"
+                className={`kuro-player-captions-glide ${
+                  !showControlsOverlay && !prefersReducedMotion
+                    ? "translate-y-[24px]"
+                    : "translate-y-0"
+                }`}
+              >
+                <AudioStatusBar
+                  snapshot={snapshot}
+                  onResumeAutoplay={queue.play}
+                  onRetryFailedTurns={queue.retryFailedTurns}
+                  onBackToForm={onBack}
+                />
 
-              <AudioStatusBar
-                snapshot={snapshot}
-                onResumeAutoplay={queue.play}
-                onRetryFailedTurns={queue.retryFailedTurns}
-                onBackToForm={onBack}
-              />
+                <CaptionPanel
+                  activeHost={resolvedActiveHost}
+                  currentSegment={currentSegment}
+                  activeCue={activeCue}
+                  status={snapshot.playbackStatus}
+                  onReplay={handleReplay}
+                />
+              </div>
 
-              <CaptionPanel
-                activeHost={resolvedActiveHost}
-                currentSegment={currentSegment}
-                activeCue={activeCue}
-                status={snapshot.playbackStatus}
-                onReplay={handleReplay}
-              />
-
-              <PlaybackControls
-                status={snapshot.playbackStatus}
-                isSamplePreview={snapshot.isSamplePreview}
-                isBufferingAtBoundary={snapshot.isBufferingAtBoundary}
-                canPlay={snapshot.canPlay}
-                canScrub={snapshot.canScrub}
-                elapsedMs={displayElapsedMs}
-                compiledDurationMs={snapshot.compiledDurationMs}
-                fullDurationMs={snapshot.fullDurationMs}
-                currentSegmentIndex={resolvedActiveSegmentIndex}
-                totalSegments={snapshot.totalTurns}
-                canPrev={canPrev}
-                canNext={canNext}
-                visualCueMarkers={visualCueMarkers}
-                onTogglePlayPause={handleTogglePlayPause}
-                onPrevious={handlePrevious}
-                onNext={handleNext}
-                onSeekToMs={queue.seekToMs}
-              />
+              <div
+                data-kuro-player-controls-overlay="true"
+                className={`kuro-player-controls-overlay ${
+                  showControlsOverlay
+                    ? "opacity-100 translate-y-0"
+                    : prefersReducedMotion
+                      ? "pointer-events-none opacity-0"
+                      : "pointer-events-none opacity-0 translate-y-1.5"
+                }`}
+              >
+                <PlaybackControls
+                  status={snapshot.playbackStatus}
+                  isSamplePreview={snapshot.isSamplePreview}
+                  isBufferingAtBoundary={snapshot.isBufferingAtBoundary}
+                  canPlay={snapshot.canPlay}
+                  canScrub={snapshot.canScrub}
+                  elapsedMs={displayElapsedMs}
+                  compiledDurationMs={snapshot.compiledDurationMs}
+                  fullDurationMs={snapshot.fullDurationMs}
+                  currentSegmentIndex={resolvedActiveSegmentIndex}
+                  totalSegments={snapshot.totalTurns}
+                  canPrev={canPrev}
+                  canNext={canNext}
+                  visualCueMarkers={visualCueMarkers}
+                  onTogglePlayPause={handleTogglePlayPause}
+                  onPrevious={handlePrevious}
+                  onNext={handleNext}
+                  onSeekToMs={queue.seekToMs}
+                />
+              </div>
             </div>
           </div>
         </div>

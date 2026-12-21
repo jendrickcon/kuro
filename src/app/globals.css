@@ -245,6 +245,16 @@
   );
 }
 
+.kuro-player-captions-glide {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kuro-player-controls-overlay {
+  transition:
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .kuro-studio-stage {
   perspective: 900px;
 }
@@ -3001,10 +3011,10 @@ html {
   animation: kuro-warmup-checkpoint-pulse 2.2s ease-in-out infinite;
 }
 
-/* WP-013C Commit 13/15 — Balanced Home Hero Grid, Pixar-Lamp Floor "K" & Borderless Floating Venn Host Circles */
+/* WP-013C Commit 13/15/18 — Balanced Home Hero Grid, Pixar-Lamp Floor "K" & Borderless Floating Venn Host Circles */
 @media (min-width: 1024px) {
   .kuro-hero-field {
-    grid-template-columns: minmax(0, 1.06fr) minmax(0, 1.08fr);
+    grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.16fr);
   }
 }
 
@@ -3346,27 +3356,89 @@ html {
 
 @keyframes kuro-mobile-island-k-peek-anim {
   0%,
+  58%,
   100% {
     transform: translateY(0px) rotate(-10deg) scale(1);
   }
-  28% {
-    transform: translateY(8px) rotate(6deg) scale(1.08);
+  68% {
+    transform: translateY(10px) rotate(4deg) scale(1.1);
   }
-  56% {
-    transform: translateY(7px) rotate(-8deg) scale(1.06);
+  78% {
+    transform: translateY(8px) rotate(-6deg) scale(1.06);
   }
-  82% {
-    transform: translateY(1px) rotate(-12deg) scale(0.98);
+  88% {
+    transform: translateY(11px) rotate(2deg) scale(1.08);
+  }
+  95% {
+    transform: translateY(-1px) rotate(-12deg) scale(0.97);
   }
 }
 
 .kuro-mobile-island-k-peek {
   transform: translateY(0px) rotate(-10deg);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: kuro-mobile-island-k-peek-anim 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .kuro-mobile-island-k-peek--active {
-  animation: kuro-mobile-island-k-peek-anim 1380ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+  animation: kuro-mobile-island-k-peek-anim 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes kuro-venn-click-pop-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.86);
+    box-shadow: 0 0 0 0 var(--kuro-orb-accent, #FFAA78);
+  }
+  65% {
+    opacity: 0.55;
+    transform: scale(1.08);
+    box-shadow: 0 0 0 10px transparent;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.14);
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
+.kuro-venn-click-pop {
+  border: 2px solid var(--kuro-orb-accent, #FAF7F2);
+  animation: kuro-venn-click-pop-ring 480ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+@keyframes kuro-topic-chip-ring-anim {
+  0% {
+    opacity: 0.72;
+    box-shadow: inset 0 0 0 2px rgba(217, 75, 43, 0.75);
+  }
+  100% {
+    opacity: 0;
+    box-shadow: inset 0 0 0 8px rgba(217, 75, 43, 0);
+  }
+}
+
+.kuro-topic-chip-ring {
+  animation: kuro-topic-chip-ring-anim 380ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+@keyframes kuro-3d-recover-enter-anim {
+  0% {
+    opacity: 0.15;
+    transform: scale(0.9);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.kuro-3d-recover-enter {
+  animation: kuro-3d-recover-enter-anim 520ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
 }
 
 @keyframes kuro-venn-reveal-in {
@@ -3505,7 +3577,11 @@ html {
   .kuro-pixar-k-glyph--peek,
   .kuro-pixar-k-glyph--roll,
   .kuro-pixar-k-glyph--shiver-yawn,
+  .kuro-mobile-island-k-peek,
   .kuro-mobile-island-k-peek--active,
+  .kuro-venn-click-pop,
+  .kuro-topic-chip-ring,
+  .kuro-3d-recover-enter,
   .kuro-venn-reveal--animate,
   .kuro-venn-drift-0,
   .kuro-venn-drift-1,
@@ -3527,7 +3603,9 @@ html {
   .kuro-pixar-k-glyph,
   .kuro-mobile-island-k-peek,
   .kuro-venn-circle-btn,
-  .kuro-venn-lens {
+  .kuro-venn-lens,
+  .kuro-player-captions-glide,
+  .kuro-player-controls-overlay {
     transition: none !important;
   }
 }

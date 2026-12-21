@@ -34,13 +34,13 @@ export interface ContextualMonitorProps {
 
 /**
  * Top safe-zone contextual display in Depth Plane 2 (`data-kuro-slot="contextual-visual"`).
- * Renders atmospheric equalizer silhouette when `visualCue.type === "none"` and translucent,
- * non-scrolling per-Art-Style + Noir broadcast HUD diagrams (`0.72–0.84` alpha) so the live
- * panoramic studio softly bleeds through behind the diagram without obscuring the hosts.
+ * Renders nothing visible when `visualCue.type === "none"` (invisible telemetry slot only) and
+ * translucent, non-scrolling per-Art-Style + Noir broadcast HUD diagrams (`0.72–0.84` alpha) so
+ * the live panoramic studio softly bleeds through behind the diagram without obscuring the hosts.
  */
 export function ContextualMonitor({
   visualCue,
-  isPlaying,
+  isPlaying: _isPlaying,
   priority = "speaker",
   speakerAnchor = "closeup-center",
   artStyle = "editorial-vector",
@@ -72,6 +72,7 @@ export function ContextualMonitor({
         : "center";
 
   if (safeCue.type === "none" || model.kind === "none") {
+    void _isPlaying;
     return (
       <div
         aria-hidden="true"
@@ -79,18 +80,8 @@ export function ContextualMonitor({
         data-cue-type="none"
         data-visual-priority={priority}
         data-visual-side="center"
-        className="kuro-ambient-backdrop flex w-full items-center justify-center py-1"
-      >
-        <div className="kuro-ambient-equalizer-pill flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1">
-          <div className={`kuro-standby-wave ${isPlaying ? "kuro-standby-wave--active" : ""}`}>
-            <span className="kuro-standby-bar" />
-            <span className="kuro-standby-bar" />
-            <span className="kuro-standby-bar" />
-            <span className="kuro-standby-bar" />
-            <span className="kuro-standby-bar" />
-          </div>
-        </div>
-      </div>
+        className="hidden"
+      />
     );
   }
 

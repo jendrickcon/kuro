@@ -318,6 +318,11 @@ export function HomeScreen({
   const [hostCombos, setHostCombos] = useState<HomeHostComboMap>(INITIAL_HOME_HOST_COMBOS);
   const [hoveredHostKey, setHoveredHostKey] = useState<CanonicalKuromateKey | null>(null);
   const [activeTapHostKey, setActiveTapHostKey] = useState<CanonicalKuromateKey | null>(null);
+  const [orbPopCounts, setOrbPopCounts] = useState<Record<CanonicalKuromateKey, number>>({
+    maya: 0,
+    leo: 0,
+    sam: 0,
+  });
   const [orbTickSec, setOrbTickSec] = useState(0);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [motionEnabled, setMotionEnabled] = useState(false);
@@ -532,6 +537,28 @@ export function HomeScreen({
     }, 3400);
   }, []);
 
+  const pickHostBubbleLine = useCallback((key: CanonicalKuromateKey): string => {
+    if (!introducedHostsRef.current[key]) {
+      introducedHostsRef.current[key] = true;
+      return HOME_HOST_INTROS[key];
+    }
+    const pickedDesc = pickNextHostDescription(key, lastDescIdxRef.current[key]);
+    lastDescIdxRef.current[key] = pickedDesc.index;
+    return pickedDesc.text;
+  }, []);
+
+  const handleDizzyBubble = useCallback(() => {
+    setActiveTapHostKey(null);
+    setPoofMessage("Whoa—getting dizzy!");
+    if (poofTimerRef.current !== null) {
+      window.clearTimeout(poofTimerRef.current);
+    }
+    poofTimerRef.current = window.setTimeout(() => {
+      setPoofMessage(null);
+      poofTimerRef.current = null;
+    }, 2600);
+  }, []);
+
   // Desktop hover enter on a Venn circle: cancels delayed revert, auto-cycles fresh combo after revert,
   // expands the hovered orb, pushes the other 2 circles outward, and picks the intro or a fresh personality line.
   const handleHoverEnterHost = useCallback((spec: (typeof HOME_HOST_SPECS)[number]) => {
@@ -552,15 +579,8 @@ export function HomeScreen({
     }
 
     setHoveredHostKey(spec.key);
-    if (!introducedHostsRef.current[spec.key]) {
-      introducedHostsRef.current[spec.key] = true;
-      setPoofMessage(HOME_HOST_INTROS[spec.key]);
-    } else {
-      const pickedDesc = pickNextHostDescription(spec.key, lastDescIdxRef.current[spec.key]);
-      lastDescIdxRef.current[spec.key] = pickedDesc.index;
-      setPoofMessage(pickedDesc.text);
-    }
-  }, []);
+    setPoofMessage(pickHostBubbleLine(spec.key));
+  }, [pickHostBubbleLine]);
 
   // Desktop hover leave: delays revert by ~1050ms (cancelled if re-entered), then marks orb ready to auto-cycle next hover.
   const handleHoverLeaveHost = useCallback((specKey: CanonicalKuromateKey) => {
@@ -588,15 +608,9 @@ export function HomeScreen({
     hostCombosRef.current = nextCombos;
     setHostCombos(nextCombos);
     revertedSinceHoverRef.current[spec.key] = false;
+    setOrbPopCounts((prev) => ({ ...prev, [spec.key]: prev[spec.key] + 1 }));
 
-    if (!introducedHostsRef.current[spec.key]) {
-      introducedHostsRef.current[spec.key] = true;
-      setPoofMessage(HOME_HOST_INTROS[spec.key]);
-    } else {
-      const pickedDesc = pickNextHostDescription(spec.key, lastDescIdxRef.current[spec.key]);
-      lastDescIdxRef.current[spec.key] = pickedDesc.index;
-      setPoofMessage(pickedDesc.text);
-    }
+    setPoofMessage(pickHostBubbleLine(spec.key));
     setBubble((prev) => ({
       ...prev,
       timer: resetMascotTimer(prev.timer, now, MASCOT_ROTATION_INTERVAL_MS + 2000),
@@ -628,7 +642,7 @@ export function HomeScreen({
       }
       setHoveredHostKey(spec.key);
     }
-  }, []);
+  }, [pickHostBubbleLine]);
 
   // 5-click *POOF!* toggles between Fluffy Plush and Studio finish with a polite speech-bubble toast.
   const handlePoofTransform = useCallback(() => {
@@ -891,10 +905,10 @@ export function HomeScreen({
         </div>
 
         {/* Mascot + Pixar-Lamp "K" Easter Egg -> "Meet the Kuromates" Borderless Venn Circles */}
-        <div className="order-1 flex min-w-0 flex-col items-center gap-3 md:flex-row md:items-center md:justify-center md:gap-4 lg:order-2">
+        <div className="order-1 flex min-w-0 flex-col items-center gap-3 md:flex-row md:items-center md:justify-center md:gap-4 lg:order-2 lg:pl-6 xl:pl-8">
           <div
             data-kuro-mascot-column="true"
-            className="relative flex w-[min(220px,26dvh)] shrink-0 flex-col items-center pt-[4.5rem] sm:w-[250px] sm:pt-[4.75rem] md:w-[268px] lg:w-[min(296px,44dvh)] xl:w-[min(320px,46dvh)]"
+            className="relative flex w-[min(220px,26dvh)] shrink-0 flex-col items-center pt-[4.5rem] sm:w-[254px] sm:pt-[4.75rem] md:w-[296px] lg:w-[min(368px,52dvh)] xl:w-[min(408px,56dvh)]"
           >
             <div className="relative w-full">
               <div
@@ -915,6 +929,8 @@ export function HomeScreen({
                 motionEnabled={motionEnabled}
                 enable3D
                 isHomeRoute
+                homeElasticDrag
+                onDizzyTrigger={handleDizzyBubble}
                 lowPower={!motionEnabled && eyesOnly}
                 pointerFieldRef={pointerFieldRef}
                 tapSignalRef={tapSignalRef}
@@ -1114,9 +1130,17 @@ export function HomeScreen({
                             transform: transformValue,
                             background: isExpanded ? "rgba(20, 17, 15, 0.94)" : spec.discFill,
                             boxShadow: isExpanded ? spec.activeShadow : spec.discGlow,
+                            ["--kuro-orb-accent" as string]: spec.accentColor,
                           }}
                           className="kuro-venn-circle-btn pointer-events-auto relative flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-0 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#FAF7F2] sm:h-[62px] sm:w-[62px] md:h-[66px] md:w-[66px]"
                         >
+                          {orbPopCounts[spec.key] > 0 && !prefersReducedMotion ? (
+                            <span
+                              key={`pop-${spec.key}-${orbPopCounts[spec.key]}`}
+                              aria-hidden="true"
+                              className="kuro-venn-click-pop pointer-events-none absolute inset-0 z-30 rounded-full"
+                            />
+                          ) : null}
                           {/* Active Lens Interior: Matching Studio Backdrop + Swaying Live Kuromate + Subtle Name */}
                           <div
                             aria-hidden="true"
@@ -1262,12 +1286,20 @@ export function HomeScreen({
                         style={{
                           background: spec.discFill,
                           boxShadow: isTapLocked ? spec.activeShadow : spec.discGlow,
+                          ["--kuro-orb-accent" as string]: spec.accentColor,
                         }}
-                        className={`kuro-interactive flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 font-display text-[11px] font-extrabold tracking-tight text-[#FAF7F2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] ${
+                        className={`kuro-interactive relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-0 font-display text-[11px] font-extrabold tracking-tight text-[#FAF7F2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] ${
                           isTapLocked ? "scale-105 ring-1 ring-[#FAF7F2]/60" : ""
                         }`}
                       >
-                        {spec.name}
+                        {orbPopCounts[spec.key] > 0 && !prefersReducedMotion ? (
+                          <span
+                            key={`mob-pop-${spec.key}-${orbPopCounts[spec.key]}`}
+                            aria-hidden="true"
+                            className="kuro-venn-click-pop pointer-events-none absolute inset-0 rounded-full"
+                          />
+                        ) : null}
+                        <span className="relative z-10">{spec.name}</span>
                       </button>
                     );
                   })}

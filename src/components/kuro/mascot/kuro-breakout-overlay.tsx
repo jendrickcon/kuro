@@ -482,7 +482,7 @@ export function KuroBreakoutOverlay({
         </div>
       </div>
 
-      {/* Bottom-right dock pill aligned cleanly to the Loading Studio frame on desktop & safe bottom-right on mobile */}
+      {/* Bottom dock pill aligned cleanly to the Loading Studio frame on desktop & inset safely inside mobile viewports */}
       <div
         data-testid="breakout-dock-bar"
         data-dock-placement="bottom-right"
@@ -494,11 +494,11 @@ export function KuroBreakoutOverlay({
               }
             : undefined
         }
-        className="pointer-events-auto fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-40 flex items-center gap-2.5 rounded-full border border-[#32C5E9]/45 bg-[#1C1612]/96 px-3 py-2 shadow-[0_16px_38px_rgba(0,0,0,0.72)] backdrop-blur-md md:right-6 md:bottom-6"
+        className="pointer-events-auto fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-40 flex max-w-[calc(100vw-1.5rem)] items-center justify-between gap-2 rounded-full border border-[#32C5E9]/45 bg-[#1C1612]/96 px-2.5 py-1.5 shadow-[0_16px_38px_rgba(0,0,0,0.72)] backdrop-blur-md sm:inset-x-auto sm:right-4 sm:w-auto sm:justify-start sm:gap-2.5 sm:px-3 sm:py-2 md:right-6 md:bottom-6"
       >
-        <span className="inline-flex items-center gap-1.5 pl-1 text-xs font-medium whitespace-nowrap text-[#32C5E9]">
-          <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
-          <span>
+        <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 pl-1 text-xs font-medium text-[#32C5E9] sm:flex-initial">
+          <Sparkles aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
             {mascotState === "ready"
               ? "Episode ready · Kuro’s celebrating!"
               : "Kuro escaped · toss me!"}
@@ -509,9 +509,9 @@ export function KuroBreakoutOverlay({
           data-dock-btn="true"
           data-testid="dock-kuro-back-btn"
           onClick={onDockBack}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#D94B2B] px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-[#FAF7F2] transition-colors hover:bg-[#B83B1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
+          className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#D94B2B] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[#FAF7F2] transition-colors hover:bg-[#B83B1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2] sm:px-3.5"
         >
-          <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+          <RotateCcw aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           <span>Dock Kuro back</span>
         </button>
       </div>

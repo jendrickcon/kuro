@@ -590,8 +590,8 @@ function createMockCanvasContext() {
       prepSrc.includes('data-testid="warmup-preview-mode-badge"') &&
       prepSrc.includes("Preview Mode · 30s Mock") &&
       prepSrc.includes("ResizeObserver") &&
-      prepSrc.includes("pt-11 text-center sm:px-6 sm:pt-15") &&
-      prepSrc.includes("line-clamp-1"),
+      prepSrc.includes('data-testid="warmup-completion-overlay"') &&
+      !prepSrc.includes("<span>Episode Ready</span>"),
   );
 
   // =========================================================================
@@ -704,7 +704,7 @@ function createMockCanvasContext() {
     "14. Commit 14: breakout z-50 > z-40 dock, click-tickle + 5-click *POOF!* sync, elastic bounce squash-and-stretch, ragdoll spin self-righting & centered Episodes CTA",
     breakoutSrc2.includes('data-testid="breakout-kuro-actor"') &&
       breakoutSrc2.includes("pointer-events-auto absolute z-50") &&
-      breakoutSrc2.includes("z-40 flex items-center") &&
+      breakoutSrc2.includes("z-40 flex max-w-[calc(100vw-1.5rem)] items-center") &&
       breakoutSrc2.includes("registerKuroPokeCombo") &&
       breakoutSrc2.includes("onToggleFinishMode") &&
       breakoutSrc2.includes("pokeSignal={pokeSignal}") &&
@@ -729,10 +729,10 @@ function createMockCanvasContext() {
   // Commit 15 checks: floor -90deg K stance, idle hop + hover upright/twitch, zero-resize Kuro glide,
   // 4 randomized personality descriptions per host (zero style labels in speech bubble), and calm orb clicks.
   const cycleFnMatch = homeSrc.match(
-    /const handleCycleHostOrb = useCallback\([\s\S]*?\}, \[\]\);/,
+    /const handleCycleHostOrb = useCallback\([\s\S]*?\}, \[pickHostBubbleLine\]\);/,
   );
   const hoverFnMatch = homeSrc.match(
-    /const handleHoverEnterHost = useCallback\([\s\S]*?\}, \[\]\);/,
+    /const handleHoverEnterHost = useCallback\([\s\S]*?\}, \[pickHostBubbleLine\]\);/,
   );
   const descBlockMatch = homeSrc.match(
     /export const HOME_HOST_DESCRIPTIONS[\s\S]*?\}\);/,
@@ -761,7 +761,7 @@ function createMockCanvasContext() {
       homeSrc.includes("md:w-[208px] md:self-center") &&
       homeSrc.includes("w-[min(220px,26dvh)] shrink-0") &&
       homeSrc.includes('aria-label={`Meet ${spec.name}`}') &&
-      cssSrc.includes("grid-template-columns: minmax(0, 1.06fr) minmax(0, 1.08fr);") &&
+      cssSrc.includes("grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.16fr);") &&
       cssSrc.includes("transform: rotate(-90deg);") &&
       cssSrc.includes("transform: rotate(0deg);") &&
       cssSrc.includes("@keyframes kuro-pixar-k-idle-hop") &&
@@ -935,6 +935,73 @@ function createMockCanvasContext() {
       playerCompSrc.includes("prevAudioEnergy: prevEnergy") &&
       videoRendererSrc.includes("tone: episode.tone ?? \"casual\""),
     `photo=${photoShapes.join(",")}, toneGest=(${toneSerious.gestureAmount},${toneCasual.gestureAmount},${tonePlayful.gestureAmount})`,
+  );
+
+  // Commit 18 checks: 3D focus recovery, 5-reaction poke pool + homeElasticDrag + hover orbit dizzy,
+  // mobile island K animation + Venn click pop + unified first-click intro, 28 multi-prompt topics,
+  // clean Loading Studio ready overlay + unclipped mobile dock, and Player chrome auto-hide/no-soundwave pill.
+  const c18Mascot3dSrc = read("src/components/kuro/mascot/kuro-mascot-3d.tsx");
+  const c18MascotBoundarySrc = read("src/components/kuro/mascot/kuro-mascot.tsx");
+  const c18PhysicsSrc = read("src/lib/experience/mascot-3d/plush-physics.ts");
+  const c18PhysicsMod = await import("@/lib/experience/mascot-3d/plush-physics");
+  const c18TopicsCompSrc = read("src/components/kuro/create/suggested-topics.tsx");
+  const c18LibraryMod = await import("@/lib/experience/episodes-library");
+  const c18BreakoutSrc = read("src/components/kuro/mascot/kuro-breakout-overlay.tsx");
+  const c18MonitorSrc = read("src/components/kuro/player/contextual-monitor.tsx");
+
+  const physState = c18PhysicsMod.createInitialPlushPhysics();
+  const seenReactions = [];
+  let prevReaction = null;
+  let nonRepeatingOk = true;
+  for (let i = 0; i < 12; i += 1) {
+    const r = c18PhysicsMod.triggerPlushPoke(physState, i % 2 === 0 ? 0.5 : -0.5, (i % 4) + 1);
+    if (r === prevReaction) nonRepeatingOk = false;
+    prevReaction = r;
+    seenReactions.push(r);
+  }
+  const dizzyPhys = c18PhysicsMod.createInitialPlushPhysics();
+  const slowTrigger = c18PhysicsMod.feedCircularRubSample(dizzyPhys, 80, 0, {
+    dtSec: 0.25,
+    minAngularSpeedRadPerSec: 4.2,
+    thresholdRad: Math.PI * 3.6,
+  });
+
+  check(
+    "18. Commit 18: 3D focus recovery, 5-reaction poke pool, homeElasticDrag, hover dizzy, unified intro, 24+ multi-prompt topics, clean ready & Player chrome",
+    c18Mascot3dSrc.includes("isWindowFocused") &&
+      c18Mascot3dSrc.includes("webglcontextrestored") &&
+      c18Mascot3dSrc.includes("rawDt <= 0.25") &&
+      c18Mascot3dSrc.includes("homeElasticDrag") &&
+      c18MascotBoundarySrc.includes("transientFallback") &&
+      c18MascotBoundarySrc.includes("kuro-3d-recover-enter") &&
+      c18MascotBoundarySrc.includes("mountThreeLoader = enable3D && shouldEnable3D && !permanentlyDowngraded") &&
+      c18PhysicsMod.PLUSH_POKE_REACTIONS.length === 5 &&
+      nonRepeatingOk &&
+      !slowTrigger &&
+      c18PhysicsSrc.includes("pokeStarryTimerSec") &&
+      homeSrc.includes("pickHostBubbleLine") &&
+      homeSrc.includes("homeElasticDrag") &&
+      homeSrc.includes("Whoa—getting dizzy!") &&
+      homeSrc.includes("kuro-venn-click-pop") &&
+      cssSrc.includes("kuro-3d-recover-enter") &&
+      cssSrc.includes("kuro-venn-click-pop") &&
+      cssSrc.includes("kuro-player-controls-overlay") &&
+      cssSrc.includes("kuro-player-captions-glide") &&
+      !/transition-all\b/.test(homeSrc + c18TopicsCompSrc + playerCompSrc + c18BreakoutSrc) &&
+      !/onPointerMove|onMouseMove/.test(homeSrc) &&
+      c18LibraryMod.EPISODE_STARTER_TOPICS.length >= 24 &&
+      c18LibraryMod.EPISODE_STARTER_TOPICS.every((t) => Array.isArray(t.prompts) && t.prompts.length >= 3) &&
+      c18TopicsCompSrc.includes("topicClickIndexRef") &&
+      prepSrc.includes('data-testid="warmup-completion-overlay"') &&
+      !prepSrc.includes("<span>Episode Ready</span>") &&
+      prepSrc.includes("Kuro is excited — your episode is ready!") &&
+      c18BreakoutSrc.includes("inset-x-3") &&
+      c18BreakoutSrc.includes("max-w-[calc(100vw-1.5rem)]") &&
+      !c18MonitorSrc.includes("kuro-ambient-equalizer-pill") &&
+      !c18MonitorSrc.includes("kuro-standby-wave") &&
+      playerCompSrc.includes("data-kuro-controls-visible") &&
+      playerCompSrc.includes("top-[3.6rem]"),
+    `reactions=${[...new Set(seenReactions)].join(",")}, topics=${c18LibraryMod.EPISODE_STARTER_TOPICS.length}`,
   );
 }
 

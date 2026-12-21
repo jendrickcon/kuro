@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Library, Play, Plus, RotateCcw, Sparkles } from "lucide-react";
+import { Library, Play, Plus, RotateCcw, Sparkles } from "lucide-react";
 import type { Episode } from "@contracts/episode.schema";
 import {
   KuroBreakoutOverlay,
@@ -766,7 +766,7 @@ export function GenerationStatus({
         : isCompilingVoices
           ? `Warming up voices (${view.voicesReadyCount} of ${view.voicesTargetCount} ready)...`
           : isReady
-            ? "Studio is on air & ready!"
+            ? "Kuro is excited — your episode is ready!"
             : view.stepHeading;
 
   const singleVoiceCounter =
@@ -1429,25 +1429,13 @@ export function GenerationStatus({
             </ol>
           </div>
 
-          {/* 100% Ready Banner (pointer-events-none so Kuro stays 100% interactive!) */}
+          {/* Clean 100% Ready Celebration Anchor (zero overlapping pill, duplicate title, or dark scrim) */}
           {timeline.showCompletionOverlay ? (
             <div
               data-testid="warmup-completion-overlay"
-              className="pointer-events-none absolute inset-0 z-25 flex flex-col items-center justify-start bg-[#120F0D]/62 px-5 pt-11 text-center sm:px-6 sm:pt-15"
-            >
-              <div className="mb-1.5 inline-flex items-center gap-2 rounded-full border border-[#38E8FF]/50 bg-[#38E8FF]/16 px-3.5 py-1 text-[12px] font-mono font-semibold tracking-wide text-[#38E8FF] shadow-[0_6px_18px_rgba(0,0,0,0.35)] sm:mb-2">
-                <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>Episode Ready</span>
-              </div>
-
-              <h2 className="font-display line-clamp-1 max-w-[540px] text-[16.5px] leading-tight font-bold text-[#FAF7F2] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] sm:line-clamp-2 sm:text-[25px]">
-                {resolvedTitle}
-              </h2>
-
-              <p className="mt-1 text-[11.5px] text-[#D6C7B6] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] sm:text-[12px]">
-                {seats.map((s) => s.name).join(" · ")}
-              </p>
-            </div>
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-20"
+            />
           ) : null}
 
           {/* Honest Bottom Studio Status Bar (Always renders exactly one voice counter) */}
