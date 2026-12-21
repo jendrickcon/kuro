@@ -946,7 +946,7 @@ export function GenerationStatus({
                   ? "peeking"
                   : "hidden"
           }
-          className="relative aspect-square max-h-[48dvh] w-full overflow-hidden rounded-[18px] bg-[#0E0C0A] select-none sm:aspect-[16/9] sm:max-h-none"
+          className="relative aspect-square max-h-[48dvh] w-full overflow-hidden rounded-[18px] bg-[#0E0C0A] select-none [--prep-desk-h:48px] sm:aspect-[16/9] sm:max-h-none sm:[--prep-desk-h:62px]"
         >
           {/* Offscreen Unified Panoramic SVG for Crisp Aliased Pixel Art Mode */}
           {isPixel ? (
@@ -1005,7 +1005,7 @@ export function GenerationStatus({
                         ? Math.abs(Math.sin(walk * Math.PI * 5 + seat.idx)) * -7
                         : 0;
                     const scale = isThree ? 0.68 : 0.74;
-                    const baseY = isThree ? 186 : 172;
+                    const baseY = isThree ? 204 : 186;
                     return (
                       <g
                         key={seat.key}
@@ -1143,12 +1143,12 @@ export function GenerationStatus({
             }}
           />
 
-          {/* Non-Pixel Arriving Kuromates */}
+          {/* Non-Pixel Arriving Kuromates — anchored to desk height so torsos tuck cleanly behind the z-15 desk top lip */}
           {!isPixel ? (
             <div
               data-testid="warmup-cast-layer"
               aria-label="Hosts arriving in studio seats"
-              className="pointer-events-none absolute inset-x-0 bottom-[7%] z-10 flex items-end justify-center"
+              className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--prep-desk-h)*0.22)] z-10 flex items-end justify-center"
             >
               {seats.map((seat) => {
                 const isThree = seats.length === 3;
@@ -1217,7 +1217,7 @@ export function GenerationStatus({
                   : "transform 340ms cubic-bezier(0.22,1,0.36,1), opacity 280ms ease-out",
               }}
             >
-              <svg viewBox="0 0 800 92" preserveAspectRatio="none" className="block h-[48px] w-full sm:h-[62px]">
+              <svg viewBox="0 0 800 92" preserveAspectRatio="none" className="block h-[var(--prep-desk-h)] w-full">
                 <path
                   d="M16 14 L88 44 L128 28"
                   fill="none"

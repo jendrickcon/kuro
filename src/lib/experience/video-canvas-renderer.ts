@@ -2277,10 +2277,11 @@ function renderContinuousStudioDesk(
     }
   }
 
-  // Enlarged Center Podcast Laptop matching StudioDeskOverlay proportions
+  // Enlarged Center Podcast Laptop matching StudioDeskOverlay proportions (clamped on short multi-cam rows)
   if (showLaptop) {
-    const lapW = Math.round(stageW * 0.215);
-    const lapH = Math.round(lapW * 0.52);
+    const rawLapW = Math.round(stageW * 0.215);
+    const lapW = Math.min(rawLapW, Math.round(stageH * 0.38));
+    const lapH = Math.min(Math.round(lapW * 0.52), Math.round(stageH * 0.2));
     const lapX = stageX + (stageW - lapW) / 2;
     const lapY = deskY - lapH + 2;
     drawRoundedRect(ctx, lapX, lapY, lapW, lapH, isPixel ? 0 : 4.5 * scaleFactor);
@@ -3376,7 +3377,7 @@ export function renderEpisodeVideoFrame(
         const benchW = targetW * 1.54;
         orderedCast.forEach((entry, rowIdx) => {
           const rowY = targetY + rowIdx * rowH;
-          const benchOffsetPct = rowIdx === 0 ? 0.02 : rowIdx === 1 ? -0.27 : -0.56;
+          const benchOffsetPct = rowIdx === 0 ? 0 : rowIdx === 1 ? -0.27 : -0.54;
           renderContinuousStudioScene(targetCtx, {
             clipX: targetX,
             clipY: rowY,

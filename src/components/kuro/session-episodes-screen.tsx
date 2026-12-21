@@ -784,10 +784,10 @@ export function SessionEpisodesScreen({
                   conversation.
                 </p>
               </div>
-              <div className="relative mt-5 shrink-0 self-start overflow-visible sm:mt-0 sm:self-center">
+              <div className="relative mt-7 shrink-0 self-start overflow-visible sm:mt-0 sm:self-center">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-7 left-0.5 z-20 h-[84px] w-[84px] overflow-visible sm:-top-8 sm:left-1 sm:h-[98px] sm:w-[98px]"
+                  className="pointer-events-none absolute -top-9 left-0.5 z-20 h-[84px] w-[84px] overflow-visible sm:-top-10 sm:left-1 sm:h-[98px] sm:w-[98px]"
                 >
                   <KuroMascotSvg
                     state="idle"

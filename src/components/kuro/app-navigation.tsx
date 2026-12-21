@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import {
   shouldHideMobileAppHeader,
   shouldShowMobileBottomNav,
@@ -15,6 +15,8 @@ export interface AppNavigationProps {
   onNavigate: (target: KuroNavDestination) => void;
   /** Optional hidden 5-click Kuro logo callback launching isolated preview mode. */
   onLogoEasterEgg?: () => void;
+  /** Mobile-only `#home` portal target anchored under the top floating nav island. */
+  mobileIslandSlotRef?: RefObject<HTMLDivElement | null>;
   /** `studio` renders the nav on the dark broadcast surface (Home/Episodes). */
   tone?: "default" | "studio";
 }
@@ -31,6 +33,7 @@ export function AppNavigation({
   hasActivePreparation,
   onNavigate,
   onLogoEasterEgg,
+  mobileIslandSlotRef,
   tone = "default",
 }: AppNavigationProps) {
   const logoTapTimesRef = useRef<number[]>([]);
@@ -62,10 +65,11 @@ export function AppNavigation({
           hideMobileHeader ? "hidden md:block" : "block"
         } pointer-events-none sticky top-0 z-30 bg-gradient-to-b from-[#141210] via-[#141210]/85 to-transparent px-3 pt-3 pb-2 sm:px-6`}
       >
-        <div
-          data-kuro-nav-island="desktop"
-          className={`kuro-hw-surface pointer-events-auto mx-auto flex h-13 w-full max-w-[1120px] items-center justify-between gap-3 rounded-full border px-3.5 py-1.5 backdrop-blur-xl ${pillSurfaceClass}`}
-        >
+        <div className="relative mx-auto w-full max-w-[1120px]">
+          <div
+            data-kuro-nav-island="desktop"
+            className={`kuro-hw-surface pointer-events-auto relative z-20 flex h-13 w-full items-center justify-between gap-3 rounded-full border px-3.5 py-1.5 backdrop-blur-xl ${pillSurfaceClass}`}
+          >
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
@@ -170,6 +174,14 @@ export function AppNavigation({
               </span>
             )}
           </div>
+        </div>
+        {currentScreen === "home" && mobileIslandSlotRef ? (
+          <div
+            ref={mobileIslandSlotRef}
+            data-kuro-mobile-island-slot="true"
+            className="pointer-events-none absolute inset-x-0 top-[calc(100%-4px)] z-10 flex flex-col items-center md:hidden"
+          />
+        ) : null}
         </div>
       </header>
 

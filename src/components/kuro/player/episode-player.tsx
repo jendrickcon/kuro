@@ -875,7 +875,7 @@ export function EpisodePlayer({
                   {episode.title}
                 </span>
                 {isSample ? (
-                  <span className="hidden shrink-0 rounded-full border border-amber-300/45 bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-100 min-[315px]:inline-flex">
+                  <span className="hidden shrink-0 rounded-full border border-[#F5BE58]/55 bg-[#181411]/86 px-1.5 py-0.5 text-[10px] font-extrabold text-[#F5BE58] min-[315px]:inline-flex">
                     Sample
                   </span>
                 ) : null}
@@ -980,7 +980,7 @@ export function EpisodePlayer({
             {/* Desktop Quiet Top-Right Turn Counter Inside 9:16 Stage */}
             <div className="hidden lg:flex lg:items-center lg:gap-1.5 lg:absolute lg:top-3 lg:right-3 lg:z-30">
               {isSample ? (
-                <span className="rounded-lg border border-amber-300/45 bg-amber-500/20 px-2 py-1 text-[10.5px] font-bold text-amber-100 backdrop-blur-xs">
+                <span className="rounded-lg border border-[#F5BE58]/55 bg-[#181411]/86 px-2 py-1 text-[10.5px] font-bold text-[#F5BE58] backdrop-blur-xs">
                   Sample
                 </span>
               ) : null}

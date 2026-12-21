@@ -574,8 +574,8 @@ function createMockCanvasContext() {
     "10. Split 4: empty #episodes dedup + perched Kuro CTA, 3s fading topic alert, encapsulated upload capsule, header scrim, 5-click 30s mock loading & uniform 1:1 perimeter",
     episodesSrc.includes('testId="episodes-empty-cta-kuro-svg"') &&
       episodesSrc.includes("pl-[88px]") &&
-      episodesSrc.includes("h-[84px] w-[84px] overflow-visible sm:-top-8 sm:left-1 sm:h-[98px] sm:w-[98px]") &&
-      islandSrc.includes("-top-1.5") &&
+      episodesSrc.includes("h-[84px] w-[84px] overflow-visible sm:-top-10 sm:left-1 sm:h-[98px] sm:w-[98px]") &&
+      islandSrc.includes("-top-3.5") &&
       !formSrc.includes('id="kuro-create-lock-reason"') &&
       formSrc.includes('data-kuro-topic-alert="true"') &&
       formSrc.includes("text-[#FF7B6B]") &&
@@ -769,6 +769,41 @@ function createMockCanvasContext() {
       cssSrc.includes("@keyframes kuro-pixar-k-hover-twitch") &&
       cssSrc.includes(".kuro-easter-slot,"),
     `descCount=${descStrings.length}`,
+  );
+
+  // Commit 16 checks: 5-mood K pool, anchored bubble, first-hover host intros, mobile top island peeking K
+  // + name-only circles, raised button Kuros, and desk-anchored prep studio hosts.
+  check(
+    "16. Commit 16: 5-mood K pool, bottom-anchored bubble, first-hover host intros, mobile island K + overlay circles, raised button Kuros & prep desk seating",
+    homeSrc.includes("export const PIXAR_K_MOODS") &&
+      homeSrc.includes("export function pickNextPixarKMood") &&
+      homeSrc.includes("export const HOME_HOST_INTROS") &&
+      homeSrc.includes("This is Maya! She turns dense notes into stories that click.") &&
+      homeSrc.includes("This is Leo! He asks the exact question you were thinking.") &&
+      homeSrc.includes("This is Sam! Always pressure-testing every take.") &&
+      homeSrc.includes("introducedHostsRef") &&
+      homeSrc.includes('data-kuro-bubble-anchor="true"') &&
+      homeSrc.includes("absolute bottom-full left-1/2") &&
+      homeSrc.includes('data-kuro-mobile-island-k="true"') &&
+      homeSrc.includes('data-kuro-mobile-venn-overlay="true"') &&
+      homeSrc.includes('data-kuro-mobile-venn-orb={spec.key}') &&
+      navSrc.includes('data-kuro-mobile-island-slot="true"') &&
+      navSrc.includes('currentScreen === "home" && mobileIslandSlotRef') &&
+      shellSrc.includes("mobileIslandSlotRef") &&
+      cssSrc.includes("@keyframes kuro-pixar-k-stretch-hop") &&
+      cssSrc.includes("@keyframes kuro-pixar-k-peek-glyph") &&
+      cssSrc.includes("@keyframes kuro-pixar-k-roll-glyph") &&
+      cssSrc.includes("@keyframes kuro-pixar-k-shiver-hop") &&
+      cssSrc.includes("@keyframes kuro-mobile-island-k-peek-anim") &&
+      episodesSrc.includes("-top-9") &&
+      episodesSrc.includes("sm:-top-10") &&
+      islandSrc.includes("-translate-y-[calc(50%+7px)]") &&
+      islandSrc.includes("-top-3.5") &&
+      islandSrc.includes("md:-top-4") &&
+      prepSrc.includes("[--prep-desk-h:48px]") &&
+      prepSrc.includes("bottom-[calc(var(--prep-desk-h)*0.22)]") &&
+      prepSrc.includes("h-[var(--prep-desk-h)]") &&
+      prepSrc.includes("const baseY = isThree ? 204 : 186;"),
   );
 }
 

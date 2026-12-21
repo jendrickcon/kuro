@@ -199,6 +199,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
   const scriptAbortRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const errorCardRef = useRef<HTMLDivElement | null>(null);
+  const mobileIslandSlotRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (didInitHashRef.current) return;
@@ -720,6 +721,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
           hasActivePreparation={screen === "prepare"}
           onNavigate={handleNavClick}
           onLogoEasterEgg={handleStartMockLoadingPreview}
+          mobileIslandSlotRef={mobileIslandSlotRef}
           tone={navTone}
         />
 
@@ -749,6 +751,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
           <HomeScreen
             sessionCount={state.entries.length}
             continueEntry={continueEntry}
+            mobileIslandSlotRef={mobileIslandSlotRef}
             onCreateNew={() => {
               setWorkspaceModeRequest((prev) => ({ mode: "create", seq: (prev?.seq ?? 0) + 1 }));
               navigateToScreen("create");

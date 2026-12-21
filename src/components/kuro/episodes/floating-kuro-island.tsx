@@ -59,7 +59,7 @@ export function FloatingKuroIsland({
           <div
             aria-hidden="true"
             data-floating-kuro-centered="true"
-            className="pointer-events-none absolute top-1/2 left-1.5 z-20 h-[72px] w-[72px] -translate-y-1/2 overflow-visible md:left-2 md:h-[86px] md:w-[86px]"
+            className="pointer-events-none absolute top-1/2 left-1.5 z-20 h-[72px] w-[72px] -translate-y-[calc(50%+7px)] overflow-visible md:left-2 md:h-[86px] md:w-[86px]"
           >
             <KuroMascotSvg
               state={isReady ? "ready" : "preparing"}
@@ -141,10 +141,10 @@ export function FloatingKuroIsland({
       data-mode="create"
       className={positionClass}
     >
-      <div className="relative overflow-visible pt-6 md:pt-7">
+      <div className="relative overflow-visible pt-8 md:pt-9">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-1.5 left-1 z-20 h-[70px] w-[70px] overflow-visible md:-top-2 md:left-1.5 md:h-[86px] md:w-[86px]"
+          className="pointer-events-none absolute -top-3.5 left-1 z-20 h-[70px] w-[70px] overflow-visible md:-top-4 md:left-1.5 md:h-[86px] md:w-[86px]"
         >
           <KuroMascotSvg
             state="idle"
