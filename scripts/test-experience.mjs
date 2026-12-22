@@ -211,7 +211,7 @@ function makeCompilerHarness({ allowNoKeyError = false } = {}) {
       shouldShowMobileBottomNav("create") === true &&
       shouldShowMobileBottomNav("episodes") === true &&
       shouldShowMobileBottomNav("player") === false &&
-      shouldShowMobileBottomNav("prepare") === false &&
+      shouldShowMobileBottomNav("prepare") === true &&
       shouldHideMobileAppHeader("player") === true &&
       shouldHideMobileAppHeader("home") === false &&
       shouldHideMobileAppHeader("create") === false &&
@@ -948,15 +948,16 @@ function makeCompilerHarness({ allowNoKeyError = false } = {}) {
   );
 
   check(
-    splashSrc.includes('aria-label="Skip intro"') &&
-      splashSrc.includes("min-h-11") &&
+    splashSrc.includes("KuroMascotSvg") &&
+      !splashSrc.includes('aria-label="Skip intro"') &&
+      !/<button[\s\S]*?>\s*Skip\s*<\/button>/i.test(splashSrc) &&
       splashSrc.includes('"Escape"') &&
       splashSrc.includes("prefers-reduced-motion: reduce") &&
       splashSrc.includes("clearTimeout") &&
       splashSrc.includes("Kuro") &&
       splashSrc.includes("More voices. Clearer ideas.") &&
       !/Kuro AI|KuroCast|Klaro|localStorage|sessionStorage/i.test(splashSrc),
-    "32. Splash ident exposes accessible >=44px Skip, Escape dismiss, reduced-motion handling, timer cleanup, and approved brand copy",
+    "32. Splash ident renders living 2.5D KuroMascotSvg without Skip button, supports click/Escape dismiss, reduced-motion handling, timer cleanup, and approved brand copy",
   );
 
   check(

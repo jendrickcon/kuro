@@ -1,3 +1,4 @@
+import type { Tone } from "@contracts/episode.schema";
 import { quantizeArtStyleTime } from "@/lib/experience/art-style-motion";
 import type { StudioArtStyle } from "@/lib/experience/studio-style";
 
@@ -7,6 +8,9 @@ export type VisemeShape =
   | "open-ah"
   | "wide-ee"
   | "round-oo"
+  | "f-v"
+  | "th-l"
+  | "ch-sh"
   | "grin-laugh";
 
 export type SpeechEmotion = "neutral" | "curious" | "explaining" | "reacting";
@@ -19,8 +23,27 @@ export const VISEME_SHAPES: readonly VisemeShape[] = Object.freeze([
   "open-ah",
   "wide-ee",
   "round-oo",
+  "f-v",
+  "th-l",
+  "ch-sh",
   "grin-laugh",
 ]);
+
+export interface VisemeToken {
+  shape: VisemeShape;
+  weight: number;
+}
+
+export interface ToneMotionProfile {
+  scale: number;
+  browBias: "calm" | "neutral" | "lively";
+}
+
+export const TONE_MOTION_PROFILES: Readonly<Record<Tone, ToneMotionProfile>> = Object.freeze({
+  serious: Object.freeze({ scale: 0.75, browBias: "calm" }),
+  casual: Object.freeze({ scale: 1.0, browBias: "neutral" }),
+  playful: Object.freeze({ scale: 1.25, browBias: "lively" }),
+});
 
 export const MOUTH_OPEN_THRESHOLD = 0.14;
 export const MOUTH_CLOSE_THRESHOLD = 0.09;
@@ -47,6 +70,8 @@ export type VisemeSource = {
   captionText: string;
   captionProgress: number;
   audioEnergy: number;
+  prevAudioEnergy?: number;
+  tone?: Tone;
   emotion: SpeechEmotion;
   elapsedSec: number;
   isSpeaking: boolean;
@@ -66,6 +91,200 @@ export type SpeechFrameSample = {
   mouthOpen?: boolean;
 };
 
+const VOWEL_SHAPES = new Set<VisemeShape>(["open-ah", "wide-ee", "round-oo", "grin-laugh"]);
+const CONSONANT_SHAPES = new Set<VisemeShape>(["closed-m", "f-v", "th-l", "ch-sh"]);
+const LIGHT_STOPWORDS = new Set<string>([
+  "a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "did", "for",
+  "get", "go", "had", "has", "he", "her", "him", "his", "how", "i", "in", "is",
+  "it", "its", "let", "may", "me", "my", "new", "no", "not", "now", "of", "old",
+  "on", "one", "or", "our", "out", "see", "she", "so", "the", "to", "too", "up",
+  "use", "was", "we", "who", "you",
+]);
+
+function pushVisemeToken(tokens: VisemeToken[], shape: VisemeShape, weight: number): void {
+  const prev = tokens[tokens.length - 1];
+  if (prev && prev.shape === shape) {
+    return;
+  }
+  tokens.push({ shape, weight });
+}
+
+function tokenizeWordVisemes(word: string, emotion: SpeechEmotion): VisemeToken[] {
+  if (!word) return [];
+  if (word.includes("haha") || word === "lol" || word === "heh") {
+    return [
+      { shape: "grin-laugh", weight: 1.0 },
+      { shape: "open-ah", weight: 0.8 },
+    ];
+  }
+
+  const out: VisemeToken[] = [];
+  const isStopword = LIGHT_STOPWORDS.has(word);
+  let i = 0;
+
+  while (i < word.length) {
+    const rest = word.slice(i);
+
+    // Suffixes & digraphs first (left-to-right greedy match)
+    if (rest.startsWith("tion") || rest.startsWith("sion")) {
+      pushVisemeToken(out, "ch-sh", 0.55);
+      pushVisemeToken(out, "open-ah", 1.0);
+      i += 4;
+    } else if (rest.startsWith("ph")) {
+      pushVisemeToken(out, "f-v", 0.55);
+      i += 2;
+    } else if (rest.startsWith("th")) {
+      pushVisemeToken(out, "th-l", 0.55);
+      i += 2;
+    } else if (rest.startsWith("ch") || rest.startsWith("sh")) {
+      pushVisemeToken(out, "ch-sh", 0.55);
+      i += 2;
+    } else if (
+      rest.startsWith("oo") ||
+      rest.startsWith("ou") ||
+      rest.startsWith("ow") ||
+      rest.startsWith("oh")
+    ) {
+      pushVisemeToken(out, "round-oo", 1.0);
+      i += 2;
+    } else if (
+      rest.startsWith("ee") ||
+      rest.startsWith("ea") ||
+      rest.startsWith("ie") ||
+      rest.startsWith("ei") ||
+      rest.startsWith("ey")
+    ) {
+      pushVisemeToken(out, "wide-ee", 1.0);
+      i += 2;
+    } else if (
+      rest.startsWith("ar") ||
+      rest.startsWith("au") ||
+      rest.startsWith("aw") ||
+      rest.startsWith("ai") ||
+      rest.startsWith("ay")
+    ) {
+      pushVisemeToken(out, "open-ah", 1.0);
+      i += 2;
+    } else {
+      const ch = word[i];
+      const nextCh = word[i + 1];
+      const isVowel = ch === "a" || ch === "e" || ch === "i" || ch === "o" || ch === "u";
+
+      // Skip doubled consonants
+      if (!isVowel && nextCh === ch) {
+        i += 1;
+        continue;
+      }
+
+      // Skip silent final 'e' on longer words that already contain an earlier vowel
+      if (
+        ch === "e" &&
+        i === word.length - 1 &&
+        word.length > 2 &&
+        /[aeiouy]/.test(word.slice(0, -1))
+      ) {
+        i += 1;
+        continue;
+      }
+
+      if (ch === "m" || ch === "b" || ch === "p") {
+        pushVisemeToken(out, "closed-m", 0.55);
+      } else if (ch === "f" || ch === "v") {
+        pushVisemeToken(out, "f-v", 0.55);
+      } else if (ch === "l") {
+        pushVisemeToken(out, "th-l", 0.55);
+      } else if (ch === "j") {
+        pushVisemeToken(out, "ch-sh", 0.55);
+      } else if (ch === "w") {
+        pushVisemeToken(out, "round-oo", 0.55);
+      } else if (ch === "o" || ch === "u") {
+        pushVisemeToken(out, "round-oo", 1.0);
+      } else if (ch === "i" || ch === "e" || (ch === "y" && i > 0)) {
+        pushVisemeToken(out, "wide-ee", 1.0);
+      } else if (ch === "a") {
+        pushVisemeToken(out, "open-ah", 1.0);
+      }
+      i += 1;
+    }
+
+    // Keep lightweight stopwords to a single primary token for smooth conversational pacing
+    if (isStopword && out.length >= 1) {
+      break;
+    }
+  }
+
+  if (out.length === 0) {
+    return [{ shape: emotion === "reacting" ? "grin-laugh" : "open-ah", weight: 0.75 }];
+  }
+  return out;
+}
+
+/**
+ * Weighted grapheme-to-viseme tokenizer preserving left-to-right syllable order and placing
+ * `rest` pauses strictly at punctuation boundaries (never artificially every 3rd word).
+ */
+export function tokenizeCaptionVisemes(
+  captionText: string,
+  emotion: SpeechEmotion = "neutral",
+): VisemeToken[] {
+  const raw = (captionText ?? "").toLowerCase();
+  const chunks = raw.match(/[a-z']+|[,;:.!?—–]+/g) ?? [];
+  const tokens: VisemeToken[] = [];
+
+  for (const chunk of chunks) {
+    if (/^[,;:.!?—–]+$/.test(chunk)) {
+      if (tokens.length > 0 && tokens[tokens.length - 1]?.shape !== "rest") {
+        tokens.push({ shape: "rest", weight: 0.75 });
+      }
+      continue;
+    }
+    const cleanWord = chunk.replace(/[^a-z]/g, "");
+    if (!cleanWord) continue;
+    const wordTokens = tokenizeWordVisemes(cleanWord, emotion);
+    for (const tok of wordTokens) {
+      pushVisemeToken(tokens, tok.shape, tok.weight);
+    }
+  }
+
+  // Trim trailing pause so progress=1 lands cleanly on the final spoken viseme
+  while (tokens.length > 1 && tokens[tokens.length - 1]?.shape === "rest") {
+    tokens.pop();
+  }
+
+  if (tokens.length === 0) {
+    return [
+      { shape: "open-ah", weight: 1.0 },
+      { shape: "closed-m", weight: 0.55 },
+      { shape: "wide-ee", weight: 1.0 },
+    ];
+  }
+  return tokens;
+}
+
+function selectTokenIndexByProgress(
+  tokens: readonly VisemeToken[],
+  captionProgress: number,
+): number {
+  if (tokens.length <= 1) return 0;
+  const clamped = Number.isFinite(captionProgress) ? Math.max(0, Math.min(1, captionProgress)) : 0;
+  if (clamped <= 0) return 0;
+  if (clamped >= 1) return tokens.length - 1;
+
+  let totalWeight = 0;
+  for (const tok of tokens) {
+    totalWeight += tok.weight;
+  }
+  if (totalWeight <= 0) return 0;
+
+  const target = clamped * totalWeight;
+  let acc = 0;
+  for (let i = 0; i < tokens.length; i += 1) {
+    acc += tokens[i].weight;
+    if (acc >= target) return i;
+  }
+  return tokens.length - 1;
+}
+
 /**
  * Extracts a deterministic sequence of viseme shapes strictly from caption text
  * and segment emotion so phoneme choices align with spoken syllables rather than volume spikes.
@@ -74,40 +293,7 @@ export function extractCaptionVisemes(
   captionText: string,
   emotion: SpeechEmotion = "neutral",
 ): VisemeShape[] {
-  const words = (captionText ?? "")
-    .toLowerCase()
-    .replace(/[^a-z\s]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-
-  if (words.length === 0) {
-    return ["open-ah", "closed-m", "wide-ee"];
-  }
-
-  const seq: VisemeShape[] = [];
-  for (let i = 0; i < words.length; i += 1) {
-    const w = words[i];
-    if (w.includes("haha") || (emotion === "reacting" && i % 4 === 1)) {
-      seq.push("grin-laugh");
-      seq.push("open-ah");
-      continue;
-    }
-    if (/^[mbp]/.test(w)) {
-      seq.push("closed-m");
-    }
-    if (/(oo|ou|ow|oh|o|u|w)/.test(w)) {
-      seq.push("round-oo");
-    } else if (/(ee|ea|ie|ei|i|y|e)/.test(w)) {
-      seq.push("wide-ee");
-    } else {
-      seq.push("open-ah");
-    }
-    if (/[mbp]$/.test(w) || i % 3 === 2) {
-      seq.push("closed-m");
-    }
-  }
-
-  return seq.length > 0 ? seq : ["open-ah", "wide-ee", "round-oo"];
+  return tokenizeCaptionVisemes(captionText, emotion).map((tok) => tok.shape);
 }
 
 /**
@@ -191,7 +377,10 @@ export function resolveLookDirection(params: {
 export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameSample {
   const {
     captionText,
+    captionProgress,
     audioEnergy,
+    prevAudioEnergy,
+    tone = "casual",
     emotion,
     elapsedSec,
     isSpeaking,
@@ -200,20 +389,32 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     wasMouthOpen = false,
   } = source;
 
+  const toneProfile = TONE_MOTION_PROFILES[tone] ?? TONE_MOTION_PROFILES.casual;
   const safeElapsed = Number.isFinite(elapsedSec) ? Math.max(0, elapsedSec) : 0;
   const clampedEnergy = Number.isFinite(audioEnergy) ? Math.max(0, Math.min(1, audioEnergy)) : 0;
 
   if (!isPlaying || !isSpeaking || clampedEnergy < 0.08) {
     const idleEyebrow: EyebrowState =
-      emotion === "curious" ? "thoughtful" : emotion === "reacting" ? "happy" : "neutral";
+      tone === "serious"
+        ? emotion === "curious"
+          ? "thoughtful"
+          : "neutral"
+        : emotion === "curious"
+          ? "thoughtful"
+          : emotion === "reacting"
+            ? "happy"
+            : "neutral";
     const calmActive = isPlaying && !reducedMotion;
-    const breatheY = calmActive ? Number((Math.sin(safeElapsed * 1.25) * 0.55).toFixed(2)) : 0;
-    const idleTilt = calmActive ? Number((Math.sin(safeElapsed * 0.72) * 0.75).toFixed(2)) : 0;
-    const idleEar = calmActive ? Number((Math.sin(safeElapsed * 1.1) * 0.65).toFixed(2)) : 0;
+    const idleTilt = calmActive
+      ? Number((Math.sin(safeElapsed * 0.72) * 0.65 * toneProfile.scale).toFixed(2))
+      : 0;
+    const idleEar = calmActive
+      ? Number((Math.sin(safeElapsed * 1.1) * 0.55 * toneProfile.scale).toFixed(2))
+      : 0;
     return {
       viseme: "rest",
       energy: 0.04,
-      headBobY: breatheY,
+      headBobY: 0,
       headTiltDeg: idleTilt,
       gestureAmount: 0,
       earBounceDeg: idleEar,
@@ -222,37 +423,68 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     };
   }
 
-  const visemeSeq = extractCaptionVisemes(captionText, emotion);
-  const syllableRate = emotion === "reacting" ? 3.6 : 3.2;
-  const syllableStep = Math.floor(safeElapsed * syllableRate);
-  const phonemeViseme = visemeSeq[syllableStep % visemeSeq.length] ?? "open-ah";
+  const tokens = tokenizeCaptionVisemes(captionText, emotion);
+  let tokenIdx = selectTokenIndexByProgress(tokens, captionProgress);
+  let phonemeViseme = tokens[tokenIdx]?.shape ?? "open-ah";
+
+  // Rising-onset vowel assist: when energy spikes sharply on a consonant, step to the upcoming vowel token
+  const isRisingOnset =
+    typeof prevAudioEnergy === "number" &&
+    Number.isFinite(prevAudioEnergy) &&
+    clampedEnergy - prevAudioEnergy >= 0.16;
+  if (isRisingOnset && CONSONANT_SHAPES.has(phonemeViseme)) {
+    const nextTok = tokens[tokenIdx + 1];
+    if (nextTok && VOWEL_SHAPES.has(nextTok.shape)) {
+      tokenIdx += 1;
+      phonemeViseme = nextTok.shape;
+    }
+  }
+
   const mouthOpen = resolveMouthOpenWithHysteresis(clampedEnergy, wasMouthOpen);
 
   let viseme: VisemeShape;
   if (!mouthOpen || clampedEnergy < 0.16) {
     viseme = "closed-m";
-  } else if (clampedEnergy >= 0.78 && (emotion === "reacting" || phonemeViseme === "grin-laugh")) {
+  } else if (
+    tone !== "serious" &&
+    clampedEnergy >= 0.74 &&
+    (emotion === "reacting" || phonemeViseme === "grin-laugh" || (tone === "playful" && clampedEnergy >= 0.86))
+  ) {
     viseme = "grin-laugh";
+  } else if (tone === "serious" && phonemeViseme === "grin-laugh") {
+    viseme = "wide-ee";
   } else if (phonemeViseme === "rest") {
-    viseme = clampedEnergy >= 0.48 ? "open-ah" : "wide-ee";
+    viseme = clampedEnergy >= 0.42 ? "closed-m" : "rest";
   } else {
     viseme = phonemeViseme;
   }
 
-  // Slow emotion + phrase waves decoupled from fast syllable energy.
+  // Slow emotion + phrase waves decoupled from fast syllable energy, shaped by episode tone.
   const slowBrowWave = Math.sin(safeElapsed * 0.65);
+  const raiseThreshold =
+    toneProfile.browBias === "lively" ? 0.3 : toneProfile.browBias === "calm" ? 0.88 : 0.62;
+  const thoughtThreshold =
+    toneProfile.browBias === "lively" ? -0.82 : toneProfile.browBias === "calm" ? -0.25 : -0.68;
   const eyebrowState: EyebrowState =
-    emotion === "reacting" || viseme === "grin-laugh"
-      ? "happy"
-      : emotion === "curious"
-        ? slowBrowWave > 0.2
+    tone === "serious"
+      ? emotion === "curious" || slowBrowWave < thoughtThreshold
+        ? "thoughtful"
+        : slowBrowWave > raiseThreshold
           ? "raised"
-          : "thoughtful"
-        : slowBrowWave > 0.62
-          ? "raised"
-          : slowBrowWave < -0.68
-            ? "thoughtful"
-            : "neutral";
+          : "neutral"
+      : emotion === "reacting" || viseme === "grin-laugh"
+        ? "happy"
+        : emotion === "curious"
+          ? slowBrowWave > (toneProfile.browBias === "lively" ? -0.1 : 0.2)
+            ? "raised"
+            : "thoughtful"
+          : slowBrowWave > raiseThreshold
+            ? toneProfile.browBias === "lively"
+              ? "happy"
+              : "raised"
+            : slowBrowWave < thoughtThreshold
+              ? "thoughtful"
+              : "neutral";
 
   if (reducedMotion) {
     return {
@@ -267,22 +499,26 @@ export function computeRealAudioSpeechSample(source: VisemeSource): SpeechFrameS
     };
   }
 
+  const maxBobMin = tone === "casual" ? -1.6 : -2.2;
+  const maxBobMax = tone === "casual" ? 0.7 : 1.0;
+  const maxTilt = tone === "casual" ? 2.0 : 2.8;
   const emphasisBeat = Math.max(0, Math.sin(safeElapsed * 0.52 * 2 * Math.PI));
-  const rawBob = -0.5 - Math.sin(safeElapsed * 1.35) * 0.72 - emphasisBeat * 0.42;
-  const headBobY = Number(Math.max(-1.6, Math.min(0.7, rawBob)).toFixed(2));
+  const rawBob = (-0.5 - Math.sin(safeElapsed * 1.35) * 0.72 - emphasisBeat * 0.42) * toneProfile.scale;
+  const headBobY = Number(Math.max(maxBobMin, Math.min(maxBobMax, rawBob)).toFixed(2));
   const rawTilt =
-    (emotion === "curious" ? 1.2 : 0) +
-    Math.sin(safeElapsed * 0.75) * (emotion === "curious" ? 0.7 : 1.9);
-  const headTiltDeg = Number(Math.max(-2.0, Math.min(2.0, rawTilt)).toFixed(2));
+    ((emotion === "curious" ? 1.2 : 0) +
+      Math.sin(safeElapsed * 0.75) * (emotion === "curious" ? 0.7 : 1.9)) *
+    toneProfile.scale;
+  const headTiltDeg = Number(Math.max(-maxTilt, Math.min(maxTilt, rawTilt)).toFixed(2));
 
   const phraseWave = Math.sin(safeElapsed * 0.48 * 2 * Math.PI - 2.501);
-  const gestureAmount = Number(
-    (phraseWave > 0
-      ? 0.12 + Math.sin(Math.min(1, phraseWave) * (Math.PI / 2)) * (emotion === "reacting" ? 0.6 : 0.56)
-      : 0.06 + (phraseWave + 1) * 0.06
-    ).toFixed(2),
-  );
-  const earBounceDeg = Number((Math.sin(safeElapsed * 2.2) * 2.1).toFixed(2));
+  const rawGesture =
+    phraseWave > 0
+      ? (0.12 + Math.sin(Math.min(1, phraseWave) * (Math.PI / 2)) * (emotion === "reacting" ? 0.6 : 0.56)) *
+        toneProfile.scale
+      : (0.06 + (phraseWave + 1) * 0.06) * toneProfile.scale;
+  const gestureAmount = Number(Math.max(0, Math.min(0.95, rawGesture)).toFixed(2));
+  const earBounceDeg = Number((Math.sin(safeElapsed * 2.2) * 2.1 * toneProfile.scale).toFixed(2));
 
   return {
     viseme,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, type CSSProperties, type RefObject } from "react";
-import type { DialogueSegment, Episode, Host } from "@contracts/episode.schema";
+import type { DialogueSegment, Episode, Host, Tone } from "@contracts/episode.schema";
 import type { PlaybackStatus } from "@/hooks/use-episode-playback";
 import { ContextualMonitor } from "@/components/kuro/player/contextual-monitor";
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
@@ -127,6 +127,7 @@ interface PlayerCameraFeedProps {
   speechSample: SpeechFrameSample;
   elapsedSec: number;
   defsUid: string;
+  tone?: Tone;
   reducedMotion: boolean;
   disableTurbulence?: boolean;
   isPixelMode: boolean;
@@ -154,6 +155,7 @@ function PlayerCameraFeed({
   speechSample,
   elapsedSec,
   defsUid,
+  tone = "casual",
   reducedMotion,
   disableTurbulence = false,
   isPixelMode,
@@ -231,6 +233,7 @@ function PlayerCameraFeed({
               speechSample={speechSample}
               elapsedSec={elapsedSec}
               defsUid={defsUid}
+              tone={tone}
               reducedMotion={reducedMotion}
               hideFigureSvg={isPixelMode}
             />
@@ -308,6 +311,7 @@ export function PodcastStage({
   const activeSpeakerKey = activeSpeakerHost
     ? resolveKuromateVisualIdentityKey(activeSpeakerHost, activeSeatIndex)
     : "maya";
+  const effectiveTone: Tone = episode.tone ?? "casual";
   const hasVisualCue = currentSegment.visualCue.type !== "none";
 
   const isSoloFocusShot =
@@ -482,19 +486,6 @@ export function PodcastStage({
         disableTurbulence={disableTurbulence}
       />
 
-      {/* Depth Plane 2 (Overlay): Frosted Broadcast HUD Contextual Visual / Equalizer Silhouette */}
-      <div className="kuro-stage-visual-zone pointer-events-none absolute inset-x-3 top-[calc(max(0.45rem,env(safe-area-inset-top))+3.6rem)] z-30">
-        <ContextualMonitor
-          visualCue={currentSegment.visualCue}
-          isPlaying={status === "playing" && !isPreparingAudio}
-          priority={shotDecision.visualPriority}
-          speakerAnchor={shotDecision.speakerCameraAnchor}
-          artStyle={studioStyle.artStyle}
-          turnProgress={turnProgress}
-          reducedMotion={reducedMotion}
-        />
-      </div>
-
       {/* Stage-Level Pixel Art Complete Composite (mounts ONLY when artStyle === "pixel-art") */}
       {isPixelMode ? (
         <>
@@ -520,7 +511,7 @@ export function PodcastStage({
                   artStyle="pixel-art"
                   castStyle={studioStyle.castStyle}
                   crop={getVisualRoomCrop()}
-                  cameraMode="wide"
+                  cameraMode={orderedCast.length === 3 ? "wide-3" : "wide"}
                   defsUid={pixelDefsUid}
                   reducedMotion={reducedMotion}
                   disableTurbulence={disableTurbulence}
@@ -555,6 +546,7 @@ export function PodcastStage({
                       elapsedSec={quantizedElapsedSec}
                       seatSide={seat}
                       defsUid={pixelDefsUid}
+                      tone={effectiveTone}
                       reducedMotion={reducedMotion}
                       disableTurbulence={disableTurbulence}
                       embedded
@@ -571,7 +563,7 @@ export function PodcastStage({
                 <StudioDeskOverlay
                   artStyle="pixel-art"
                   castStyle={studioStyle.castStyle}
-                  mode="wide"
+                  mode={orderedCast.length === 3 ? "wide-3" : "wide"}
                   isSpeakingLeft={resolveHostState(orderedCast[0]?.host.id ?? "") === "speaking"}
                   isSpeakingRight={resolveHostState(orderedCast[orderedCast.length - 1]?.host.id ?? "") === "speaking"}
                   defsUid={pixelDefsUid}
@@ -584,58 +576,72 @@ export function PodcastStage({
             ) : camLayout === "stacked-3" ? (
               <g>
                 <rect x="0" y="0" width="540" height="960" fill="#0D0B0A" />
-                {orderedCast.map(({ host, globalSeatIdx, seat }, rowIdx) => {
+                {orderedCast.map(({ host: rowHost, globalSeatIdx, seat }, rowIdx) => {
                   const rowCount = orderedCast.length;
                   const rowH = 792 / rowCount;
                   const rowY = rowIdx * rowH;
-                  const figH = rowH * 0.72;
+                  const rowClipId = `px-player-stacked3-${pixelDefsUid}-${rowIdx}`;
+                  const figH = rowH * 1.22;
                   const figW = (figH * 260) / 320;
-                  const hostState = resolveHostState(host.id);
+                  const deskH = Math.round(rowH * 0.19);
+                  const deskY = rowY + rowH - deskH;
+                  const rowState = resolveHostState(rowHost.id);
+                  const rowTalking = rowState === "speaking" || rowState === "captioning";
                   return (
-                    <g key={host.id}>
-                      <StudioPanoramicRoom
-                        backdrop={studioStyle.backdrop}
-                        artStyle="pixel-art"
-                        castStyle={studioStyle.castStyle}
-                        crop={getWideSeatCrop(hostCount, seat)}
-                        cameraMode="stacked-3"
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        disableTurbulence={disableTurbulence}
-                        embedded
-                        embeddedBox={{ x: 0, y: rowY, width: 540, height: rowH }}
-                      />
-                      <KuromateCharacterSvg
-                        host={host}
-                        hostIndex={globalSeatIdx}
-                        castStyle={studioStyle.castStyle}
-                        artStyle="pixel-art"
-                        speech={speechByHostId?.[host.id] ?? DEFAULT_IDLE_SPEECH}
-                        isSpeaking={hostState === "speaking" || hostState === "captioning"}
-                        lookDirection={resolveHostLookDirection(globalSeatIdx)}
-                        elapsedSec={quantizedElapsedSec}
-                        seatSide={seat}
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        disableTurbulence={disableTurbulence}
-                        embedded
-                        embeddedBox={{
-                          x: (540 - figW) / 2,
-                          y: rowY + rowH - figH - 12,
-                          width: figW,
-                          height: figH,
-                        }}
-                      />
-                      <StudioDeskOverlay
-                        artStyle="pixel-art"
-                        castStyle={studioStyle.castStyle}
-                        mode="strip"
-                        defsUid={pixelDefsUid}
-                        reducedMotion={reducedMotion}
-                        disableTurbulence={disableTurbulence}
-                        embedded
-                        embeddedBox={{ x: 0, y: rowY + rowH - 22, width: 540, height: 22 }}
-                      />
+                    <g key={rowHost.id}>
+                      <defs>
+                        <clipPath id={rowClipId}>
+                          <rect x="0" y={rowY} width="540" height={rowH} />
+                        </clipPath>
+                      </defs>
+                      <g clipPath={`url(#${rowClipId})`}>
+                        <StudioPanoramicRoom
+                          backdrop={studioStyle.backdrop}
+                          artStyle="pixel-art"
+                          castStyle={studioStyle.castStyle}
+                          crop={getWideSeatCrop(hostCount, seat)}
+                          cameraMode="stacked-3"
+                          defsUid={pixelDefsUid}
+                          reducedMotion={reducedMotion}
+                          disableTurbulence={disableTurbulence}
+                          embedded
+                          embeddedBox={{ x: 0, y: rowY, width: 540, height: rowH }}
+                        />
+                        <KuromateCharacterSvg
+                          host={rowHost}
+                          hostIndex={globalSeatIdx}
+                          castStyle={studioStyle.castStyle}
+                          artStyle="pixel-art"
+                          speech={speechByHostId?.[rowHost.id] ?? DEFAULT_IDLE_SPEECH}
+                          isSpeaking={rowTalking}
+                          lookDirection={resolveHostLookDirection(globalSeatIdx)}
+                          elapsedSec={quantizedElapsedSec}
+                          seatSide={seat}
+                          defsUid={pixelDefsUid}
+                          tone={effectiveTone}
+                          reducedMotion={reducedMotion}
+                          disableTurbulence={disableTurbulence}
+                          embedded
+                          embeddedBox={{
+                            x: 270 - figW / 2,
+                            y: rowY + rowH * 1.07 - figH,
+                            width: figW,
+                            height: figH,
+                          }}
+                        />
+                        <StudioDeskOverlay
+                          artStyle="pixel-art"
+                          castStyle={studioStyle.castStyle}
+                          mode="strip"
+                          isSpeakingLeft={rowIdx === 0 && rowTalking}
+                          isSpeakingRight={rowIdx === rowCount - 1 && rowTalking}
+                          defsUid={pixelDefsUid}
+                          reducedMotion={reducedMotion}
+                          disableTurbulence={disableTurbulence}
+                          embedded
+                          embeddedBox={{ x: 0, y: deskY, width: 540, height: deskH }}
+                        />
+                      </g>
                       {rowIdx > 0 ? <rect x="0" y={rowY - 2} width="540" height="4" fill="#111014" /> : null}
                     </g>
                   );
@@ -686,6 +692,7 @@ export function PodcastStage({
                           elapsedSec={quantizedElapsedSec}
                           seatSide={seat}
                           defsUid={pixelDefsUid}
+                          tone={effectiveTone}
                           reducedMotion={reducedMotion}
                           embedded
                           embeddedBox={{
@@ -744,7 +751,7 @@ export function PodcastStage({
       ) : null}
 
       {/* Depth Planes 1 & 3: Directed Multi-Camera Studio Feeds & Accessible Host Wrappers */}
-      <div className="kuro-stage-hosts-zone relative z-20 flex min-h-0 flex-1 flex-col">
+      <div className="kuro-stage-hosts-zone isolate relative z-20 flex min-h-0 flex-1 flex-col">
         {isContinuousPanoramic ? (
           <div
             key="player-panoramic-continuous"
@@ -766,7 +773,7 @@ export function PodcastStage({
                     artStyle={studioStyle.artStyle}
                     castStyle={studioStyle.castStyle}
                     crop={getVisualRoomCrop()}
-                    cameraMode="wide"
+                    cameraMode={hostCount === 3 ? "wide-3" : "wide"}
                     defsUid={stageDefsUid}
                     reducedMotion={reducedMotion}
                     disableTurbulence={disableTurbulence}
@@ -811,6 +818,7 @@ export function PodcastStage({
                         speechSample={speechByHostId?.[host.id] ?? DEFAULT_IDLE_SPEECH}
                         elapsedSec={quantizedElapsedSec}
                         defsUid={stageDefsUid}
+                        tone={effectiveTone}
                         reducedMotion={reducedMotion}
                         hideFigureSvg={isPixelMode}
                       />
@@ -828,7 +836,7 @@ export function PodcastStage({
                   <StudioDeskOverlay
                     artStyle={studioStyle.artStyle}
                     castStyle={studioStyle.castStyle}
-                    mode="wide"
+                    mode={hostCount === 3 ? "wide-3" : "wide"}
                     isSpeakingLeft={
                       resolveHostState(orderedCast[0]?.host.id ?? "") === "speaking" ||
                       resolveHostState(orderedCast[0]?.host.id ?? "") === "captioning"
@@ -859,40 +867,104 @@ export function PodcastStage({
             data-player-cam-stacked="true"
             className="grid min-h-0 w-full flex-1 grid-rows-3 bg-[#0D0B0A] pb-[148px]"
           >
-            {orderedCast.map(({ host, globalSeatIdx, seat }, rowIdx) => {
-              const hostState = resolveHostState(host.id);
+            {orderedCast.map(({ host: rowHost, seat }, rowIdx) => {
+              const crop = getWideSeatCrop(hostCount, seat);
               return (
-                <PlayerCameraFeed
-                  key={host.id}
-                  cellId={rowIdx}
-                  seat={seat}
-                  crop={getWideSeatCrop(hostCount, seat)}
-                  studioStyle={studioStyle}
-                  host={host}
-                  hostIndex={globalSeatIdx}
-                  hostState={hostState}
-                  lookDirection={resolveHostLookDirection(globalSeatIdx)}
-                  cameraAnchor={resolveCameraAnchorForSeat(seat)}
-                  hostCount={hostCount}
-                  sizeVariant={sizeVariant}
-                  cellVariant="stacked-3"
-                  isAudioOwner={host.id === shotDecision.audioOwnerHostId}
-                  displayName={resolveKuromateDisplayName(
-                    host,
-                    studioStyle.displayNames,
-                    globalSeatIdx,
-                  )}
-                  speechSample={speechByHostId?.[host.id] ?? DEFAULT_IDLE_SPEECH}
-                  elapsedSec={quantizedElapsedSec}
-                  defsUid={stageDefsUid}
-                  reducedMotion={reducedMotion}
-                  disableTurbulence={disableTurbulence}
-                  isPixelMode={isPixelMode}
-                  cellClassName={rowIdx > 0 && !isPixelMode ? "kuro-portrait-cam-divider" : ""}
-                  contentClassName={rowIdx === 0 ? "pt-10 px-2 pb-2" : "pt-2 px-2 pb-2"}
-                  cameraMode="stacked-3"
-                  deskMode="strip"
-                />
+                <div
+                  key={rowHost.id}
+                  data-player-cam-cell={rowIdx}
+                  data-room-seat={seat}
+                  data-room-crop={`${crop.x},${crop.y},${crop.width},${crop.height}`}
+                  className={`relative flex min-h-0 flex-1 flex-col justify-end overflow-hidden ${
+                    rowIdx > 0 && !isPixelMode ? "kuro-portrait-cam-divider" : ""
+                  }`}
+                >
+                  {!isPixelMode ? (
+                    <div aria-hidden="true" className="kuro-stage-architecture">
+                      <div className="kuro-stage-keylight" />
+                      <div className="kuro-studio-camera-bg absolute inset-0 z-10">
+                        <StudioPanoramicRoom
+                          backdrop={studioStyle.backdrop}
+                          artStyle={studioStyle.artStyle}
+                          castStyle={studioStyle.castStyle}
+                          crop={crop}
+                          cameraMode="stacked-3"
+                          defsUid={stageDefsUid}
+                          reducedMotion={reducedMotion}
+                          disableTurbulence={disableTurbulence}
+                        />
+                      </div>
+                      <div className="kuro-stage-horizon z-10" />
+                      {studioStyle.artStyle === "risograph" ? (
+                        <div className="kuro-art-risograph-grain absolute inset-0 z-10" />
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {/* 1-host-per-row 3-cam Split (3 hosts total, zero panning) */}
+                  <div
+                    data-multicam-bench-row={rowIdx}
+                    className={`pointer-events-none absolute inset-0 z-20 flex items-end justify-center ${
+                      isPixelMode ? "opacity-0" : ""
+                    }`}
+                  >
+                    <div className="kuro-studio-camera-fg relative -mb-[10%] flex h-[122%] items-end justify-center">
+                      <KuromateHost
+                        host={rowHost}
+                        hostIndex={orderedCast[rowIdx].globalSeatIdx}
+                        state={resolveHostState(rowHost.id)}
+                        lookDirection={resolveHostLookDirection(orderedCast[rowIdx].globalSeatIdx)}
+                        studioSeat={seat}
+                        cameraAnchor={resolveCameraAnchorForSeat(seat)}
+                        hostCount={hostCount}
+                        sizeVariant="compact"
+                        layoutMode="cell"
+                        cellVariant="stacked-3"
+                        isAudioOwner={rowHost.id === shotDecision.audioOwnerHostId}
+                        castStyle={studioStyle.castStyle}
+                        artStyle={studioStyle.artStyle}
+                        displayName={resolveKuromateDisplayName(
+                          rowHost,
+                          studioStyle.displayNames,
+                          orderedCast[rowIdx].globalSeatIdx,
+                        )}
+                        speechSample={speechByHostId?.[rowHost.id] ?? DEFAULT_IDLE_SPEECH}
+                        elapsedSec={quantizedElapsedSec}
+                        defsUid={stageDefsUid}
+                        tone={effectiveTone}
+                        reducedMotion={reducedMotion}
+                        hideFigureSvg={isPixelMode}
+                      />
+                    </div>
+
+                    {!isPixelMode ? (
+                      <div
+                        aria-hidden="true"
+                        data-studio-desk-ledge="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-[19%] w-full"
+                      >
+                        <StudioDeskOverlay
+                          artStyle={studioStyle.artStyle}
+                          castStyle={studioStyle.castStyle}
+                          mode="strip"
+                          isSpeakingLeft={
+                            rowIdx === 0 &&
+                            (resolveHostState(rowHost.id) === "speaking" ||
+                              resolveHostState(rowHost.id) === "captioning")
+                          }
+                          isSpeakingRight={
+                            rowIdx === orderedCast.length - 1 &&
+                            (resolveHostState(rowHost.id) === "speaking" ||
+                              resolveHostState(rowHost.id) === "captioning")
+                          }
+                          defsUid={stageDefsUid}
+                          reducedMotion={reducedMotion}
+                          disableTurbulence={disableTurbulence}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
               );
             })}
           </div>
@@ -931,6 +1003,7 @@ export function PodcastStage({
                   speechSample={speechByHostId?.[host.id] ?? DEFAULT_IDLE_SPEECH}
                   elapsedSec={quantizedElapsedSec}
                   defsUid={stageDefsUid}
+                  tone={effectiveTone}
                   reducedMotion={reducedMotion}
                   isPixelMode={isPixelMode}
                   cellClassName={colIdx > 0 && !isPixelMode ? "kuro-player-cam-divider-v" : ""}
@@ -951,6 +1024,20 @@ export function PodcastStage({
             ))}
           </div>
         )}
+      </div>
+
+      {/* Depth Plane 2 (Overlay): Translucent Broadcast HUD Contextual Visual / Equalizer Silhouette */}
+      <div className="kuro-stage-visual-zone pointer-events-none absolute inset-x-3 top-[calc(max(0.45rem,env(safe-area-inset-top))+3.6rem)] z-30 isolate">
+        <ContextualMonitor
+          visualCue={currentSegment.visualCue}
+          isPlaying={status === "playing" && !isPreparingAudio}
+          priority={shotDecision.visualPriority}
+          speakerAnchor={shotDecision.speakerCameraAnchor}
+          artStyle={studioStyle.artStyle}
+          castStyle={studioStyle.castStyle}
+          turnProgress={turnProgress}
+          reducedMotion={reducedMotion}
+        />
       </div>
     </section>
   );

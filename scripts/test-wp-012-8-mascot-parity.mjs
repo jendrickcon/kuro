@@ -145,8 +145,8 @@ check("31. Gold ring sits strictly below the yoke and body (cy >= 255)", ringCy 
 check("32. Gold ring does not cross the body (body bottom <= 232, ring top >= 256)", ringCy - 12 > 232 && !haloGroup.includes('cy="154"'));
 
 // 33–41. Splash, Fallbacks, Small-Size & Interaction Continuity
-check("33. Splash uses KuroMascotIdent", /<KuroMascotIdent\s+mode="splash"/.test(splashSrc));
-check("34. Home SVG fallback uses KuroMascotIdent", /KuroMascotIdent\s+mode="static"/.test(boundarySrc));
+check("33. Splash uses living 2.5D KuroMascotSvg with zero Skip button", /<KuroMascotSvg\b/.test(splashSrc) && !/>Skip<|aria-label="Skip intro"/.test(splashSrc));
+check("34. Home SVG fallback uses living 2.5D KuroMascotSvg", /<KuroMascotSvg\b/.test(boundarySrc));
 check("35. No duplicate fallback mascot SVG component exists", !fs.existsSync(path.join(root, "src/components/kuro/kuro-mascot-fallback.tsx")) && !/<svg\b/.test(boundarySrc));
 check("36. Reduced-motion fallback path remains active", capabilities.evaluateWebGLCapability({ reducedMotion: true, saveData: false, webglSupported: true, isSoftwareRenderer: false }).fallbackReason === "reduced-motion");
 check("37. WebGL unavailable fallback path remains active", capabilities.evaluateWebGLCapability({ reducedMotion: false, saveData: false, webglSupported: false, isSoftwareRenderer: false }).fallbackReason === "webgl-unavailable");
@@ -157,9 +157,9 @@ check("41. No pointer-frequency React state introduced in Home/Mascot", !/onPoin
 
 // 42–46. Home CTA Polish & Layout Boundaries
 check("42. Home primary CTA label 'Create a new episode' remains complete", (homeSrc.match(/Create a new episode/g) ?? []).length === 1);
-check("43. Home Episodes CTA label 'Episodes from this session' remains complete", homeSrc.includes("Episodes from this session"));
+check("43. Home Episodes CTA label 'Your Kuro Episodes' remains complete", homeSrc.includes("Your Kuro Episodes"));
 check("44. Desktop CTA row applies whitespace-nowrap & expanded desktop column", homeSrc.includes('data-kuro-home-cta-row="true"') && homeSrc.includes("whitespace-nowrap") && homeSrc.includes("lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.95fr)]"));
-check("45. Mobile CTA column stacking remains preserved", homeSrc.includes("flex-col gap-2.5 sm:mt-7 sm:flex-row"));
+check("45. Mobile CTA column stacking remains preserved", homeSrc.includes("flex-col gap-2.5 sm:mt-7") && homeSrc.includes("flex flex-col gap-2.5 sm:flex-row"));
 check("46. Zero page-level horizontal overflow hacks introduced on Home", homeSrc.includes("overflow-hidden") && !/w-\[1[1-9]\d%\]|min-w-\[99/.test(homeSrc));
 
 // 47–50. Cross-Package Dependencies & Scope Check

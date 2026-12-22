@@ -1,15 +1,20 @@
 "use client";
 
 import { useId } from "react";
-import type { Host } from "@contracts/episode.schema";
+import type { Host, Tone } from "@contracts/episode.schema";
 import {
   RISO_PALETTE,
   SKETCHBOOK_PALETTE,
   StageArtStyleDefsRoot,
 } from "@/components/kuro/studio/art-style-defs";
-import { computeClaymationJitter, quantizeArtStyleTime } from "@/lib/experience/art-style-motion";
+import {
+  computeAstroZeroGravityMotion,
+  computeClaymationJitter,
+  quantizeArtStyleTime,
+} from "@/lib/experience/art-style-motion";
 import type { LookDirection, SpeechFrameSample, VisemeShape } from "@/lib/experience/speech-visemes";
 import {
+  normalizeStudioCastStyle,
   resolveKuromateVisualIdentityKey,
   type KuromateVisualIdentityKey,
   type StudioArtStyle,
@@ -100,6 +105,14 @@ const IDENTITY_METADATA: Readonly<Record<KuromateVisualIdentityKey, Omit<Kuromat
     },
   });
 
+export type PetSpecies = "dog" | "cat" | "bunny";
+
+export function resolvePetSpecies(hostKey: KuromateVisualIdentityKey): PetSpecies {
+  if (hostKey === "maya") return "dog";
+  if (hostKey === "leo") return "cat";
+  return "bunny";
+}
+
 const CAST_STYLE_TREATMENTS: Readonly<Record<StudioCastStyle, CastStyleTreatment>> = Object.freeze({
   classic: {
     id: "classic",
@@ -109,21 +122,13 @@ const CAST_STYLE_TREATMENTS: Readonly<Record<StudioCastStyle, CastStyleTreatment
     earTreatment: "studio-ears",
     outfitTreatment: "canonical-streetwear",
   },
-  cat: {
-    id: "cat",
-    headAccessory: "pointed-ears-and-headphones",
-    faceAccessory: "cat-nose-whiskers",
-    collarTreatment: "hood-scarf-lapel",
-    earTreatment: "inner-pink-cat-ears",
-    outfitTreatment: "feline-studio-layers",
-  },
-  dog: {
-    id: "dog",
-    headAccessory: "floppy-ears-and-headphones",
-    faceAccessory: "muzzle-and-brows",
-    collarTreatment: "ribbed-turtleneck",
-    earTreatment: "bouncing-floppy-ears",
-    outfitTreatment: "knit-turtleneck",
+  scholar: {
+    id: "scholar",
+    headAccessory: "hair-parting",
+    faceAccessory: "eyeglasses-per-host",
+    collarTreatment: "academy-tie-bow",
+    earTreatment: "studio-ears",
+    outfitTreatment: "tailored-academy-blazer",
   },
   noir: {
     id: "noir",
@@ -133,13 +138,29 @@ const CAST_STYLE_TREATMENTS: Readonly<Record<StudioCastStyle, CastStyleTreatment
     earTreatment: "clean-ears-under-brim",
     outfitTreatment: "monochrome-detective-suit",
   },
-  scholar: {
-    id: "scholar",
-    headAccessory: "hair-parting",
-    faceAccessory: "eyeglasses-per-host",
-    collarTreatment: "academy-tie-bow",
-    earTreatment: "studio-ears",
-    outfitTreatment: "tailored-academy-blazer",
+  pets: {
+    id: "pets",
+    headAccessory: "species-ears-dog-cat-bunny",
+    faceAccessory: "muzzle-whiskers-and-tufts",
+    collarTreatment: "cozy-studio-knit-layers",
+    earTreatment: "expressive-pet-ears",
+    outfitTreatment: "host-signature-pet-wear",
+  },
+  robot: {
+    id: "robot",
+    headAccessory: "springy-studio-antenna",
+    faceAccessory: "luminous-visor-screen",
+    collarTreatment: "segmented-chassis-neck",
+    earTreatment: "host-colored-ear-dials",
+    outfitTreatment: "brushed-mini-bot-chassis",
+  },
+  astro: {
+    id: "astro",
+    headAccessory: "tinted-glass-space-helmet",
+    faceAccessory: "curved-glass-specular-arc",
+    collarTreatment: "ribbed-metallic-neck-seal",
+    earTreatment: "helmet-comm-pods",
+    outfitTreatment: "zero-g-spacesuit-and-badge",
   },
 });
 
@@ -203,7 +224,8 @@ export function resolveKuromateVisualIdentity(
 }
 
 export function resolveCastStyleTreatment(castStyle: StudioCastStyle): CastStyleTreatment {
-  return CAST_STYLE_TREATMENTS[castStyle] ?? CAST_STYLE_TREATMENTS.classic;
+  const normalized = normalizeStudioCastStyle(castStyle);
+  return CAST_STYLE_TREATMENTS[normalized] ?? CAST_STYLE_TREATMENTS.classic;
 }
 
 export function resolveArtStyleTreatment(artStyle: StudioArtStyle): ArtStyleTreatment {
@@ -222,12 +244,13 @@ export function resolveKuromatePalette(
   castStyle: StudioCastStyle,
   artStyle: StudioArtStyle,
 ): KuromatePalette {
+  const effectiveCast = normalizeStudioCastStyle(castStyle);
   const isRiso = artStyle === "risograph";
   const isSketch = artStyle === "sketchbook";
   const noirPin = resolveNoirSignaturePin(hostKey);
 
   if (isSketch) {
-    if (castStyle === "noir") {
+    if (effectiveCast === "noir") {
       return {
         skin: "#EFEFF2",
         skinShadow: "#D1D5DB",
@@ -266,20 +289,27 @@ export function resolveKuromatePalette(
             ? "#F9E28B"
             : "#D8CEEA";
     return {
-      skin: castStyle === "cat" || castStyle === "dog" ? "#FAF6EB" : "#F8F2E2",
+      skin: effectiveCast === "pets" ? "#FAF6EB" : effectiveCast === "robot" ? "#EFE8D8" : "#F8F2E2",
       skinShadow: "#E4DBC6",
-      muzzle: "#FCF9F0",
+      muzzle: effectiveCast === "robot" ? "#231F2B" : "#FCF9F0",
       cheek: "#EFA499",
       hair: "#231F2B",
       hairHi: markerMain,
-      outfitMain: hostKey === "maya" ? "#F6F0E2" : hostKey === "leo" ? "#F1E9D7" : "#F4EEE0",
+      outfitMain:
+        effectiveCast === "astro"
+          ? "#FCF9F0"
+          : hostKey === "maya"
+            ? "#F6F0E2"
+            : hostKey === "leo"
+              ? "#F1E9D7"
+              : "#F4EEE0",
       outfitShadow: "#D5CCB8",
       outfitLight: "#FCF9F0",
       outfitAccent: markerAccent,
-      shirt: "#FCF9F0",
+      shirt: effectiveCast === "robot" ? "#231F2B" : "#FCF9F0",
       tieOrTrim: "#231F2B",
       accentPin: markerAccent,
-      eyeColor: "#1E1B24",
+      eyeColor: effectiveCast === "robot" ? markerMain : "#1E1B24",
       rimLight: "#231F2B",
       risoPlateA: markerMain,
       risoPlateB: markerAccent,
@@ -287,7 +317,7 @@ export function resolveKuromatePalette(
   }
 
   if (isRiso) {
-    if (castStyle === "noir") {
+    if (effectiveCast === "noir") {
       return {
         skin: "#E5DDD0",
         skinShadow: "#B8B0A4",
@@ -309,13 +339,79 @@ export function resolveKuromatePalette(
       };
     }
 
-    if (hostKey === "maya") {
+    if (effectiveCast === "robot") {
+      const accentByHost =
+        hostKey === "maya"
+          ? RISO_PALETTE.cobaltMid
+          : hostKey === "leo"
+            ? RISO_PALETTE.coral
+            : hostKey === "sam"
+              ? RISO_PALETTE.tealMid
+              : "#5340B8";
+      const glowByHost =
+        hostKey === "maya"
+          ? "#67E8F9"
+          : hostKey === "leo"
+            ? RISO_PALETTE.marigold
+            : "#6EE7B7";
       return {
-        skin: castStyle === "cat" ? RISO_PALETTE.cobaltMid : castStyle === "dog" ? RISO_PALETTE.marigold : "#F2C69B",
-        skinShadow: castStyle === "cat" ? RISO_PALETTE.cobaltDeep : castStyle === "dog" ? "#DE9B1B" : "#D99F6C",
+        skin: RISO_PALETTE.paperLight,
+        skinShadow: "#D8CFC0",
+        muzzle: RISO_PALETTE.indigo,
+        cheek: RISO_PALETTE.coral,
+        hair: accentByHost,
+        hairHi: glowByHost,
+        outfitMain: "#E8DFCF",
+        outfitShadow: "#C6BBA8",
+        outfitLight: RISO_PALETTE.paperLight,
+        outfitAccent: accentByHost,
+        shirt: RISO_PALETTE.indigo,
+        tieOrTrim: accentByHost,
+        accentPin: glowByHost,
+        eyeColor: glowByHost,
+        rimLight: RISO_PALETTE.marigold,
+        risoPlateA: accentByHost,
+        risoPlateB: RISO_PALETTE.marigold,
+      };
+    }
+
+    if (effectiveCast === "astro") {
+      const stripe =
+        hostKey === "maya"
+          ? RISO_PALETTE.cobaltMid
+          : hostKey === "leo"
+            ? RISO_PALETTE.coral
+            : hostKey === "sam"
+              ? RISO_PALETTE.tealMid
+              : "#5340B8";
+      return {
+        skin: hostKey === "maya" ? "#F2C69B" : hostKey === "leo" ? "#E8AE7B" : "#F5D2B0",
+        skinShadow: hostKey === "maya" ? "#D99F6C" : hostKey === "leo" ? "#C78754" : "#DBA87F",
         muzzle: RISO_PALETTE.paperLight,
         cheek: RISO_PALETTE.coral,
         hair: RISO_PALETTE.indigo,
+        hairHi: stripe,
+        outfitMain: RISO_PALETTE.paperLight,
+        outfitShadow: "#D5CCB8",
+        outfitLight: "#FFFDF8",
+        outfitAccent: stripe,
+        shirt: RISO_PALETTE.indigo,
+        tieOrTrim: stripe,
+        accentPin: RISO_PALETTE.marigold,
+        eyeColor: RISO_PALETTE.indigo,
+        rimLight: RISO_PALETTE.cobaltSoft,
+        risoPlateA: stripe,
+        risoPlateB: RISO_PALETTE.marigold,
+      };
+    }
+
+    if (hostKey === "maya") {
+      return {
+        skin: effectiveCast === "pets" ? RISO_PALETTE.marigold : "#F2C69B",
+        skinShadow: effectiveCast === "pets" ? "#DE9B1B" : "#D99F6C",
+        muzzle: RISO_PALETTE.paperLight,
+        cheek: RISO_PALETTE.coral,
+        hair: effectiveCast === "pets" ? "#C97E18" : RISO_PALETTE.indigo,
         hairHi: RISO_PALETTE.cobaltSoft,
         outfitMain: RISO_PALETTE.cobaltMid,
         outfitShadow: RISO_PALETTE.cobaltDeep,
@@ -333,8 +429,8 @@ export function resolveKuromatePalette(
 
     if (hostKey === "leo") {
       return {
-        skin: castStyle === "cat" ? RISO_PALETTE.coral : castStyle === "dog" ? RISO_PALETTE.marigold : "#E8AE7B",
-        skinShadow: castStyle === "cat" ? "#D43822" : castStyle === "dog" ? "#D99212" : "#C78754",
+        skin: effectiveCast === "pets" ? RISO_PALETTE.coral : "#E8AE7B",
+        skinShadow: effectiveCast === "pets" ? "#D43822" : "#C78754",
         muzzle: RISO_PALETTE.paperLight,
         cheek: RISO_PALETTE.coral,
         hair: RISO_PALETTE.indigo,
@@ -355,8 +451,8 @@ export function resolveKuromatePalette(
 
     if (hostKey === "guest") {
       return {
-        skin: castStyle === "cat" ? "#6D4AFF" : "#EDD5BE",
-        skinShadow: castStyle === "cat" ? "#4F31C6" : "#C9A88C",
+        skin: effectiveCast === "pets" ? RISO_PALETTE.paperLight : "#EDD5BE",
+        skinShadow: effectiveCast === "pets" ? "#D3C8E0" : "#C9A88C",
         muzzle: RISO_PALETTE.paperLight,
         cheek: RISO_PALETTE.coral,
         hair: RISO_PALETTE.indigo,
@@ -376,16 +472,16 @@ export function resolveKuromatePalette(
     }
 
     return {
-      skin: castStyle === "cat" ? RISO_PALETTE.tealMid : castStyle === "dog" ? RISO_PALETTE.marigold : "#F5D2B0",
-      skinShadow: castStyle === "cat" ? RISO_PALETTE.tealDeep : castStyle === "dog" ? "#D99A18" : "#DBA87F",
-      muzzle: RISO_PALETTE.paperLight,
+      skin: effectiveCast === "pets" ? RISO_PALETTE.paperLight : "#F5D2B0",
+      skinShadow: effectiveCast === "pets" ? "#D5CEBE" : "#DBA87F",
+      muzzle: "#FFFDF7",
       cheek: RISO_PALETTE.coral,
       hair: RISO_PALETTE.indigo,
       hairHi: RISO_PALETTE.tealMid,
-      outfitMain: RISO_PALETTE.marigold,
-      outfitShadow: "#D69516",
+      outfitMain: RISO_PALETTE.tealMid,
+      outfitShadow: RISO_PALETTE.tealDeep,
       outfitLight: RISO_PALETTE.paperLight,
-      outfitAccent: RISO_PALETTE.cobaltMid,
+      outfitAccent: RISO_PALETTE.marigold,
       shirt: RISO_PALETTE.paperLight,
       tieOrTrim: RISO_PALETTE.cobaltMid,
       accentPin: RISO_PALETTE.coral,
@@ -396,7 +492,7 @@ export function resolveKuromatePalette(
     };
   }
 
-  if (castStyle === "noir") {
+  if (effectiveCast === "noir") {
     return {
       skin: hostKey === "leo" ? "#D1D1D8" : hostKey === "maya" ? "#E2E2E8" : "#ECECF0",
       skinShadow: "#A5A5B0",
@@ -418,7 +514,7 @@ export function resolveKuromatePalette(
     };
   }
 
-  if (castStyle === "scholar") {
+  if (effectiveCast === "scholar") {
     if (hostKey === "maya") {
       return {
         skin: "#F4C29F",
@@ -503,103 +599,19 @@ export function resolveKuromatePalette(
     };
   }
 
-  if (castStyle === "cat") {
+  if (effectiveCast === "pets") {
+    // Maya = Dog, Leo = Cat, Sam & Guest = Bunny
     if (hostKey === "maya") {
       return {
-        skin: "#5C83CC",
-        skinShadow: "#4265AA",
-        muzzle: "#FFF7EE",
-        cheek: "#FF8DA1",
-        hair: "#3A5A98",
-        hairHi: "#84A7E6",
-        outfitMain: "#2563EB",
-        outfitShadow: "#1D4ED8",
-        outfitLight: "#60A5FA",
-        outfitAccent: "#FB7185",
-        shirt: "#FFF7EE",
-        tieOrTrim: "#1E40AF",
-        accentPin: "#38BDF8",
-        eyeColor: "#18152E",
-        rimLight: "#93C5FD",
-        risoPlateA: "#2B439E",
-        risoPlateB: "#FF5238",
-      };
-    }
-    if (hostKey === "leo") {
-      return {
-        skin: "#F28B30",
-        skinShadow: "#D86D1E",
-        muzzle: "#FFF8F0",
-        cheek: "#FF879A",
-        hair: "#D46519",
-        hairHi: "#FFA954",
-        outfitMain: "#C2522B",
-        outfitShadow: "#9A3B1B",
-        outfitLight: "#D97706",
-        outfitAccent: "#FDE68A",
-        shirt: "#1F2430",
-        tieOrTrim: "#F59E0B",
-        accentPin: "#FBBF24",
-        eyeColor: "#18152E",
-        rimLight: "#FCD34D",
-        risoPlateA: "#2B439E",
-        risoPlateB: "#FFBE3B",
-      };
-    }
-    if (hostKey === "guest") {
-      return {
-        skin: "#8B6CD6",
-        skinShadow: "#694DB3",
-        muzzle: "#FFF8F0",
-        cheek: "#F48FB1",
-        hair: "#5F42A6",
-        hairHi: "#B39DF0",
-        outfitMain: "#4C1D95",
-        outfitShadow: "#35126B",
-        outfitLight: "#7C3AED",
-        outfitAccent: "#DDD6FE",
-        shirt: "#FFF8F0",
-        tieOrTrim: "#6D28D9",
-        accentPin: "#C4B5FD",
-        eyeColor: "#18152E",
-        rimLight: "#DDD6FE",
-        risoPlateA: "#2B439E",
-        risoPlateB: "#FF5238",
-      };
-    }
-    return {
-      skin: "#3C9E82",
-      skinShadow: "#2A7A63",
-      muzzle: "#FFF8F0",
-      cheek: "#F88DA0",
-      hair: "#236954",
-      hairHi: "#64C4A8",
-      outfitMain: "#3B2848",
-      outfitShadow: "#261930",
-      outfitLight: "#5E9E82",
-      outfitAccent: "#A7F3D0",
-      shirt: "#2A2233",
-      tieOrTrim: "#5E9E82",
-      accentPin: "#FBBF24",
-      eyeColor: "#141D26",
-      rimLight: "#6EE7B7",
-      risoPlateA: "#2B439E",
-      risoPlateB: "#FF5238",
-    };
-  }
-
-  if (castStyle === "dog") {
-    if (hostKey === "maya") {
-      return {
-        skin: "#E8B166",
+        skin: "#EAB468",
         skinShadow: "#D2954B",
-        muzzle: "#FBE1AF",
+        muzzle: "#FCE6BD",
         cheek: "#F28787",
         hair: "#C7833B",
         hairHi: "#F2C683",
         outfitMain: "#2D63B8",
         outfitShadow: "#1F478A",
-        outfitLight: "#4B86E8",
+        outfitLight: "#60A5FA",
         outfitAccent: "#F472B6",
         shirt: "#FAF4E8",
         tieOrTrim: "#23509A",
@@ -612,64 +624,235 @@ export function resolveKuromatePalette(
     }
     if (hostKey === "leo") {
       return {
-        skin: "#EB9F3E",
-        skinShadow: "#D48224",
-        muzzle: "#F8CE7E",
-        cheek: "#EB7B6A",
-        hair: "#CC7C24",
-        hairHi: "#F7BA63",
-        outfitMain: "#B84D38",
-        outfitShadow: "#913726",
-        outfitLight: "#D4644C",
-        outfitAccent: "#F59E0B",
-        shirt: "#FAF4E8",
-        tieOrTrim: "#9E3D2A",
-        accentPin: "#FBBF24",
-        eyeColor: "#1B1628",
-        rimLight: "#FCD34D",
-        risoPlateA: "#2B439E",
-        risoPlateB: "#FF5238",
-      };
-    }
-    if (hostKey === "guest") {
-      return {
-        skin: "#C6A4D4",
-        skinShadow: "#A581B5",
-        muzzle: "#F6E9FA",
-        cheek: "#EC8BA4",
-        hair: "#8B5E9C",
-        hairHi: "#DFC4EA",
-        outfitMain: "#6D28D9",
-        outfitShadow: "#4C1D95",
-        outfitLight: "#8B5CF6",
+        skin: "#F28B30",
+        skinShadow: "#D86D1E",
+        muzzle: "#FFF8F0",
+        cheek: "#FF879A",
+        hair: "#C85A14",
+        hairHi: "#FFA954",
+        outfitMain: "#C2522B",
+        outfitShadow: "#9A3B1B",
+        outfitLight: "#E59836",
         outfitAccent: "#FDE68A",
-        shirt: "#FAF4E8",
-        tieOrTrim: "#5B21B6",
-        accentPin: "#DDD6FE",
-        eyeColor: "#191628",
-        rimLight: "#DDD6FE",
+        shirt: "#1F2430",
+        tieOrTrim: "#F59E0B",
+        accentPin: "#FBBF24",
+        eyeColor: "#18152E",
+        rimLight: "#FCD34D",
         risoPlateA: "#2B439E",
         risoPlateB: "#FFBE3B",
       };
     }
+    if (hostKey === "guest") {
+      return {
+        skin: "#E5DDF5",
+        skinShadow: "#C8BAE4",
+        muzzle: "#FAF7FF",
+        cheek: "#F48FB1",
+        hair: "#B6A4D8",
+        hairHi: "#F5F0FF",
+        outfitMain: "#6D28D9",
+        outfitShadow: "#4C1D95",
+        outfitLight: "#DDD6FE",
+        outfitAccent: "#FDE68A",
+        shirt: "#FAF7F2",
+        tieOrTrim: "#7C3AED",
+        accentPin: "#C4B5FD",
+        eyeColor: "#191628",
+        rimLight: "#DDD6FE",
+        risoPlateA: "#2B439E",
+        risoPlateB: "#FF5238",
+      };
+    }
+    // Sam = Bunny
     return {
-      skin: "#D99C62",
-      skinShadow: "#BD7E46",
-      muzzle: "#F7D9B4",
-      cheek: "#EA8885",
-      hair: "#8D5A36",
-      hairHi: "#B5784B",
-      outfitMain: "#18785C",
-      outfitShadow: "#105742",
-      outfitLight: "#2AA07D",
-      outfitAccent: "#FBBF24",
-      shirt: "#FAF4E8",
-      tieOrTrim: "#12634B",
-      accentPin: "#6EE7B7",
+      skin: "#EDE4D8",
+      skinShadow: "#D3C4B2",
+      muzzle: "#FFFBF5",
+      cheek: "#F896A8",
+      hair: "#C4B4A0",
+      hairHi: "#FFFDF9",
+      outfitMain: "#168564",
+      outfitShadow: "#0E6148",
+      outfitLight: "#E6EFEA",
+      outfitAccent: "#34D399",
+      shirt: "#FAF7F2",
+      tieOrTrim: "#10B981",
+      accentPin: "#FBBF24",
       eyeColor: "#161B26",
       rimLight: "#6EE7B7",
       risoPlateA: "#2B439E",
       risoPlateB: "#FFBE3B",
+    };
+  }
+
+  if (effectiveCast === "robot") {
+    if (hostKey === "maya") {
+      return {
+        skin: "#EAE5DC",
+        skinShadow: "#C8C1B4",
+        muzzle: "#0F172A",
+        cheek: "#38BDF8",
+        hair: "#346FD1",
+        hairHi: "#7DD3FC",
+        outfitMain: "#DFD9CE",
+        outfitShadow: "#B6AEA0",
+        outfitLight: "#FAF7F2",
+        outfitAccent: "#38BDF8",
+        shirt: "#161E31",
+        tieOrTrim: "#346FD1",
+        accentPin: "#38E8FF",
+        eyeColor: "#38E8FF",
+        rimLight: "#7DD3FC",
+        risoPlateA: "#2B439E",
+        risoPlateB: "#38BDF8",
+      };
+    }
+    if (hostKey === "leo") {
+      return {
+        skin: "#EDE6DA",
+        skinShadow: "#C9BFB0",
+        muzzle: "#17141F",
+        cheek: "#FBBF24",
+        hair: "#E87A1E",
+        hairHi: "#FDE68A",
+        outfitMain: "#E3DBD0",
+        outfitShadow: "#B8AEA0",
+        outfitLight: "#FAF7F2",
+        outfitAccent: "#F59E0B",
+        shirt: "#1D1724",
+        tieOrTrim: "#D97706",
+        accentPin: "#FCD34D",
+        eyeColor: "#FCD34D",
+        rimLight: "#FDE68A",
+        risoPlateA: "#FF5238",
+        risoPlateB: "#FFBE3B",
+      };
+    }
+    if (hostKey === "guest") {
+      return {
+        skin: "#E7E4F0",
+        skinShadow: "#C0BACF",
+        muzzle: "#161126",
+        cheek: "#C4B5FD",
+        hair: "#7C3AED",
+        hairHi: "#DDD6FE",
+        outfitMain: "#DDD9EA",
+        outfitShadow: "#B1AAC7",
+        outfitLight: "#FAF8FF",
+        outfitAccent: "#A78BFA",
+        shirt: "#1D1533",
+        tieOrTrim: "#6D28D9",
+        accentPin: "#C4B5FD",
+        eyeColor: "#C4B5FD",
+        rimLight: "#DDD6FE",
+        risoPlateA: "#5340B8",
+        risoPlateB: "#FF5238",
+      };
+    }
+    return {
+      skin: "#E4E8E5",
+      skinShadow: "#BDC7C1",
+      muzzle: "#0F1D1A",
+      cheek: "#34D399",
+      hair: "#168564",
+      hairHi: "#6EE7B7",
+      outfitMain: "#D8DFDC",
+      outfitShadow: "#A9B6B0",
+      outfitLight: "#F4FAF7",
+      outfitAccent: "#34D399",
+      shirt: "#10211D",
+      tieOrTrim: "#168564",
+      accentPin: "#6EE7B7",
+      eyeColor: "#6EE7B7",
+      rimLight: "#A7F3D0",
+      risoPlateA: "#0E6148",
+      risoPlateB: "#34D399",
+    };
+  }
+
+  if (effectiveCast === "astro") {
+    if (hostKey === "maya") {
+      return {
+        skin: "#F4C29F",
+        skinShadow: "#E2A47E",
+        muzzle: "#FAF4EB",
+        cheek: "#F07B84",
+        hair: "#252E52",
+        hairHi: "#44548C",
+        outfitMain: "#EDEAE4",
+        outfitShadow: "#C6C1B8",
+        outfitLight: "#FFFFFF",
+        outfitAccent: "#2563EB",
+        shirt: "#334155",
+        tieOrTrim: "#38BDF8",
+        accentPin: "#FF6B4A",
+        eyeColor: "#191B2E",
+        rimLight: "#93C5FD",
+        risoPlateA: "#2B439E",
+        risoPlateB: "#FF5238",
+      };
+    }
+    if (hostKey === "leo") {
+      return {
+        skin: "#E1A47A",
+        skinShadow: "#C7865B",
+        muzzle: "#FAF4EB",
+        cheek: "#E67969",
+        hair: "#3B241A",
+        hairHi: "#66402F",
+        outfitMain: "#EFEBE4",
+        outfitShadow: "#C8C1B6",
+        outfitLight: "#FFFFFF",
+        outfitAccent: "#EA580C",
+        shirt: "#334155",
+        tieOrTrim: "#FBBF24",
+        accentPin: "#38BDF8",
+        eyeColor: "#1B1726",
+        rimLight: "#FCD34D",
+        risoPlateA: "#2B439E",
+        risoPlateB: "#FFBE3B",
+      };
+    }
+    if (hostKey === "guest") {
+      return {
+        skin: "#E8C6B0",
+        skinShadow: "#C9A188",
+        muzzle: "#FAF4EB",
+        cheek: "#E682A5",
+        hair: "#2C2348",
+        hairHi: "#5A498F",
+        outfitMain: "#ECE9F2",
+        outfitShadow: "#C2BDD0",
+        outfitLight: "#FFFFFF",
+        outfitAccent: "#7C3AED",
+        shirt: "#334155",
+        tieOrTrim: "#C4B5FD",
+        accentPin: "#FBBF24",
+        eyeColor: "#191628",
+        rimLight: "#DDD6FE",
+        risoPlateA: "#2B439E",
+        risoPlateB: "#FF5238",
+      };
+    }
+    return {
+      skin: "#F7D3BA",
+      skinShadow: "#E2B597",
+      muzzle: "#FAF4EB",
+      cheek: "#EC8888",
+      hair: "#1E3530",
+      hairHi: "#376057",
+      outfitMain: "#EAECE9",
+      outfitShadow: "#BFC6BE",
+      outfitLight: "#FFFFFF",
+      outfitAccent: "#059669",
+      shirt: "#334155",
+      tieOrTrim: "#34D399",
+      accentPin: "#FBBF24",
+      eyeColor: "#152322",
+      rimLight: "#6EE7B7",
+      risoPlateA: "#2B439E",
+      risoPlateB: "#FF5238",
     };
   }
 
@@ -778,6 +961,7 @@ export interface KuromateCharacterSvgProps {
   seatSide?: "left" | "center" | "right";
   showDeskEdge?: boolean;
   defsUid?: string;
+  tone?: Tone;
   reducedMotion?: boolean;
   disableTurbulence?: boolean;
   embedded?: boolean;
@@ -797,6 +981,7 @@ export function KuromateCharacterSvg({
   seatSide = "center",
   showDeskEdge = false,
   defsUid,
+  tone = "casual",
   reducedMotion = false,
   disableTurbulence = false,
   embedded = false,
@@ -809,13 +994,24 @@ export function KuromateCharacterSvg({
 
   const identity = resolveKuromateVisualIdentity(host, hostIndex);
   const hostKey = identity.identity;
-  const p = resolveKuromatePalette(hostKey, castStyle, artStyle);
+  const effectiveCast = normalizeStudioCastStyle(castStyle);
+  const isPets = effectiveCast === "pets";
+  const petSpecies = isPets ? resolvePetSpecies(hostKey) : null;
+  const isDog = petSpecies === "dog";
+  const isCat = petSpecies === "cat";
+  const isBunny = petSpecies === "bunny";
+  const isRobot = effectiveCast === "robot";
+  const isAstro = effectiveCast === "astro";
+  const p = resolveKuromatePalette(hostKey, effectiveCast, artStyle);
   const steppedSec = quantizeArtStyleTime(elapsedSec, artStyle);
   const hostSeed = hostKey === "maya" ? 1 : hostKey === "leo" ? 2 : hostKey === "sam" ? 3 : 4;
   const clayJitter =
     artStyle === "claymation"
       ? computeClaymationJitter(steppedSec, hostSeed, reducedMotion)
       : { dx: 0, dy: 0, rotDeg: 0 };
+  const astroMotion = isAstro
+    ? computeAstroZeroGravityMotion(steppedSec, hostIndex, reducedMotion)
+    : { floatY: 0, rollDeg: 0 };
 
   const isRiso = artStyle === "risograph";
   const isPaper = artStyle === "paper-cutout";
@@ -823,7 +1019,7 @@ export function KuromateCharacterSvg({
   const isPixel = artStyle === "pixel-art";
   const isSketch = artStyle === "sketchbook";
   const isEditorial = artStyle === "editorial-vector";
-  const isNoir = castStyle === "noir";
+  const isNoir = effectiveCast === "noir";
 
   const useSketchInkFilter = isSketch && !reducedMotion && !disableTurbulence;
   const pxOutline =
@@ -873,27 +1069,35 @@ export function KuromateCharacterSvg({
 
   const clayPlump = isClay ? 3.2 : 0;
   const headRx =
-    (castStyle === "cat"
+    (isCat
       ? 52
-      : castStyle === "dog"
+      : isDog
         ? 50
-        : hostKey === "leo"
-          ? 47
-          : hostKey === "maya"
-            ? 45
-            : hostKey === "guest"
-              ? 46
-              : 43) + clayPlump;
-  const headRy =
-    (castStyle === "cat"
-      ? 46
-      : castStyle === "dog"
-        ? 49
-        : hostKey === "sam"
-          ? 53
-          : hostKey === "maya"
+        : isBunny
+          ? 48
+          : isRobot
             ? 50
-            : 49) +
+            : hostKey === "leo"
+              ? 47
+              : hostKey === "maya"
+                ? 45
+                : hostKey === "guest"
+                  ? 46
+                  : 43) + clayPlump;
+  const headRy =
+    (isCat
+      ? 46
+      : isDog
+        ? 49
+        : isBunny
+          ? 48
+          : isRobot
+            ? 48
+            : hostKey === "sam"
+              ? 53
+              : hostKey === "maya"
+                ? 50
+                : 49) +
     clayPlump * 0.8;
   const headCx = 130;
   const headCy = 136;
@@ -901,21 +1105,39 @@ export function KuromateCharacterSvg({
   const eyeShiftX = lookDirection === "left" ? -4.2 : lookDirection === "right" ? 4.2 : 0;
   const eyeShiftY = speech.eyebrowState === "raised" ? -1.0 : 0;
   const blinking = isHostBlinking(hostKey, steppedSec, reducedMotion);
-  const isBigLaugh = speech.viseme === "grin-laugh" && speech.energy > 0.55;
+  const isBigLaugh =
+    tone !== "serious" &&
+    ((speech.viseme === "grin-laugh" && speech.energy > 0.5) ||
+      (tone === "playful" && speech.eyebrowState === "happy" && isSpeaking && speech.energy > 0.58));
 
+  const HEAD_BASE_OFFSET_Y = 8.5;
   const bobY = reducedMotion ? 0 : speech.headBobY * 0.9;
+  const headOffsetY = HEAD_BASE_OFFSET_Y + bobY + clayJitter.dy;
   const tiltDeg = reducedMotion ? 0 : speech.headTiltDeg;
   const smoothMotion = !reducedMotion && !isPixel && !isClay;
   const smoothSvgTransition = "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)";
-  const headTransform = `translate(${clayJitter.dx.toFixed(2)}, ${(bobY + clayJitter.dy).toFixed(2)}) rotate(${(tiltDeg + clayJitter.rotDeg).toFixed(2)} ${headCx} ${headCy + 46})`;
+  const headTransform = `translate(${clayJitter.dx.toFixed(2)}, ${headOffsetY.toFixed(2)}) rotate(${(tiltDeg + clayJitter.rotDeg).toFixed(2)} ${headCx} ${headCy + 44})`;
   const headCssStyle = smoothMotion
     ? {
-        transform: `translate(${clayJitter.dx.toFixed(2)}px, ${(bobY + clayJitter.dy).toFixed(2)}px) rotate(${(tiltDeg + clayJitter.rotDeg).toFixed(2)}deg)`,
-        transformOrigin: `${headCx}px ${headCy + 46}px`,
+        transform: `translate(${clayJitter.dx.toFixed(2)}px, ${headOffsetY.toFixed(2)}px) rotate(${(tiltDeg + clayJitter.rotDeg).toFixed(2)}deg)`,
+        transformOrigin: `${headCx}px ${headCy + 44}px`,
         transformBox: "view-box" as const,
         transition: smoothSvgTransition,
       }
     : undefined;
+  const astroTransform =
+    isAstro && !reducedMotion
+      ? `translate(0, ${astroMotion.floatY.toFixed(2)}) rotate(${astroMotion.rollDeg.toFixed(2)} 130 220)`
+      : undefined;
+  const astroCssStyle =
+    isAstro && smoothMotion
+      ? {
+          transform: `translate(0px, ${astroMotion.floatY.toFixed(2)}px) rotate(${astroMotion.rollDeg.toFixed(2)}deg)`,
+          transformOrigin: "130px 220px",
+          transformBox: "view-box" as const,
+          transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+        }
+      : undefined;
 
   const emphasizeRightHand = seatSide !== "right";
   const activeGesture = reducedMotion ? 0 : speech.gestureAmount;
@@ -935,7 +1157,7 @@ export function KuromateCharacterSvg({
     ) : null;
 
   const renderCatTail = () => {
-    if (castStyle !== "cat") return null;
+    if (!isCat) return null;
     const tailWag = reducedMotion ? 0 : Math.sin(steppedSec * (isSpeaking ? 4.2 : 2.1)) * 5.5;
     return (
       <g transform={`rotate(${tailWag.toFixed(2)} 190 278)`} filter={surfaceMd}>
@@ -979,7 +1201,9 @@ export function KuromateCharacterSvg({
   };
 
   const renderOutfit = () => {
-    const torsoPath = "M46 316 C48 242 74 202 108 198 L152 198 C186 202 212 242 214 316 Z";
+    const torsoPath = isAstro
+      ? "M44 324 C46 244 74 200 108 196 L152 196 C186 200 214 244 216 324 Z"
+      : "M46 316 C48 242 74 202 108 198 L152 198 C186 202 212 242 214 316 Z";
     return (
       <g>
         {isRiso && (
@@ -1040,29 +1264,7 @@ export function KuromateCharacterSvg({
           </g>
         </g>
 
-        {castStyle === "cat" && hostKey === "maya" && (
-          <g clipPath={`url(#torso-clip-${clipUid})`}>
-            <path d="M44 316 C46 254 62 222 86 210 L96 248 L88 316 Z" fill={p.outfitLight} />
-            <path d="M216 316 C214 254 198 222 174 210 L164 248 L172 316 Z" fill={p.outfitLight} />
-            <rect x="78" y="252" width="104" height="16" fill={p.outfitLight} opacity="0.55" />
-            <path d="M90 278 L170 278 L178 316 L82 316 Z" fill={p.outfitShadow} />
-            <rect x="106" y="286" width="22" height="12" rx={isPixel ? 0 : 4} fill={p.outfitAccent} />
-            <rect x="132" y="286" width="22" height="12" rx={isPixel ? 0 : 4} fill={p.accentPin} />
-            <g filter={surfaceSm}>
-              <path
-                d="M84 202 Q130 244 176 202 Q186 218 172 234 Q130 258 88 234 Q74 218 84 202 Z"
-                fill={p.tieOrTrim}
-              />
-              <polygon points="104,202 156,202 130,234" fill={p.shirt} />
-              <rect x="110" y="232" width={isClay ? 7 : 5.5} height="44" rx={isPixel ? 0 : 3.5} fill={p.outfitAccent} />
-              <rect x="144.5" y="232" width={isClay ? 7 : 5.5} height="44" rx={isPixel ? 0 : 3.5} fill={p.outfitAccent} />
-              <circle cx="112.8" cy="276" r="4" fill={p.shirt} />
-              <circle cx="147.2" cy="276" r="4" fill={p.shirt} />
-            </g>
-          </g>
-        )}
-
-        {castStyle === "cat" && hostKey === "leo" && (
+        {isCat && (
           <g clipPath={`url(#torso-clip-${clipUid})`}>
             <path d="M44 316 C46 250 64 216 90 204 L98 250 L88 316 Z" fill={p.outfitLight} />
             <path d="M216 316 C214 250 196 216 170 204 L162 250 L172 316 Z" fill={p.outfitLight} />
@@ -1077,7 +1279,7 @@ export function KuromateCharacterSvg({
           </g>
         )}
 
-        {castStyle === "cat" && (hostKey === "sam" || hostKey === "guest") && (
+        {isBunny && (
           <g>
             <g clipPath={`url(#torso-clip-${clipUid})`}>
               {[70, 88, 106, 124, 142, 160, 178, 194].map((rx) => (
@@ -1110,7 +1312,7 @@ export function KuromateCharacterSvg({
           </g>
         )}
 
-        {castStyle === "dog" && (
+        {isDog && (
           <g>
             <path
               d="M72 268 Q84 282 88 308 M188 268 Q176 282 172 308"
@@ -1142,7 +1344,84 @@ export function KuromateCharacterSvg({
           </g>
         )}
 
-        {castStyle === "classic" && (
+        {isRobot && (
+          <g clipPath={`url(#torso-clip-${clipUid})`}>
+            {/* Host-colored shoulder pauldrons & chassis seams */}
+            <path d="M46 254 C54 222 76 204 102 200 L96 246 L46 266 Z" fill={p.tieOrTrim} />
+            <path d="M214 254 C206 222 184 204 158 200 L164 246 L214 266 Z" fill={p.tieOrTrim} />
+            <path d="M96 202 L164 202 L156 220 L104 220 Z" fill={p.outfitShadow} opacity="0.65" />
+            <line x1="74" y1="274" x2="186" y2="274" stroke={p.outfitShadow} strokeWidth="2.4" opacity="0.6" />
+            {/* Recessed chest audio EQ status panel */}
+            <rect
+              x="102"
+              y="232"
+              width="56"
+              height="32"
+              rx={isPixel ? 0 : 9}
+              fill={p.shirt}
+              stroke={isSketch ? shapeStroke : p.outfitLight}
+              strokeWidth={isSketch ? 2.2 : 2}
+            />
+            <rect
+              x="114"
+              y={isSpeaking ? 242 : 249}
+              width="6"
+              height={isSpeaking ? 15 : 8}
+              rx={isPixel ? 0 : 3}
+              fill={p.accentPin}
+            />
+            <rect
+              x="127"
+              y={isSpeaking ? 238 : 246}
+              width="6"
+              height={isSpeaking ? 19 : 11}
+              rx={isPixel ? 0 : 3}
+              fill={p.eyeColor}
+            />
+            <rect
+              x="140"
+              y={isSpeaking ? 244 : 250}
+              width="6"
+              height={isSpeaking ? 13 : 7}
+              rx={isPixel ? 0 : 3}
+              fill={p.outfitAccent}
+            />
+          </g>
+        )}
+
+        {isAstro && (
+          <g clipPath={`url(#torso-clip-${clipUid})`}>
+            {/* Host-colored spacesuit shoulder stripes */}
+            <path d="M52 260 C62 224 82 204 106 198 L112 226 L68 272 Z" fill={p.outfitAccent} />
+            <path d="M208 260 C198 224 178 204 154 198 L148 226 L192 272 Z" fill={p.outfitAccent} />
+            <line x1="66" y1="258" x2="108" y2="212" stroke={p.tieOrTrim} strokeWidth="4.5" />
+            <line x1="194" y1="258" x2="152" y2="212" stroke={p.tieOrTrim} strokeWidth="4.5" />
+            {/* Chest life-support control module */}
+            <rect
+              x="108"
+              y="236"
+              width="44"
+              height="34"
+              rx={isPixel ? 0 : 7}
+              fill={p.outfitLight}
+              stroke={isSketch ? shapeStroke : p.outfitShadow}
+              strokeWidth="2.4"
+            />
+            <rect x="114" y="243" width="18" height="8" rx="2.5" fill={p.shirt} />
+            <circle cx="141" cy="247" r="3.8" fill={p.accentPin} />
+            <rect x="115" y="257" width="8" height="6" rx="2" fill={p.outfitAccent} />
+            <rect x="126" y="257" width="8" height="6" rx="2" fill={p.tieOrTrim} />
+            <rect x="137" y="257" width="8" height="6" rx="2" fill={p.accentPin} />
+            {/* Circular mission badge patch on chest */}
+            <circle cx="172" cy="248" r="10.5" fill={p.outfitAccent} stroke={p.outfitLight} strokeWidth="2.2" />
+            <polygon points="172,241 174.5,247 180,247.5 175.5,251 177,256 172,253 167,256 168.5,251 164,247.5 169.5,247" fill={p.accentPin} />
+            {/* Spacesuit waist belt tucked smoothly near desk */}
+            <rect x="52" y="294" width="156" height="14" rx="4" fill={p.shirt} opacity="0.88" />
+            <rect x="118" y="292" width="24" height="18" rx="4" fill={p.tieOrTrim} />
+          </g>
+        )}
+
+        {effectiveCast === "classic" && (
           <g clipPath={`url(#torso-clip-${clipUid})`}>
             {hostKey === "maya" && (
               <>
@@ -1186,7 +1465,7 @@ export function KuromateCharacterSvg({
           </g>
         )}
 
-        {castStyle === "noir" && (
+        {effectiveCast === "noir" && (
           <g clipPath={`url(#torso-clip-${clipUid})`}>
             {hostKey === "leo" && (
               <g stroke="#52525E" strokeWidth="1.4" opacity="0.65">
@@ -1216,7 +1495,7 @@ export function KuromateCharacterSvg({
           </g>
         )}
 
-        {castStyle === "scholar" && (
+        {effectiveCast === "scholar" && (
           <g clipPath={`url(#torso-clip-${clipUid})`}>
             <polygon points="102,198 158,198 152,316 108,316" fill={p.outfitLight} />
             <polygon points="108,198 152,198 130,242" fill={p.shirt} />
@@ -1245,8 +1524,14 @@ export function KuromateCharacterSvg({
   };
 
   const renderDeskHands = () => {
-    const isPaw = castStyle === "cat" || castStyle === "dog";
-    const handFill = isPaw ? p.muzzle : p.skin;
+    const isPaw = isPets;
+    const handFill = isPaw
+      ? p.muzzle
+      : isRobot
+        ? p.skin
+        : isAstro
+          ? p.outfitLight
+          : p.skin;
     const toeLine = p.skinShadow;
 
     const renderSingleHand = (cx: number, liftY: number, rotDeg: number, side: "left" | "right") => (
@@ -1295,7 +1580,15 @@ export function KuromateCharacterSvg({
               width="46"
               height="14"
               rx={isClay ? 8 : 6}
-              fill={isSketch ? p.outfitMain : castStyle === "classic" && hostKey === "leo" ? p.outfitLight : p.outfitShadow}
+              fill={
+                isSketch
+                  ? p.outfitMain
+                  : isRobot || isAstro
+                    ? p.tieOrTrim
+                    : effectiveCast === "classic" && hostKey === "leo"
+                      ? p.outfitLight
+                      : p.outfitShadow
+              }
               stroke={isSketch ? shapeStroke : "none"}
               strokeWidth={isSketch ? 2.6 : 0}
             />
@@ -1320,7 +1613,7 @@ export function KuromateCharacterSvg({
   };
 
   const renderBackCrown = () => {
-    if (castStyle === "dog") {
+    if (isDog) {
       const bounce = reducedMotion ? 0 : speech.earBounceDeg;
       const leftRot = -4 - bounce;
       const rightRot = 4 + bounce;
@@ -1366,31 +1659,135 @@ export function KuromateCharacterSvg({
       );
     }
 
-    if (hostKey === "maya" && castStyle !== "cat") {
+    if (isBunny) {
+      const bounce = reducedMotion ? 0 : speech.earBounceDeg * 0.7;
+      const leftRot = -5 - bounce * 0.45;
+      const rightRot = 17 + bounce;
       return (
         <g filter={surfaceMd}>
-          {isRiso && (
-            <path
-              d="M78 118 C72 146 72 172 82 188 C92 192 98 182 100 166 L160 166 C162 182 168 192 178 188 C188 172 188 146 182 118 C176 80 156 68 130 68 C104 68 84 80 78 118 Z"
-              transform="translate(2.4, -2)"
-              fill={p.risoPlateA}
-              opacity="0.72"
-            />
-          )}
-          <path
-            d="M78 118 C72 146 72 172 82 188 C92 192 98 182 100 166 L160 166 C162 182 168 192 178 188 C188 172 188 146 182 118 C176 80 156 68 130 68 C104 68 84 80 78 118 Z"
-            fill={p.hair}
-            stroke={shapeStroke}
-            strokeWidth={shapeStrokeW}
-          />
+          {/* Upright left bunny ear */}
+          <g
+            transform={smoothMotion ? undefined : `rotate(${leftRot.toFixed(2)} 106 96)`}
+            style={
+              smoothMotion
+                ? {
+                    transform: `rotate(${leftRot.toFixed(2)}deg)`,
+                    transformOrigin: "106px 96px",
+                    transformBox: "view-box",
+                    transition: smoothSvgTransition,
+                  }
+                : undefined
+            }
+          >
+            {isRiso && (
+              <path d="M96 98 C86 58 92 24 108 24 C122 24 124 58 118 96 Z" transform="translate(2.2, -1.8)" fill={p.risoPlateA} opacity="0.72" />
+            )}
+            <path d="M96 98 C86 58 92 24 108 24 C122 24 124 58 118 96 Z" fill={p.skin} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
+            <path d="M101 88 C95 60 99 36 108 36 C116 36 117 60 113 88 Z" fill="#F8A1AC" opacity={isSketch ? 0.55 : 0.92} />
+          </g>
+          {/* Playfully tilted right bunny ear */}
+          <g
+            transform={smoothMotion ? undefined : `rotate(${rightRot.toFixed(2)} 152 96)`}
+            style={
+              smoothMotion
+                ? {
+                    transform: `rotate(${rightRot.toFixed(2)}deg)`,
+                    transformOrigin: "152px 96px",
+                    transformBox: "view-box",
+                    transition: smoothSvgTransition,
+                  }
+                : undefined
+            }
+          >
+            {isRiso && (
+              <path d="M142 96 C136 58 138 24 152 24 C168 24 174 58 164 98 Z" transform="translate(-2.2, 1.8)" fill={p.risoPlateB} opacity="0.72" />
+            )}
+            <path d="M142 96 C136 58 138 24 152 24 C168 24 174 58 164 98 Z" fill={p.skinShadow} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
+            <path d="M147 88 C143 60 144 36 152 36 C161 36 165 60 159 88 Z" fill="#F8A1AC" opacity={isSketch ? 0.55 : 0.92} />
+          </g>
         </g>
       );
     }
-    return null;
+
+    if (isRobot) {
+      const antSway = reducedMotion ? 0 : speech.earBounceDeg * 1.35 + Math.sin(steppedSec * (isSpeaking ? 5.2 : 2.2)) * 2.2;
+      return (
+        <g>
+          {/* Springy top studio antenna */}
+          <g
+            transform={smoothMotion ? undefined : `rotate(${antSway.toFixed(2)} 130 86)`}
+            style={
+              smoothMotion
+                ? {
+                    transform: `rotate(${antSway.toFixed(2)}deg)`,
+                    transformOrigin: "130px 86px",
+                    transformBox: "view-box",
+                    transition: smoothSvgTransition,
+                  }
+                : undefined
+            }
+            filter={surfaceSm}
+          >
+            <rect x="118" y="79" width="24" height="9" rx="4.5" fill={p.hair} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
+            <line x1="130" y1="81" x2="130" y2="54" stroke={isSketch ? "#231F2B" : p.outfitShadow} strokeWidth={isClay ? 6 : 4.5} strokeLinecap="round" />
+            <circle cx="130" cy="49" r={isClay ? 9.5 : 8} fill={p.accentPin} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
+            <circle cx="127.5" cy="46.5" r="2.6" fill="#FFFFFF" opacity="0.72" />
+          </g>
+          {/* Host-colored side ear-dials */}
+          <g filter={surfaceSm}>
+            <rect x="66" y="114" width="16" height="40" rx={isPixel ? 0 : 8} fill={p.hair} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
+            <rect x="70" y="122" width="5" height="24" rx="2.5" fill={p.accentPin} opacity="0.88" />
+            <rect x="178" y="114" width="16" height="40" rx={isPixel ? 0 : 8} fill={p.hair} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
+            <rect x="185" y="122" width="5" height="24" rx="2.5" fill={p.accentPin} opacity="0.88" />
+          </g>
+        </g>
+      );
+    }
+
+    const astroHelmetBack = isAstro ? (
+      <g filter={surfaceMd}>
+        {isRiso && (
+          <ellipse cx={headCx + 2.4} cy={headCy - 4} rx="65" ry="63" fill={p.risoPlateA} opacity="0.62" />
+        )}
+        {/* Side helmet comm pods */}
+        <rect x="59" y="120" width="14" height="30" rx={isPixel ? 0 : 6} fill={p.outfitAccent} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
+        <rect x="187" y="120" width="14" height="30" rx={isPixel ? 0 : 6} fill={p.outfitAccent} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
+        <circle cx="66" cy="135" r="3.2" fill={p.accentPin} />
+        <circle cx="194" cy="135" r="3.2" fill={p.accentPin} />
+        {/* Outer white retro-modern space helmet shell + dark inner liner */}
+        <ellipse cx={headCx} cy={headCy - 3} rx="65" ry="63" fill={p.outfitMain} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
+        <ellipse cx={headCx} cy={headCy - 2} rx="57" ry="54" fill={isSketch ? "#E9E3D3" : "#1C2436"} opacity={isSketch ? 0.72 : 0.92} />
+      </g>
+    ) : null;
+
+    if (hostKey === "maya" && !isCat) {
+      return (
+        <g>
+          {astroHelmetBack}
+          <g filter={surfaceMd}>
+            {isRiso && (
+              <path
+                d="M78 118 C72 146 72 172 82 188 C92 192 98 182 100 166 L160 166 C162 182 168 192 178 188 C188 172 188 146 182 118 C176 80 156 68 130 68 C104 68 84 80 78 118 Z"
+                transform="translate(2.4, -2)"
+                fill={p.risoPlateA}
+                opacity="0.72"
+              />
+            )}
+            <path
+              d="M78 118 C72 146 72 172 82 188 C92 192 98 182 100 166 L160 166 C162 182 168 192 178 188 C188 172 188 146 182 118 C176 80 156 68 130 68 C104 68 84 80 78 118 Z"
+              fill={p.hair}
+              stroke={shapeStroke}
+              strokeWidth={shapeStrokeW}
+            />
+          </g>
+        </g>
+      );
+    }
+    return astroHelmetBack;
   };
 
   const renderStudioHeadphones = () => {
-    if (castStyle !== "cat" && castStyle !== "dog") return null;
+    if (!isCat && !isDog) return null;
     const bandColor = isSketch ? "#231F2B" : isRiso ? RISO_PALETTE.indigo : "#46467C";
     const cupOuter = isSketch ? "#EFE7D6" : isRiso ? RISO_PALETTE.coral : "#5A5A9E";
     const cupInner = isSketch ? "#231F2B" : isRiso ? RISO_PALETTE.indigo : "#232248";
@@ -1406,7 +1803,7 @@ export function KuromateCharacterSvg({
   };
 
   const renderFrontCrown = () => {
-    if (castStyle === "cat") {
+    if (isCat) {
       return (
         <g filter={surfaceMd}>
           {isRiso && (
@@ -1421,13 +1818,25 @@ export function KuromateCharacterSvg({
       );
     }
 
-    if (castStyle === "dog") {
+    if (isDog) {
       return (
         <g>
           <path d="M118 88 Q128 74 136 86 Q144 76 148 90 Q132 94 118 88 Z" fill={p.hair} stroke={isSketch ? shapeStroke : "none"} strokeWidth={isSketch ? 2.6 : 0} />
           {renderStudioHeadphones()}
         </g>
       );
+    }
+
+    if (isBunny) {
+      return (
+        <g>
+          <path d="M119 92 Q128 79 134 90 Q140 82 144 93 Q130 96 119 92 Z" fill={p.skin} stroke={isSketch ? shapeStroke : "none"} strokeWidth={isSketch ? 2.2 : 0} />
+        </g>
+      );
+    }
+
+    if (isRobot) {
+      return null;
     }
 
     const humanHair = (
@@ -1443,7 +1852,7 @@ export function KuromateCharacterSvg({
             {isEditorial && (
               <path d="M104 86 Q132 76 156 88" fill="none" stroke={p.hairHi} strokeWidth="4" strokeLinecap="round" opacity="0.72" />
             )}
-            {castStyle !== "noir" && (
+            {!isNoir && (
               <rect x="152" y="98" width="16" height="5.5" rx="2.75" transform="rotate(22 160 100)" fill={p.accentPin} />
             )}
           </>
@@ -1483,7 +1892,44 @@ export function KuromateCharacterSvg({
       </g>
     );
 
-    if (castStyle !== "noir") return humanHair;
+    if (isAstro) {
+      return (
+        <g>
+          {humanHair}
+          {/* Curved tinted glass visor dome with crisp white specular arc & rim reflection */}
+          <g pointerEvents="none">
+            <ellipse
+              cx={headCx}
+              cy={headCy - 2}
+              rx="57"
+              ry="54"
+              fill={isSketch ? "rgba(165, 232, 247, 0.14)" : "rgba(147, 217, 255, 0.16)"}
+              stroke={isSketch ? "#231F2B" : "rgba(186, 230, 253, 0.62)"}
+              strokeWidth={isSketch ? 2.4 : 2.6}
+            />
+            <path
+              d="M89 114 Q100 88 128 86"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth={isPixel ? 4 : 5.2}
+              strokeLinecap="round"
+              opacity={isSketch ? 0.55 : 0.72}
+            />
+            <circle cx="84" cy="126" r="2.6" fill="#FFFFFF" opacity="0.62" />
+            <path
+              d="M150 176 Q172 167 179 146"
+              fill="none"
+              stroke={p.tieOrTrim}
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              opacity="0.46"
+            />
+          </g>
+        </g>
+      );
+    }
+
+    if (!isNoir) return humanHair;
 
     const hatTilt = hostKey === "leo" ? -7 : hostKey === "maya" ? 6 : -4;
     return (
@@ -1501,22 +1947,62 @@ export function KuromateCharacterSvg({
   };
 
   const renderMinimalistEyes = () => {
-    const leftX = 110 + eyeShiftX;
-    const rightX = 150 + eyeShiftX;
-    const eyeY = 135 + eyeShiftY;
+    const leftX = (isRobot ? 113 : 110) + eyeShiftX * (isRobot ? 0.72 : 1);
+    const rightX = (isRobot ? 147 : 150) + eyeShiftX * (isRobot ? 0.72 : 1);
+    const eyeY = (isRobot ? 131 : 135) + eyeShiftY;
+
+    if (isRobot) {
+      return (
+        <g>
+          {/* Twin cute glowing cheek LED pips */}
+          <circle cx="99" cy="144" r="2.8" fill={p.cheek} opacity="0.7" />
+          <circle cx="161" cy="144" r="2.8" fill={p.cheek} opacity="0.7" />
+          {isBigLaugh ? (
+            <>
+              <path d={`M${leftX - 8} ${eyeY + 3} Q${leftX} ${eyeY - 7} ${leftX + 8} ${eyeY + 3}`} fill="none" stroke={p.eyeColor} strokeWidth="4" strokeLinecap="round" />
+              <path d={`M${rightX - 8} ${eyeY + 3} Q${rightX} ${eyeY - 7} ${rightX + 8} ${eyeY + 3}`} fill="none" stroke={p.eyeColor} strokeWidth="4" strokeLinecap="round" />
+            </>
+          ) : blinking ? (
+            <>
+              <rect x={leftX - 8} y={eyeY - 1.5} width="16" height="3.2" rx="1.6" fill={p.eyeColor} />
+              <rect x={rightX - 8} y={eyeY - 1.5} width="16" height="3.2" rx="1.6" fill={p.eyeColor} />
+            </>
+          ) : (
+            <>
+              <rect x={leftX - 6.5} y={eyeY - 9} width="13" height="17" rx={isPixel ? 0 : 6.5} fill={p.eyeColor} />
+              <rect x={rightX - 6.5} y={eyeY - 9} width="13" height="17" rx={isPixel ? 0 : 6.5} fill={p.eyeColor} />
+              {!isPixel && (
+                <>
+                  <circle cx={leftX - 2} cy={eyeY - 3.5} r="2.3" fill="#FFFFFF" opacity="0.9" />
+                  <circle cx={rightX - 2} cy={eyeY - 3.5} r="2.3" fill="#FFFFFF" opacity="0.9" />
+                </>
+              )}
+            </>
+          )}
+        </g>
+      );
+    }
 
     const browRaise =
-      speech.eyebrowState === "raised"
-        ? -4.5
-        : speech.eyebrowState === "happy"
-          ? -3.5
+      tone === "serious"
+        ? speech.eyebrowState === "raised"
+          ? -2.2
           : speech.eyebrowState === "thoughtful"
-            ? -1.5
-            : 0;
-    const browColor = castStyle === "dog" ? p.muzzle : p.hair;
+            ? 1.4
+            : 0.4
+        : speech.eyebrowState === "raised"
+          ? -4.5
+          : speech.eyebrowState === "happy"
+            ? -3.8
+            : speech.eyebrowState === "thoughtful"
+              ? -1.5
+              : 0;
+    const browColor = isDog ? p.muzzle : isBunny ? p.skinShadow : p.hair;
+    const isSerious = tone === "serious";
+    const isPlayful = tone === "playful";
 
     return (
-      <g filter={surfaceSm}>
+      <g filter={surfaceSm} data-kuromate-tone={tone}>
         <g
           transform={smoothMotion ? undefined : `translate(0, ${browRaise})`}
           style={
@@ -1528,7 +2014,7 @@ export function KuromateCharacterSvg({
               : undefined
           }
         >
-          {castStyle === "dog" ? (
+          {isDog ? (
             <>
               <ellipse cx={leftX - 1} cy={119} rx="6.5" ry="3.6" fill={p.muzzle} />
               <ellipse cx={rightX + 1} cy={119} rx="6.5" ry="3.6" fill={p.muzzle} />
@@ -1537,9 +2023,11 @@ export function KuromateCharacterSvg({
             <>
               <path
                 d={
-                  speech.eyebrowState === "thoughtful"
-                    ? `M${leftX - 10} 119 Q${leftX} 115 ${leftX + 9} 121`
-                    : `M${leftX - 10} 120 Q${leftX} 115 ${leftX + 9} 119`
+                  isSerious
+                    ? `M${leftX - 10} 118 L${leftX + 9} 122`
+                    : speech.eyebrowState === "thoughtful"
+                      ? `M${leftX - 10} 119 Q${leftX} 115 ${leftX + 9} 121`
+                      : `M${leftX - 10} 120 Q${leftX} 115 ${leftX + 9} 119`
                 }
                 fill="none"
                 stroke={browColor}
@@ -1548,9 +2036,11 @@ export function KuromateCharacterSvg({
               />
               <path
                 d={
-                  speech.eyebrowState === "thoughtful"
-                    ? `M${rightX - 9} 117 Q${rightX} 113 ${rightX + 10} 118`
-                    : `M${rightX - 9} 119 Q${rightX} 115 ${rightX + 10} 120`
+                  isSerious
+                    ? `M${rightX - 9} 122 L${rightX + 10} 118`
+                    : speech.eyebrowState === "thoughtful"
+                      ? `M${rightX - 9} 117 Q${rightX} 113 ${rightX + 10} 118`
+                      : `M${rightX - 9} 119 Q${rightX} 115 ${rightX + 10} 120`
                 }
                 fill="none"
                 stroke={browColor}
@@ -1571,6 +2061,20 @@ export function KuromateCharacterSvg({
             <path d={`M${leftX - 7} ${eyeY + 1} Q${leftX} ${eyeY + 5} ${leftX + 7} ${eyeY + 1}`} fill="none" stroke={p.eyeColor} strokeWidth="3.4" strokeLinecap="round" />
             <path d={`M${rightX - 7} ${eyeY + 1} Q${rightX} ${eyeY + 5} ${rightX + 7} ${eyeY + 1}`} fill="none" stroke={p.eyeColor} strokeWidth="3.4" strokeLinecap="round" />
           </>
+        ) : isSerious ? (
+          <>
+            <rect x={leftX - 4.6} y={eyeY - 5.2} width="9.2" height="11.2" rx="4.2" fill={p.eyeColor} />
+            <rect x={rightX - 4.6} y={eyeY - 5.2} width="9.2" height="11.2" rx="4.2" fill={p.eyeColor} />
+            <line x1={leftX - 6} y1={eyeY - 5.2} x2={leftX + 6} y2={eyeY - 4.2} stroke={p.eyeColor} strokeWidth="2.1" strokeLinecap="round" />
+            <line x1={rightX - 6} y1={eyeY - 4.2} x2={rightX + 6} y2={eyeY - 5.2} stroke={p.eyeColor} strokeWidth="2.1" strokeLinecap="round" />
+          </>
+        ) : isPlayful ? (
+          <>
+            <rect x={leftX - 4.8} y={eyeY - 7.8} width="9.6" height="15.6" rx="4.8" fill={p.eyeColor} />
+            <rect x={rightX - 4.8} y={eyeY - 7.8} width="9.6" height="15.6" rx="4.8" fill={p.eyeColor} />
+            <circle cx={leftX - 1.6} cy={eyeY - 3.6} r="2.0" fill="#FFFFFF" opacity="0.94" />
+            <circle cx={rightX - 1.6} cy={eyeY - 3.6} r="2.0" fill="#FFFFFF" opacity="0.94" />
+          </>
         ) : (
           <>
             <rect x={leftX - 4.4} y={eyeY - 7} width="8.8" height="14" rx="4.4" fill={p.eyeColor} />
@@ -1582,7 +2086,7 @@ export function KuromateCharacterSvg({
   };
 
   const renderScholarEyewear = () => {
-    if (castStyle !== "scholar") return null;
+    if (effectiveCast !== "scholar") return null;
     return (
       <g filter={surfaceSm}>
         {hostKey === "maya" && (
@@ -1611,7 +2115,8 @@ export function KuromateCharacterSvg({
   };
 
   const renderFacialMarkings = () => {
-    if (castStyle === "cat") {
+    if (isRobot) return null;
+    if (isCat) {
       return (
         <g>
           <path d="M124 148 Q130 146 136 148 L130 155 Z" fill="#F47E96" />
@@ -1626,12 +2131,25 @@ export function KuromateCharacterSvg({
         </g>
       );
     }
-    if (castStyle === "dog") {
+    if (isDog) {
       return (
         <g>
           <ellipse cx="130" cy="154" rx="22" ry="18" fill={p.muzzle} />
           <rect x="119" y="141" width="22" height="14" rx="7" fill={p.eyeColor} />
           <ellipse cx="126" cy="145" rx="4" ry="2" fill="#FFFFFF" opacity="0.35" />
+        </g>
+      );
+    }
+    if (isBunny) {
+      return (
+        <g>
+          {/* Soft cream bunny cheek tufts */}
+          <ellipse cx="118" cy="157" rx="13" ry="10.5" fill={p.muzzle} />
+          <ellipse cx="142" cy="157" rx="13" ry="10.5" fill={p.muzzle} />
+          <ellipse cx="97" cy="150" rx="8" ry="4.5" fill={p.cheek} opacity="0.48" />
+          <ellipse cx="163" cy="150" rx="8" ry="4.5" fill={p.cheek} opacity="0.48" />
+          {/* Cute tiny pink bunny nose */}
+          <path d="M125 147 Q130 144.5 135 147 L130 153 Z" fill="#F47E96" />
         </g>
       );
     }
@@ -1649,11 +2167,7 @@ export function KuromateCharacterSvg({
   };
 
   const renderVisemeMouth = (viseme: VisemeShape) => {
-    const my = castStyle === "dog" ? 162 : castStyle === "cat" ? 159 : 162;
-    const mouthDark = isNoir ? "#18181F" : "#4E1C30";
-    const tongueFill = isNoir ? "#71717A" : "#FF6E88";
-    const teethFill = "#FFFDF9";
-    const lipStroke = castStyle === "cat" ? "#D47284" : castStyle === "dog" ? p.skinShadow : p.eyeColor;
+    const my = isRobot ? 148 : isDog ? 162 : isCat ? 159 : isBunny ? 160 : 162;
     const isDynamicOpen =
       viseme === "open-ah" ||
       viseme === "wide-ee" ||
@@ -1667,6 +2181,64 @@ export function KuromateCharacterSvg({
         ? undefined
         : `translate(130 ${(my - 1).toFixed(2)}) scale(1 ${mouthScaleY}) translate(-130 ${-(my - 1).toFixed(2)})`;
 
+    if (isRobot) {
+      const led = p.eyeColor;
+      return (
+        <g
+          data-kuromate-viseme={viseme}
+          data-mouth-scale-y={mouthScaleY}
+          transform={mouthScaleTransform}
+        >
+          {viseme === "rest" && (
+            <path d={`M118 ${my} Q130 ${my + 7} 142 ${my}`} fill="none" stroke={led} strokeWidth="3.2" strokeLinecap="round" />
+          )}
+          {viseme === "closed-m" && <rect x="117" y={my} width="26" height="3.6" rx="1.8" fill={led} />}
+          {viseme === "open-ah" && (
+            <g>
+              <rect x="119" y={my - 2} width="22" height="12" rx="6" fill="none" stroke={led} strokeWidth="3" />
+              <rect x="124" y={my + 2} width="12" height="4" rx="2" fill={p.accentPin} />
+            </g>
+          )}
+          {viseme === "wide-ee" && (
+            <g fill={led}>
+              <rect x="113" y={my - 1} width="7" height="7" rx="2.5" />
+              <rect x="123" y={my - 3} width="14" height="10" rx="3.5" />
+              <rect x="140" y={my - 1} width="7" height="7" rx="2.5" />
+            </g>
+          )}
+          {viseme === "round-oo" && (
+            <circle cx="130" cy={my + 3.5} r="6.5" fill="none" stroke={led} strokeWidth="3.2" />
+          )}
+          {viseme === "f-v" && (
+            <g>
+              <rect x="115" y={my - 1} width="30" height="4.2" rx="1.6" fill={led} />
+              <rect x="120" y={my + 4.4} width="20" height="2.6" rx="1.3" fill={p.accentPin} opacity="0.88" />
+            </g>
+          )}
+          {viseme === "th-l" && (
+            <g>
+              <rect x="116" y={my - 2} width="28" height="10" rx="5" fill="none" stroke={led} strokeWidth="2.8" />
+              <rect x="123" y={my + 2.2} width="14" height="3.2" rx="1.6" fill={p.accentPin} />
+            </g>
+          )}
+          {viseme === "ch-sh" && (
+            <g>
+              <rect x="121" y={my - 2} width="18" height="11" rx="3.2" fill="none" stroke={led} strokeWidth="2.8" />
+              <rect x="125" y={my + 2.5} width="10" height="2.6" rx="1.2" fill={led} opacity="0.9" />
+            </g>
+          )}
+          {viseme === "grin-laugh" && (
+            <path d={`M114 ${my - 1} L146 ${my - 1} Q144 ${my + 13} 130 ${my + 13} Q116 ${my + 13} 114 ${my - 1} Z`} fill={led} />
+          )}
+        </g>
+      );
+    }
+
+    const mouthDark = isNoir ? "#18181F" : "#4E1C30";
+    const tongueFill = isNoir ? "#71717A" : "#FF6E88";
+    const teethFill = "#FFFDF9";
+    const lipStroke = isCat || isBunny ? "#D47284" : isDog ? p.skinShadow : p.eyeColor;
+
     return (
       <g
         filter={surfaceSm}
@@ -1675,7 +2247,7 @@ export function KuromateCharacterSvg({
         transform={mouthScaleTransform}
       >
         {viseme === "rest" &&
-          (castStyle === "cat" ? (
+          (isCat || isBunny ? (
             <path d={`M118 ${my + 1} Q124 ${my + 7} 130 ${my + 1} Q136 ${my + 7} 142 ${my + 1}`} fill="none" stroke={lipStroke} strokeWidth="3.2" strokeLinecap="round" />
           ) : (
             <path
@@ -1707,6 +2279,27 @@ export function KuromateCharacterSvg({
             <ellipse cx="130" cy={my + 11} rx="4.2" ry="2.4" fill={tongueFill} />
           </g>
         )}
+        {viseme === "f-v" && (
+          <g>
+            <path d={`M116 ${my + 1} Q130 ${my + 2.5} 144 ${my + 1} Q142 ${my + 9} 130 ${my + 9.2} Q118 ${my + 9} 116 ${my + 1} Z`} fill={mouthDark} />
+            <path d={`M118 ${my + 0.4} Q130 ${my - 0.5} 142 ${my + 0.4} L141 ${my + 4.8} Q130 ${my + 5.6} 119 ${my + 4.8} Z`} fill={teethFill} />
+            <path d={`M119 ${my + 6.4} Q130 ${my + 9.8} 141 ${my + 6.4}`} fill="none" stroke={lipStroke} strokeWidth="2.6" strokeLinecap="round" />
+          </g>
+        )}
+        {viseme === "th-l" && (
+          <g>
+            <path d={`M116 ${my} Q130 ${my - 1.5} 144 ${my} Q143 ${my + 10.5} 130 ${my + 10.5} Q117 ${my + 10.5} 116 ${my} Z`} fill={mouthDark} />
+            <path d={`M119 ${my + 0.2} Q130 ${my - 0.8} 141 ${my + 0.2} L140 ${my + 3.4} L120 ${my + 3.4} Z`} fill={teethFill} />
+            <ellipse cx="130" cy={my + 6.6} rx="6.6" ry="3.2" fill={tongueFill} />
+          </g>
+        )}
+        {viseme === "ch-sh" && (
+          <g>
+            <rect x="120.5" y={my - 1} width="19" height="12.5" rx="4.5" fill={mouthDark} />
+            <rect x="123" y={my + 0.8} width="14" height="3.2" rx="1.2" fill={teethFill} />
+            <ellipse cx="130" cy={my + 8.6} rx="4.5" ry="2.2" fill={tongueFill} />
+          </g>
+        )}
         {viseme === "grin-laugh" && (
           <g>
             <path d={`M112 ${my - 2} Q130 ${my - 4} 148 ${my - 2} C148 ${my + 14} 139 ${my + 21} 130 ${my + 21} C121 ${my + 21} 112 ${my + 14} 112 ${my - 2} Z`} fill={mouthDark} />
@@ -1722,174 +2315,270 @@ export function KuromateCharacterSvg({
     <>
       <defs>
         <clipPath id={`head-clip-${clipUid}`}>
-          <ellipse cx={headCx} cy={headCy} rx={headRx} ry={headRy} />
+          {isRobot ? (
+            <rect x="80" y="86" width="100" height="94" rx={isPixel ? 12 : 34} />
+          ) : (
+            <ellipse cx={headCx} cy={headCy} rx={headRx} ry={headRy} />
+          )}
         </clipPath>
         <clipPath id={`torso-clip-${clipUid}`}>
-          <path d="M46 316 C48 242 74 202 108 198 L152 198 C186 202 212 242 214 316 Z" />
+          <path
+            d={
+              isAstro
+                ? "M44 324 C46 244 74 200 108 196 L152 196 C186 200 214 244 216 324 Z"
+                : "M46 316 C48 242 74 202 108 198 L152 198 C186 202 212 242 214 316 Z"
+            }
+          />
         </clipPath>
       </defs>
 
       <g shapeRendering={isPixel ? "crispEdges" : undefined}>
-        {/* Sketchbook: Single Light Translucent Marker Highlighter Sweep Behind Host */}
-        {isSketch && (
-          <g pointerEvents="none" opacity={isSpeaking ? 0.36 : 0.22}>
-            <path d="M42 104 L218 94 L212 138 L36 148 Z" fill={sketchHighlightColor} />
-          </g>
-        )}
-
-        <g filter={pxOutline}>{renderCatTail()}</g>
-        <g filter={pxOutline}>
-          {renderOutfit()}
+        <g
+          transform={isAstro && !smoothMotion ? astroTransform : undefined}
+          style={astroCssStyle}
+        >
+          {/* Sketchbook: Single Light Translucent Marker Highlighter Sweep Behind Host */}
           {isSketch && (
-            <g clipPath={`url(#torso-clip-${clipUid})`} pointerEvents="none">
-              <path
-                d="M132 196 L208 202 L214 314 L126 314 Z"
-                fill={`url(#sketch-crosshatch-${resolvedDefsUid})`}
-                opacity="0.72"
-              />
+            <g pointerEvents="none" opacity={isSpeaking ? 0.36 : 0.22}>
+              <path d="M42 104 L218 94 L212 138 L36 148 Z" fill={sketchHighlightColor} />
             </g>
           )}
-        </g>
 
-        <g filter={surfaceSm}>
-          <rect
-            x="116"
-            y="160"
-            width="28"
-            height="52"
-            rx="8"
-            fill={p.skinShadow}
-            stroke={shapeStroke}
-            strokeWidth={isSketch ? 2.4 : shapeStrokeW}
-          />
-          {isSketch && (
+          <g filter={pxOutline}>{renderCatTail()}</g>
+          <g filter={pxOutline}>
+            {renderOutfit()}
+            {/* Lower torso skirt extension prevents any visible gap above desk on peak bob */}
+            <g aria-hidden="true" data-kuromate-skirt-anchor="true">
+              <rect x="46" y="314" width="168" height="22" fill={p.outfitMain} />
+              <rect
+                x={isPaper ? 130 : 140}
+                y="314"
+                width="74"
+                height="22"
+                fill={p.outfitShadow}
+                opacity={isPaper ? "0.3" : isRiso ? "0.34" : isClay ? "0.26" : "0.45"}
+              />
+            </g>
+            {isSketch && (
+              <g clipPath={`url(#torso-clip-${clipUid})`} pointerEvents="none">
+                <path
+                  d="M132 196 L208 202 L214 314 L126 314 Z"
+                  fill={`url(#sketch-crosshatch-${resolvedDefsUid})`}
+                  opacity="0.72"
+                />
+              </g>
+            )}
+          </g>
+
+          {/* Tighter shorter neck deeply anchored behind chin & collar */}
+          <g filter={surfaceSm}>
             <rect
               x="116"
-              y="160"
+              y="172"
               width="28"
-              height="52"
+              height="36"
               rx="8"
-              fill={`url(#sketch-hatch-${resolvedDefsUid})`}
-              opacity="0.72"
+              fill={isRobot ? p.shirt : p.skinShadow}
+              stroke={shapeStroke}
+              strokeWidth={isSketch ? 2.4 : shapeStrokeW}
             />
-          )}
-          {isRiso && (
-            <rect x="116" y="160" width="28" height="52" rx="8" fill={`url(#riso-dots-heavy-${resolvedDefsUid})`} opacity="0.62" />
-          )}
-        </g>
-
-        <g transform={smoothMotion ? undefined : headTransform} style={headCssStyle}>
-          <g filter={pxOutline}>{renderBackCrown()}</g>
-
-          {isRiso && (
-            <ellipse cx={headCx + 2.4} cy={headCy - 2} rx={headRx} ry={headRy} fill={p.risoPlateA} opacity="0.72" />
-          )}
-
-          {castStyle !== "cat" && castStyle !== "dog" && (
-            <g filter={surfaceSm}>
-              <circle
-                cx={headCx - headRx + 2}
-                cy={headCy + 6}
-                r={isClay ? 12 : 10.5}
-                fill={p.skin}
-                stroke={shapeStroke}
-                strokeWidth={shapeStrokeW}
+            {isRobot && (
+              <>
+                <rect x="114" y="186" width="32" height="4.5" rx="2" fill={p.outfitShadow} />
+                <rect x="114" y="194" width="32" height="4.5" rx="2" fill={p.outfitShadow} />
+              </>
+            )}
+            {isSketch && (
+              <rect
+                x="116"
+                y="172"
+                width="28"
+                height="36"
+                rx="8"
+                fill={`url(#sketch-hatch-${resolvedDefsUid})`}
+                opacity="0.72"
               />
-              <circle cx={headCx - headRx + 3} cy={headCy + 6} r="5.2" fill={p.skinShadow} opacity="0.65" />
-              <circle
-                cx={headCx + headRx - 2}
-                cy={headCy + 6}
-                r={isClay ? 12 : 10.5}
-                fill={p.skinShadow}
-                stroke={shapeStroke}
-                strokeWidth={shapeStrokeW}
-              />
-            </g>
-          )}
-
-          <g filter={surfaceMd}>
-            <ellipse cx={headCx} cy={headCy} rx={headRx} ry={headRy} fill={p.skin} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
-
-            <g clipPath={`url(#head-clip-${clipUid})`}>
-              {castStyle === "cat" && (
-                <>
-                  <path d="M74 82 L134 82 L124 148 L74 148 Z" fill={p.skinShadow} opacity={isPixel ? "0.95" : "0.55"} />
-                  <path d="M78 164 C84 146 104 144 118 144 L122 122 Q130 112 138 122 L142 144 C156 144 176 146 182 164 L184 190 L76 190 Z" fill={p.muzzle} />
-                </>
-              )}
-
-              {!isNoir && (
-                <rect
-                  x={headCx + 4}
-                  y={headCy - headRy - 4}
-                  width={headRx + 10}
-                  height={headRy * 2 + 8}
-                  fill={p.skinShadow}
-                  opacity={isPixel ? (castStyle === "cat" ? "0.3" : "0.72") : castStyle === "cat" ? "0.14" : isRiso ? "0.26" : isClay ? "0.22" : "0.34"}
-                />
-              )}
-
-              {isEditorial && (
-                <path
-                  d={`M${headCx - headRx + 4} ${headCy - 12} A${headRx - 3} ${headRy - 3} 0 0 0 ${headCx - headRx + 14} ${headCy + 32}`}
-                  fill="none"
-                  stroke={p.rimLight}
-                  strokeWidth="3.6"
-                  strokeLinecap="round"
-                  opacity="0.48"
-                />
-              )}
-
-              {isClay && (
-                <>
-                  <ellipse cx={headCx - 16} cy={headCy - 18} rx="34" ry="28" fill={`url(#clay-hi-${resolvedDefsUid})`} />
-                  <ellipse cx={headCx + 6} cy={headCy + 36} rx="32" ry="14" fill={`url(#clay-bounce-${resolvedDefsUid})`} />
-                  <ellipse cx={headCx} cy={headCy} rx={headRx} ry={headRy} fill={`url(#clay-grain-${resolvedDefsUid})`} />
-                </>
-              )}
-
-              {isRiso && (
-                <rect x={headCx + 2} y={headCy - headRy - 4} width={headRx + 10} height={headRy * 2 + 8} fill={`url(#riso-dots-${resolvedDefsUid})`} opacity="0.82" />
-              )}
-
-              {isSketch && (
-                <rect
-                  x={headCx + 2}
-                  y={headCy - headRy - 4}
-                  width={headRx + 12}
-                  height={headRy * 2 + 8}
-                  fill={`url(#sketch-crosshatch-${resolvedDefsUid})`}
-                  opacity="0.76"
-                />
-              )}
-
-              {isPaper && (
-                <>
-                  <ellipse cx={headCx} cy={headCy} rx={headRx} ry={headRy} fill={`url(#paper-crinkle-${resolvedDefsUid})`} />
-                  <ellipse cx={headCx} cy={headCy} rx={headRx} ry={headRy} fill={`url(#paper-grain-${resolvedDefsUid})`} />
-                </>
-              )}
-            </g>
+            )}
+            {isRiso && (
+              <rect x="116" y="172" width="28" height="36" rx="8" fill={`url(#riso-dots-heavy-${resolvedDefsUid})`} opacity="0.62" />
+            )}
           </g>
 
-          {renderMinimalistEyes()}
-          {renderFacialMarkings()}
-          {renderVisemeMouth(speech.viseme)}
-
-          {isNoir && (
-            <g clipPath={`url(#head-clip-${clipUid})`} pointerEvents="none">
-              <polygon points={`${headCx + 6},72 204,72 204,202 ${headCx - 22},202`} fill="#09090E" opacity="0.48" />
-              {isRiso && (
-                <polygon points={`${headCx + 6},72 204,72 204,202 ${headCx - 22},202`} fill={`url(#riso-dots-heavy-${resolvedDefsUid})`} opacity="0.72" />
-              )}
+          {/* Astro ribbed metallic neck-seal collar ring */}
+          {isAstro && (
+            <g filter={surfaceSm}>
+              <rect
+                x="92"
+                y="188"
+                width="76"
+                height="16"
+                rx={isPixel ? 0 : 8}
+                fill={p.shirt}
+                stroke={shapeStroke}
+                strokeWidth={shapeStrokeW}
+              />
+              <line x1="98" y1="194" x2="162" y2="194" stroke={p.outfitLight} strokeWidth="2.2" opacity="0.48" />
+              <rect x="98" y="191" width="9" height="10" rx="2.5" fill={p.accentPin} />
+              <rect x="153" y="191" width="9" height="10" rx="2.5" fill={p.accentPin} />
             </g>
           )}
 
-          {renderScholarEyewear()}
-          <g filter={pxOutline}>{renderFrontCrown()}</g>
-        </g>
+          <g transform={smoothMotion ? undefined : headTransform} style={headCssStyle}>
+            <g filter={pxOutline}>{renderBackCrown()}</g>
 
-        <g filter={pxOutline}>{renderDeskHands()}</g>
+            {isRiso && (
+              isRobot ? (
+                <rect x="82.4" y="84" width="100" height="94" rx="34" fill={p.risoPlateA} opacity="0.72" />
+              ) : (
+                <ellipse cx={headCx + 2.4} cy={headCy - 2} rx={headRx} ry={headRy} fill={p.risoPlateA} opacity="0.72" />
+              )
+            )}
+
+            {!isPets && !isRobot && (
+              <g filter={surfaceSm}>
+                <circle
+                  cx={headCx - headRx + 2}
+                  cy={headCy + 6}
+                  r={isClay ? 12 : 10.5}
+                  fill={p.skin}
+                  stroke={shapeStroke}
+                  strokeWidth={shapeStrokeW}
+                />
+                <circle cx={headCx - headRx + 3} cy={headCy + 6} r="5.2" fill={p.skinShadow} opacity="0.65" />
+                <circle
+                  cx={headCx + headRx - 2}
+                  cy={headCy + 6}
+                  r={isClay ? 12 : 10.5}
+                  fill={p.skinShadow}
+                  stroke={shapeStroke}
+                  strokeWidth={shapeStrokeW}
+                />
+              </g>
+            )}
+
+            <g filter={surfaceMd}>
+              {isRobot ? (
+                <rect
+                  x="80"
+                  y="86"
+                  width="100"
+                  height="94"
+                  rx={isPixel ? 12 : 34}
+                  fill={p.skin}
+                  stroke={shapeStroke}
+                  strokeWidth={shapeStrokeW}
+                />
+              ) : (
+                <ellipse cx={headCx} cy={headCy} rx={headRx} ry={headRy} fill={p.skin} stroke={shapeStroke} strokeWidth={shapeStrokeW} />
+              )}
+
+              <g clipPath={`url(#head-clip-${clipUid})`}>
+                {isCat && (
+                  <>
+                    <path d="M74 82 L134 82 L124 148 L74 148 Z" fill={p.skinShadow} opacity={isPixel ? "0.95" : "0.55"} />
+                    <path d="M78 164 C84 146 104 144 118 144 L122 122 Q130 112 138 122 L142 144 C156 144 176 146 182 164 L184 190 L76 190 Z" fill={p.muzzle} />
+                  </>
+                )}
+
+                {!isNoir && (
+                  <rect
+                    x={headCx + 4}
+                    y={headCy - headRy - 4}
+                    width={headRx + 10}
+                    height={headRy * 2 + 8}
+                    fill={p.skinShadow}
+                    opacity={isPixel ? (isCat ? "0.3" : "0.72") : isCat ? "0.14" : isRiso ? "0.26" : isClay ? "0.22" : "0.34"}
+                  />
+                )}
+
+                {isEditorial && (
+                  <path
+                    d={`M${headCx - headRx + 4} ${headCy - 12} A${headRx - 3} ${headRy - 3} 0 0 0 ${headCx - headRx + 14} ${headCy + 32}`}
+                    fill="none"
+                    stroke={p.rimLight}
+                    strokeWidth="3.6"
+                    strokeLinecap="round"
+                    opacity="0.48"
+                  />
+                )}
+
+                {isClay && (
+                  <>
+                    <ellipse cx={headCx - 16} cy={headCy - 18} rx="34" ry="28" fill={`url(#clay-hi-${resolvedDefsUid})`} />
+                    <ellipse cx={headCx + 6} cy={headCy + 36} rx="32" ry="14" fill={`url(#clay-bounce-${resolvedDefsUid})`} />
+                    <ellipse cx={headCx} cy={headCy} rx={headRx} ry={headRy} fill={`url(#clay-grain-${resolvedDefsUid})`} />
+                  </>
+                )}
+
+                {isRiso && (
+                  <rect x={headCx + 2} y={headCy - headRy - 4} width={headRx + 10} height={headRy * 2 + 8} fill={`url(#riso-dots-${resolvedDefsUid})`} opacity="0.82" />
+                )}
+
+                {isSketch && (
+                  <rect
+                    x={headCx + 2}
+                    y={headCy - headRy - 4}
+                    width={headRx + 12}
+                    height={headRy * 2 + 8}
+                    fill={`url(#sketch-crosshatch-${resolvedDefsUid})`}
+                    opacity="0.76"
+                  />
+                )}
+
+                {isPaper && (
+                  <>
+                    <ellipse cx={headCx} cy={headCy} rx={headRx} ry={headRy} fill={`url(#paper-crinkle-${resolvedDefsUid})`} />
+                    <ellipse cx={headCx} cy={headCy} rx={headRx} ry={headRy} fill={`url(#paper-grain-${resolvedDefsUid})`} />
+                  </>
+                )}
+              </g>
+
+              {/* Robot recessed dark glowing visor screen */}
+              {isRobot && (
+                <g>
+                  <rect
+                    x="91"
+                    y="107"
+                    width="78"
+                    height="58"
+                    rx={isPixel ? 6 : 20}
+                    fill={p.muzzle}
+                    stroke={isSketch ? shapeStroke : p.hair}
+                    strokeWidth={isSketch ? 2.4 : 2.5}
+                  />
+                  {!isPixel && (
+                    <path
+                      d="M104 113 Q130 109 156 113"
+                      fill="none"
+                      stroke="#FFFFFF"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      opacity="0.22"
+                    />
+                  )}
+                </g>
+              )}
+            </g>
+
+            {renderMinimalistEyes()}
+            {renderFacialMarkings()}
+            {renderVisemeMouth(speech.viseme)}
+
+            {isNoir && (
+              <g clipPath={`url(#head-clip-${clipUid})`} pointerEvents="none">
+                <polygon points={`${headCx + 6},72 204,72 204,202 ${headCx - 22},202`} fill="#09090E" opacity="0.48" />
+                {isRiso && (
+                  <polygon points={`${headCx + 6},72 204,72 204,202 ${headCx - 22},202`} fill={`url(#riso-dots-heavy-${resolvedDefsUid})`} opacity="0.72" />
+                )}
+              </g>
+            )}
+
+            {renderScholarEyewear()}
+            <g filter={pxOutline}>{renderFrontCrown()}</g>
+          </g>
+
+          <g filter={pxOutline}>{renderDeskHands()}</g>
+        </g>
 
         {showDeskEdge && (
           <g filter={isClay && !reducedMotion ? `url(#clay-sculpt-sm-${resolvedDefsUid})` : undefined}>
@@ -1928,6 +2617,7 @@ export function KuromateCharacterSvg({
           height={embeddedBox.height}
           viewBox="0 0 260 320"
           preserveAspectRatio="xMidYMax meet"
+          overflow="visible"
           aria-hidden="true"
         >
           {innerContent}
@@ -1950,10 +2640,13 @@ export function KuromateCharacterSvg({
       <svg
         viewBox="0 0 260 320"
         preserveAspectRatio="xMidYMax meet"
+        overflow="visible"
         aria-hidden="true"
         data-kuromate-svg={hostKey}
-        data-cast-style={castStyle}
+        data-cast-style={effectiveCast}
+        data-pet-species={petSpecies ?? undefined}
         data-art-style={artStyle}
+        data-kuromate-tone={tone}
         className={className}
       >
         {innerContent}

@@ -141,7 +141,7 @@ export function TranscriptDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close transcript"
-            className="kuro-interactive min-h-11 min-w-11 rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3 py-2 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface)]"
+            className="kuro-interactive inline-flex min-h-10 min-w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--kuro-studio-border-strong)] bg-[var(--kuro-studio-surface)] px-3.5 text-xs font-bold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)]"
           >
             Close
           </button>

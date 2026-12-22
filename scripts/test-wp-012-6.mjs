@@ -467,10 +467,10 @@ check(
     ),
 );
 check(
-  "43. Splash, Home, and reduced-motion state share KuroMascotIdent",
-  /<KuroMascotIdent\s+mode="splash"/.test(read("src/components/kuro/splash-screen.tsx")) &&
+  "43. Splash, Home, and reduced-motion state share living 2.5D KuroMascotSvg (while legacy KuroMascotIdent remains intact)",
+  /<KuroMascotSvg\b/.test(read("src/components/kuro/splash-screen.tsx")) &&
     /<KuroMascot\b/.test(read("src/components/kuro/home-screen.tsx")) &&
-    /KuroMascotIdent mode="static"/.test(mascotBoundarySrc) &&
+    /<KuroMascotSvg\b/.test(mascotBoundarySrc) &&
     /shouldDisableMascotMotion/.test(read("src/components/kuro/home-screen.tsx")) &&
     /prefers-reduced-motion:\s*reduce/.test(read("src/app/globals.css")) &&
     /mode === "splash"|mode = "static"/.test(mascotSrc) &&

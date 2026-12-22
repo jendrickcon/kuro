@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Host } from "@contracts/episode.schema";
+import type { Host, Tone } from "@contracts/episode.schema";
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import type { CameraAnchor, StudioSeat } from "@/lib/experience/editorial-shot-selector";
 import type { SpeechFrameSample } from "@/lib/experience/speech-visemes";
@@ -51,6 +51,7 @@ export interface KuromateHostProps {
   speechSample?: SpeechFrameSample;
   elapsedSec?: number;
   defsUid?: string;
+  tone?: Tone;
   reducedMotion?: boolean;
   hideFigureSvg?: boolean;
 }
@@ -79,6 +80,7 @@ export function KuromateHost({
   speechSample = IDLE_REST_SPEECH,
   elapsedSec = 0,
   defsUid,
+  tone = "casual",
   reducedMotion = false,
   hideFigureSvg = false,
 }: KuromateHostProps) {
@@ -132,6 +134,7 @@ export function KuromateHost({
                 elapsedSec={elapsedSec}
                 seatSide={studioSeat}
                 defsUid={defsUid}
+                tone={tone}
                 reducedMotion={reducedMotion}
               />
             )}

@@ -14,6 +14,8 @@ export interface WebGLProbeResult {
 
 export interface WebGLCapabilityInput {
   isHomeRoute?: boolean;
+  /** Permits procedural 3D mascot on approved WP-013C surfaces (Home, Loading Studio, Breakout). */
+  allowMascot3DSurface?: boolean;
   reducedMotion: boolean;
   saveData: boolean;
   hardwareConcurrency?: number;
@@ -44,7 +46,7 @@ export function evaluateWebGLCapability(input: WebGLCapabilityInput): WebGLCapab
     input.hardwareConcurrency > 0 &&
     input.hardwareConcurrency < KURO_MASCOT_PERF_THRESHOLDS.minHardwareCores;
 
-  if (input.isHomeRoute === false || input.staticContext) {
+  if ((input.isHomeRoute === false && !input.allowMascot3DSurface) || input.staticContext) {
     return {
       allowWebGL: false,
       fallbackReason: "static-context",

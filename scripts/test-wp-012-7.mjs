@@ -392,7 +392,7 @@ check(
 
 check(
   "14. SpeechBubble announces only user-triggered tap advances via polite sr-only live region",
-  homeSrc.includes("announce={bubble.announce}") &&
+  homeSrc.includes("announce={Boolean(poofMessage) || bubble.announce}") &&
     homeSrc.includes("announce: true") &&
     homeSrc.includes("announce: false") &&
     bubbleSrc.includes('aria-live="polite"') &&
@@ -409,9 +409,9 @@ check(
 );
 
 check(
-  "16. Episodes from this session CTA remains visible on Home even when sessionCount === 0 with no Sample CTA",
+  "16. Your Kuro Episodes CTA remains visible on Home (sm+) even when sessionCount === 0 with no Sample CTA",
   !/sessionCount\s*>\s*0\s*\?/.test(homeSrc) &&
-    homeSrc.includes("Episodes from this session") &&
+    homeSrc.includes("Your Kuro Episodes") &&
     !/Try a sample episode/i.test(homeSrc),
 );
 
@@ -429,11 +429,12 @@ check(
 );
 
 check(
-  "18. KuroMascot3D uses powerPreference: 'default', disables shadows, and exposes 0 dead shadow flags",
-  view3dSrc.includes('powerPreference: "default"') &&
-    view3dSrc.includes("shadowMap.enabled = false") &&
-    !geomSrc.includes("castShadow") &&
-    !geomSrc.includes("receiveShadow") &&
+  "18. KuroMascot3D uses procedural Plush rig + RoomEnvironment + performance guard + full disposal and zero external URLs",
+  view3dSrc.includes("buildKuroMascotRig") &&
+    view3dSrc.includes("RoomEnvironment") &&
+    view3dSrc.includes("createPerformanceGuard") &&
+    view3dSrc.includes("rig.dispose()") &&
+    view3dSrc.includes("renderer.dispose()") &&
     !/https?:\/\//.test(view3dSrc),
 );
 

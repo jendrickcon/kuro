@@ -122,6 +122,11 @@ export interface ClayJitterSample {
   rotDeg: number;
 }
 
+export interface AstroZeroGravityMotion {
+  floatY: number;
+  rollDeg: number;
+}
+
 export interface PanoramicViewBox {
   x: number;
   y: number;
@@ -186,6 +191,26 @@ export function computeClaymationJitter(
     dx: Number(((frac(hashA) - 0.5) * 1.4).toFixed(2)),
     dy: Number(((frac(hashB) - 0.5) * 1.2).toFixed(2)),
     rotDeg: Number(((frac(hashC) - 0.5) * 1.25).toFixed(2)),
+  };
+}
+
+/**
+ * Deterministic low-frequency zero-gravity float and gentle weightless roll for `astro` Cast Style.
+ * Offset per host so Maya, Leo, and Sam float asynchronously; returns zero motion under `reducedMotion`.
+ */
+export function computeAstroZeroGravityMotion(
+  elapsedSec: number,
+  hostIndex = 0,
+  reducedMotion = false,
+): AstroZeroGravityMotion {
+  if (reducedMotion) {
+    return { floatY: 0, rollDeg: 0 };
+  }
+  const safeSec = Number.isFinite(elapsedSec) ? Math.max(0, elapsedSec) : 0;
+  const phase = hostIndex * 1.3;
+  return {
+    floatY: Number((Math.sin(safeSec * 1.45 + phase) * 6.5).toFixed(2)),
+    rollDeg: Number((Math.sin(safeSec * 0.95 + phase) * 2.4).toFixed(2)),
   };
 }
 

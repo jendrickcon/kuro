@@ -20,9 +20,9 @@ export function hashToScreen(hash: string): KuroScreen | null {
   return null;
 }
 
-/** Hide mobile bottom navigation during active preparation or portrait player thumb-zone mode. */
+/** Hide mobile bottom navigation only during portrait player thumb-zone mode. */
 export function shouldShowMobileBottomNav(screen: KuroScreen): boolean {
-  return screen === "home" || screen === "create" || screen === "episodes";
+  return screen === "home" || screen === "create" || screen === "prepare" || screen === "episodes";
 }
 
 /** Hide browse header on mobile viewports (< 768px) during immersive portrait playback. */
@@ -36,6 +36,8 @@ export interface ScreenNavigationInput {
   hasActivePreparation: boolean;
   hasActivePlayableSession: boolean;
   hasAnyViewableEpisode: boolean;
+  /** When true, navigating away from `#prepare` keeps background compilation running. */
+  preserveBackgroundPreparation?: boolean;
 }
 
 export interface ScreenNavigationPlan {
@@ -74,7 +76,10 @@ export function resolveScreenNavigation(input: ScreenNavigationInput): ScreenNav
   }
 
   const leavingPreparedSession =
-    currentScreen === "prepare" && targetScreen !== "prepare" && hasActivePreparation;
+    currentScreen === "prepare" &&
+    targetScreen !== "prepare" &&
+    hasActivePreparation &&
+    !input.preserveBackgroundPreparation;
   const leavingPlayer = currentScreen === "player" && targetScreen !== "player";
 
   return {
