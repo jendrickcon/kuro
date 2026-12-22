@@ -49,13 +49,14 @@ export function PlaybackControls({
   totalSegments,
   canPrev,
   canNext,
-  visualCueMarkers = [],
+  visualCueMarkers: _visualCueMarkers = [],
   onTogglePlayPause,
   onPrevious,
   onNext,
   onSeekToMs,
 }: PlaybackControlsProps) {
   const isPlaying = status === "playing";
+  void _visualCueMarkers;
   const isComplete = status === "complete";
   const primaryAriaLabel = isBufferingAtBoundary
     ? "Waiting for next compiled audio batch"
@@ -112,22 +113,6 @@ export function PlaybackControls({
             }}
             className="relative z-10 h-9 w-full cursor-pointer accent-[#D94B2B] disabled:cursor-not-allowed disabled:opacity-45"
           />
-          {visualCueMarkers.length > 0 ? (
-            <div
-              aria-hidden="true"
-              data-kuro-scrubber-markers="true"
-              className="pointer-events-none absolute inset-x-1.5 top-1/2 z-20 -translate-y-1/2"
-            >
-              {visualCueMarkers.map((marker) => (
-                <span
-                  key={marker.id}
-                  data-kuro-scrubber-marker={marker.type}
-                  className="kuro-scrubber-cue-marker pointer-events-none absolute top-1/2 h-2.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full"
-                  style={{ left: `${marker.positionPct}%` }}
-                />
-              ))}
-            </div>
-          ) : null}
         </div>
       </div>
 

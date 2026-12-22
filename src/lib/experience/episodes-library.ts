@@ -406,11 +406,70 @@ function buildMockStubController(snapshot: EpisodeBatchCompilerSnapshot): Episod
   };
 }
 
+export type ShelfEpisodeGroup =
+  | { kind: "single"; entry: SessionEpisodeRecord }
+  | {
+      kind: "series";
+      seriesId: string;
+      total: number;
+      leadEntry: SessionEpisodeRecord;
+      parts: SessionEpisodeRecord[];
+      totalDurationMs: number;
+    };
+
+/**
+ * Groups episodes sharing the same `episode.series.id` (`series.total > 1`) into a single
+ * stacked shelf item sorted by part number while preserving the order of first appearance.
+ */
+export function groupEpisodesForShelf(
+  entries: readonly SessionEpisodeRecord[],
+): ShelfEpisodeGroup[] {
+  const groups: ShelfEpisodeGroup[] = [];
+  const seriesIndexById = new Map<string, number>();
+
+  for (const entry of entries) {
+    const series = entry.episode.series;
+    if (series && series.total > 1) {
+      const existingIdx = seriesIndexById.get(series.id);
+      const entryDur =
+        entry.compiledDurationMs ??
+        entry.snapshot.fullDurationMs ??
+        (entry.snapshot.compiledDurationMs > 0 ? entry.snapshot.compiledDurationMs : 0);
+      if (existingIdx !== undefined) {
+        const existing = groups[existingIdx];
+        if (existing && existing.kind === "series") {
+          existing.parts.push(entry);
+          existing.parts.sort(
+            (a, b) => (a.episode.series?.part ?? 0) - (b.episode.series?.part ?? 0),
+          );
+          existing.leadEntry = existing.parts[0] ?? existing.leadEntry;
+          existing.totalDurationMs += Math.max(0, entryDur);
+        }
+        continue;
+      }
+      seriesIndexById.set(series.id, groups.length);
+      groups.push({
+        kind: "series",
+        seriesId: series.id,
+        total: series.total,
+        leadEntry: entry,
+        parts: [entry],
+        totalDurationMs: Math.max(0, entryDur),
+      });
+      continue;
+    }
+    groups.push({ kind: "single", entry });
+  }
+
+  return groups;
+}
+
 /**
  * Pure non-destructive mock shelf entries for the 5-click "Your Kuro Episodes" heading
  * preview Easter egg (zero persistent storage or session-store writes).
  */
 export function buildMockEpisodesPreviewEntries(): SessionEpisodeRecord[] {
+  const mockSeriesId = "11111111-1111-4111-8111-111111111111";
   const baseHosts2 = [
     {
       id: "host_maya",
@@ -450,9 +509,11 @@ export function buildMockEpisodesPreviewEntries(): SessionEpisodeRecord[] {
     hosts: Episode["hosts"];
     durationMs: number;
     elapsedMs: number;
+    complete?: boolean;
     savedOffline: boolean;
     createdAtMs: number;
     lastPlayedAtMs: number | null;
+    series?: Episode["series"];
     studioStyle: StudioStyleConfig;
   }> = [
     {
@@ -465,7 +526,7 @@ export function buildMockEpisodesPreviewEntries(): SessionEpisodeRecord[] {
       durationMs: 112_000,
       elapsedMs: 42_560, // 38% partial playback -> Continue Watching hero
       savedOffline: true,
-      createdAtMs: 1_797_800_400_000,
+      createdAtMs: 1_797_800_500_000,
       lastPlayedAtMs: 1_797_800_900_000,
       studioStyle: {
         ...DEFAULT_STUDIO_STYLE_CONFIG,
@@ -482,9 +543,10 @@ export function buildMockEpisodesPreviewEntries(): SessionEpisodeRecord[] {
       tone: "serious",
       hosts: baseHosts2,
       durationMs: 194_000,
-      elapsedMs: 0,
+      elapsedMs: 194_000,
+      complete: true, // Finished episode -> shows <RotateCcw /> replay hover icon
       savedOffline: true,
-      createdAtMs: 1_797_800_300_000,
+      createdAtMs: 1_797_800_400_000,
       lastPlayedAtMs: null,
       studioStyle: {
         ...DEFAULT_STUDIO_STYLE_CONFIG,
@@ -494,17 +556,18 @@ export function buildMockEpisodesPreviewEntries(): SessionEpisodeRecord[] {
       },
     },
     {
-      entryId: "mock-preview-3",
-      title: "Why Forest Fires Reset Ecosystems",
-      topic: "Ecological succession and soil nutrients",
+      entryId: "mock-series-p1",
+      title: "Neural Networks — Part 1: Perceptrons & Weights",
+      topic: "How single neurons compute weighted sums",
       length: "quick",
       tone: "playful",
       hosts: baseHosts3,
       durationMs: 138_000,
       elapsedMs: 0,
-      savedOffline: false,
-      createdAtMs: 1_797_800_200_000,
+      savedOffline: true,
+      createdAtMs: 1_797_800_300_000,
       lastPlayedAtMs: null,
+      series: { id: mockSeriesId, part: 1, total: 3 },
       studioStyle: {
         ...DEFAULT_STUDIO_STYLE_CONFIG,
         artStyle: "claymation",
@@ -513,17 +576,18 @@ export function buildMockEpisodesPreviewEntries(): SessionEpisodeRecord[] {
       },
     },
     {
-      entryId: "mock-preview-4",
-      title: "How Satellites Keep Falling Around Earth",
-      topic: "Orbital velocity and microgravity",
-      length: "deep",
-      tone: "playful",
+      entryId: "mock-series-p2",
+      title: "Neural Networks — Part 2: Backpropagation",
+      topic: "How gradients tune hidden layers",
+      length: "detailed",
+      tone: "casual",
       hosts: baseHosts2,
-      durationMs: 306_000,
+      durationMs: 186_000,
       elapsedMs: 0,
-      savedOffline: true,
-      createdAtMs: 1_797_800_100_000,
+      savedOffline: false,
+      createdAtMs: 1_797_800_250_000,
       lastPlayedAtMs: null,
+      series: { id: mockSeriesId, part: 2, total: 3 },
       studioStyle: {
         ...DEFAULT_STUDIO_STYLE_CONFIG,
         artStyle: "pixel-art",
@@ -531,11 +595,32 @@ export function buildMockEpisodesPreviewEntries(): SessionEpisodeRecord[] {
         backdrop: "observatory",
       },
     },
+    {
+      entryId: "mock-series-p3",
+      title: "Neural Networks — Part 3: Attention & Scale",
+      topic: "Why modern transformers attend across context",
+      length: "deep",
+      tone: "serious",
+      hosts: baseHosts3,
+      durationMs: 242_000,
+      elapsedMs: 0,
+      savedOffline: true,
+      createdAtMs: 1_797_800_200_000,
+      lastPlayedAtMs: null,
+      series: { id: mockSeriesId, part: 3, total: 3 },
+      studioStyle: {
+        ...DEFAULT_STUDIO_STYLE_CONFIG,
+        artStyle: "risograph",
+        castStyle: "classic",
+        backdrop: "classic-studio",
+      },
+    },
   ];
 
   return specs.map((spec, idx) => {
     const episode: Episode = {
       id: `ep_${spec.entryId}`,
+      ...(spec.series ? { series: spec.series } : {}),
       title: spec.title,
       topic: spec.topic,
       tone: spec.tone,
@@ -563,15 +648,16 @@ export function buildMockEpisodesPreviewEntries(): SessionEpisodeRecord[] {
       createdAt: new Date(spec.createdAtMs).toISOString(),
     };
 
+    const isComplete = Boolean(spec.complete);
     const snapshot: EpisodeBatchCompilerSnapshot = {
       sessionId: 900 + idx,
       episodeId: episode.id,
       source: "mock",
       isSamplePreview: false,
       compilationState: "complete",
-      playbackStatus: spec.elapsedMs > 0 ? "paused" : "idle",
+      playbackStatus: isComplete ? "complete" : spec.elapsedMs > 0 ? "paused" : "idle",
       isAutoplayBlocked: false,
-      hasStartedPodcast: spec.elapsedMs > 0,
+      hasStartedPodcast: spec.elapsedMs > 0 || isComplete,
       canPlay: true,
       canScrub: true,
       canDownloadAudio: false,

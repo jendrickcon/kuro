@@ -13,6 +13,8 @@ export interface FloatingKuroIslandProps {
   episodeTitle?: string;
   /** Honest progress ratio in [0, 1] derived strictly from computeHonestWarmupProgress. */
   progress?: number;
+  /** When true, centers the floating Create island above mobile bottom nav (`< md`). */
+  mobileCentered?: boolean;
   reducedMotion?: boolean;
   onOpenPreparation?: () => void;
   onCreateEpisode: () => void;
@@ -31,6 +33,7 @@ export function FloatingKuroIsland({
   headline,
   episodeTitle,
   progress = 0,
+  mobileCentered = false,
   reducedMotion = false,
   onOpenPreparation,
   onCreateEpisode,
@@ -39,8 +42,9 @@ export function FloatingKuroIsland({
     return null;
   }
 
-  const positionClass =
-    "fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-40 max-w-[calc(100vw-32px)] overflow-visible md:right-6 md:bottom-6";
+  const positionClass = mobileCentered
+    ? "fixed bottom-[max(5.25rem,calc(env(safe-area-inset-bottom)+4.75rem))] left-1/2 z-30 max-w-[calc(100vw-32px)] -translate-x-1/2 overflow-visible md:hidden"
+    : "fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-40 max-w-[calc(100vw-32px)] overflow-visible md:right-6 md:bottom-6";
 
   if (mode === "cooking" || mode === "ready") {
     const isReady = mode === "ready";
@@ -139,6 +143,7 @@ export function FloatingKuroIsland({
       data-kuro-floating-island="true"
       data-testid="floating-kuro-island"
       data-mode="create"
+      data-mobile-centered={mobileCentered ? "true" : undefined}
       className={positionClass}
     >
       <div className="relative flex items-center overflow-visible">

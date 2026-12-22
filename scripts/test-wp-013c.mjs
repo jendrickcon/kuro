@@ -283,7 +283,8 @@ function createMockCanvasContext() {
       roomSrc.includes('if (panoramicLandscape) return "220 90 1000 562.5"') &&
       islandSrc.includes("KuroMascotSvg") &&
       islandSrc.includes("overflow-visible") &&
-      episodesSrc.includes('visible={!exportingVideoState && activeFloatingMode === "cooking"}') &&
+      episodesSrc.includes('mode="cooking"') &&
+      episodesSrc.includes("mobileCentered") &&
       shellSrc.includes('? "cooking"') &&
       shellSrc.includes(': "hidden";'),
   );
@@ -1286,13 +1287,15 @@ function createMockCanvasContext() {
     `sprite=${spriteSize26}B`,
   );
   // Commit 25 check: mobile bottom nav stays visible during preparing (zero dock overlap),
-  // Episodes heading Create CTA (no duplicate idle island), larger readable type/pills,
+  // Episodes heading Create CTA (desktop), mobile centered Create island, larger readable type,
   // and 5-click "Your Kuro Episodes" mock preview Easter egg.
   const libMod25 = await import("@/lib/experience/episodes-library");
   const mockEntries25 = libMod25.buildMockEpisodesPreviewEntries();
   const mockArtStyles25 = new Set(mockEntries25.map((e) => e.studioStyle?.artStyle));
+  const mockGroups27 = libMod25.groupEpisodesForShelf(mockEntries25);
+  const seriesGroup27 = mockGroups27.find((g) => g.kind === "series");
   check(
-    "25. Commit 25: mobile nav during preparing, Episodes heading Create CTA, larger readable type & 5-click mock episodes/loading preview",
+    "25. Commit 25/27: mobile nav during preparing, Episodes heading Create CTA, larger readable type & 5-click mock episodes/loading preview",
     navMod.shouldShowMobileBottomNav("prepare") === true &&
       navMod.shouldShowMobileBottomNav("player") === false &&
       prepSrc.includes("pt-2 pb-24 sm:pt-4 md:pb-6") &&
@@ -1300,21 +1303,40 @@ function createMockCanvasContext() {
       episodesSrc.includes('data-kuro-episodes-heading-create="true"') &&
       episodesSrc.includes('testId="episodes-heading-cta-kuro-svg"') &&
       episodesSrc.includes('data-kuro-episodes-mock-exit="true"') &&
-      episodesSrc.includes('data-kuro-episodes-mock-generating="true"') &&
       episodesSrc.includes("lg:text-[15.5px]") &&
       episodesSrc.includes("lg:text-[13.5px]") &&
       episodesSrc.includes("lg:text-[13px]") &&
       episodesSrc.includes("p-5 lg:gap-4 lg:p-7") &&
       episodesSrc.includes("buildMockEpisodesPreviewEntries") &&
-      mockEntries25.length === 4 &&
+      mockEntries25.length === 5 &&
       mockArtStyles25.has("editorial-vector") &&
       mockArtStyles25.has("sketchbook") &&
       mockArtStyles25.has("claymation") &&
       mockArtStyles25.has("pixel-art") &&
+      mockArtStyles25.has("risograph") &&
       mockEntries25.some((e) => e.snapshot.elapsedMs > 0) &&
       mockEntries25.some((e) => !e.savedOffline) &&
       mockEntries25.some((e) => e.episode.hosts.length === 3),
     `mockCount=${mockEntries25.length}, styles=${[...mockArtStyles25].join(",")}`,
+  );
+
+  // Commit 27 check: clean ContextualMonitor (no top-right progress pill), clean PlaybackControls (no cyan tick markers),
+  // mobile centered Create island on #episodes, RotateCcw replay hover icon, no redundant creating banner, and stacked 3-part series cards.
+  const monitorSrc27 = read("src/components/kuro/player/contextual-monitor.tsx");
+  const controlsSrc27 = read("src/components/kuro/player/playback-controls.tsx");
+  check(
+    "27. Commit 27: clean visual monitor/scrubber, mobile centered Create island, replay icon, no duplicate creating banner & stacked 3-part series cards",
+    !monitorSrc27.includes("h-1.5 w-16 overflow-hidden") &&
+      !controlsSrc27.includes('data-kuro-scrubber-markers="true"') &&
+      islandSrc.includes("mobileCentered?: boolean") &&
+      islandSrc.includes("left-1/2 z-30 max-w-[calc(100vw-32px)] -translate-x-1/2 overflow-visible md:hidden") &&
+      episodesSrc.includes("hidden shrink-0 overflow-visible md:block") &&
+      episodesSrc.includes('data-kuro-hover-icon="replay"') &&
+      !episodesSrc.includes('data-kuro-episodes-mock-generating="true"') &&
+      episodesSrc.includes("data-kuro-series-card={group.seriesId}") &&
+      episodesSrc.includes("data-kuro-series-drawer={group.seriesId}") &&
+      Boolean(seriesGroup27 && seriesGroup27.kind === "series" && seriesGroup27.total === 3 && seriesGroup27.parts.length === 3),
+    `seriesParts=${seriesGroup27 && seriesGroup27.kind === "series" ? seriesGroup27.parts.length : 0}`,
   );
 }
 

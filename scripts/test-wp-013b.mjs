@@ -463,9 +463,8 @@ check(
     cssSrc.includes(".kuro-visual-hud--sketchbook") &&
     cssSrc.includes("background-color: rgba(250, 246, 236, 0.8);") &&
     cssSrc.includes("backdrop-filter: blur(6px);") &&
-    cssSrc.includes(".kuro-scrubber-cue-marker") &&
     controlsSrc.includes("visualCueMarkers") &&
-    controlsSrc.includes('data-kuro-scrubber-markers="true"'),
+    !controlsSrc.includes('data-kuro-scrubber-markers="true"'),
 );
 
 check(

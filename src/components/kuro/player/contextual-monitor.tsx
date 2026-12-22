@@ -214,21 +214,6 @@ export function ContextualMonitor({
           />
           <span>{CUE_LABELS[safeCue.type]}</span>
         </span>
-
-        <span
-          aria-hidden="true"
-          className={`h-1.5 w-16 overflow-hidden ${isPixel ? "rounded-none" : "rounded-full"} ${
-            isLightPaper ? "bg-black/12" : "bg-white/14"
-          }`}
-        >
-          <span
-            className={`block h-full ${isPixel ? "rounded-none" : "rounded-full"}`}
-            style={{
-              width: `${Math.round(effectiveProgress * 100)}%`,
-              backgroundColor: indicatorColor,
-            }}
-          />
-        </span>
       </div>
 
       {/* Inner Translucent Diagram Body */}
