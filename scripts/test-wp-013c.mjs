@@ -761,9 +761,9 @@ function createMockCanvasContext() {
       !hoverFnMatch[0].includes("CAST_LABEL_BY_ID") &&
       !hoverFnMatch[0].includes("ART_LABEL_BY_ID") &&
       homeSrc.includes('data-kuro-easter-slot="true"') &&
-      homeSrc.includes("sm:mb-9 sm:-ml-5 sm:w-[64px] sm:self-end md:mb-11 lg:mb-[90px] xl:mb-[98px]") &&
+      homeSrc.includes("sm:mb-10 sm:-ml-6 sm:w-[64px] sm:self-end md:mb-12 lg:mb-[48px] xl:mb-[54px]") &&
       homeSrc.includes("sm:w-[208px] sm:self-center") &&
-      homeSrc.includes("w-[min(232px,27dvh)] shrink-0") &&
+      homeSrc.includes("w-[min(256px,30dvh)] shrink-0") &&
       homeSrc.includes('aria-label={`Meet ${spec.name}`}') &&
       cssSrc.includes("grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.16fr);") &&
       cssSrc.includes("transform: rotate(-90deg);") &&
@@ -787,7 +787,7 @@ function createMockCanvasContext() {
       homeSrc.includes("This is Sam! Always pressure-testing every take.") &&
       homeSrc.includes("introducedHostsRef") &&
       homeSrc.includes('data-kuro-bubble-anchor="true"') &&
-      homeSrc.includes("absolute bottom-full left-1/2") &&
+      homeSrc.includes("bottom-[calc(100%-1.5rem)] left-1/2") &&
       homeSrc.includes('data-kuro-mobile-island-k="true"') &&
       homeSrc.includes('data-kuro-mobile-venn-overlay="true"') &&
       homeSrc.includes('data-kuro-mobile-venn-orb={spec.key}') &&
@@ -1144,15 +1144,16 @@ function createMockCanvasContext() {
   const kuro192Size = fs.statSync(path.join(root, "public/kuro-192.png")).size;
   const kuro512Size = fs.statSync(path.join(root, "public/kuro-512.png")).size;
   check(
-    "22. Commit 22/24/26/28: Full-bleed stylized Kuro icon, sw v5, device-aware InstallAppModal, zero mobile saved pill, square PWA & magnetic orb reset",
+    "22. Commit 22/24/26/29: Full-bleed stylized Kuro icon, sw v6, device-aware InstallAppModal, zero mobile saved pill, square PWA & magnetic orb reset",
     logoMarkSrc.includes("export function KuroLogoMark") &&
       logoMarkSrc.includes('src="/kuro-192.png"') &&
       appIconSvg.includes("#5CEEFF") &&
       pubIconSvg.includes("#5CEEFF") &&
       kuro192Size > 10000 &&
       kuro512Size > 50000 &&
-      swSrc.includes('CACHE_PREFIX + "v5"') &&
-      swSrc.includes('"/kuro-splash-3d-sheet.webp"') &&
+      swSrc.includes('CACHE_PREFIX + "v6"') &&
+      swSrc.includes('"/kuro-splash-3d.mp4"') &&
+      !swSrc.includes("kuro-splash-3d-sheet.webp") &&
       navSrc.includes("<KuroLogoMark") &&
       !navSrc.includes("{sessionCount} saved") &&
       navSrc.includes("sm:hidden") &&
@@ -1168,7 +1169,7 @@ function createMockCanvasContext() {
       previewCompSrc.includes("aspect-[16/9]") &&
       playerCompSrc.includes("lg:rounded-3xl lg:border") &&
       !playerCompSrc.includes('className="kuro-hw-surface w-full lg:grid') &&
-      c20Mascot3dSrc.includes("camera.position.set(0, -0.24, 6.08)") &&
+      c20Mascot3dSrc.includes("camera.position.set(0, 0.06, 6.85)") &&
       formSrc.includes("resetStudioOrbOffset") &&
       cssSrc.includes('[data-kuro-magnetic-orb="true"].kuro-magnetic-orb'),
     `kuro192=${kuro192Size}B, kuro512=${kuro512Size}B`,
@@ -1233,17 +1234,23 @@ function createMockCanvasContext() {
       episodesSrc.includes("Click to watch"),
     `rem0=${rem0}, rem3=${rem3}, nextDay=${remNextDay}`,
   );
-  // Commit 24 check: full-bleed 3D splash/logo PNGs, "Where did Kuro go?" dashed silhouette fallback,
-  // zero bottom 3D ring clip (z=6.45, maxDownY=0.14), reactive mobile K portal behind z-40 bar, and Home mobile fixes.
+  // Commit 24/29 check: 60fps 3D splash MP4, static 3D PNG, "Where did Kuro go?" dashed silhouette fallback,
+  // zero 4-side 3D clip (z=6.85, maxDownY=0.14, maxUpY=0.2), reactive mobile K portal behind z-40 bar, and Home mobile fixes.
   const splashSrc24 = read("src/components/kuro/splash-screen.tsx");
   const svgSrc24 = read("src/components/kuro/mascot/kuro-mascot-svg.tsx");
   const splash3dSize = fs.statSync(path.join(root, "public/kuro-splash-3d.png")).size;
+  const splashMp4Size = fs.statSync(path.join(root, "public/kuro-splash-3d.mp4")).size;
+  const retiredSpriteExists = fs.existsSync(path.join(root, "public/kuro-splash-3d-sheet.webp"));
   check(
-    "24. Commit 24/26: animated 3D Kuro splash sprite, 'Where did Kuro go?' silhouette fallback, zero bottom clip & mobile Home/K fixes",
+    "24. Commit 24/29: 60fps 3D Kuro splash video, 'Where did Kuro go?' silhouette fallback, zero 4-side clip & mobile Home/K fixes",
     splash3dSize > 50000 &&
-      splashSrc24.includes('src="/kuro-splash-3d-sheet.webp"') &&
+      splashMp4Size > 20000 &&
+      splashMp4Size <= 350000 &&
+      !retiredSpriteExists &&
+      splashSrc24.includes("<video") &&
+      splashSrc24.includes('src="/kuro-splash-3d.mp4"') &&
+      splashSrc24.includes('poster="/kuro-splash-3d.png"') &&
       splashSrc24.includes('data-kuro-splash-3d="true"') &&
-      splashSrc24.includes('data-kuro-splash-sprite="true"') &&
       splashSrc24.includes("<KuroMascotSvg") &&
       svgSrc24.includes('variant?: "full" | "missing-silhouette"') &&
       svgSrc24.includes('data-kuro-missing-silhouette="true"') &&
@@ -1255,22 +1262,23 @@ function createMockCanvasContext() {
       homeSrc.includes("hidden min-h-11") &&
       homeSrc.includes("pt-12 sm:flex-row") &&
       c20Mascot3dSrc.includes("const maxDownY = 0.14;") &&
+      c20Mascot3dSrc.includes("const maxUpY = 0.2;") &&
       navSrc.includes("relative z-40 w-full border-b") &&
       navSrc.includes("top-[calc(100%-2px)] z-30 flex flex-col items-center sm:hidden") &&
       shellSrc.includes("mobileIslandSlotNode={mobileSlotNode}"),
-    `splash3d=${splash3dSize}B`,
+    `splash3d=${splash3dSize}B, splashMp4=${splashMp4Size}B, retiredExists=${retiredSpriteExists}`,
   );
 
-  // Commit 26 check: full-bleed stylized cream app icon, animated 12-frame 3D splash sprite,
+  // Commit 26/29 check: full-bleed stylized cream app icon, 60fps 3D splash MP4,
   // 4s resume grace window, non-permanent context-loss recovery + RefreshCw button, varied missing messages (no *POOF!*),
   // bigger right-nudged Home Kuro + closer "K", and inline daily-limit counter.
-  const spriteSize26 = fs.statSync(path.join(root, "public/kuro-splash-3d-sheet.webp")).size;
   check(
-    "26. Commit 26/28: full-bleed cream Kuro icon, 24-frame rAF 3D splash sprite, 4s grace + auto-recovery + RefreshCw, varied missing copy & compact daily counter",
+    "26. Commit 26/29: full-bleed cream Kuro icon, 60fps 3D splash MP4, 4s grace + auto-recovery + RefreshCw, varied missing copy & compact daily counter",
     appIconSvg.includes('fill="url(#plushBase)"') &&
-      spriteSize26 > 30000 &&
-      splashSrc24.includes("SPLASH_FRAME_COUNT = 24") &&
-      splashSrc24.includes("w-[2400%]") &&
+      splashMp4Size > 20000 &&
+      splashMp4Size <= 350000 &&
+      splashSrc24.includes("radial-gradient(circle closest-side, black 66%, transparent 99%)") &&
+      splashSrc24.includes("via-[#E7BD65]/65") &&
       !cssSrc.includes(".kuro-splash-3d-sprite") &&
       c20Mascot3dSrc.includes("const RESUME_GRACE_MS = 4000;") &&
       c20Mascot3dSrc.includes("nowMs >= resumeGraceUntilMs") &&
@@ -1281,11 +1289,11 @@ function createMockCanvasContext() {
       homeSrc.includes("export const MISSING_KURO_MESSAGES") &&
       homeSrc.includes('data-kuro-restore-3d="true"') &&
       homeSrc.includes("<RefreshCw") &&
-      homeSrc.includes("lg:w-[min(468px,64dvh)] xl:w-[min(508px,68dvh)]") &&
-      homeSrc.includes("sm:-ml-5") &&
+      homeSrc.includes("lg:w-[min(520px,70dvh)] xl:w-[min(568px,74dvh)]") &&
+      homeSrc.includes("sm:-ml-6") &&
       formSrc.includes("left today") &&
       !formSrc.includes("daily episodes remaining"),
-    `sprite=${spriteSize26}B`,
+    `splashMp4=${splashMp4Size}B`,
   );
   // Commit 25 check: mobile bottom nav stays visible during preparing (zero dock overlap),
   // Episodes heading Create CTA (desktop), mobile centered Create island, larger readable type,
@@ -1358,7 +1366,7 @@ function createMockCanvasContext() {
     episodesSrc.indexOf("const entry = group.entry;"),
   );
   check(
-    "28. Commit 28: pause-gap perf guard, 3D return resumeLoopWithGrace, 24f rAF splash, tight restart button, in-place series overlay & unified mobile posters",
+    "28. Commit 28/29: pause-gap perf guard, 3D return resumeLoopWithGrace, 60fps 3D splash MP4, zero 4-side clip, tight restart button, in-place series overlay & unified mobile posters",
     perfGuardSrc28.includes("elapsedMs > 1500") &&
       perfGuardSrc28.includes("elapsedMs <= 0") &&
       !gapResult28.downgraded &&
@@ -1366,16 +1374,18 @@ function createMockCanvasContext() {
       !zeroGap28.downgraded &&
       c20Mascot3dSrc.includes("const resumeLoopWithGrace = () => {") &&
       c20Mascot3dSrc.includes("hostEl.clientWidth < 8 || hostEl.clientHeight < 8") &&
-      c20Mascot3dSrc.includes("camera.position.set(0, -0.24, 6.08)") &&
-      c20Mascot3dSrc.includes("camera.lookAt(0, -0.24, 0)") &&
+      c20Mascot3dSrc.includes("camera.position.set(0, 0.06, 6.85)") &&
+      c20Mascot3dSrc.includes("camera.lookAt(0, 0.06, 0)") &&
       c20Mascot3dSrc.includes("const rect = hostEl.getBoundingClientRect();") &&
       (c20Mascot3dSrc.match(/resumeLoopWithGrace\(\)/g) ?? []).length >= 4 &&
-      splashSrc24.includes("SPLASH_FRAME_COUNT = 24") &&
-      splashSrc24.includes("SPLASH_ANIM_DURATION_MS = 1450") &&
-      splashSrc24.includes("requestAnimationFrame") &&
+      splashSrc24.includes("<video") &&
+      splashSrc24.includes('src="/kuro-splash-3d.mp4"') &&
       splashSrc24.includes('data-testid="splash-kuro-3d-img"') &&
-      spriteSize26 > 30000 &&
-      spriteSize26 <= 350000 &&
+      splashSrc24.includes("SPLASH_FADE_START_MS = 2050") &&
+      splashSrc24.includes("SPLASH_DONE_MS = 2350") &&
+      splashMp4Size > 20000 &&
+      splashMp4Size <= 350000 &&
+      !retiredSpriteExists &&
       homeSrc.includes("!mx-0") &&
       homeSrc.includes("top-1/2 left-full ml-1.5") &&
       !seriesCardBlock28.includes("self-start") &&
@@ -1384,7 +1394,7 @@ function createMockCanvasContext() {
       !episodesSrc.includes("recent-mobile-") &&
       !episodesSrc.includes("hidden sm:flex sm:flex-1 sm:flex-col sm:justify-between") &&
       episodesSrc.includes("flex h-full flex-1 flex-col justify-between"),
-    `sprite=${spriteSize26}B, gapStreak=${gapResult28.lowFpsStreakMs}`,
+    `splashMp4=${splashMp4Size}B, gapStreak=${gapResult28.lowFpsStreakMs}`,
   );
 }
 

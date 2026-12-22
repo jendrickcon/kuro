@@ -1482,12 +1482,7 @@
 
 /* Broadcast Ident Splash Screen & Procedural Mascot CSS 3D Choreography */
 .kuro-splash-overlay {
-  background: radial-gradient(
-    circle at 50% 42%,
-    oklch(0.24 0.032 52) 0%,
-    oklch(0.16 0.02 52) 55%,
-    oklch(0.11 0.015 48) 100%
-  );
+  background-color: #1a130f;
   opacity: 1;
   transition-property: opacity;
   transition-duration: 300ms;

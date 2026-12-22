@@ -925,12 +925,12 @@ export function HomeScreen({
         <div className="order-1 flex min-w-0 flex-col items-center gap-3 pt-12 sm:flex-row sm:items-center sm:justify-center sm:gap-2 sm:pt-0 md:gap-1 lg:order-2 lg:pl-12 xl:pl-16">
           <div
             data-kuro-mascot-column="true"
-            className="relative -my-4 flex w-[min(232px,27dvh)] shrink-0 flex-col items-center pt-[4.5rem] sm:-my-5 sm:w-[274px] sm:pt-[4.75rem] md:w-[328px] lg:w-[min(468px,64dvh)] xl:w-[min(508px,68dvh)]"
+            className="relative -my-6 flex w-[min(256px,30dvh)] shrink-0 flex-col items-center pt-[4.5rem] sm:-my-8 sm:w-[306px] sm:pt-[4.75rem] md:w-[366px] lg:-my-12 lg:w-[min(520px,70dvh)] xl:w-[min(568px,74dvh)]"
           >
             <div className="relative aspect-square w-full">
               <div
                 data-kuro-bubble-anchor="true"
-                className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 flex w-[min(90vw,23rem)] -translate-x-1/2 items-center justify-center"
+                className="pointer-events-none absolute bottom-[calc(100%-1.5rem)] left-1/2 z-20 mb-2 flex w-[min(90vw,23rem)] -translate-x-1/2 items-center justify-center sm:bottom-[calc(100%-2.25rem)] md:bottom-[calc(100%-2.75rem)] lg:bottom-[calc(100%-5.0rem)] xl:bottom-[calc(100%-5.35rem)]"
               >
                 <div className="relative inline-flex w-fit items-center">
                   <SpeechBubble
@@ -989,7 +989,7 @@ export function HomeScreen({
             className={`kuro-easter-slot relative hidden shrink-0 items-center justify-center transition-[width] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:flex ${
               kuromatesRevealed
                 ? "sm:w-[208px] sm:self-center sm:pt-12"
-                : "sm:mb-9 sm:-ml-5 sm:w-[64px] sm:self-end md:mb-11 lg:mb-[90px] xl:mb-[98px]"
+                : "sm:mb-10 sm:-ml-6 sm:w-[64px] sm:self-end md:mb-12 lg:mb-[48px] xl:mb-[54px]"
             }`}
           >
             {!kuromatesRevealed ? (

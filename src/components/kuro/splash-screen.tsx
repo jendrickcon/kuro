@@ -7,25 +7,21 @@ export interface SplashScreenProps {
   onFinish: () => void;
 }
 
-const SPLASH_FADE_START_MS = 1920;
-const SPLASH_DONE_MS = 2220;
+const SPLASH_FADE_START_MS = 2050;
+const SPLASH_DONE_MS = 2350;
 const SPLASH_REDUCED_DONE_MS = 380;
-const SPLASH_FRAME_COUNT = 24;
-const SPLASH_ANIM_DURATION_MS = 1450;
-const SPLASH_SETTLED_TRANSLATE_X = `translate3d(-${((SPLASH_FRAME_COUNT - 1) / SPLASH_FRAME_COUNT) * 100}%, 0, 0)`;
 
 /**
  * In-memory broadcast ident splash overlay shown once per `/` load, featuring
- * Kuro's pre-rendered 24-frame 3D plush sprite played deterministically via rAF
- * (with quiet click / Escape dismissal and SVG fallback on image error).
+ * Kuro's pre-rendered 60fps H.264 3D plush MP4 video (static 3D PNG for reduced
+ * motion, living 2.5D KuroMascotSvg on video error, quiet click / Escape dismiss).
  */
 export function SplashScreen({ onFinish }: SplashScreenProps) {
   const [isExiting, setIsExiting] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-  const [splashImgFailed, setSplashImgFailed] = useState(false);
-  const [spriteLoaded, setSpriteLoaded] = useState(false);
+  const [splashVideoFailed, setSplashVideoFailed] = useState(false);
   const dismissedRef = useRef(false);
-  const spriteImgRef = useRef<HTMLImageElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const timersRef = useRef<number[]>([]);
 
   const clearScheduledTimers = useCallback(() => {
@@ -55,8 +51,9 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
       setPrefersReducedMotion(reduced);
     });
 
-    if (reduced && spriteImgRef.current) {
-      spriteImgRef.current.style.transform = SPLASH_SETTLED_TRANSLATE_X;
+    if (!reduced && videoRef.current) {
+      videoRef.current.currentTime = 0;
+      void videoRef.current.play().catch(() => {});
     }
 
     if (reduced) {
@@ -95,53 +92,6 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
     };
   }, [clearScheduledTimers, dismissImmediately, onFinish]);
 
-  useEffect(() => {
-    if (splashImgFailed) return;
-    const el = spriteImgRef.current;
-    if (!el) return;
-
-    const reduced =
-      prefersReducedMotion ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      document.documentElement.getAttribute("data-reduced-motion") === "true";
-    if (reduced) {
-      el.style.transform = SPLASH_SETTLED_TRANSLATE_X;
-      return;
-    }
-
-    if (!spriteLoaded && !(el.complete && el.naturalWidth > 0)) {
-      return;
-    }
-
-    let rafId = 0;
-    let lastFrame = -1;
-    const startMs = performance.now();
-
-    const step = (now: number) => {
-      const elapsed = Math.max(0, now - startMs);
-      const progress = Math.min(1, elapsed / SPLASH_ANIM_DURATION_MS);
-      const frameIdx = Math.min(
-        SPLASH_FRAME_COUNT - 1,
-        Math.floor(progress * SPLASH_FRAME_COUNT),
-      );
-      if (frameIdx !== lastFrame) {
-        lastFrame = frameIdx;
-        el.style.transform = `translate3d(-${(frameIdx / SPLASH_FRAME_COUNT) * 100}%, 0, 0)`;
-      }
-      if (progress < 1) {
-        rafId = window.requestAnimationFrame(step);
-      }
-    };
-
-    el.style.transform = "translate3d(0%, 0, 0)";
-    lastFrame = 0;
-    rafId = window.requestAnimationFrame(step);
-
-    return () => {
-      window.cancelAnimationFrame(rafId);
-    };
-  }, [prefersReducedMotion, splashImgFailed, spriteLoaded]);
-
   return (
     <div
       role="region"
@@ -151,32 +101,42 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
       onClick={dismissImmediately}
       className="kuro-splash-overlay fixed inset-0 z-50 flex h-dvh w-full flex-col items-center justify-center overflow-hidden px-4 text-[var(--kuro-studio-ink)]"
     >
-      <div className="flex w-full max-w-sm flex-col items-center justify-center gap-3 text-center">
-        {!splashImgFailed ? (
+      <div aria-hidden="true" className="kuro-acoustic-slats pointer-events-none absolute inset-0" />
+
+      <div className="relative z-10 flex w-full max-w-sm flex-col items-center justify-center gap-3.5 text-center">
+        {!splashVideoFailed ? (
           <div
-            role="img"
-            aria-label="Kuro studio guide mascot"
             data-kuro-splash-3d="true"
-            data-kuro-splash-sprite="true"
             data-testid="splash-kuro-3d-img"
-            className="aspect-square w-[min(66vw,264px)] max-h-[48dvh] overflow-hidden drop-shadow-[0_24px_42px_rgba(0,0,0,0.48)]"
+            className="aspect-square w-[min(68vw,284px)] max-h-[48dvh] overflow-hidden"
+            style={{
+              maskImage: "radial-gradient(circle closest-side, black 66%, transparent 99%)",
+              WebkitMaskImage: "radial-gradient(circle closest-side, black 66%, transparent 99%)",
+            }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              ref={spriteImgRef}
-              src="/kuro-splash-3d-sheet.webp"
-              alt=""
-              aria-hidden="true"
-              decoding="sync"
-              onLoad={() => setSpriteLoaded(true)}
-              onError={() => setSplashImgFailed(true)}
-              style={{
-                transform: prefersReducedMotion
-                  ? SPLASH_SETTLED_TRANSLATE_X
-                  : "translate3d(0%, 0, 0)",
-              }}
-              className="block h-full w-[2400%] max-w-none select-none will-change-transform"
-            />
+            {prefersReducedMotion ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src="/kuro-splash-3d.png"
+                alt="Kuro studio guide mascot"
+                onError={() => setSplashVideoFailed(true)}
+                className="block h-full w-full select-none object-contain"
+              />
+            ) : (
+              <video
+                ref={videoRef}
+                src="/kuro-splash-3d.mp4"
+                poster="/kuro-splash-3d.png"
+                autoPlay
+                muted
+                playsInline
+                preload="auto"
+                disablePictureInPicture
+                aria-label="Kuro studio guide mascot"
+                onError={() => setSplashVideoFailed(true)}
+                className="block h-full w-full select-none object-contain"
+              />
+            )}
           </div>
         ) : (
           <KuroMascotSvg
@@ -191,10 +151,14 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
           />
         )}
 
-        <div className="kuro-splash-wordmark space-y-1">
-          <p className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Kuro
+        <div className="kuro-splash-wordmark flex flex-col items-center gap-2">
+          <p className="font-display text-4xl font-extrabold tracking-tight text-white sm:text-[2.65rem]">
+            Kuro<span className="text-[var(--kuro-studio-accent)]">.</span>
           </p>
+          <span
+            aria-hidden="true"
+            className="h-px w-20 bg-gradient-to-r from-transparent via-[#E7BD65]/65 to-transparent"
+          />
           <p className="text-sm font-medium text-[var(--kuro-studio-ink-muted)] sm:text-base">
             More voices. Clearer ideas.
           </p>

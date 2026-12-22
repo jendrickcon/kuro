@@ -375,3 +375,25 @@ Verified across `1280×800`, `390×844`, `320×667`, and `prefers-reduced-motion
   - **Fallback Restart Button:** Verified exact `gapPx: 6` beside `"Where did Kuro go?"` with `overflowX: 0` at both `1280×800` (`restoreRight: 1047`) and `390×844` (`restoreRight: 315`).
   - **In-Place Series Overlay & Mobile Poster Parity:** Desktop `SERIES_HEIGHTS` before/after expand: `seriesH: 316.44`, `prevH: 316.44`, `nextH: 316.44` (`deltaSeries: 0`, `deltaPrev: 0`, `deltaNext: 0`, `partBtns: 3`, opaque `bg-[#171310]` zero bleed-through, `×` closes cleanly). Mobile `390×844`: `3` unified `358px`-wide full-bleed poster cards (`thumbCount: 3`, `overflowX: 0`).
   - Production server stopped cleanly and all temporary scratch scripts/captures removed.
+
+---
+
+## 15. Final Closing Fix — 60fps 3D Splash Video & Zero 4-Side Home Canvas Clipping (Commit 29)
+
+### Commit 29 — Summary of Changes
+- **60fps H.264 3D Splash Video (`public/kuro-splash-3d.mp4`, deleted `public/kuro-splash-3d-sheet.webp`, `src/components/kuro/splash-screen.tsx`, `src/app/globals.css`, `public/sw.js`):**
+  - Rendered `public/kuro-splash-3d.mp4` (`512×512`, `60 fps`, `2.2s` / `132` frames, `avc1.42001f`, `fastStart: "in-memory"`, `245,010` B) live from Three.js `buildKuroMascotRig("plush")` + `RoomEnvironment` on `#1A130F` using `mediabunny` + WebCodecs `VideoEncoder` (`camera (0, 0.04, 6.45)`): starry `✦ ✦` pop-in (`0.00–0.15s`) → smooth 360° celebratory spin (`0.15–0.85s`) → happy side-to-side sway with orbiting golden sparkles (`0.85–1.85s`) → centered front gaze matching Home 3D Kuro (`1.85–2.20s`). Retired `public/kuro-splash-3d-sheet.webp`.
+  - Upgraded `SplashScreen` (`SPLASH_FADE_START_MS = 2050`, `SPLASH_DONE_MS = 2350`) with pure `#1A130F` backdrop + subtle `.kuro-acoustic-slats` + `<video autoPlay muted playsInline preload="auto" poster="/kuro-splash-3d.png">` masked via `radial-gradient(circle closest-side, black 66%, transparent 99%)` for zero box seam, static `/kuro-splash-3d.png` under `prefers-reduced-motion`, `<KuroMascotSvg />` on `onError`, and `Kuro.` (coral dot) + gold hairline rule + `"More voices. Clearer ideas."`.
+  - Bumped `public/sw.js` precache to `CACHE_PREFIX + "v6"`, swapping `"/kuro-splash-3d-sheet.webp"` → `"/kuro-splash-3d.mp4"`.
+- **Zero 4-Side Clipping on Home 3D Kuro (`src/components/kuro/mascot/kuro-mascot-3d.tsx`, `src/components/kuro/home-screen.tsx`):**
+  - Centered Home 3D camera at `(0, 0.06, 6.85)` looking at `(0, 0.06, 0)` with asymmetric elastic drag clamps (`maxDownY = 0.14`, `maxUpY = 0.2`) for generous empty clearance on all 4 canvas edges.
+  - Scaled `data-kuro-mascot-column` (`w-[min(256px,30dvh)] sm:w-[306px] md:w-[366px] lg:w-[min(520px,70dvh)] xl:w-[min(568px,74dvh)]`, negative vertical margins `-my-6 sm:-my-8 lg:-my-12`) to preserve Kuro's hero presence, lowered `data-kuro-bubble-anchor` (`lg:bottom-[calc(100%-5.0rem)] xl:bottom-[calc(100%-5.35rem)]`) snugly above his ears, and aligned `"K"` (`sm:mb-10 sm:-ml-6 ... md:mb-12 lg:mb-[48px] xl:mb-[54px]`).
+- **Test Alignment (`scripts/test-wp-013c.mjs`):** Updated Checks 15, 16, 22, 24, 26, and 28 to verify `public/kuro-splash-3d.mp4` (`> 20KB && <= 350KB`), deletion of `public/kuro-splash-3d-sheet.webp`, `sw.js` `v6`, `<video>` + `poster="/kuro-splash-3d.png"`, `closest-side` mask, coral dot/gold rule, and `camera.position.set(0, 0.06, 6.85)`.
+
+### Verification & Built-Production Chromium QA (Commit 29)
+- **Deterministic Suites + Build (exit `0`, zero paid API calls):** `npm run typecheck`, `npm run lint` (`No issues found`), `npm run test:wp-013c` (`28/28`), `npm run test:wp-012-8:episodes` (`23/23`), `npm run test:wp-012-8:mascot-parity`, `npm run test:wp-012-7`, `npm run test:mascot-home`, `npm run test:hero-interaction` (`29/29`), `npm run test:experience` (`24/24`), and `npm run build` (Next.js 16.4.6 Turbopack). Approved dependencies unchanged (`10` runtime / `9` dev).
+- **Live Headless Chromium QA (`127.0.0.1:3086`, real `AMD Radeon(TM) 610M` D3D11 GPU, `CONSOLE_ERRORS: []`, `PAGE_ERRORS: []`):**
+  - **60fps Splash MP4 + Seamless Seam:** Reload playback verified `readyState: 4`, `paused: false`, `0.208s → 2.2s`; extracted frames (`0.05s`, `0.45s`, `1.2s`, `2.1s`) confirmed starry `✦ ✦` eyes, orbiting golden sparks, smooth 360° spin/sway, and zero edge clipping; RGB seam check confirmed `splash_outer = (26, 19, 15)`, `near_video = (26, 19, 15)`, `video_corner = (29, 22, 17)`.
+  - **4-Side Hard Drag QA (`1280×800` + `390×844`):** Hard UP, DOWN, LEFT, and RIGHT drags visually showed zero clipped ear tips, zero clipped earmuffs, and zero clipped yellow ring (`overflowX: 0`, `overflowY: 0`).
+  - **Home Alignment & Return Persistence:** `ear_top_y = 281`, `bubble.bottom = 260` (snug ~15px gap above ears accounting for tail), `ring_bottom_y = 610`, `k_bottom_y = 625` (grounded beside ring); `Create (4.2s) → Home (1.8s)` returned with `{ hasCanvas: true, w: 568, h: 515, restoreCount: 0 }`.
+  - Production server stopped cleanly and all temporary scratch scripts/captures removed.
