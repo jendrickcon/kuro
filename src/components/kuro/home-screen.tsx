@@ -29,13 +29,13 @@ import {
 } from "@/lib/experience/mascot-interaction";
 import {
   applyVisibilityChange,
-  canTapAdvance,
   createMascotMessageState,
   createMascotTimerState,
   getCurrentMascotMessage,
   nextMascotMessage,
   resetMascotTimer,
   MASCOT_ROTATION_INTERVAL_MS,
+  MASCOT_SPAM_CLICK_MESSAGES,
   type MascotMessageState,
   type MascotTimerState,
 } from "@/lib/experience/mascot-messages";
@@ -375,6 +375,8 @@ export function HomeScreen({
     lastActivityMs: 0,
   });
   const tapSignalRef = useRef(0);
+  const recentKuroTapTimesRef = useRef<number[]>([]);
+  const spamClickIdxRef = useRef(0);
 
   useEffect(() => {
     hostCombosRef.current = hostCombos;
@@ -506,12 +508,12 @@ export function HomeScreen({
     return () => window.clearInterval(id);
   }, [hasAnyActiveOrb, prefersReducedMotion]);
 
-  // User-triggered tap / click / Enter / Space advances the bubble and announces politely.
+  // User-triggered tap / click / Enter / Space immediately advances the bubble (and fires
+  // funny reactions when clicked 4+ times rapidly within 4.5s).
   const handleActivateMascot = useCallback(() => {
     const now = Date.now();
     tapSignalRef.current += 1;
     setActiveTapHostKey(null);
-    setPoofMessage(null);
     if (poofTimerRef.current !== null) {
       window.clearTimeout(poofTimerRef.current);
       poofTimerRef.current = null;
@@ -521,17 +523,39 @@ export function HomeScreen({
       hostOrbTimerRef.current = null;
     }
     if (activeRenderer === "svg") {
+      setPoofMessage(null);
       setMissingMsgIndex((prev) => (prev + 1) % MISSING_KURO_MESSAGES.length);
       return;
     }
-    setBubble((prev) => {
-      if (!canTapAdvance(prev.message, now)) return prev;
-      return {
-        message: nextMascotMessage(prev.message, now),
+    const recent = recentKuroTapTimesRef.current.filter((t) => now - t <= 4500);
+    recent.push(now);
+    recentKuroTapTimesRef.current = recent;
+
+    if (recent.length >= 4) {
+      const funnyLine =
+        MASCOT_SPAM_CLICK_MESSAGES[
+          spamClickIdxRef.current % MASCOT_SPAM_CLICK_MESSAGES.length
+        ] ?? MASCOT_SPAM_CLICK_MESSAGES[0];
+      spamClickIdxRef.current += 1;
+      setPoofMessage(funnyLine);
+      poofTimerRef.current = window.setTimeout(() => {
+        setPoofMessage(null);
+        poofTimerRef.current = null;
+      }, 3200);
+      setBubble((prev) => ({
+        ...prev,
         timer: resetMascotTimer(prev.timer, now, MASCOT_ROTATION_INTERVAL_MS),
         announce: true,
-      };
-    });
+      }));
+      return;
+    }
+
+    setPoofMessage(null);
+    setBubble((prev) => ({
+      message: nextMascotMessage(prev.message, now),
+      timer: resetMascotTimer(prev.timer, now, MASCOT_ROTATION_INTERVAL_MS),
+      announce: true,
+    }));
   }, [activeRenderer]);
 
   // Reveal the 3 borderless floating Venn circles when the user discovers & clicks the floor-resting "K"
@@ -836,7 +860,7 @@ export function HomeScreen({
       aria-label="Home"
       data-kuro-hero="home"
       data-hero-motion={motionEnabled ? "on" : "off"}
-      className="kuro-hero relative flex min-h-[calc(100dvh-3.625rem)] flex-col justify-center overflow-hidden bg-[var(--kuro-studio-bg)] px-4 pt-3 pb-[5.25rem] text-[var(--kuro-studio-ink)] sm:px-8 sm:pt-6 md:pb-6 lg:h-[calc(100dvh-3.625rem)] lg:max-h-[calc(100dvh-3.625rem)] lg:px-10 lg:py-6"
+      className="kuro-hero relative flex min-h-[calc(100dvh-3.625rem)] flex-col justify-start overflow-hidden bg-[var(--kuro-studio-bg)] px-4 pt-5 pb-[5.25rem] text-[var(--kuro-studio-ink)] sm:justify-center sm:px-8 sm:pt-6 md:pb-6 lg:h-[calc(100dvh-3.625rem)] lg:max-h-[calc(100dvh-3.625rem)] lg:px-10 lg:py-6"
     >
       {/* Decorative broadcast studio backdrop & subtle acoustic slats (never intercepts input). */}
       <div aria-hidden="true" className="kuro-acoustic-slats pointer-events-none absolute inset-0" />
@@ -850,7 +874,7 @@ export function HomeScreen({
 
       <div
         ref={fieldSurfaceRef}
-        className="kuro-hero-field relative z-10 mx-auto grid w-full max-w-[1180px] items-center gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.95fr)] lg:gap-4"
+        className="kuro-hero-field relative z-10 mx-auto grid w-full max-w-[1180px] items-center gap-1.5 sm:gap-5 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.95fr)] lg:gap-4"
       >
         {/* Copy + actions (desktop: left; tablet/square/mobile: centered below mascot) */}
         <div className="order-2 flex min-w-0 flex-col items-center text-center lg:order-1 lg:items-start lg:pr-1 lg:text-left">
@@ -870,7 +894,7 @@ export function HomeScreen({
             podcast—with synced captions and downloadable audio.
           </p>
 
-          <div className="mx-auto mt-4 flex w-full max-w-[460px] flex-col gap-2.5 sm:mt-7 sm:inline-flex sm:w-fit sm:max-w-full sm:flex-col sm:gap-3.5 lg:mx-0">
+          <div className="mx-auto mt-3 flex w-full max-w-[460px] flex-col gap-2.5 sm:mt-7 sm:inline-flex sm:w-fit sm:max-w-full sm:flex-col sm:gap-3.5 lg:mx-0">
             <div
               data-kuro-home-cta-row="true"
               className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 lg:flex-nowrap"
@@ -922,15 +946,23 @@ export function HomeScreen({
         </div>
 
         {/* Mascot + Pixar-Lamp "K" Easter Egg -> "Meet the Kuromates" Borderless Venn Circles */}
-        <div className="order-1 flex min-w-0 flex-col items-center gap-3 pt-12 sm:flex-row sm:items-center sm:justify-center sm:gap-2 sm:pt-0 md:gap-1 lg:order-2 lg:pl-12 xl:pl-16">
+        <div className="order-1 flex min-w-0 flex-col items-center gap-3 pt-4 sm:flex-row sm:items-center sm:justify-center sm:gap-2 sm:pt-0 md:gap-1 lg:order-2 lg:pl-12 xl:pl-16">
           <div
             data-kuro-mascot-column="true"
-            className="relative -my-6 flex w-[min(256px,30dvh)] shrink-0 flex-col items-center pt-[4.5rem] sm:-my-8 sm:w-[306px] sm:pt-[4.75rem] md:w-[366px] lg:-my-12 lg:w-[min(520px,70dvh)] xl:w-[min(568px,74dvh)]"
+            className={`relative flex shrink-0 flex-col items-center transition-[width,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:-my-8 sm:w-[306px] sm:pt-[4.75rem] md:w-[366px] lg:-my-12 lg:w-[min(520px,70dvh)] xl:w-[min(568px,74dvh)] ${
+              kuromatesRevealed
+                ? "-my-6 w-[min(254px,31dvh)] pt-[7.5rem]"
+                : "-my-8 w-[min(324px,42dvh)] pt-[3.25rem]"
+            }`}
           >
             <div className="relative aspect-square w-full">
               <div
                 data-kuro-bubble-anchor="true"
-                className="pointer-events-none absolute bottom-[calc(100%-1.5rem)] left-1/2 z-20 mb-2 flex w-[min(90vw,23rem)] -translate-x-1/2 items-center justify-center sm:bottom-[calc(100%-2.25rem)] md:bottom-[calc(100%-2.75rem)] lg:bottom-[calc(100%-5.0rem)] xl:bottom-[calc(100%-5.35rem)]"
+                className={`pointer-events-none absolute left-1/2 z-20 mb-2 flex w-[min(90vw,23rem)] -translate-x-1/2 items-center justify-center transition-[bottom] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:bottom-[calc(100%-2.25rem)] md:bottom-[calc(100%-2.75rem)] lg:bottom-[calc(100%-5.0rem)] xl:bottom-[calc(100%-5.35rem)] ${
+                  kuromatesRevealed
+                    ? "bottom-[calc(100%-1.8rem)]"
+                    : "bottom-[calc(100%-2.6rem)]"
+                }`}
               >
                 <div className="relative inline-flex w-fit items-center">
                   <SpeechBubble

@@ -52,7 +52,7 @@ import { createPerformanceGuard } from "@/lib/experience/webgl/performance-guard
 import { KuroMascotSvg } from "@/components/kuro/mascot/kuro-mascot-svg";
 import { KuroPoofBurstSvg } from "@/components/kuro/mascot/kuro-poof-burst";
 
-const MASCOT_TAP_THROTTLE_MS = 450;
+const KURO_TAP_DEBOUNCE_MS = 160;
 
 function normalizeMascotState(state: SharedMascotState | KuroMascotState): KuroMascotState {
   if (state === "greeting") return "idle";
@@ -1577,7 +1577,7 @@ export function KuroMascot3D({
           rigRef.current?.setEyeExpression(nextExpr);
           lastDisplayedExprRef.current = nextExpr;
           setDisplayedEyeExpr(nextExpr);
-          if (nowMs - lastTapMsRef.current >= MASCOT_TAP_THROTTLE_MS) {
+          if (nowMs - lastTapMsRef.current >= KURO_TAP_DEBOUNCE_MS) {
             lastTapMsRef.current = nowMs;
             onMascotTapRef.current?.();
           }
@@ -1618,7 +1618,7 @@ export function KuroMascot3D({
         rigRef.current?.setEyeExpression("squint");
         lastDisplayedExprRef.current = "squint";
         setDisplayedEyeExpr("squint");
-        if (nowMs - lastTapMsRef.current >= MASCOT_TAP_THROTTLE_MS) {
+        if (nowMs - lastTapMsRef.current >= KURO_TAP_DEBOUNCE_MS) {
           lastTapMsRef.current = nowMs;
           onMascotTapRef.current?.();
         }

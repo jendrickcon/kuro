@@ -763,7 +763,8 @@ function createMockCanvasContext() {
       homeSrc.includes('data-kuro-easter-slot="true"') &&
       homeSrc.includes("sm:mb-10 sm:-ml-6 sm:w-[64px] sm:self-end md:mb-12 lg:mb-[48px] xl:mb-[54px]") &&
       homeSrc.includes("sm:w-[208px] sm:self-center") &&
-      homeSrc.includes("w-[min(256px,30dvh)] shrink-0") &&
+      homeSrc.includes("w-[min(324px,42dvh)] pt-[3.25rem]") &&
+      homeSrc.includes("w-[min(254px,31dvh)] pt-[7.5rem]") &&
       homeSrc.includes('aria-label={`Meet ${spec.name}`}') &&
       cssSrc.includes("grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.16fr);") &&
       cssSrc.includes("transform: rotate(-90deg);") &&
@@ -787,7 +788,8 @@ function createMockCanvasContext() {
       homeSrc.includes("This is Sam! Always pressure-testing every take.") &&
       homeSrc.includes("introducedHostsRef") &&
       homeSrc.includes('data-kuro-bubble-anchor="true"') &&
-      homeSrc.includes("bottom-[calc(100%-1.5rem)] left-1/2") &&
+      homeSrc.includes("bottom-[calc(100%-2.6rem)]") &&
+      homeSrc.includes("bottom-[calc(100%-1.8rem)]") &&
       homeSrc.includes('data-kuro-mobile-island-k="true"') &&
       homeSrc.includes('data-kuro-mobile-venn-overlay="true"') &&
       homeSrc.includes('data-kuro-mobile-venn-orb={spec.key}') &&
@@ -1260,7 +1262,7 @@ function createMockCanvasContext() {
       homeSrc.includes("onRendererStatus") &&
       homeSrc.includes("Your Kuro Episodes") &&
       homeSrc.includes("hidden min-h-11") &&
-      homeSrc.includes("pt-12 sm:flex-row") &&
+      homeSrc.includes("pt-4 sm:flex-row") &&
       c20Mascot3dSrc.includes("const maxDownY = 0.14;") &&
       c20Mascot3dSrc.includes("const maxUpY = 0.2;") &&
       navSrc.includes("relative z-40 w-full border-b") &&
@@ -1395,6 +1397,36 @@ function createMockCanvasContext() {
       !episodesSrc.includes("hidden sm:flex sm:flex-1 sm:flex-col sm:justify-between") &&
       episodesSrc.includes("flex h-full flex-1 flex-col justify-between"),
     `splashMp4=${splashMp4Size}B, gapStreak=${gapResult28.lowFpsStreakMs}`,
+  );
+}
+
+// Hotfix check: bigger mobile Home Kuro (reactive to kuromatesRevealed), 9 greeting lines,
+// 160ms tap debounce, instant click bubble cycling, and funny spam-click reactions.
+{
+  const msgsMod = await import("@/lib/experience/mascot-messages");
+  const hotfixMascot3dSrc = read("src/components/kuro/mascot/kuro-mascot-3d.tsx");
+  const hotfixHomeSrc = read("src/components/kuro/home-screen.tsx");
+  const allExtra = [
+    ...msgsMod.MASCOT_MESSAGES.greeting,
+    ...msgsMod.MASCOT_SPAM_CLICK_MESSAGES,
+  ];
+  check(
+    "29. Hotfix: bigger mobile Kuro reactive to kuromatesRevealed, 9 greetings, 160ms tap debounce & spam-click reactions",
+    msgsMod.MASCOT_MESSAGES.greeting.length === 9 &&
+      msgsMod.MASCOT_SPAM_CLICK_MESSAGES.length === 7 &&
+      msgsMod.MASCOT_SPAM_CLICK_MESSAGES.includes("Stop clicking me now!") &&
+      allExtra.every((line) => line.length <= 60 && !/sample/i.test(line)) &&
+      hotfixMascot3dSrc.includes("const KURO_TAP_DEBOUNCE_MS = 160;") &&
+      (hotfixMascot3dSrc.match(/KURO_TAP_DEBOUNCE_MS/g) ?? []).length >= 3 &&
+      hotfixHomeSrc.includes("recentKuroTapTimesRef") &&
+      hotfixHomeSrc.includes("spamClickIdxRef") &&
+      hotfixHomeSrc.includes("MASCOT_SPAM_CLICK_MESSAGES") &&
+      hotfixHomeSrc.includes("w-[min(324px,42dvh)] pt-[3.25rem]") &&
+      hotfixHomeSrc.includes("w-[min(254px,31dvh)] pt-[7.5rem]") &&
+      hotfixHomeSrc.includes("bottom-[calc(100%-2.6rem)]") &&
+      hotfixHomeSrc.includes("bottom-[calc(100%-1.8rem)]") &&
+      !hotfixHomeSrc.includes("canTapAdvance"),
+    `greetings=${msgsMod.MASCOT_MESSAGES.greeting.length}, spam=${msgsMod.MASCOT_SPAM_CLICK_MESSAGES.length}`,
   );
 }
 
