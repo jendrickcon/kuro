@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   Trash2,
+  X,
 } from "lucide-react";
 import { EpisodeMiniThumbnail } from "@/components/kuro/episodes/episode-mini-thumbnail";
 import {
@@ -984,63 +985,50 @@ export function SessionEpisodesScreen({
                     data-series-total={group.total}
                     data-kuro-spotlight="true"
                     style={{ "--kuro-stagger-delay": `${staggerDelayMs}ms` } as CSSProperties}
-                    className={`kuro-shelf-card-enter relative isolate self-start sm:flex sm:flex-col ${
+                    className={`kuro-shelf-card-enter relative isolate flex h-full flex-col ${
                       isExpanded ? "z-30" : "z-0"
                     }`}
                   >
-                    {/* Stacked Series Layers Behind Card */}
-                    {!isExpanded ? (
-                      <>
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 -z-20 translate-x-[10px] -translate-y-[8px] rounded-2xl border border-[#FAF7F2]/10 bg-[#1B1714]"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 -z-10 translate-x-[5px] -translate-y-[4px] rounded-2xl border border-[#FAF7F2]/14 bg-[#241E1A]"
-                        />
-                      </>
-                    ) : null}
+                    {/* Stacked Series Layers Behind Card (always visible for cohesive physical stack) */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 -z-20 translate-x-[8px] -translate-y-[6px] rounded-2xl border border-[#FAF7F2]/10 bg-[#1B1714]"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 -z-10 translate-x-[4px] -translate-y-[3px] rounded-2xl border border-[#FAF7F2]/14 bg-[#241E1A]"
+                    />
 
-                    <div className="kuro-spotlight-card kuro-poster-card-hover flex flex-1 flex-col overflow-hidden rounded-2xl border border-[#FAF7F2]/14 bg-[var(--kuro-studio-surface)]">
+                    <div className="kuro-spotlight-card kuro-poster-card-hover relative flex h-full flex-1 flex-col overflow-hidden rounded-2xl border border-[#FAF7F2]/14 bg-[var(--kuro-studio-surface)]">
+                      {/* Collapsed card stays in normal flow at all times -> 0px height jump on expand */}
                       <button
                         type="button"
                         data-kuro-series-toggle={group.seriesId}
                         aria-expanded={isExpanded}
+                        aria-hidden={isExpanded}
+                        tabIndex={isExpanded ? -1 : 0}
                         onClick={() =>
                           setExpandedSeriesId((prev) =>
                             prev === group.seriesId ? null : group.seriesId,
                           )
                         }
-                        className="kuro-interactive group flex w-full flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--kuro-studio-accent)]"
+                        className="kuro-interactive group flex h-full w-full flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--kuro-studio-accent)]"
                       >
-                        {!isExpanded ? (
-                          <div className="relative w-full overflow-hidden rounded-t-2xl">
-                            <EpisodeMiniThumbnail
-                              hosts={lead.episode.hosts}
-                              studioStyle={lead.studioStyle ?? DEFAULT_STUDIO_STYLE_CONFIG}
-                              durationLabel={totalDurLabel}
-                              progressPercent={0}
-                              variant="grid"
-                            />
-                            <span className="pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-[#FAF7F2]/22 bg-[#141210]/86 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide text-[#FAF7F2] backdrop-blur-xs">
-                              <Layers aria-hidden="true" className="h-3 w-3 text-[#FFAA78]" />
-                              {group.total}-Part Series
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-2 px-4 pt-3.5">
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[#FAF7F2]/20 bg-[#141210]/86 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide text-[#FAF7F2]">
-                              <Layers aria-hidden="true" className="h-3 w-3 text-[#FFAA78]" />
-                              {group.total}-Part Series
-                            </span>
-                            <span className="font-mono-kuro text-[11px] text-[#C8B9A8]">
-                              {totalDurLabel} total
-                            </span>
-                          </div>
-                        )}
+                        <div className="relative w-full overflow-hidden rounded-t-2xl">
+                          <EpisodeMiniThumbnail
+                            hosts={lead.episode.hosts}
+                            studioStyle={lead.studioStyle ?? DEFAULT_STUDIO_STYLE_CONFIG}
+                            durationLabel={totalDurLabel}
+                            progressPercent={0}
+                            variant="grid"
+                          />
+                          <span className="pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full border border-[#FAF7F2]/22 bg-[#141210]/86 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide text-[#FAF7F2] backdrop-blur-xs">
+                            <Layers aria-hidden="true" className="h-3 w-3 text-[#FFAA78]" />
+                            {group.total}-Part Series
+                          </span>
+                        </div>
 
-                        <div className="flex items-start justify-between gap-2 px-4 py-3.5">
+                        <div className="flex flex-1 items-start justify-between gap-2 px-4 py-3.5">
                           <div className="min-w-0 space-y-1">
                             <h3 className="kuro-clamp-2 font-display text-[15px] leading-snug font-semibold text-[var(--kuro-studio-ink)] lg:text-base">
                               {leadTitle}
@@ -1058,56 +1046,84 @@ export function SessionEpisodesScreen({
                         </div>
                       </button>
 
+                      {/* In-place overlay drawer (0px height jump, zero sibling shift) */}
                       {isExpanded ? (
                         <div
                           data-kuro-series-drawer={group.seriesId}
-                          className="space-y-1.5 border-t border-[#FAF7F2]/10 bg-[#161310]/80 p-3"
+                          role="region"
+                          aria-label={`${leadTitle} parts`}
+                          className="absolute inset-0 z-20 flex flex-col overflow-hidden rounded-2xl border border-[#FFAA78]/35 bg-[#171310] p-3.5 shadow-xl sm:p-4"
                         >
-                          {group.parts.map((partEntry) => {
-                            const partMeta = deriveEpisodePlaybackMeta(partEntry.snapshot);
-                            const partNum = partEntry.episode.series?.part ?? 1;
-                            const isPartOfflineBlocked =
-                              !isOnline && !partEntry.savedOffline && !partEntry.hasInMemoryAudio;
-                            return (
-                              <button
-                                key={partEntry.entryId}
-                                type="button"
-                                disabled={isPartOfflineBlocked}
-                                onClick={() =>
-                                  episodesMockPreview
-                                    ? onTrySample()
-                                    : onPlayEpisode(partEntry.entryId, partMeta.ctaMode)
-                                }
-                                className="kuro-interactive flex w-full items-center justify-between gap-3 rounded-xl border border-[#FAF7F2]/10 bg-[#1E1A17] px-3 py-2.5 text-left transition-colors hover:border-[#FFAA78]/45 hover:bg-[#27211D] disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                <div className="flex min-w-0 items-center gap-2.5">
-                                  <span className="font-mono-kuro inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#D94B2B]/18 text-xs font-bold text-[#FFAA78]">
-                                    P{partNum}
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="truncate font-display text-xs font-semibold text-[#FAF7F2] sm:text-sm">
-                                      {partEntry.episode.title}
-                                    </p>
-                                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[#C8B9A8]">
-                                      <span className="font-mono-kuro">{partMeta.durationLabel}</span>
-                                      {partEntry.savedOffline ? (
-                                        <span className="font-semibold text-emerald-200">
-                                          Saved offline ✓
-                                        </span>
-                                      ) : null}
-                                    </div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="inline-flex items-center gap-1 text-[10.5px] font-bold tracking-wide text-[#FFAA78]">
+                                <Layers aria-hidden="true" className="h-3 w-3 shrink-0" />
+                                {group.total}-Part Series
+                              </p>
+                              <h3 className="truncate font-display text-sm leading-snug font-bold text-[#FAF7F2] sm:text-[15px]">
+                                {leadTitle}
+                              </h3>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label="Close series parts"
+                              onClick={() => setExpandedSeriesId(null)}
+                              className="kuro-interactive inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#FAF7F2]/14 bg-[#221C18] text-[#FAF7F2]/85 hover:border-[#FFAA78]/50 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)]"
+                            >
+                              <X aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
+                            </button>
+                          </div>
+
+                          <div className="my-2.5 border-b border-[#FAF7F2]/10" />
+
+                          <div className="flex flex-1 flex-col justify-center gap-2 overflow-y-auto pr-0.5">
+                            {group.parts.map((partEntry) => {
+                              const partMeta = deriveEpisodePlaybackMeta(partEntry.snapshot);
+                              const partNum = partEntry.episode.series?.part ?? 1;
+                              const isPartOfflineBlocked =
+                                !isOnline && !partEntry.savedOffline && !partEntry.hasInMemoryAudio;
+                              const partLabel =
+                                partEntry.episode.title
+                                  .replace(/^.+?[—–-]\s*Part\s+\d+\s*:?\s*/i, "")
+                                  .trim() || partEntry.episode.title;
+                              return (
+                                <button
+                                  key={partEntry.entryId}
+                                  type="button"
+                                  disabled={isPartOfflineBlocked}
+                                  onClick={() =>
+                                    episodesMockPreview
+                                      ? onTrySample()
+                                      : onPlayEpisode(partEntry.entryId, partMeta.ctaMode)
+                                  }
+                                  className="kuro-interactive flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#FAF7F2]/10 bg-[#1F1A17] px-2.5 py-2 text-left transition-colors hover:border-[#FFAA78]/50 hover:bg-[#27211D] disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    <span className="font-mono-kuro shrink-0 rounded-md bg-[#14110F] px-2 py-0.5 text-[11px] font-bold text-[#FAF7F2]">
+                                      Ep {partNum}
+                                    </span>
+                                    <span className="truncate font-display text-xs font-semibold text-[#FAF7F2]">
+                                      {partLabel}
+                                    </span>
                                   </div>
-                                </div>
-                                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#141210] text-[#FAF7F2]">
-                                  {partMeta.ctaMode === "replay" ? (
-                                    <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
-                                  ) : (
-                                    <PlayGlyph className="ml-0.5 h-3.5 w-3.5" />
-                                  )}
-                                </span>
-                              </button>
-                            );
-                          })}
+                                  <div className="flex shrink-0 items-center gap-1.5">
+                                    <span className="font-mono-kuro text-[11px] text-[#C8B9A8]">
+                                      {partMeta.durationLabel}
+                                    </span>
+                                    <span
+                                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                                        isPartOfflineBlocked
+                                          ? "bg-[#FAF7F2]/8 text-[#C8B9A8]"
+                                          : "bg-emerald-500/15 text-emerald-200"
+                                      }`}
+                                    >
+                                      {isPartOfflineBlocked ? "Offline" : "Ready"}
+                                    </span>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
                       ) : null}
                     </div>
@@ -1134,9 +1150,7 @@ export function SessionEpisodesScreen({
                 hostNames: cardHostNames,
               });
               const staggerDelayMs = Math.min(idx, 5) * 45;
-              const isCardMenuOpen =
-                openMenuId === `recent-mobile-${entry.entryId}` ||
-                openMenuId === `recent-grid-${entry.entryId}`;
+              const isCardMenuOpen = openMenuId === `recent-grid-${entry.entryId}`;
 
               return (
                 <li
@@ -1145,121 +1159,12 @@ export function SessionEpisodesScreen({
                   data-saved-offline={entry.savedOffline ? "true" : undefined}
                   data-offline-unavailable={isOfflineUnavailable ? "true" : undefined}
                   style={{ "--kuro-stagger-delay": `${staggerDelayMs}ms` } as CSSProperties}
-                  className={`kuro-spotlight-card kuro-poster-card-hover kuro-shelf-card-enter relative rounded-2xl border border-[#FAF7F2]/10 bg-[var(--kuro-studio-surface)] p-0 sm:flex sm:flex-col ${
+                  className={`kuro-spotlight-card kuro-poster-card-hover kuro-shelf-card-enter relative flex flex-col rounded-2xl border border-[#FAF7F2]/10 bg-[var(--kuro-studio-surface)] p-0 ${
                     isCardMenuOpen ? "z-30" : "z-0"
                   }`}
                 >
-                  {/* Mobile compact horizontal row (< 640px) */}
-                  <div className="flex items-center gap-3 p-2.5 sm:hidden">
-                    <button
-                      type="button"
-                      disabled={!canOpenCard}
-                      aria-disabled={!canOpenCard}
-                      onClick={() =>
-                        episodesMockPreview
-                          ? onTrySample()
-                          : onPlayEpisode(entry.entryId, meta.ctaMode)
-                      }
-                      aria-label={
-                        isOfflineUnavailable
-                          ? `${entry.episode.title} not downloaded for offline playback`
-                          : buildFeaturedPlayAriaLabel(meta.ctaLabel, entry.episode.title)
-                      }
-                      className={`kuro-interactive group flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kuro-studio-accent)] disabled:cursor-not-allowed ${
-                        isOfflineUnavailable
-                          ? "kuro-episode-offline-unavailable"
-                          : "disabled:opacity-55"
-                      }`}
-                    >
-                      <div className="shrink-0">
-                        <EpisodeMiniThumbnail
-                          hosts={entry.episode.hosts}
-                          studioStyle={entry.studioStyle ?? DEFAULT_STUDIO_STYLE_CONFIG}
-                          durationLabel={meta.durationLabel}
-                          progressPercent={meta.progressPercent}
-                          variant="compact"
-                        />
-                      </div>
-
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <h3 className="kuro-clamp-2 font-display text-sm leading-snug font-semibold text-[var(--kuro-studio-ink)]">
-                          {entry.episode.title}
-                        </h3>
-                        <p className="text-[11.5px] leading-snug text-[#A89A8B]">{cardSubtext}</p>
-                        {(meta.isInProgress || entry.savedOffline || isOfflineUnavailable) ? (
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--kuro-studio-muted)]">
-                            {meta.isInProgress ? (
-                              <span className="kuro-tabular font-mono-kuro text-[var(--kuro-studio-ink)]">
-                                {meta.progressPercent}%
-                              </span>
-                            ) : null}
-                            {entry.savedOffline ? (
-                              <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
-                                Saved offline ✓
-                              </span>
-                            ) : isOfflineUnavailable ? (
-                              <span className="text-[10px] font-semibold text-[var(--kuro-studio-muted)]">
-                                Not downloaded · Connect to Wi-Fi
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </div>
-                    </button>
-
-                    <div className="flex shrink-0 items-center gap-1">
-                      <EpisodeOverflowMenu
-                        menuId={`recent-mobile-${entry.entryId}`}
-                        openMenuId={openMenuId}
-                        onToggleMenu={setOpenMenuId}
-                        title={entry.episode.title}
-                        wavReady={wavReady}
-                        transcriptReady={transcriptReady}
-                        savedOffline={entry.savedOffline}
-                        canSaveOffline={wavReady}
-                        isSavingOffline={isSavingOffline}
-                        isExportingThisVideo={exportingVideoState?.entryId === entry.entryId}
-                        isAnyVideoExporting={Boolean(exportingVideoState)}
-                        onSaveOffline={() => void triggerSaveOffline(entry.entryId)}
-                        onRemoveOfflineCopy={() => void triggerRemoveOfflineCopy(entry.entryId)}
-                        onDownloadWav={() => {
-                          if (episodesMockPreview) {
-                            setDownloadFeedback("Preview Mode — exit to download real episodes.");
-                            return;
-                          }
-                          const res = downloadCompiledEpisodeWav(entry.controller);
-                          if (res) setDownloadFeedback(`Downloaded WAV (${res.filename})`);
-                        }}
-                        onDownloadVideo={() => {
-                          if (episodesMockPreview) {
-                            setDownloadFeedback("Preview Mode — exit to export real episodes.");
-                            return;
-                          }
-                          void triggerDownloadVideo(entry);
-                        }}
-                        onDownloadTranscript={() => {
-                          if (episodesMockPreview) {
-                            setDownloadFeedback("Preview Mode — exit to download real transcripts.");
-                            return;
-                          }
-                          const res = downloadEpisodeTranscriptFile(entry.episode);
-                          setDownloadFeedback(`Downloaded transcript (${res.filename})`);
-                        }}
-                        onRemove={() => {
-                          if (episodesMockPreview) {
-                            setDownloadFeedback("Preview Mode — exit to remove real episodes.");
-                            return;
-                          }
-                          onRemoveEpisode(entry.entryId);
-                        }}
-                        compactButton
-                        placement="up"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Tablet / Desktop full-bleed poster card (>= 640px) */}
-                  <div className="hidden sm:flex sm:flex-1 sm:flex-col sm:justify-between">
+                  {/* Unified full-bleed poster card across mobile, tablet, and desktop */}
+                  <div className="flex h-full flex-1 flex-col justify-between">
                     <button
                       type="button"
                       disabled={!canOpenCard}

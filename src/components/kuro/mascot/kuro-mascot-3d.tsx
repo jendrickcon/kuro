@@ -517,8 +517,8 @@ export function KuroMascot3D({
       camera.position.set(0, 0.04, 5.65);
       camera.lookAt(0, -0.05, 0);
     } else {
-      camera.position.set(0, -0.05, 5.75);
-      camera.lookAt(0, -0.06, 0);
+      camera.position.set(0, -0.24, 6.08);
+      camera.lookAt(0, -0.24, 0);
     }
 
     // Procedural Studio Environment Map
@@ -585,8 +585,9 @@ export function KuroMascot3D({
     scene.add(rig.root);
 
     const updateSize = () => {
-      const w = Math.max(1, hostEl.clientWidth);
-      const h = Math.max(1, hostEl.clientHeight);
+      if (hostEl.clientWidth < 8 || hostEl.clientHeight < 8) return;
+      const w = hostEl.clientWidth;
+      const h = hostEl.clientHeight;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       applyPixelRatio();
@@ -648,6 +649,24 @@ export function KuroMascot3D({
       (typeof document !== "undefined" && document.hidden) ||
       !isIntersecting;
 
+    let scheduleNextFrame: () => void = () => {};
+
+    const resumeLoopWithGrace = () => {
+      if (shouldPauseLoop()) return;
+      cancelAnimationFrame(rafId);
+      clearTimeout(timeoutId);
+      const now = performance.now();
+      lastTimeMs = now;
+      resumeGraceUntilMs = now + RESUME_GRACE_MS;
+      perfGuard.start(now);
+      fpsFrames = 0;
+      fpsWindowStart = now;
+      if (hostEl.clientWidth >= 8 && hostEl.clientHeight >= 8) {
+        updateSize();
+      }
+      scheduleNextFrame();
+    };
+
     const handleContextLost = (e: Event) => {
       e.preventDefault();
       isContextLost = true;
@@ -658,11 +677,8 @@ export function KuroMascot3D({
     const handleContextRestored = () => {
       if (disposed) return;
       isContextLost = false;
-      lastTimeMs = performance.now();
-      perfGuard.start(lastTimeMs);
-      updateSize();
       onReadyRef.current?.();
-      scheduleNextFrame();
+      resumeLoopWithGrace();
     };
     canvas.addEventListener("webglcontextlost", handleContextLost);
     canvas.addEventListener("webglcontextrestored", handleContextRestored);
@@ -690,7 +706,7 @@ export function KuroMascot3D({
       }
     };
 
-    const scheduleNextFrame = () => {
+    scheduleNextFrame = () => {
       if (shouldPauseLoop()) return;
       if (isSoftwareGl) {
         afterDraw(tick);
@@ -730,9 +746,9 @@ export function KuroMascot3D({
       if (lastAppliedLowPower !== lowPowerModeRef.current) {
         lastAppliedLowPower = lowPowerModeRef.current;
         applyPixelRatio();
-        const w = Math.max(1, hostEl.clientWidth);
-        const h = Math.max(1, hostEl.clientHeight);
-        renderer.setSize(w, h, false);
+        if (hostEl.clientWidth >= 8 && hostEl.clientHeight >= 8) {
+          renderer.setSize(hostEl.clientWidth, hostEl.clientHeight, false);
+        }
       }
 
       // 1. Step damped pointer physics (local viewport gaze -> shared hero ref -> external target)
@@ -1295,12 +1311,7 @@ export function KuroMascot3D({
 
     const handleWindowFocus = () => {
       isWindowFocused = true;
-      if (!disposed && !isContextLost && isIntersecting && !document.hidden) {
-        lastTimeMs = performance.now();
-        resumeGraceUntilMs = lastTimeMs + RESUME_GRACE_MS;
-        perfGuard.start(lastTimeMs);
-        scheduleNextFrame();
-      }
+      resumeLoopWithGrace();
     };
     const handleWindowBlur = () => {
       isWindowFocused = false;
@@ -1309,11 +1320,8 @@ export function KuroMascot3D({
       if (document.hidden) {
         cancelAnimationFrame(rafId);
         clearTimeout(timeoutId);
-      } else if (!disposed && !isContextLost && isIntersecting) {
-        lastTimeMs = performance.now();
-        resumeGraceUntilMs = lastTimeMs + RESUME_GRACE_MS;
-        perfGuard.start(lastTimeMs);
-        scheduleNextFrame();
+      } else {
+        resumeLoopWithGrace();
       }
     };
     window.addEventListener("focus", handleWindowFocus);
@@ -1325,13 +1333,13 @@ export function KuroMascot3D({
       intersectionObserver = new IntersectionObserver(
         (entries) => {
           const visibleNow = entries.some((entry) => entry.isIntersecting);
+          const wasIntersecting = isIntersecting;
           isIntersecting = visibleNow;
           if (!visibleNow) {
             cancelAnimationFrame(rafId);
             clearTimeout(timeoutId);
-          } else if (!disposed && !document.hidden) {
-            lastTimeMs = performance.now();
-            scheduleNextFrame();
+          } else if (!wasIntersecting && !disposed && !isContextLost && isActiveRef.current && !document.hidden) {
+            resumeLoopWithGrace();
           }
         },
         { threshold: 0.01 },
@@ -1340,14 +1348,17 @@ export function KuroMascot3D({
     }
 
     syncActiveLoopRef.current = () => {
+      if (isActiveRef.current) {
+        const rect = hostEl.getBoundingClientRect();
+        if (rect.width >= 8 && rect.height >= 8) {
+          isIntersecting = true;
+        }
+      }
       if (shouldPauseLoop()) {
         cancelAnimationFrame(rafId);
         clearTimeout(timeoutId);
       } else {
-        lastTimeMs = performance.now();
-        perfGuard.start(lastTimeMs);
-        updateSize();
-        scheduleNextFrame();
+        resumeLoopWithGrace();
       }
     };
 

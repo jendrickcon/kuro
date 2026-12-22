@@ -761,9 +761,9 @@ function createMockCanvasContext() {
       !hoverFnMatch[0].includes("CAST_LABEL_BY_ID") &&
       !hoverFnMatch[0].includes("ART_LABEL_BY_ID") &&
       homeSrc.includes('data-kuro-easter-slot="true"') &&
-      homeSrc.includes("sm:mb-4 sm:-ml-5 sm:w-[64px] sm:self-end lg:mb-6") &&
+      homeSrc.includes("sm:mb-9 sm:-ml-5 sm:w-[64px] sm:self-end md:mb-11 lg:mb-[90px] xl:mb-[98px]") &&
       homeSrc.includes("sm:w-[208px] sm:self-center") &&
-      homeSrc.includes("w-[min(220px,26dvh)] shrink-0") &&
+      homeSrc.includes("w-[min(232px,27dvh)] shrink-0") &&
       homeSrc.includes('aria-label={`Meet ${spec.name}`}') &&
       cssSrc.includes("grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.16fr);") &&
       cssSrc.includes("transform: rotate(-90deg);") &&
@@ -1144,14 +1144,14 @@ function createMockCanvasContext() {
   const kuro192Size = fs.statSync(path.join(root, "public/kuro-192.png")).size;
   const kuro512Size = fs.statSync(path.join(root, "public/kuro-512.png")).size;
   check(
-    "22. Commit 22/24/26: Full-bleed stylized Kuro icon, sw v4, device-aware InstallAppModal, zero mobile saved pill, square PWA & magnetic orb reset",
+    "22. Commit 22/24/26/28: Full-bleed stylized Kuro icon, sw v5, device-aware InstallAppModal, zero mobile saved pill, square PWA & magnetic orb reset",
     logoMarkSrc.includes("export function KuroLogoMark") &&
       logoMarkSrc.includes('src="/kuro-192.png"') &&
       appIconSvg.includes("#5CEEFF") &&
       pubIconSvg.includes("#5CEEFF") &&
       kuro192Size > 10000 &&
       kuro512Size > 50000 &&
-      swSrc.includes('CACHE_PREFIX + "v4"') &&
+      swSrc.includes('CACHE_PREFIX + "v5"') &&
       swSrc.includes('"/kuro-splash-3d-sheet.webp"') &&
       navSrc.includes("<KuroLogoMark") &&
       !navSrc.includes("{sessionCount} saved") &&
@@ -1168,7 +1168,7 @@ function createMockCanvasContext() {
       previewCompSrc.includes("aspect-[16/9]") &&
       playerCompSrc.includes("lg:rounded-3xl lg:border") &&
       !playerCompSrc.includes('className="kuro-hw-surface w-full lg:grid') &&
-      c20Mascot3dSrc.includes("camera.position.set(0, -0.05, 5.75)") &&
+      c20Mascot3dSrc.includes("camera.position.set(0, -0.24, 6.08)") &&
       formSrc.includes("resetStudioOrbOffset") &&
       cssSrc.includes('[data-kuro-magnetic-orb="true"].kuro-magnetic-orb'),
     `kuro192=${kuro192Size}B, kuro512=${kuro512Size}B`,
@@ -1266,11 +1266,12 @@ function createMockCanvasContext() {
   // bigger right-nudged Home Kuro + closer "K", and inline daily-limit counter.
   const spriteSize26 = fs.statSync(path.join(root, "public/kuro-splash-3d-sheet.webp")).size;
   check(
-    "26. Commit 26: full-bleed cream Kuro icon, 3D splash sprite sheet, 4s grace + auto-recovery + RefreshCw, varied missing copy & compact daily counter",
+    "26. Commit 26/28: full-bleed cream Kuro icon, 24-frame rAF 3D splash sprite, 4s grace + auto-recovery + RefreshCw, varied missing copy & compact daily counter",
     appIconSvg.includes('fill="url(#plushBase)"') &&
       spriteSize26 > 30000 &&
-      cssSrc.includes(".kuro-splash-3d-sprite") &&
-      cssSrc.includes("steps(11)") &&
+      splashSrc24.includes("SPLASH_FRAME_COUNT = 24") &&
+      splashSrc24.includes("w-[2400%]") &&
+      !cssSrc.includes(".kuro-splash-3d-sprite") &&
       c20Mascot3dSrc.includes("const RESUME_GRACE_MS = 4000;") &&
       c20Mascot3dSrc.includes("nowMs >= resumeGraceUntilMs") &&
       mascotWrapSrc.includes("retrySignal?: number") &&
@@ -1280,7 +1281,7 @@ function createMockCanvasContext() {
       homeSrc.includes("export const MISSING_KURO_MESSAGES") &&
       homeSrc.includes('data-kuro-restore-3d="true"') &&
       homeSrc.includes("<RefreshCw") &&
-      homeSrc.includes("lg:w-[min(420px,58dvh)] xl:w-[min(460px,62dvh)]") &&
+      homeSrc.includes("lg:w-[min(468px,64dvh)] xl:w-[min(508px,68dvh)]") &&
       homeSrc.includes("sm:-ml-5") &&
       formSrc.includes("left today") &&
       !formSrc.includes("daily episodes remaining"),
@@ -1337,6 +1338,53 @@ function createMockCanvasContext() {
       episodesSrc.includes("data-kuro-series-drawer={group.seriesId}") &&
       Boolean(seriesGroup27 && seriesGroup27.kind === "series" && seriesGroup27.total === 3 && seriesGroup27.parts.length === 3),
     `seriesParts=${seriesGroup27 && seriesGroup27.kind === "series" ? seriesGroup27.parts.length : 0}`,
+  );
+  // Commit 28 check: pause-gap performance-guard fix, unified resumeLoopWithGrace + <8px updateSize guard,
+  // 24-frame rAF 3D splash player, tight bubble-adjacent restart button, in-place absolute series overlay & unified mobile poster cards.
+  const perfGuardSrc28 = read("src/lib/experience/webgl/performance-guard.ts");
+  const perfGuardMod28 = await import("@/lib/experience/webgl/performance-guard");
+  const pg28 = perfGuardMod28.createPerformanceGuard({
+    warmupMs: 1800,
+    minAcceptableFps: 24,
+    sustainedLowFpsMs: 2000,
+    windowSampleMs: 500,
+  });
+  pg28.start(0);
+  pg28.recordFrame(2000, "active");
+  const gapResult28 = pg28.recordFrame(22000, "active"); // 20s screen-pause gap
+  const zeroGap28 = pg28.recordFrame(22000, "active");
+  const seriesCardBlock28 = episodesSrc.slice(
+    episodesSrc.indexOf("data-kuro-series-card={group.seriesId}"),
+    episodesSrc.indexOf("const entry = group.entry;"),
+  );
+  check(
+    "28. Commit 28: pause-gap perf guard, 3D return resumeLoopWithGrace, 24f rAF splash, tight restart button, in-place series overlay & unified mobile posters",
+    perfGuardSrc28.includes("elapsedMs > 1500") &&
+      perfGuardSrc28.includes("elapsedMs <= 0") &&
+      !gapResult28.downgraded &&
+      gapResult28.lowFpsStreakMs === 0 &&
+      !zeroGap28.downgraded &&
+      c20Mascot3dSrc.includes("const resumeLoopWithGrace = () => {") &&
+      c20Mascot3dSrc.includes("hostEl.clientWidth < 8 || hostEl.clientHeight < 8") &&
+      c20Mascot3dSrc.includes("camera.position.set(0, -0.24, 6.08)") &&
+      c20Mascot3dSrc.includes("camera.lookAt(0, -0.24, 0)") &&
+      c20Mascot3dSrc.includes("const rect = hostEl.getBoundingClientRect();") &&
+      (c20Mascot3dSrc.match(/resumeLoopWithGrace\(\)/g) ?? []).length >= 4 &&
+      splashSrc24.includes("SPLASH_FRAME_COUNT = 24") &&
+      splashSrc24.includes("SPLASH_ANIM_DURATION_MS = 1450") &&
+      splashSrc24.includes("requestAnimationFrame") &&
+      splashSrc24.includes('data-testid="splash-kuro-3d-img"') &&
+      spriteSize26 > 30000 &&
+      spriteSize26 <= 350000 &&
+      homeSrc.includes("!mx-0") &&
+      homeSrc.includes("top-1/2 left-full ml-1.5") &&
+      !seriesCardBlock28.includes("self-start") &&
+      seriesCardBlock28.includes("absolute inset-0 z-20 flex flex-col overflow-hidden") &&
+      seriesCardBlock28.includes('aria-label="Close series parts"') &&
+      !episodesSrc.includes("recent-mobile-") &&
+      !episodesSrc.includes("hidden sm:flex sm:flex-1 sm:flex-col sm:justify-between") &&
+      episodesSrc.includes("flex h-full flex-1 flex-col justify-between"),
+    `sprite=${spriteSize26}B, gapStreak=${gapResult28.lowFpsStreakMs}`,
   );
 }
 

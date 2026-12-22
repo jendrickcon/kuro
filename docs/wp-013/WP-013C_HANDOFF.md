@@ -343,3 +343,35 @@ Verified across `1280×800`, `390×844`, `320×667`, and `prefers-reduced-motion
   - Desktop `#episodes` 5-click Preview Mode: centered heading Create CTA, no redundant creating banner (`hasRedundantBanner: false`), active bottom-right cooking island (`hasCookingIsland: true`), `<RotateCcw />` replay hover icon on finished episode, stacked `3-Part Series` card (`9:26 total`) opening crisp in-place 1-column `P1`/`P2`/`P3` drawer (`partButtons: 3`, neighbor cards undisturbed).
   - Mobile `390×844` `#episodes` (with 1 locally mocked episode): heading CTA hidden by `hidden md:block`, centered floating `+ Create new episode` island (`centerDeltaPx: 0`, `gapAboveNavPx: 14`) cleanly positioned above bottom nav pill. Mobile `320×667`: `0px` overflow.
   - `:3086` server stopped cleanly and all temporary capture/QA scripts removed.
+
+---
+
+## 14. Final Pre-Merge Micro-Fix — 3D Return Guard, 24-Frame rAF Splash, Home Framing/Floor Alignment, In-Place Series Overlay & Unified Mobile Poster Cards (Commit 28)
+
+### Commit 28 — Summary of Changes
+- **P0 3D Return Persistence (`src/lib/experience/webgl/performance-guard.ts`, `src/components/kuro/mascot/kuro-mascot-3d.tsx`):**
+  - Guarded `recordFrame()` against `elapsedMs <= 0` and screen/tab pause gaps (`elapsedMs > 1500` resets `windowStartMs` & `windowFrames` without incrementing `lowFpsStreakMs`).
+  - Added unified `resumeLoopWithGrace()` (`cancelAnimationFrame`/`clearTimeout`, fresh `lastTimeMs`, `resumeGraceUntilMs = now + RESUME_GRACE_MS`, `perfGuard.start(now)`, `fps` reset, `>= 8px`-guarded `updateSize()`, `scheduleNextFrame()`) invoked across `syncActiveLoopRef.current`, `IntersectionObserver` (`false -> true` transition), `handleWindowFocus`, `handleVisibilityChange`, and `handleContextRestored`.
+  - Re-checked `hostEl.getBoundingClientRect()` (`width >= 8 && height >= 8`) when `isActiveRef.current` turns `true` so returning from `#create`/`#episodes` immediately marks `isIntersecting = true`, and guarded `updateSize()` / `renderer.setSize()` against `0×0` `display: none` boxes.
+- **Smooth 24-Frame 3D Splash Sprite (`public/kuro-splash-3d-sheet.webp`, `src/components/kuro/splash-screen.tsx`, `src/app/globals.css`, `public/sw.js`):**
+  - Regenerated `public/kuro-splash-3d-sheet.webp` (`6144×256`, `24 × 256×256` transparent WebP, `176,520` B, captured live from `buildKuroMascotRig` + `RoomEnvironment` at `camera (0, -0.06, 6.65)` with generous margins across all 24 frames: front pop-in → full 360° celebratory spin → happy `^ ^` & starry sway → settled front-facing neutral).
+  - Replaced CSS `background-position` sprite keyframes with a deterministic `requestAnimationFrame` `<img>` translator (`w-[2400%]`, `1450ms`, waiting for `onLoad` / `complete && naturalWidth > 0`, locking frame `23` under `prefers-reduced-motion`, keeping `<KuroMascotSvg />` `onError` fallback intact). Removed dead `.kuro-splash-3d-sprite` CSS rules and bumped `public/sw.js` cache to `CACHE_PREFIX + "v5"`.
+- **Zero Bottom Clip, Bigger Home Kuro, Floor-Aligned `"K"` & Tight Restart Button (`src/components/kuro/mascot/kuro-mascot-3d.tsx`, `src/components/kuro/home-screen.tsx`):**
+  - Shifted Home 3D camera to `(0, -0.24, 6.08)` looking at `(0, -0.24, 0)` while keeping `maxDownY = 0.14` so Kuro's floating yellow ring never clips even on max downward drag.
+  - Enlarged `data-kuro-mascot-column` (`w-[min(232px,27dvh)] sm:w-[274px] md:w-[328px] lg:w-[min(468px,64dvh)] xl:w-[min(508px,68dvh)]`) and aligned the unopened `"K"` slot (`sm:mb-9 ... md:mb-11 lg:mb-[90px] xl:mb-[98px]`) flush with Kuro's yellow-ring floor line.
+  - Wrapped `<SpeechBubble className="... !mx-0" />` in `relative inline-flex w-fit items-center` with the `<RefreshCw />` button anchored `absolute top-1/2 left-full ml-1.5 -translate-y-1/2` (plus `!max-w-[min(calc(100vw-6.5rem),19rem)]` when `activeRenderer === "svg"` so long messages never overflow mobile viewports).
+- **In-Place Stacked 3-Part Series Overlay & Unified Mobile Poster Cards (`src/components/kuro/session-episodes-screen.tsx`):**
+  - Removed `self-start` on `data-kuro-series-card` (`flex h-full flex-col`) and kept the two offset stacked paper layers (`translate-x-[8px] -translate-y-[6px]`, `translate-x-[4px] -translate-y-[3px]`) visible in both states.
+  - Rendered the expanded series parts drawer (`data-kuro-series-drawer`) as an opaque `absolute inset-0 z-20 ... bg-[#171310]` overlay with `Ep N` badges, stripped part subtitles, durations, `Ready`/`Offline` status pills, and square `×` close button (`aria-label="Close series parts"`), yielding `0px` height jump and zero sibling shift.
+  - Removed the legacy `sm:hidden` compact horizontal row (`recent-mobile-*`) so normal episodes, stacked series cards, and Sample Preview all render as unified full-bleed poster cards (`flex h-full flex-1 flex-col justify-between`) across mobile, tablet, and desktop.
+- **Test Alignment (`scripts/test-wp-013c.mjs`):** Updated Checks 15, 22, and 26, and added Check 28 (including live `performance-guard` pause-gap unit check).
+
+### Verification & Built-Production Chromium QA (Commit 28)
+- **Deterministic Suites + Build (exit `0`, zero paid API calls):** `npm run typecheck`, `npm run lint` (`0` errors, `0` warnings), `npm run test:wp-013c` (`28/28`), `npm run test:wp-012-8:episodes` (`23/23`), `npm run test:wp-012-8:mascot-parity`, `npm run test:wp-012-7`, `npm run test:mascot-home`, `npm run test:hero-interaction` (`29/29`), `npm run test:experience` (`24/24`), and `npm run build` (Next.js 16.4.6 Turbopack). Approved dependencies unchanged (`10` runtime / `9` dev).
+- **Live Headless Chromium QA (`127.0.0.1:3086`, real `AMD Radeon(TM) 610M` D3D11 GPU):**
+  - **24-frame Splash:** Verified distinct animated frames on initial load (`0%` → `-54.1667%` → `-95.8333%`), clean full replay on page reload (`-8.33333%` → `-25%` → `-95.8333%`), and reduced-motion settled frame + fast `380ms` exit.
+  - **Home → Create (`4.5s`) → Home (`2.2s`):** `HOME_HAS_CANVAS: true`, `HOME_AFTER_RETURN: { hasCanvas: true, canvasW: 508, canvasH: 460, restoreCount: 0 }`.
+  - **Home Framing & `"K"` Alignment (`1280×800`):** Simulated downward drag showed zero bottom yellow-ring clipping; pixel measurement after `xl:mb-[98px]` tune confirmed `ring_bottom_y = 574`, `k_bottom_y = 580` (`diff = 6px`).
+  - **Fallback Restart Button:** Verified exact `gapPx: 6` beside `"Where did Kuro go?"` with `overflowX: 0` at both `1280×800` (`restoreRight: 1047`) and `390×844` (`restoreRight: 315`).
+  - **In-Place Series Overlay & Mobile Poster Parity:** Desktop `SERIES_HEIGHTS` before/after expand: `seriesH: 316.44`, `prevH: 316.44`, `nextH: 316.44` (`deltaSeries: 0`, `deltaPrev: 0`, `deltaNext: 0`, `partBtns: 3`, opaque `bg-[#171310]` zero bleed-through, `×` closes cleanly). Mobile `390×844`: `3` unified `358px`-wide full-bleed poster cards (`thumbCount: 3`, `overflowX: 0`).
+  - Production server stopped cleanly and all temporary scratch scripts/captures removed.

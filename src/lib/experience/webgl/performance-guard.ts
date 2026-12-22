@@ -94,6 +94,25 @@ export function createPerformanceGuard(
 
       windowFrames += 1;
       const elapsedMs = nowMs - windowStartMs;
+      if (elapsedMs <= 0) {
+        return {
+          downgraded: false,
+          measuredFps: lastMeasuredFps,
+          lowFpsStreakMs,
+          inWarmup: false,
+        };
+      }
+      if (elapsedMs > 1500) {
+        // Tab or screen pause gap — treat as a clean resume rather than 0 FPS.
+        windowStartMs = nowMs;
+        windowFrames = 0;
+        return {
+          downgraded: false,
+          measuredFps: lastMeasuredFps,
+          lowFpsStreakMs,
+          inWarmup: false,
+        };
+      }
       if (elapsedMs < windowSampleMs) {
         return {
           downgraded: false,

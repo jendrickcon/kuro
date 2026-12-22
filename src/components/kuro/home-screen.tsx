@@ -925,36 +925,40 @@ export function HomeScreen({
         <div className="order-1 flex min-w-0 flex-col items-center gap-3 pt-12 sm:flex-row sm:items-center sm:justify-center sm:gap-2 sm:pt-0 md:gap-1 lg:order-2 lg:pl-12 xl:pl-16">
           <div
             data-kuro-mascot-column="true"
-            className="relative -my-4 flex w-[min(220px,26dvh)] shrink-0 flex-col items-center pt-[4.5rem] sm:-my-5 sm:w-[254px] sm:pt-[4.75rem] md:w-[304px] lg:w-[min(420px,58dvh)] xl:w-[min(460px,62dvh)]"
+            className="relative -my-4 flex w-[min(232px,27dvh)] shrink-0 flex-col items-center pt-[4.5rem] sm:-my-5 sm:w-[274px] sm:pt-[4.75rem] md:w-[328px] lg:w-[min(468px,64dvh)] xl:w-[min(508px,68dvh)]"
           >
             <div className="relative aspect-square w-full">
               <div
                 data-kuro-bubble-anchor="true"
-                className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 flex w-[min(90vw,23rem)] -translate-x-1/2 items-center justify-center gap-2"
+                className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 flex w-[min(90vw,23rem)] -translate-x-1/2 items-center justify-center"
               >
-                <SpeechBubble
-                  message={
-                    poofMessage ??
-                    (activeRenderer === "svg"
-                      ? MISSING_KURO_MESSAGES[missingMsgIndex] ?? "Where did Kuro go?"
-                      : bubbleMessage)
-                  }
-                  announce={Boolean(poofMessage) || bubble.announce}
-                  reducedMotion={prefersReducedMotion}
-                  tone="studio"
-                  className="kuro-speech-bubble pointer-events-auto"
-                />
-                {activeRenderer === "svg" ? (
-                  <button
-                    type="button"
-                    data-kuro-restore-3d="true"
-                    aria-label="Bring 3D Kuro back"
-                    onClick={() => setKuroRetrySignal((n) => n + 1)}
-                    className="kuro-interactive pointer-events-auto inline-flex h-9 w-9 min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#FAF7F2]/18 bg-[#1E1A17]/92 text-[#FAF7F2]/85 shadow-lg transition-colors hover:border-[#38E8FF]/60 hover:text-[#38E8FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38E8FF]"
-                  >
-                    <RefreshCw aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
-                  </button>
-                ) : null}
+                <div className="relative inline-flex w-fit items-center">
+                  <SpeechBubble
+                    message={
+                      poofMessage ??
+                      (activeRenderer === "svg"
+                        ? MISSING_KURO_MESSAGES[missingMsgIndex] ?? "Where did Kuro go?"
+                        : bubbleMessage)
+                    }
+                    announce={Boolean(poofMessage) || bubble.announce}
+                    reducedMotion={prefersReducedMotion}
+                    tone="studio"
+                    className={`kuro-speech-bubble pointer-events-auto !mx-0 ${
+                      activeRenderer === "svg" ? "!max-w-[min(calc(100vw-6.5rem),19rem)]" : ""
+                    }`}
+                  />
+                  {activeRenderer === "svg" ? (
+                    <button
+                      type="button"
+                      data-kuro-restore-3d="true"
+                      aria-label="Bring 3D Kuro back"
+                      onClick={() => setKuroRetrySignal((n) => n + 1)}
+                      className="kuro-interactive pointer-events-auto absolute top-1/2 left-full ml-1.5 inline-flex h-9 w-9 min-h-9 min-w-9 shrink-0 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[#FAF7F2]/18 bg-[#1E1A17]/92 text-[#FAF7F2]/85 shadow-lg transition-colors hover:border-[#38E8FF]/60 hover:text-[#38E8FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38E8FF]"
+                    >
+                      <RefreshCw aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
+                    </button>
+                  ) : null}
+                </div>
               </div>
               <KuroMascot
                 state={bubble.message.state}
@@ -985,7 +989,7 @@ export function HomeScreen({
             className={`kuro-easter-slot relative hidden shrink-0 items-center justify-center transition-[width] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:flex ${
               kuromatesRevealed
                 ? "sm:w-[208px] sm:self-center sm:pt-12"
-                : "sm:mb-4 sm:-ml-5 sm:w-[64px] sm:self-end lg:mb-6"
+                : "sm:mb-9 sm:-ml-5 sm:w-[64px] sm:self-end md:mb-11 lg:mb-[90px] xl:mb-[98px]"
             }`}
           >
             {!kuromatesRevealed ? (
