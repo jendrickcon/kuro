@@ -58,6 +58,8 @@ Do not implement unless the Project Owner explicitly approves a later work packa
 
 > **Narrow PWA App-Shell Exception (`WP-016.7`, approved Dec 5, 2026):** A lightweight service worker (`public/sw.js`) plus a manifest may cache `/`, `_next/static/**`, and icons so Kuro can launch from scratch in Airplane Mode. It must never cache `/api/*`. Saved episodes continue to come from IndexedDB.
 
+> **Narrow Emergency Script-Fallback Exception (`WP-015`, approved Dec 25, 2026):** Optional zero-dependency server-side `fetch` failover to Groq (`openai/gpt-oss-120b`, allowlist `openai/gpt-oss-120b` / `openai/gpt-oss-20b`) is permitted strictly when both Gemini primary and fallback fail with transient capacity errors (`503`/`429`/timeout) and server-only `GROQ_API_KEY` is configured. All Groq output passes the same `assembleEpisodeCandidate`, `EpisodeSchema`, and `validateEpisodeQuality` gates; `missing_key`, auth, safety, and schema failures never trigger Groq failover.
+
 ## 5. Core User Flow
 
 1. **Create screen:** Enter a topic or pasted study text; select tone (`casual`/`serious`/`playful`), length (`quick`/`detailed`/`deep`), and hosts (`2`/`3`).

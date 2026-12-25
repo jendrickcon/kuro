@@ -81,47 +81,189 @@ const twoHostDraft = (title = "Active Recall on the Bus") => ({
     { id: "host_maya", name: "Maya", role: "explainer" },
     { id: "host_leo", name: "Leo", role: "learner" },
   ],
-  segments: Array.from({ length: 8 }, (_, idx) => ({
-    id: `seg_0${idx + 1}`,
-    order: idx,
-    speakerId: idx % 2 === 0 ? "host_maya" : "host_leo",
-    text: `Turn ${idx + 1} explains active recall and retrieval practice for busy commuters.`,
-    emotion: idx % 2 === 0 ? "explaining" : "curious",
-    visualCue:
-      idx === 2
-        ? {
-            type: "comparison",
-            title: "Rereading vs Recall",
-            left: { label: "Rereading", value: "Feels familiar without testing memory" },
-            right: { label: "Active Recall", value: "Forces brain to retrieve concepts" },
-          }
-        : { type: "none" },
-  })),
+  segments: [
+    {
+      id: "seg_01",
+      order: 0,
+      speakerId: "host_maya",
+      text: "Most students reread lecture slides on the bus and feel productive until exam morning hits.",
+      emotion: "explaining",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_02",
+      order: 1,
+      speakerId: "host_leo",
+      text: "Wait, Maya—why does rereading feel so convincing if it barely sticks in memory later?",
+      emotion: "curious",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_03",
+      order: 2,
+      speakerId: "host_maya",
+      text: "Recognition tricks your brain. Active recall forces you to pull the idea out without looking.",
+      emotion: "explaining",
+      visualCue: {
+        type: "comparison",
+        title: "Rereading vs Recall",
+        left: { label: "Rereading", value: "Feels familiar without testing memory" },
+        right: { label: "Active Recall", value: "Forces brain to retrieve concepts" },
+      },
+    },
+    {
+      id: "seg_04",
+      order: 3,
+      speakerId: "host_leo",
+      text: "So closing the notebook and explaining a step aloud actually builds stronger neural paths?",
+      emotion: "reacting",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_05",
+      order: 4,
+      speakerId: "host_maya",
+      text: "Every struggled retrieval flags what you still miss, Leo, while passive highlighting hides blind spots.",
+      emotion: "explaining",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_06",
+      order: 5,
+      speakerId: "host_leo",
+      text: "Even getting an answer slightly wrong helps, as long as I check the real rule right afterward.",
+      emotion: "curious",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_07",
+      order: 6,
+      speakerId: "host_maya",
+      text: "Exactly—turn each heading into one quick question before your commute stops reach campus.",
+      emotion: "explaining",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_08",
+      order: 7,
+      speakerId: "host_leo",
+      text: "Active recall beats passive review because struggling to retrieve an answer wires it for exams.",
+      emotion: "neutral",
+      visualCue: { type: "none" },
+    },
+  ],
 });
 
 const threeHostDraft = () => ({
   title: "Spaced Repetition: Study Timing",
   hosts: [
-    { id: "host_1", name: "Aria", role: "explainer" },
-    { id: "host_2", name: "Devon", role: "learner" },
-    { id: "host_3", name: "Nadia", role: "skeptic" },
+    { id: "host_maya", name: "Aria", role: "explainer" },
+    { id: "host_leo", name: "Devon", role: "learner" },
+    { id: "host_sam", name: "Nadia", role: "skeptic" },
   ],
-  segments: Array.from({ length: 12 }, (_, idx) => ({
-    id: `seg_${String(idx + 1).padStart(2, "0")}`,
-    order: idx,
-    speakerId: idx % 3 === 0 ? "host_1" : idx % 3 === 1 ? "host_2" : "host_3",
-    text: `Turn ${idx + 1} breaks down spacing gaps, forgetting curves, and exam retention.`,
-    emotion: idx % 3 === 2 ? "reacting" : idx % 3 === 0 ? "explaining" : "curious",
-    visualCue:
-      idx === 3
-        ? {
-            type: "fact-card",
-            title: "Spacing Advantage",
-            value: "3x Longer",
-            explanation: "Spaced intervals beat single-night cramming for delayed recall.",
-          }
-        : { type: "none" },
-  })),
+  segments: [
+    {
+      id: "seg_01",
+      order: 0,
+      speakerId: "host_maya",
+      text: "Cramming four chapters the night before a midterm burns hours while the forgetting curve drops fast.",
+      emotion: "explaining",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_02",
+      order: 1,
+      speakerId: "host_leo",
+      text: "Hold on, Aria—if I review the same flashcards three days later, won't I already forget half?",
+      emotion: "curious",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_03",
+      order: 2,
+      speakerId: "host_sam",
+      text: "That slight struggle is the whole point. Reviewing too early wastes time on facts still sitting in short-term memory.",
+      emotion: "reacting",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_04",
+      order: 3,
+      speakerId: "host_maya",
+      text: "Right—spaced repetition widens the gap after every clean recall, moving rules into durable memory.",
+      emotion: "explaining",
+      visualCue: {
+        type: "fact-card",
+        title: "Spacing Advantage",
+        value: "Longer Gaps",
+        explanation: "Widening intervals between reviews beats single-night cramming for delayed recall.",
+      },
+    },
+    {
+      id: "seg_05",
+      order: 4,
+      speakerId: "host_leo",
+      text: "So day one, day three, then day seven beats repeating one deck five times on Sunday night.",
+      emotion: "curious",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_06",
+      order: 5,
+      speakerId: "host_sam",
+      text: "Unless you only have forty-eight hours left, Devon—then you compress intervals into morning and evening blocks.",
+      emotion: "explaining",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_07",
+      order: 6,
+      speakerId: "host_maya",
+      text: "Good catch, Nadia. Even two short sessions separated by sleep let your hippocampus consolidate definitions overnight.",
+      emotion: "reacting",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_08",
+      order: 7,
+      speakerId: "host_leo",
+      text: "What should happen when a tricky formula still trips me up on day seven?",
+      emotion: "curious",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_09",
+      order: 8,
+      speakerId: "host_maya",
+      text: "Reset that single card back to a short gap while keeping the easy cards far apart.",
+      emotion: "explaining",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_10",
+      order: 9,
+      speakerId: "host_sam",
+      text: "That way your study budget flows toward weak concepts instead of rehearsing material you already mastered.",
+      emotion: "explaining",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_11",
+      order: 10,
+      speakerId: "host_leo",
+      text: "And pairing brief commute prompts with spaced gaps keeps review lightweight across a busy semester.",
+      emotion: "neutral",
+      visualCue: { type: "none" },
+    },
+    {
+      id: "seg_12",
+      order: 11,
+      speakerId: "host_maya",
+      text: "Time your spaced repetition reviews right before forgetting sets in so every study minute multiplies exam retention.",
+      emotion: "explaining",
+      visualCue: { type: "none" },
+    },
+  ],
 });
 
 // 1. Request validation checks
@@ -174,7 +316,13 @@ check(
     "primary model success uses no fallback",
   );
 
-  const req3 = CreateEpisodeRequestSchema.parse({ input: "Explain spaced repetition intervals", tone: "serious", length: "detailed", hostCount: 3 });
+  const req3 = CreateEpisodeRequestSchema.parse({
+    input: "Explain spaced repetition intervals",
+    tone: "serious",
+    length: "detailed",
+    hostCount: 3,
+    hostNames: { maya: "Aria", leo: "Devon", sam: "Nadia" },
+  });
   const res3 = await generateGeminiEpisode(req3, {
     apiKey: "test-key",
     env: {},
@@ -211,7 +359,8 @@ check(
     seenRequests[0].systemInstruction === seenRequests[1].systemInstruction &&
     seenRequests[0].userPrompt === seenRequests[1].userPrompt &&
     JSON.stringify(seenRequests[0].jsonSchema) === JSON.stringify(seenRequests[1].jsonSchema) &&
-    seenRequests[0].timeoutMs === seenRequests[1].timeoutMs;
+    seenRequests[0].timeoutMs === 24_000 &&
+    seenRequests[1].timeoutMs === 20_000;
   check(
     res.httpStatus === 200 &&
       res.response.ok &&
@@ -369,7 +518,7 @@ check(
       modelsCalledFail.every((m) => m === PRIMARY_GEMINI_TEXT_MODEL) &&
       resStillInvalid.httpStatus === 502 &&
       resStillInvalid.response.ok === false &&
-      resStillInvalid.response.error.code === "SCRIPT_VALIDATION_FAILED" &&
+      resStillInvalid.response.error.code === "INVALID_OUTPUT" &&
       resStillInvalid.meta.fallbackUsed === false &&
       resStillInvalid.meta.providerAttempts === 2 &&
       resStillInvalid.meta.repairAttempts === 1,
@@ -532,7 +681,7 @@ check(
       modelsCalled[2] === FALLBACK_GEMINI_TEXT_MODEL &&
       res.httpStatus === 502 &&
       res.response.ok === false &&
-      res.response.error.code === "SCRIPT_VALIDATION_FAILED" &&
+      res.response.error.code === "INVALID_OUTPUT" &&
       res.meta.providerAttempts === 3 &&
       res.meta.repairAttempts === 1 &&
       res.meta.fallbackUsed === true,
@@ -567,13 +716,18 @@ check(
     return (
       content.includes("GEMINI_API_KEY") ||
       content.includes("NEXT_PUBLIC_GEMINI") ||
+      content.includes("GROQ_API_KEY") ||
+      content.includes("NEXT_PUBLIC_GROQ") ||
+      content.includes("api.groq.com") ||
+      content.includes("openai/gpt-oss-120b") ||
+      content.includes("openai/gpt-oss-20b") ||
       content.includes("@google/genai") ||
       content.includes("gemini-3.8-flash") ||
       content.includes("gemini-3.5-flash-lite") ||
       content.includes("gemini-4-hydrogen")
     );
   });
-  check(forbidden.length === 0, "no client component/hook exposes secrets, SDK, or exact Gemini model IDs");
+  check(forbidden.length === 0, "no client component/hook exposes secrets, SDK, or exact Gemini/Groq model IDs");
 }
 
 // 14. Compact Gemini JSON schema, flat cue normalization, and hostCount enforcement
@@ -600,11 +754,73 @@ check(
     hosts: [
       { id: "host_maya", name: "Maya", role: "explainer" },
       { id: "host_leo", name: "Leo", role: "learner" },
-      { id: "host_nina", name: "Nina", role: "skeptic" },
+      { id: "host_sam", name: "Sam", role: "skeptic" },
     ],
     segments: [
-      ...twoHostDraft().segments.slice(0, 7),
-      { id: "seg_08", order: 7, speakerId: "host_nina", text: "Wait, what about rent and bus passes?", emotion: "reacting", visualCue: { type: "none" } },
+      {
+        id: "seg_01",
+        order: 0,
+        speakerId: "host_maya",
+        text: "Inflation quietly shrinks what every bill in your campus wallet can buy over a semester.",
+        emotion: "explaining",
+        visualCue: { type: "none" },
+      },
+      {
+        id: "seg_02",
+        order: 1,
+        speakerId: "host_leo",
+        text: "Wait, Maya—does inflation mean everything gets more expensive at the exact same speed?",
+        emotion: "curious",
+        visualCue: { type: "none" },
+      },
+      {
+        id: "seg_03",
+        order: 2,
+        speakerId: "host_sam",
+        text: "Not even close. Rent and bus passes jump unevenly while gadgets sometimes get cheaper.",
+        emotion: "reacting",
+        visualCue: { type: "none" },
+      },
+      {
+        id: "seg_04",
+        order: 3,
+        speakerId: "host_maya",
+        text: "Economists track an average basket of essentials so Leo can compare purchasing power across years.",
+        emotion: "explaining",
+        visualCue: { type: "none" },
+      },
+      {
+        id: "seg_05",
+        order: 4,
+        speakerId: "host_leo",
+        text: "So if my part-time wage stays flat while groceries climb, my real income actually fell.",
+        emotion: "curious",
+        visualCue: { type: "none" },
+      },
+      {
+        id: "seg_06",
+        order: 5,
+        speakerId: "host_sam",
+        text: "That is why watching real purchasing power matters more than headline hourly pay on job boards.",
+        emotion: "explaining",
+        visualCue: { type: "none" },
+      },
+      {
+        id: "seg_07",
+        order: 6,
+        speakerId: "host_maya",
+        text: "Central banks raise interest rates to cool overheating demand before prices spiral upward.",
+        emotion: "explaining",
+        visualCue: { type: "none" },
+      },
+      {
+        id: "seg_08",
+        order: 7,
+        speakerId: "host_sam",
+        text: "Tracking real purchasing power beats nominal prices whenever inflation reshapes student budgets.",
+        emotion: "neutral",
+        visualCue: { type: "none" },
+      },
     ],
   };
   const res = await generateGeminiEpisode(reqThree, {
