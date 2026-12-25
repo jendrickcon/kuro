@@ -30,6 +30,7 @@ import {
   quantizePixelArtFrameIndex,
 } from "@/lib/showcase/pixel-art-raster";
 import {
+  getAllSpeakerTurnWeights,
   getAllSpeakerVoiceEnergies,
   mapMasterTimeToChoreoTime,
   resolveActiveSpeakerAtMasterTime,
@@ -207,6 +208,7 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({
   const choreoT = timeline ? mapMasterTimeToChoreoTime(timeline, t) : t;
   const frame = resolveShowcaseFrame(choreoT, reducedMotion);
   const voiceEnergies = getAllSpeakerVoiceEnergies(timeline, t);
+  const turnWeights = getAllSpeakerTurnWeights(timeline, t);
   const liveMasterCaption = timeline ? resolveMasterCaptionAtTime(timeline, t) : null;
   const effectiveActiveSpeaker = timeline
     ? resolveActiveSpeakerAtMasterTime(timeline, t)
@@ -271,6 +273,7 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({
         beat={frame.beat}
         activeSpeaker={effectiveActiveSpeaker}
         voiceEnergies={voiceEnergies}
+        turnWeights={turnWeights}
         uid={`cur-${uid}`}
         hideKuroActor={hideAllSvgKuro}
         omitSpaceHosts={showPixelSpaceHosts && frame.beat.scene === "space"}
@@ -308,6 +311,7 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({
           beat={frame.prevBeat}
           activeSpeaker={keepPrevAlive ? "" : effectiveActiveSpeaker}
           voiceEnergies={keepPrevAlive ? undefined : voiceEnergies}
+          turnWeights={keepPrevAlive ? undefined : turnWeights}
           uid={`prev-${uid}`}
           hideKuroActor={hideAllSvgKuro}
           omitSpaceHosts={isClaySquishPrevSpace && frame.prevBeat.scene === "space"}

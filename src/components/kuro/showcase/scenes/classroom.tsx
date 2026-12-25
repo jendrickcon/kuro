@@ -1409,7 +1409,7 @@ export const ClassroomScene: React.FC<ShowcaseSceneProps> = ({
             view="front"
             phase={0.3}
             styleMode="editorial"
-            isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.08 : false)}
+            isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.09 : false)}
             voiceEnergy={voiceEnergies?.maya}
             happyOverride={samWalkP > 0.45 && cam.ceilingCueP < 0.35}
           />
@@ -1428,7 +1428,7 @@ export const ClassroomScene: React.FC<ShowcaseSceneProps> = ({
             phase={1.8}
             facing={1}
             styleMode="editorial"
-            isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.08 : false)}
+            isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.09 : false)}
             voiceEnergy={voiceEnergies?.leo}
             happyOverride={samWalkP > 0.45 && cam.ceilingCueP < 0.35}
           />
@@ -1447,7 +1447,7 @@ export const ClassroomScene: React.FC<ShowcaseSceneProps> = ({
               phase={0.9}
               facing={-1}
               styleMode="editorial"
-              isSpeaking={activeSpeaker === "Sam" || (voiceEnergies ? voiceEnergies.sam >= 0.08 : false)}
+              isSpeaking={activeSpeaker === "Sam" || (voiceEnergies ? voiceEnergies.sam >= 0.09 : false)}
               voiceEnergy={voiceEnergies?.sam}
               happyOverride={cam.ceilingCueP < 0.4}
             />

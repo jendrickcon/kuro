@@ -19,6 +19,7 @@ import { ShowcaseKuroActor } from "../ShowcaseFullBodyActor";
 import { DimensionalCrack } from "../DimensionalCrack";
 import {
   VOICE_SPEAKING_THRESHOLD,
+  type ShowcaseTurnWeights,
   type ShowcaseVoiceEnergies,
 } from "@/lib/showcase/master-timeline";
 import type { ShowcaseSceneProps } from "./types";
@@ -28,6 +29,7 @@ interface StudioBaseProps {
   hostCount: 2 | 3;
   activeSpeaker: "" | "Maya" | "Leo" | "Sam" | "Kuro";
   voiceEnergies?: ShowcaseVoiceEnergies;
+  turnWeights?: ShowcaseTurnWeights;
   showWavingKuro?: boolean;
   /** Startled reaction during the glitch & Kuro pop-in (10s–15s) */
   alertLevel?: number;
@@ -45,6 +47,7 @@ export const StudioBroadcastBase: React.FC<StudioBaseProps> = ({
   hostCount,
   activeSpeaker,
   voiceEnergies,
+  turnWeights,
   showWavingKuro = false,
   alertLevel = 0,
   mini = false,
@@ -184,32 +187,45 @@ export const StudioBroadcastBase: React.FC<StudioBaseProps> = ({
         {/* Real Production KuromateCharacterSvg Hosts seated flush behind the mahogany desk */}
         {hosts.map((h, idx) => {
           const rmsEnergy = voiceEnergies ? voiceEnergies[h.key] : undefined;
-          const isSpeaking =
+          const turnWeight = turnWeights
+            ? turnWeights[h.key]
+            : activeSpeaker === h.name
+              ? 1
+              : 0;
+          const mouthActive =
             rmsEnergy !== undefined
               ? rmsEnergy >= VOICE_SPEAKING_THRESHOLD
               : activeSpeaker === h.name;
           const isShocked = alertLevel > 0.25;
-          const energy = !isSpeaking
+          // Sample mouth energy at a calm ~6 Hz conversational cadence (never 50 Hz jitter!)
+          const smoothEnergy = !mouthActive
             ? 0
             : rmsEnergy !== undefined
               ? rmsEnergy
               : computePreviewSpeechCadence(t, isShocked ? "reacting" : "explaining");
-          const speech: SpeechFrameSample = {
-            viseme: !isSpeaking
-              ? "rest"
-              : energy > 0.56
-                ? "open-ah"
-                : energy > 0.34
+          const syllableTick = Math.floor(t * 4.2);
+          const quantizedViseme: SpeechFrameSample["viseme"] = !mouthActive
+            ? "rest"
+            : smoothEnergy > 0.55
+              ? syllableTick % 3 === 0
+                ? "wide-ee"
+                : "open-ah"
+              : smoothEnergy > 0.28
+                ? syllableTick % 2 === 0
                   ? "wide-ee"
-                  : energy > 0.14
-                    ? "round-oo"
-                    : "closed-m",
-            energy,
-            headBobY: isSpeaking ? -0.6 - Math.sin(t * 2.1) * 0.9 : 0,
-            headTiltDeg: isSpeaking ? Math.sin(t * 1.6) * 1.4 : 0,
-            gestureAmount: isSpeaking ? Math.min(0.65, 0.25 + energy * 0.45) : 0,
-            earBounceDeg: isSpeaking ? Math.sin(t * 2.6) * 1.8 : 0,
-            eyebrowState: isShocked ? "raised" : isSpeaking ? "happy" : "neutral",
+                  : "round-oo"
+                : syllableTick % 2 === 0
+                  ? "round-oo"
+                  : "closed-m";
+          // Body/head/lean/gestures/eyebrows driven strictly by smooth C1 turnWeight (ZERO twitch!)
+          const speech: SpeechFrameSample = {
+            viseme: quantizedViseme,
+            energy: smoothEnergy,
+            headBobY: turnWeight * (-0.5 - Math.sin(t * 1.9) * 0.75),
+            headTiltDeg: turnWeight * Math.sin(t * 1.45) * 1.2,
+            gestureAmount: turnWeight * 0.42,
+            earBounceDeg: turnWeight * Math.sin(t * 2.1) * 1.2,
+            eyebrowState: isShocked ? "raised" : turnWeight > 0.35 ? "happy" : "neutral",
           };
           const figH = hostCount === 3 ? 236 : 284;
           const figW = (figH * 260) / 320;
@@ -226,15 +242,11 @@ export const StudioBroadcastBase: React.FC<StudioBaseProps> = ({
           const leanX =
             alertLevel > 0
               ? (h.seat === "left" ? -1 : h.seat === "right" ? 1 : 0) * alertLevel * 15
-              : isSpeaking
-                ? (h.seat === "left" ? 4.5 : h.seat === "right" ? -4.5 : 0)
-                : 0;
+              : (h.seat === "left" ? 1 : h.seat === "right" ? -1 : 0) * turnWeight * 2.2;
           const leanRot =
             alertLevel > 0
               ? (h.seat === "left" ? -4.5 : h.seat === "right" ? 4.5 : 0) * alertLevel
-              : isSpeaking
-                ? Math.sin(t * 3.0) * 1.0
-                : 0;
+              : turnWeight * Math.sin(t * 1.65) * 0.55;
           const shockHopY = isShocked
             ? -Math.sin(clamp((alertLevel - 0.25) / 0.4, 0, 1) * Math.PI) * 8.2
             : 0;
@@ -276,7 +288,7 @@ export const StudioBroadcastBase: React.FC<StudioBaseProps> = ({
                 castStyle="classic"
                 artStyle="editorial-vector"
                 speech={speech}
-                isSpeaking={isSpeaking}
+                isSpeaking={mouthActive}
                 lookDirection={lookDir}
                 elapsedSec={t}
                 seatSide={h.seat}
@@ -346,6 +358,7 @@ export const StudioScene: React.FC<ShowcaseSceneProps> = ({
   t,
   activeSpeaker,
   voiceEnergies,
+  turnWeights,
   uid,
   hideKuroActor = false,
 }) => {
@@ -708,6 +721,7 @@ export const StudioScene: React.FC<ShowcaseSceneProps> = ({
         hostCount={2}
         activeSpeaker={activeSpeaker}
         voiceEnergies={voiceEnergies}
+        turnWeights={turnWeights}
         alertLevel={alertLevel}
       />
 

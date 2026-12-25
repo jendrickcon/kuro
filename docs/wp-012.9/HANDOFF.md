@@ -4,47 +4,49 @@ JR · 25 December 2026 · `feat/wp-012-9-showcase-preview` · [PR #27](https://g
 
 ## Owner review
 
-Open **Episodes → Meet Kuro** (`Sample Preview` card, `2:08` — cohesive **Maya & Leo studio desk thumbnail with centered Plush Kuro**). Playback runs in **LIVE interactive `<ShowcaseStage>` preview mode** driven by `/showcase/meet-kuro-audio.m4a` (`1.97 MiB`, `127.62s`, `48 kHz` AAC `128 kbps`) and `/showcase/meet-kuro-timeline.json` (`53,541` B, `20` beats, `29` spoken lines, **`0` overlapping voice intervals**, isolated `20ms` RMS envelopes for `maya`, `leo`, `sam`).
+Open **Episodes → Meet Kuro** (`Sample Preview` card, `2:09` — cohesive **Maya & Leo studio desk thumbnail with centered Plush Kuro**). Playback runs in **LIVE interactive `<ShowcaseStage>` preview mode** driven by `/showcase/meet-kuro-audio.m4a` (`1.99 MiB`, `129.07s`, `48 kHz` AAC `128 kbps`) and `/showcase/meet-kuro-timeline.json` (`54,194` B, `21` beats including split `c2c`, `29` spoken lines, **`0` overlapping voice intervals**, isolated `20ms` RMS envelopes for `maya`, `leo`, `sam`).
 
-The stale `public/showcase/meet-kuro.mp4` (`9.03 MiB`) was removed so voices, emotions, pacing, and music can be tuned quickly before rendering the final MP4. `Download Video` is honestly disabled in live preview mode with tooltip `"MP4 render coming in final pass"`. Neither `meet-kuro-audio.m4a` nor `meet-kuro.mp4` is precached in `public/sw.js`.
+No MP4 bake yet; `Download Video` remains honestly disabled with tooltip `"MP4 render coming in final pass"`. Neither `meet-kuro-audio.m4a` nor `meet-kuro.mp4` is precached in `public/sw.js`.
 
-## Commit 3 audio & voice-bake report
+## Commit 4 polish & fixes
 
-- **Expressive Gemini 3.8 voices (`29/29`, `failed: 0`):**
-  - **Maya:** `Zephyr` (young American female)
-  - **Leo:** `Puck` (upbeat young-adult male)
-  - **Sam:** `Charon` (warm, composed young-adult male)
-  - **Models used (Free Tier quota reality):** `4` lines baked via flagship `gemini-3.8-flash-tts` (`a1-0`, `a1-1`, `a2-0`, `a3-0`) before hitting Free Tier `limit: 10 requests per day`; remaining `25` lines baked cleanly via `gemini-3.8-flash-lite-tts` in 6 multi-speaker batches (weighted silence-gap splitting) using the **same `Zephyr`/`Puck`/`Charon` voices**, per-turn `speech_metadata.style` acting directions, and inline `<gasp>` / `<chuckle>` / `<laugh>` / `<short pause>` tags.
-- **Google Lyria quota finding (honest report):** `lyria-3-clip-preview`, `lyria-3.5`, and `lyria-3-pro-preview` all returned HTTP `429` **`limit: 0` on Free Tier** (`lyriaBeds: []`). `scripts/bake-meet-kuro-master.mjs` therefore generated **6 bespoke `48 kHz` multi-instrument procedural beds** (`musicSource: "procedural-48khz-score"`): lo-fi Rhodes studio intro (abruptly glitch-cut on `a4`), acoustic guitar + marimba adventure groove, retro 8-bit chiptune cosmos, stop-motion pizzicato + celesta forest/sketchbook, rainy 1950s noir jazz, and uplifting finale synth pad + golden harp. Dropping Lyria MP3s into `.cache/meet-kuro-lyria/` and running `node scripts/bake-meet-kuro-master.mjs --mix-only` swaps them straight into the mix in seconds.
-- **Master mix stats (`48 kHz`, `127.619s`, `29` lines, `0` overlaps):**
-  - Dialogue: `-17.4 dBFS` active RMS / `-1.5 dBFS` peak
-  - Music (sidechain-ducked `-8 dB` under speech over `180ms`): `-19.7 dBFS` active RMS
-  - Ambience (subway rail clacks, breeze, cosmic hum, crickets, Noir rain/vinyl, ducked `-3 dB` under speech): `-25.5 dBFS` active RMS
-  - SFX (glitches, pops, pneumatic subway doors + chime, brass school bell, chalk/graphite scratches, clay boing, 3 hollow CRT bonks, tape click, finale harp arpeggio): `-25.1 dBFS` active RMS / `-7.0 dBFS` peak
-  - Master: `-17.2 dBFS` RMS / `-0.8 dBFS` peak (`envelopePeaks: { maya: 100, leo: 100, sam: 100 }`)
-- **Zero-overlap audio-first timeline:** Every spoken line was silence-trimmed (`-45 dBFS`, `40ms` edge fade), resampled linearly (`24 kHz → 48 kHz`), and sequenced with guaranteed `>= 0.14s` gaps (`0` overlaps, every line strictly inside its own beat). `mapMasterTimeToChoreoTime()` piecewise-linearly maps master `t` onto the canonical `0..93s` choreography clock so all camera cuts, transitions, and SFX stay frame-locked.
-- **Local remix cache:** Raw cached TTS WAVs remain locally in gitignored `.cache/meet-kuro-tts/` for instant `--mix-only` iteration (never committed).
+1. **Zero-twitch Studio lean & smooth conversational lip-sync** ([master-timeline.ts](../../src/lib/showcase/master-timeline.ts), [studio.tsx](../../src/components/kuro/showcase/scenes/studio.tsx), [ArticulatedCharacter.tsx](../../src/components/kuro/showcase/ArticulatedCharacter.tsx), [ShowcaseStage.tsx](../../src/components/kuro/showcase/ShowcaseStage.tsx)):
+   - Added `getSmoothedSpeakerVoiceEnergy()` (`5`-frame `100ms` triangular window `[0.12, 0.22, 0.32, 0.22, 0.12]`, snapping cleanly to `0` when center peak `< 0.06`) and `getSpeakerTurnWeight()` (C1-smooth `0.32s` in / `0.42s` out from `timeline.captions`).
+   - Drove Studio body lean (`±2.2px` calm sway), rotation, head bob, gestures, and eyebrows strictly from `turnWeight`; drove mouth/visemes strictly from smoothed RMS quantized at calm `4.2 Hz` syllable ticks (`< 0.09` closed). Synced `>= 0.09` threshold across all 8 showcase scenes.
+2. **Natural monotonic athletic chase running legs** ([character-rig.ts](../../src/lib/showcase/character-rig.ts), [chase-camera.ts](../../src/lib/showcase/chase-camera.ts), [aisle.tsx](../../src/components/kuro/showcase/scenes/aisle.tsx)):
+   - Eliminated `t * f(t)` phase spin during chase acceleration/deceleration by adding strictly monotonic `worldDistancePx` (`mayaWorldDistancePx` / `leoWorldDistancePx` without sine surge wobble) and a constant steady cadence fallback.
+   - Tuned sprint proportions (`stride = 30.5`, `lift = 12.8`, `RUN_STANCE_RATIO = 0.42`, gentle `runDipFrac`, `~10.6°` forward athletic lean, bent-elbow counter-swing).
+3. **Crisp `0.90s` post-Sam Classroom pause + full `1.0x` ceiling opener** ([bake-meet-kuro-master.mjs](../../scripts/bake-meet-kuro-master.mjs), [meet-kuro-showcase.ts](../../src/lib/showcase/meet-kuro-showcase.ts)):
+   - Split `c2b` (`orig 44.0–47.0`, Maya + Sam dialogue + `tailBreath: 0.90s`) and `c2c` (`orig 47.0–48.0`, no dialogue, fixed `1.05s` real-time duration). Programmatically asserted `postSamPause = 0.90s` (`>= 0.85s`) and `c2cDur = 1.05s`.
+4. **Rich, audible Kuro chimes, sparkle trails, flying whooshes & phone-jump SFX** ([bake-meet-kuro-master.mjs](../../scripts/bake-meet-kuro-master.mjs)):
+   - Added `synthKuroChirp`, `synthKuroTrailShimmer` (clamped pentatonic index with `NaN`/`Inf` mix guard), and `synthKuroJumpOut`.
+   - Placed synced cues across all scenes: Studio jump/chirp, big Phone Jump + trail launch, Aisle chase shimmers + double-chirp, Neighborhood walker-hop chimes, Classroom curious double-chirp during post-Sam pause + ceiling-crack thump & turbo blast, Space planet-aim chime, Forest clay boing + sparkle, Sketchbook flyover twinkle, Noir zip-in + 3 CRT bonks + tape click + unlock chime, and Return/Lockup swoop + brand chime.
+   - Soft-saturated `sfxBus` (`Math.tanh(x * 1.45) / Math.tanh(1.45)`) before peak normalization to `-5.5 dBFS`, lifting active SFX RMS from `-25.1` → **`-20.1 dBFS`**.
 
-## Commits on `feat/wp-012-9-showcase-preview`
+## Audio mix stats (reused cached Gemini TTS WAVs — 0 re-calls)
 
-- **Commit 1 (`d7ce6dc`):** Synced `origin/main` (`46135be`), ported `zip-8` showcase, aligned all 6 cast/art styles + Act 1 studio.
-- **Commit 2 (`e7924db`):** Pre-rendered initial Deepgram `93s` MP4 + cleared all ESLint issues.
-- **Commit 3 (this commit):** Replaced stale MP4 with Gemini 3.8 expressive TTS + `48 kHz` cinema mix (`meet-kuro-audio.m4a`), zero-overlap audio-first timeline + `20ms` per-speaker RMS lip-sync (`meet-kuro-timeline.json`), live interactive `<ShowcaseStage>` preview mode, and cohesive **Maya + Leo + center Kuro** Episodes studio thumbnail (`2:08`).
+- **Voices (`29/29`, `failed: 0`):** `Zephyr` (Maya), `Puck` (Leo), `Charon` (Sam); `4` `gemini-3.8-flash-tts` + `25` `gemini-3.8-flash-lite-tts`.
+- **Music:** `musicSource: "procedural-48khz-score"` (`lyriaBeds: []`; Lyria 3/3.5/Pro returned `limit: 0` on Free Tier during Commit 3 probe). Dropping Lyria MP3s into `.cache/meet-kuro-lyria/` and running `--mix-only` swaps them straight in.
+- **Duration / Overlaps:** `129.069s` (`2:09`), `overlapCount: 0`, `postSamPause: 0.90s`, `c2cDur: 1.05s`.
+- **Active RMS / Peaks:** Dialogue `-17.4` (`-1.5` peak), Music ducked `-19.7`, Ambience `-25.5`, SFX **`-20.1`** (`-5.5` peak), Master `-16.8` (`-0.8` peak).
+- **Outputs:** `public/showcase/meet-kuro-audio.m4a` (`2,091,375` B / `1.99 MiB`), `public/showcase/meet-kuro-timeline.json` (`54,194` B).
 
 ## Verification recorded
 
-- `npm run test:wp-012-9`: passed (`29 Gemini lines (127.6s, 0 overlaps), M4A 1.97 MB, RMS envelopes, live stage + studio thumbnail, and 10/9 deps`).
-- `npm run test:wp-013c`: passed (`29/29`).
-- `npm run test:wp-012-8:episodes`: passed (`23/23`).
-- `npm run test:experience`: passed (`24/24`).
 - `npm run typecheck`: `0` errors.
-- `npm run lint`: `0` errors, `0` warnings.
-- `npm run build`: Next.js 16.4.6 compiled in `10.6s`, TypeScript in `10.9s`, `0` errors / `0` warnings.
-- **Live built-production Chromium QA (`127.0.0.1:3086`):** `13/13` passed, `0` console errors, `0` page errors. Confirmed Episodes card shows Maya + Leo + centered Plush Kuro (`2:08`, no old poster), `<audio>` loads (`readyState: 4`, `127.637s`), live `<ShowcaseStage>` renders (`live-stage-audio`), **Maya silent at `t = 0.05s` (`env = 0`) renders mouth CLOSED** vs **Maya peak at `t = 0.64s` (`env = 100`) renders mouth OPEN while Leo stays CLOSED**, Noir caption sync (`t = 106.83s`), `CC` / `Mute` / `1x→1.25x→1.5x→1x`, Transcript click exact seek (`89.45s`), disabled `Download Video` tooltip, and desktop + mobile `390×844` `overflowX = 0`.
-- **Dependencies:** `10` runtime / `9` dev (unchanged). Zero `remotion`/`motion`/`framer-motion` imports.
+- `npm run lint`: `ESLint: No issues found`.
+- `npm run test:wp-012-9`: passed (`21` beats, `29` Gemini lines, `129.1s`, `0` overlaps, `postSamPause=0.90s`, `c2cDur=1.05s`, monotonic `worldDistancePx`, `1.99 MB` M4A, `10/9` deps).
+- `npm run test:wp-013c` (`29/29`), `npm run test:wp-012-8:episodes` (`23/23`), `npm run test:experience` (`24/24`): all passed.
+- `npm run build`: compiled in `8.3s`, TypeScript in `11.1s`, `0` errors / `0` warnings.
+- **Built-production Chromium QA (`127.0.0.1:3086`):** `5/5` assertions passed, `0` console errors, `0` page errors. Visually inspected **13 rapid frames**:
+  - **Studio (`0.05s`, `0.64s`, `0.79s`, `0.94s`, `1.09s`):** rock-steady hosts (zero sideways twitch), calm viseme progression (`closed → open-ah → round-oo → wide-ee → closed-m`), Leo calm/closed.
+  - **Chase (`36.34s`..`36.90s`, `+0.14s`):** smooth forward athletic running legs & bent-elbow counter-swing, zero spin/snapping.
+  - **Classroom (`samEnd`, `samEnd+0.45s`, `c2c+0.50s`):** ceiling strictly closed through Sam's line + smiling pause (`c2b`), opening briskly at `1.0x` inside `c2c`.
+- **Minor non-blocking note:** The active `CC` chip's translucent background reads slightly pale over bright white ceiling frames (easy optional contrast polish before final MP4).
 
-## Remaining owner actions
+## Commits on `feat/wp-012-9-showcase-preview`
 
-1. **Retarget PR #27 base branch** on GitHub from `feat/wp-013c-plush-mascot-loading` to `main`.
-2. **Listen & tune in preview:** Play **Episodes → Meet Kuro** to audition the Gemini 3.8 acting voices, pacing, music beds, and SFX; edit levels/lines in `scripts/bake-meet-kuro-master.mjs` and re-run `--mix-only` (6s) until locked, or upgrade tier / drop Lyria MP3s into `.cache/meet-kuro-lyria/`.
-3. **Final MP4 bake** (separate pass once voice & mix are locked).
+- `d7ce6dc` (Commit 1): Synced `origin/main` (`46135be`), ported `zip-8`, aligned 6 cast/art styles + Act 1 studio.
+- `e7924db` (Commit 2): Initial Deepgram `93s` MP4 + ESLint cleanup.
+- `fb044bd` (Commit 3): Expressive Gemini 3.8 TTS, zero-overlap timeline, RMS lip-sync, live `<ShowcaseStage>` preview, and Maya+Leo+Kuro studio thumbnail.
+- Commit 4 (this commit): Studio zero-twitch lip-sync, monotonic chase running legs, `0.90s` post-Sam Classroom pause + `1.05s` `1.0x` ceiling opener, and soft-limited Kuro chimes/shimmers/jump SFX.

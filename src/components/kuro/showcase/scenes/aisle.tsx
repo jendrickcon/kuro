@@ -307,8 +307,9 @@ export const AisleScene: React.FC<ShowcaseSceneProps> = ({
             facing={1}
             phase={0.9}
             groundSpeed={cam.leoGroundSpeed}
+            worldDistancePx={cam.leoWorldDistancePx}
             styleMode="paper"
-            isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.08 : false)}
+            isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.09 : false)}
             voiceEnergy={voiceEnergies?.leo}
           />
         </g>
@@ -408,8 +409,9 @@ export const AisleScene: React.FC<ShowcaseSceneProps> = ({
             facing={1}
             phase={2.8}
             groundSpeed={cam.mayaGroundSpeed}
+            worldDistancePx={cam.mayaWorldDistancePx}
             styleMode="paper"
-            isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.08 : false)}
+            isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.09 : false)}
             voiceEnergy={voiceEnergies?.maya}
           />
         </g>

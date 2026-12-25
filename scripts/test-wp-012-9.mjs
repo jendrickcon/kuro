@@ -40,9 +40,13 @@ const { CLAY_STYLE_CAST_CYCLES } = await import("@/lib/showcase/space-forest-ske
 const { MEET_KURO_BEATS: videoBeats } = await import("@/lib/showcase/meet-kuro-showcase");
 const {
   getSpeakerVoiceEnergy,
+  getSmoothedSpeakerVoiceEnergy,
+  getSpeakerTurnWeight,
   mapMasterTimeToChoreoTime,
   VOICE_SPEAKING_THRESHOLD,
 } = await import("@/lib/showcase/master-timeline");
+const { computeChaseCamera } = await import("@/lib/showcase/chase-camera");
+const { solveCharacterPose } = await import("@/lib/showcase/character-rig");
 
 const read = (file) => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 
@@ -87,10 +91,19 @@ assert.equal(m4aBytes.subarray(4, 8).toString("ascii"), "ftyp", "M4A must be val
 assert.ok(existsSync(timelinePath), "public/showcase/meet-kuro-timeline.json must exist");
 const tl = JSON.parse(readFileSync(timelinePath, "utf8"));
 assert.equal(tl.version, 3);
+assert.equal(tl.beats.length, 21, "Timeline must include split c2c ceiling opener beat");
 assert.equal(tl.overlapCount, 0, "Zero overlapping dialogue intervals required");
 assert.equal(tl.captions.length, 29, "All 29 spoken dialogue lines must be present");
 assert.deepEqual(tl.voices, { Maya: "Zephyr", Leo: "Puck", Sam: "Charon" });
 assert.ok(tl.durationSec > 90 && tl.durationSec < 160, `Unexpected durationSec=${tl.durationSec}`);
+
+const samLine = tl.captions.find((c) => c.id === "c2b-1");
+const c2cBeat = tl.beats.find((b) => b.id === "c2c");
+assert.ok(samLine && c2cBeat, "Missing c2b-1 Sam line or c2c beat");
+const postSamPause = c2cBeat.start - samLine.end;
+assert.ok(postSamPause >= 0.85, `Expected post-Sam pause >= 0.85s, got ${postSamPause.toFixed(3)}s`);
+const c2cDur = c2cBeat.end - c2cBeat.start;
+assert.ok(c2cDur >= 1.0 && c2cDur <= 1.12, `Expected c2c ~1.05s at 1.0x, got ${c2cDur.toFixed(3)}s`);
 
 const beatsById = new Map(tl.beats.map((b) => [b.id, b]));
 for (let i = 0; i < tl.captions.length; i++) {
@@ -111,12 +124,36 @@ for (const key of ["maya", "leo", "sam"]) {
   assert.ok(env.some((v) => v >= 80), `${key} envelope must have strong speaking peaks`);
   assert.ok(env.some((v) => v === 0), `${key} envelope must drop strictly to 0 during silence`);
 }
-// Verify helper reads 0 during silent moment & > threshold during active Maya line
+// Verify smoothed lip-sync, C1 turn weight & monotonic chase worldDistancePx
 const firstMaya = tl.captions.find((c) => c.id === "a1-0");
 assert.equal(getSpeakerVoiceEnergy(tl, "maya", 0.05), 0);
+assert.equal(getSmoothedSpeakerVoiceEnergy(tl, "maya", 0.05), 0);
 assert.equal(getSpeakerVoiceEnergy(tl, "sam", firstMaya.start + 0.5), 0);
-assert.ok(getSpeakerVoiceEnergy(tl, "maya", firstMaya.start + 0.8) >= 0 || getSpeakerVoiceEnergy(tl, "maya", firstMaya.start + 1.2) >= VOICE_SPEAKING_THRESHOLD);
+assert.equal(getSpeakerTurnWeight(tl, "maya", 0.05), 0);
+const rampW = getSpeakerTurnWeight(tl, "maya", firstMaya.start);
+assert.ok(rampW > 0.1 && rampW < 0.99, `Expected smooth turn ramp, got ${rampW}`);
+assert.ok(
+  getSmoothedSpeakerVoiceEnergy(tl, "maya", firstMaya.start + 0.8) >= 0 ||
+    getSmoothedSpeakerVoiceEnergy(tl, "maya", firstMaya.start + 1.2) >= VOICE_SPEAKING_THRESHOLD,
+);
 assert.ok(mapMasterTimeToChoreoTime(tl, tl.durationSec - 0.2) > 90);
+let prevMayaDist = -1;
+let prevLeoDist = -1;
+for (let t = 26.0; t <= 33.5; t += 0.05) {
+  const c = computeChaseCamera(t);
+  assert.ok(c.mayaWorldDistancePx >= prevMayaDist - 1e-6, `Maya distance dipped at t=${t.toFixed(2)}`);
+  assert.ok(c.leoWorldDistancePx >= prevLeoDist - 1e-6, `Leo distance dipped at t=${t.toFixed(2)}`);
+  prevMayaDist = c.mayaWorldDistancePx;
+  prevLeoDist = c.leoWorldDistancePx;
+}
+const runPose = solveCharacterPose({
+  action: "run_chase",
+  actorKey: "maya",
+  t: 29.0,
+  worldDistancePx: 500,
+  actorScale: 2.467,
+});
+assert.ok(Number.isFinite(runPose.leftLeg.upperDeg) && Number.isFinite(runPose.rightLeg.upperDeg));
 
 // 4. Do NOT precache multi-MB media in public/sw.js
 const swSrc = read("public/sw.js");
@@ -145,12 +182,22 @@ assert.ok(
 );
 const noirBeat = videoBeats.find((b) => b.id === "c6");
 assert.ok(noirBeat?.captions.some((c) => c.text.includes("Storm outside")));
+const bakerSrc = read("scripts/bake-meet-kuro-master.mjs");
+assert.ok(
+  bakerSrc.includes("synthKuroChirp") &&
+    bakerSrc.includes("synthKuroTrailShimmer") &&
+    bakerSrc.includes("synthKuroJumpOut") &&
+    bakerSrc.includes("Math.tanh(sfxBus[i] * 1.45)"),
+);
 assert.ok(
   studioScene.includes("StudioPanoramicRoom") &&
     studioScene.includes("KuromateCharacterSvg") &&
     studioScene.includes("StudioDeskOverlay") &&
-    studioScene.includes("VOICE_SPEAKING_THRESHOLD"),
+    studioScene.includes("VOICE_SPEAKING_THRESHOLD") &&
+    studioScene.includes("turnWeights"),
 );
+const aisleSrc = read("src/components/kuro/showcase/scenes/aisle.tsx");
+assert.ok(aisleSrc.includes("worldDistancePx={cam.leoWorldDistancePx}") && aisleSrc.includes("worldDistancePx={cam.mayaWorldDistancePx}"));
 assert.ok(!studioScene.includes("StudioBackdropStage") && !showcaseStage.includes("remotion"));
 
 // 6. Live interactive <ShowcaseStage> + <audio> + normal studio thumbnail wiring

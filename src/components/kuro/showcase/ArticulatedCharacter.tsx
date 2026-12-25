@@ -59,8 +59,10 @@ export interface ArticulatedCharacterProps {
   cast?: ArticulatedCast;
   facing?: 1 | -1;
   isSpeaking?: boolean;
-  /** Isolated 0..1 audio RMS voice energy for lockstep lip-sync (when supplied, <0.08 closes mouth) */
+  /** Isolated 0..1 smoothed audio RMS voice energy for lockstep lip-sync (when supplied, <0.09 closes mouth) */
   voiceEnergy?: number;
+  /** Monotonic world travel distance (px) for zero-spin foot-locked running/walking stride */
+  worldDistancePx?: number;
   accessory?: "none" | "bag" | "tote" | "backPhone" | "bothPhone" | "poleAndPhone" | "glasses";
   variant?: number;
   happyOverride?: boolean;
@@ -417,6 +419,7 @@ export const ArticulatedCharacter: React.FC<ArticulatedCharacterProps> = ({
   facing = 1,
   isSpeaking = false,
   voiceEnergy,
+  worldDistancePx,
   accessory = "none",
   variant = 0,
   happyOverride = false,
@@ -439,7 +442,7 @@ export const ArticulatedCharacter: React.FC<ArticulatedCharacterProps> = ({
   const effectiveT = smoothMotion ? t : quantizeArtStyleTime(t, studioArt);
 
   const effectiveSpeaking =
-    voiceEnergy !== undefined ? isSpeaking && voiceEnergy >= 0.08 : isSpeaking;
+    voiceEnergy !== undefined ? isSpeaking && voiceEnergy >= 0.09 : isSpeaking;
   const pose = solveBlendedCharacterPose({
     action,
     blendFromAction,
@@ -450,6 +453,7 @@ export const ArticulatedCharacter: React.FC<ArticulatedCharacterProps> = ({
     localP,
     isSpeaking: effectiveSpeaking,
     groundSpeed,
+    worldDistancePx,
     actorScale: scale,
     cyclePhaseOverride,
     headTurnDeg,
@@ -519,7 +523,7 @@ export const ArticulatedCharacter: React.FC<ArticulatedCharacterProps> = ({
   const isBlinking = blinkCycle > 3.96 && blinkCycle < 4.1 && pose.expression !== "surprised";
   const talkPulse = effectiveSpeaking
     ? voiceEnergy !== undefined
-      ? Math.min(1, Math.max(0.14, voiceEnergy))
+      ? Math.min(1, Math.max(0.16, voiceEnergy))
       : Math.abs(Math.sin(t * 14 + phase))
     : 0;
   const isSurprised = surprisedOverride || pose.expression === "surprised";

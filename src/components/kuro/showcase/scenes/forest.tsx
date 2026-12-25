@@ -579,7 +579,7 @@ export const ForestScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="clay"
         cast="dog"
         facing={1}
-        isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.08 : false)}
+        isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.09 : false)}
         voiceEnergy={voiceEnergies?.maya}
         smoothMotion={true}
         filterId={`clay-sculpt-sm-clay-for-${uid}`}
@@ -598,7 +598,7 @@ export const ForestScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="clay"
         cast="cat"
         facing={1}
-        isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.08 : false)}
+        isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.09 : false)}
         voiceEnergy={voiceEnergies?.leo}
         smoothMotion={true}
         filterId={`clay-sculpt-sm-clay-for-${uid}`}
@@ -619,7 +619,7 @@ export const ForestScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="clay"
         cast="bunny"
         facing={-1}
-        isSpeaking={activeSpeaker === "Sam" || (voiceEnergies ? voiceEnergies.sam >= 0.08 : false)}
+        isSpeaking={activeSpeaker === "Sam" || (voiceEnergies ? voiceEnergies.sam >= 0.09 : false)}
         voiceEnergy={voiceEnergies?.sam}
         smoothMotion={true}
         filterId={`clay-sculpt-sm-clay-for-${uid}`}

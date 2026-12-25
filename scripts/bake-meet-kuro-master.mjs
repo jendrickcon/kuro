@@ -89,7 +89,8 @@ const ORIG_BEATS = [
   { id: "b5", origStart: 30, origEnd: 34, scene: "aisle", artStyle: "Paper Cutout", shot: "wideAisle", transitionIn: null, transitionDuration: 0.8, actors: ["maya", "leo", "kuro"], entryBreath: 0.48, tailBreath: 0.42 },
   { id: "c1", origStart: 34, origEnd: 40.5, scene: "neighborhood", artStyle: "Risograph", shot: "wide", transitionIn: "doorSlide", transitionDuration: 1.2, actors: ["maya", "leo"], entryBreath: 0.44, tailBreath: 0.48 },
   { id: "c2", origStart: 40.5, origEnd: 44.0, scene: "classroom", artStyle: "Editorial Vector", shot: "wide", transitionIn: "bellWipe", transitionDuration: 1.0, actors: ["maya", "leo"], entryBreath: 0.42, tailBreath: 0.35 },
-  { id: "c2b", origStart: 44.0, origEnd: 48.0, scene: "classroom", artStyle: "Editorial Vector", shot: "halfBody", transitionIn: null, transitionDuration: 0.8, actors: ["maya", "leo", "sam"], entryBreath: 0.28, tailBreath: 0.5 },
+  { id: "c2b", origStart: 44.0, origEnd: 47.0, scene: "classroom", artStyle: "Editorial Vector", shot: "halfBody", transitionIn: null, transitionDuration: 0.8, actors: ["maya", "leo", "sam"], entryBreath: 0.28, tailBreath: 0.9 },
+  { id: "c2c", origStart: 47.0, origEnd: 48.0, scene: "classroom", artStyle: "Editorial Vector", shot: "halfBody", transitionIn: null, transitionDuration: 0, actors: ["maya", "leo", "sam"], entryBreath: 0, tailBreath: 0, fixedDur: 1.05 },
   { id: "c3", origStart: 48.0, origEnd: 55.5, scene: "space", artStyle: "Pixel Art", shot: "wide", transitionIn: "windowZoom", transitionDuration: 1.6, actors: ["maya", "leo", "sam"], entryBreath: 0.42, tailBreath: 0.55 },
   { id: "c4", origStart: 55.5, origEnd: 64.5, scene: "forest", artStyle: "Claymation", shot: "wide", transitionIn: "claySquish", transitionDuration: 1.0, actors: ["maya", "leo", "sam"], entryBreath: 0.42, tailBreath: 0.55 },
   { id: "c5", origStart: 64.5, origEnd: 73.0, scene: "sketchbook", artStyle: "Sketchbook", shot: "wide", transitionIn: "pagePullback", transitionDuration: 1.5, actors: ["maya", "leo", "kuro"], entryBreath: 0.4, tailBreath: 0.6 },
@@ -763,6 +764,69 @@ function synthClayBoing(buf, startSec, gain = 0.48) {
   }
 }
 
+/** Cute Pixar Wall-E / Nintendo spirit rounded marimba + bell-sine Kuro chirp */
+function synthKuroChirp(buf, startSec, notes, gain = 0.44, spacing = 0.085) {
+  notes.forEach((freq, idx) => {
+    const start = Math.floor((startSec + idx * spacing) * SR);
+    const len = Math.floor(0.42 * SR);
+    let phase = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / SR;
+      const pitchGlide = freq * (0.94 + 0.09 * Math.min(1, t * 28));
+      phase += (2 * Math.PI * pitchGlide) / SR;
+      const env = Math.min(1, t * 260) * Math.exp(-t * 9.5);
+      const val =
+        Math.sin(phase) * 0.68 +
+        Math.sin(phase * 2.0) * 0.24 * Math.exp(-t * 7) +
+        Math.sin(phase * 3.0) * 0.14 * Math.exp(-t * 14);
+      addSample(buf, start + i, val * env * gain);
+    }
+  });
+}
+
+/** Sparkling golden particle trail: rapid pentatonic bell-dust micro-notes + airy silk whoosh */
+function synthKuroTrailShimmer(buf, startSec, durSec, gain = 0.34, pitchRise = 1.0, seed = 909) {
+  const rng = makeRng(seed);
+  synthWhoosh(buf, startSec, durSec, gain * 0.72, pitchRise >= 1, seed + 17);
+  const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5, 1567.98];
+  const noteCount = Math.max(4, Math.round(durSec * 12));
+  for (let k = 0; k < noteCount; k++) {
+    const u = k / Math.max(1, noteCount - 1);
+    const nt = startSec + u * durSec * 0.92 + rng() * 0.02;
+    const rawIdx = Math.floor(
+      (pitchRise >= 1 ? u : 1 - u) * (scale.length - 1) + (rng() - 0.5) * 2,
+    );
+    const baseFreq = scale[Math.max(0, Math.min(scale.length - 1, rawIdx))];
+    const start = Math.floor(nt * SR);
+    const len = Math.floor(0.28 * SR);
+    const envScale = (0.55 + 0.45 * Math.sin(u * Math.PI)) * gain * 0.62;
+    for (let i = 0; i < len; i++) {
+      const t = i / SR;
+      const env = Math.min(1, t * 320) * Math.exp(-t * 14);
+      const val = Math.sin(2 * Math.PI * baseFreq * t) * 0.72 + Math.sin(2 * Math.PI * baseFreq * 2 * t) * 0.28;
+      addSample(buf, start + i, val * env * envScale);
+    }
+  }
+}
+
+/** Juicy elastic pop + bright upward glissando sparkle + energetic launch whoosh */
+function synthKuroJumpOut(buf, startSec, gain = 0.56) {
+  synthPop(buf, startSec, gain * 0.95, 290, 1180);
+  synthWhoosh(buf, startSec + 0.02, 0.42, gain * 0.65, true, 922);
+  // Upward glissando chime
+  const start = Math.floor((startSec + 0.04) * SR);
+  const len = Math.floor(0.38 * SR);
+  let phase = 0;
+  for (let i = 0; i < len; i++) {
+    const u = i / len;
+    const freq = 440 * Math.pow(3.0, Math.pow(u, 0.65));
+    phase += (2 * Math.PI * freq) / SR;
+    const env = Math.min(1, u * 28) * Math.exp(-u * 6.5);
+    addSample(buf, start + i, (Math.sin(phase) * 0.7 + Math.sin(phase * 2) * 0.25) * env * gain * 0.62);
+  }
+  synthKuroChirp(buf, startSec + 0.14, [783.99, 1046.5, 1318.5], gain * 0.68, 0.055);
+}
+
 function addSubwayAmbience(buf, startSec, endSec, gain = 0.14, seed = 606) {
   const rng = makeRng(seed);
   const start = Math.floor(startSec * SR);
@@ -1274,7 +1338,7 @@ async function main() {
     const minBeatEnd = beatStart + origDur;
     const requiredEnd =
       linesInBeat.length > 0 ? lastLineEndSec + ob.tailBreath : minBeatEnd;
-    const beatEnd = Math.max(minBeatEnd, requiredEnd);
+    const beatEnd = ob.fixedDur ? beatStart + ob.fixedDur : Math.max(minBeatEnd, requiredEnd);
 
     beats.push({
       id: ob.id,
@@ -1313,7 +1377,18 @@ async function main() {
     }
   }
   if (overlapCount > 0) throw new Error(`Found ${overlapCount} overlapping dialogue intervals!`);
-  console.log(`[TIMELINE] totalDur=${totalDurSec.toFixed(2)}s, lines=${scheduledLines.length}, overlaps=${overlapCount}`);
+  const samLine = scheduledLines.find((l) => l.id === "c2b-1");
+  const c2cBeat = beatsById.get("c2c");
+  if (!samLine || !c2cBeat) throw new Error("Missing c2b-1 Sam line or c2c ceiling opener beat");
+  const postSamPause = c2cBeat.start - samLine.endSec;
+  const c2cDur = c2cBeat.end - c2cBeat.start;
+  if (postSamPause < 0.85) {
+    throw new Error(`Post-Sam pause too short: ${postSamPause.toFixed(3)}s (< 0.85s)`);
+  }
+  if (c2cDur < 1.0 || c2cDur > 1.12) {
+    throw new Error(`Ceiling opener c2c duration must be ~1.05s (1.0x), got ${c2cDur.toFixed(3)}s`);
+  }
+  console.log(`[TIMELINE] totalDur=${totalDurSec.toFixed(2)}s, lines=${scheduledLines.length}, overlaps=${overlapCount}, postSamPause=${postSamPause.toFixed(2)}s, c2cDur=${c2cDur.toFixed(2)}s`);
   for (const sl of scheduledLines) {
     console.log(`  ${sl.id.padEnd(5)} ${sl.speaker.padEnd(4)} [${sl.startSec.toFixed(2)}..${sl.endSec.toFixed(2)}] dur=${sl.durSec.toFixed(2)}s`);
   }
@@ -1387,76 +1462,99 @@ async function main() {
     }
   }
 
-  // ===== REAL AUDIBLE SFX & AMBIENCE (48 kHz) =====
+  // ===== REAL AUDIBLE KURO CHIMES, TRAIL SHIMMERS, SFX & AMBIENCE (48 kHz) =====
   const sfxBus = new Float32Array(totalSamples);
   const ambBus = new Float32Array(totalSamples);
 
-  // Studio glitch & Kuro pop
-  synthGlitch(sfxBus, mapOrigToMaster(10.1), 0.72, 0.36, 101);
-  synthPop(sfxBus, mapOrigToMaster(11.8), 0.56, 310, 1080);
-  synthChime(sfxBus, mapOrigToMaster(11.85), [587.33, 880, 1174.66], 0.24, 0.055, 5.2);
-  synthGlitch(sfxBus, mapOrigToMaster(13.0), 1.35, 0.44, 102);
-  synthWhoosh(sfxBus, beatsById.get("a4").end - 0.65, 0.75, 0.45, true, 103);
+  // Studio (a3/a4): glitch stutter -> Kuro jump-out pop + playful 3-note chirp -> big tear & portal swoosh
+  synthGlitch(sfxBus, mapOrigToMaster(10.1), 0.72, 0.42, 101);
+  synthKuroJumpOut(sfxBus, mapOrigToMaster(11.75), 0.56);
+  synthKuroChirp(sfxBus, mapOrigToMaster(11.98), [587.33, 880, 1174.66], 0.46, 0.068);
+  synthGlitch(sfxBus, mapOrigToMaster(13.0), 1.35, 0.5, 102);
+  synthKuroTrailShimmer(sfxBus, beatsById.get("a4").end - 0.85, 0.9, 0.42, 1.0, 201);
 
-  // Train ambience + phone glitch + pop + tumble whoosh
+  // Train & Phone Jump (a5-b5): rail ambience + glitch + BIG jump out + flying trail shimmer + double chirp!
   addSubwayAmbience(ambBus, beatsById.get("a5").start, beatsById.get("b5").end, 0.2, 606);
-  synthGlitch(sfxBus, mapOrigToMaster(22.3), 0.65, 0.42, 104);
-  synthPop(sfxBus, mapOrigToMaster(23.8), 0.6, 340, 1120);
-  synthChime(sfxBus, mapOrigToMaster(23.85), [523.25, 659.25, 1046.5], 0.24, 0.05, 5.5);
-  synthWhoosh(sfxBus, mapOrigToMaster(26.1), 0.55, 0.48, false, 105);
-  synthChime(sfxBus, mapOrigToMaster(30.6), [783.99, 1046.5], 0.22, 0.06, 5.0);
+  synthGlitch(sfxBus, mapOrigToMaster(22.3), 0.65, 0.46, 104);
+  synthKuroJumpOut(sfxBus, mapOrigToMaster(23.72), 0.66);
+  synthKuroTrailShimmer(sfxBus, mapOrigToMaster(24.05), 1.15, 0.46, 1.0, 202);
+  synthWhoosh(sfxBus, mapOrigToMaster(26.1), 0.58, 0.5, false, 105);
+  synthKuroTrailShimmer(sfxBus, mapOrigToMaster(27.5), 1.8, 0.28, 1.0, 203);
+  synthKuroTrailShimmer(sfxBus, mapOrigToMaster(29.8), 1.4, 0.26, 1.0, 204);
+  synthKuroChirp(sfxBus, mapOrigToMaster(30.55), [783.99, 1046.5, 1318.5], 0.48, 0.075);
 
-  // Neighborhood doors, breeze & note-pop chimes
+  // Neighborhood (c1): subway doors chime + hiss -> bouncy pop + ascending chime on every walker hop + sparkle!
   const c1 = beatsById.get("c1");
-  synthDoors(sfxBus, c1.start, 0.5);
+  synthDoors(sfxBus, c1.start, 0.54);
   addBreezeAmbience(ambBus, c1.start, c1.end, 0.16, 808);
-  synthPop(sfxBus, mapOrigToMaster(34.9), 0.45, 420, 1180);
-  synthPop(sfxBus, mapOrigToMaster(36.0), 0.48, 460, 1260);
-  synthPop(sfxBus, mapOrigToMaster(37.4), 0.44, 510, 1340);
+  synthPop(sfxBus, mapOrigToMaster(34.9), 0.52, 420, 1180);
+  synthKuroChirp(sfxBus, mapOrigToMaster(34.96), [659.25, 987.77], 0.4, 0.055);
+  synthPop(sfxBus, mapOrigToMaster(36.0), 0.54, 460, 1260);
+  synthKuroChirp(sfxBus, mapOrigToMaster(36.06), [783.99, 1174.66], 0.42, 0.055);
+  synthPop(sfxBus, mapOrigToMaster(37.4), 0.52, 510, 1340);
+  synthKuroChirp(sfxBus, mapOrigToMaster(37.46), [880.0, 1318.5], 0.42, 0.055);
+  synthKuroTrailShimmer(sfxBus, mapOrigToMaster(38.1), 1.25, 0.34, 1.0, 205);
 
-  // Classroom bell + chalk scribble + ceiling crack rumble
+  // Classroom (c2-c2c): school bell -> chalk scribble -> curious double-chirp in 0.90s post-Sam pause -> ceiling crack & turbo blast!
   const c2 = beatsById.get("c2");
-  synthSchoolBell(sfxBus, c2.start, 1.05, 0.46);
-  synthPencilScratches(sfxBus, mapOrigToMaster(42.0), 1.4, 0.26, 515);
-  synthWhoosh(sfxBus, mapOrigToMaster(47.0), 0.85, 0.46, true, 106);
+  const c2c = beatsById.get("c2c");
+  synthSchoolBell(sfxBus, c2.start, 1.05, 0.5);
+  synthPencilScratches(sfxBus, mapOrigToMaster(42.0), 1.4, 0.28, 515);
+  // Playful curious Kuro chirp during the crisp 0.90s smiling post-Sam pause (ceiling still 100% closed!)
+  synthKuroChirp(sfxBus, samLine.endSec + 0.22, [659.25, 880.0], 0.52, 0.14);
+  // Ceiling cracks open at full 1.0x speed at exact c2c.start + turbo upward sparkle blast!
+  synthCrtBonk(sfxBus, c2c.start, 0.54);
+  synthKuroTrailShimmer(sfxBus, c2c.start + 0.04, 1.0, 0.56, 1.0, 206);
 
-  // Space zero-G hum + window zoom + retro 8-bit ship swoosh
+  // Space (c3): zero-G hum + launch swoosh + spaceship flyby + sparkling planet-aim chime!
   const c3 = beatsById.get("c3");
-  addCosmicHum(ambBus, c3.start, c3.end, 0.12);
+  addCosmicHum(ambBus, c3.start, c3.end, 0.13);
   synthWhoosh(sfxBus, c3.start, 0.72, 0.48, true, 107);
-  synthChime(sfxBus, mapOrigToMaster(51.4), [523.25, 783.99, 1046.5, 1318.5], 0.22, 0.07, 4.2);
+  synthKuroTrailShimmer(sfxBus, mapOrigToMaster(51.2), 1.15, 0.36, 1.0, 207);
+  synthChime(sfxBus, mapOrigToMaster(53.9), [523.25, 783.99, 1046.5, 1318.5, 1567.98], 0.34, 0.065, 3.8);
 
-  // Forest crickets + clay squish/boing
+  // Forest (c4): crickets + juicy clay squish/boing + magical Kuro transformation sparkle!
   const c4 = beatsById.get("c4");
   addCricketsAmbience(ambBus, c4.start, c4.end, 0.12);
-  synthClayBoing(sfxBus, c4.start + 0.05, 0.56);
+  synthClayBoing(sfxBus, c4.start + 0.04, 0.58);
+  synthKuroTrailShimmer(sfxBus, c4.start + 0.12, 0.95, 0.4, 1.0, 208);
 
-  // Sketchbook page flip + dry graphite pencil scratches
+  // Sketchbook (c5): crisp page pullback + graphite pencil scratches + light Kuro flyover twinkle!
   const c5 = beatsById.get("c5");
-  synthWhoosh(sfxBus, c5.start, 0.6, 0.46, false, 108);
-  synthPencilScratches(sfxBus, c5.start + 0.35, Math.min(4.8, c5.end - c5.start - 0.6), 0.28, 505);
+  synthWhoosh(sfxBus, c5.start, 0.6, 0.48, false, 108);
+  synthPencilScratches(sfxBus, c5.start + 0.35, Math.min(4.8, c5.end - c5.start - 0.6), 0.3, 505);
+  synthKuroChirp(sfxBus, mapOrigToMaster(68.2), [880, 1174.66, 1567.98], 0.34, 0.08);
+  synthKuroTrailShimmer(sfxBus, c5.end - 0.9, 0.85, 0.32, 1.0, 209);
 
-  // Noir rain downpour + vinyl crackle + 3 solid hollow CRT thud bonks + tape click + chime
+  // Noir (c6): rain & vinyl + zip-in whoosh -> 3 solid CRT bonks -> tape click -> victorious unlock chime!
   const c6 = beatsById.get("c6");
   addRainAndVinylAmbience(ambBus, c6.start, c6.end, 0.25, 707);
-  synthWhoosh(sfxBus, c6.start, 0.55, 0.38, false, 109);
-  synthCrtBonk(sfxBus, mapOrigToMaster(74.9), 0.62);
-  synthCrtBonk(sfxBus, mapOrigToMaster(75.75), 0.64);
-  synthCrtBonk(sfxBus, mapOrigToMaster(76.6), 0.66);
-  synthTapeClick(sfxBus, mapOrigToMaster(77.75), 0.58);
-  synthChime(sfxBus, mapOrigToMaster(77.82), [523.25, 659.25, 783.99], 0.26, 0.07, 4.0);
+  synthKuroTrailShimmer(sfxBus, c6.start + 0.15, 0.65, 0.3, -1.0, 210);
+  synthCrtBonk(sfxBus, mapOrigToMaster(74.9), 0.58);
+  synthCrtBonk(sfxBus, mapOrigToMaster(75.75), 0.6);
+  synthCrtBonk(sfxBus, mapOrigToMaster(76.6), 0.62);
+  synthTapeClick(sfxBus, mapOrigToMaster(77.75), 0.56);
+  synthKuroChirp(sfxBus, mapOrigToMaster(77.82), [523.25, 659.25, 783.99, 1046.5], 0.5, 0.07);
 
-  // Return train ambience + golden halo chime + finale lockup arpeggio
+  // Return & Lockup (d1-d3): golden halo descending sparkle + sweeping swoop + warm brand lockup chime!
   const d1 = beatsById.get("d1");
   const d2 = beatsById.get("d2");
   const d3 = beatsById.get("d3");
   addSubwayAmbience(ambBus, d1.start, d2.end, 0.16, 609);
-  synthChime(sfxBus, d1.start + 0.15, [523.25, 659.25, 783.99, 1046.5], 0.28, 0.09, 3.4);
-  synthChime(sfxBus, d3.start + 0.25, [392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5], 0.32, 0.11, 2.2);
+  synthKuroTrailShimmer(sfxBus, d1.start + 0.05, 1.2, 0.44, -1.0, 211);
+  synthChime(sfxBus, d1.start + 0.2, [1046.5, 783.99, 659.25, 523.25], 0.32, 0.085, 3.6);
+  synthKuroTrailShimmer(sfxBus, d3.start - 0.15, 1.1, 0.46, 1.0, 212);
+  synthChime(sfxBus, d3.start + 0.28, [392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5], 0.38, 0.11, 2.0);
 
-  // Scale SFX peak to -7.0 dBFS and Ambience active RMS to -24.5 dBFS
+  // Gentle soft-saturation on SFX bus so loud CRT bonks NEVER crush Kuro's sparkling chimes & trails!
+  const tanhNorm = Math.tanh(1.45);
+  for (let i = 0; i < totalSamples; i++) {
+    sfxBus[i] = Math.tanh(sfxBus[i] * 1.45) / tanhNorm;
+  }
+
+  // Scale SFX peak to -5.5 dBFS (active RMS ~ -17..-20 dBFS!) and Ambience active RMS to -24.5 dBFS
   const sfxPeak = computePeak(sfxBus);
-  const sfxNorm = sfxPeak > 1e-4 ? Math.pow(10, -7.0 / 20) / sfxPeak : 1;
+  const sfxNorm = sfxPeak > 1e-4 ? Math.pow(10, -5.5 / 20) / sfxPeak : 1;
   const ambRmsRaw = computeActiveRms(ambBus, 0.002);
   const ambNorm = ambRmsRaw > 1e-4 ? Math.pow(10, -24.5 / 20) / ambRmsRaw : 1;
 
@@ -1530,6 +1628,7 @@ async function main() {
       if (Math.abs(mix) > 0.85) {
         mix = Math.sign(mix) * (0.85 + 0.06 * Math.tanh((Math.abs(mix) - 0.85) / 0.08));
       }
+      if (!Number.isFinite(mix)) throw new Error(`NaN/Inf detected in master mix at sample ${i}`);
       master[i] = Math.max(-0.98, Math.min(0.98, mix));
     }
   }

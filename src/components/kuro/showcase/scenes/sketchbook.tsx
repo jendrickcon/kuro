@@ -827,7 +827,7 @@ export const SketchbookScene: React.FC<ShowcaseSceneProps> = ({
         cast="classic"
         facing={1}
         sketchTool="pencil"
-        isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.08 : false)}
+        isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.09 : false)}
         voiceEnergy={voiceEnergies?.maya}
         filterId={`sketch-wobble-sk-${uid}`}
       />
@@ -843,7 +843,7 @@ export const SketchbookScene: React.FC<ShowcaseSceneProps> = ({
         cast="classic"
         facing={-1}
         sketchTool="marker"
-        isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.08 : false)}
+        isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.09 : false)}
         voiceEnergy={voiceEnergies?.leo}
         filterId={`sketch-wobble-sk-${uid}`}
       />

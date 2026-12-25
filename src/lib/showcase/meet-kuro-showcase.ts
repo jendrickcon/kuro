@@ -395,16 +395,28 @@ export const MEET_KURO_BEATS: readonly ShowcaseBeat[] = [
   makeBeat(
     "c2b",
     44.0,
-    48.0,
+    47.0,
     "classroom",
     "Editorial Vector",
     "halfBody",
     null,
     [
       [44.2, "Maya", "Two voices help — but a third could ask what we'd miss…"],
-      [45.8, "Sam", "Room for one more? Three voices, clearer ideas."],
+      [45.6, "Sam", "Room for one more? Three voices, clearer ideas."],
     ],
     ["maya", "leo", "sam"]
+  ),
+  makeBeat(
+    "c2c",
+    47.0,
+    48.0,
+    "classroom",
+    "Editorial Vector",
+    "halfBody",
+    null,
+    [],
+    ["maya", "leo", "sam"],
+    0
   ),
   makeBeat(
     "c3",

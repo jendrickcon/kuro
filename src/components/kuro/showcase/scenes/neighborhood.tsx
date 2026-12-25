@@ -1569,9 +1569,9 @@ export const NeighborhoodScene: React.FC<ShowcaseSceneProps> = ({
               headTurnDeg={glanceUp * -8}
               isSpeaking={
                 w.kind === "maya"
-                  ? activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.08 : false)
+                  ? activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.09 : false)
                   : w.kind === "leo"
-                    ? activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.08 : false)
+                    ? activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.09 : false)
                     : false
               }
               voiceEnergy={

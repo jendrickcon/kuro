@@ -657,7 +657,7 @@ export const NoirScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="noir"
         cast="noir"
         facing={1}
-        isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.08 : false)}
+        isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.09 : false)}
         voiceEnergy={voiceEnergies?.maya}
       />
       <ArticulatedCharacter
@@ -671,7 +671,7 @@ export const NoirScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="noir"
         cast="noir"
         facing={1}
-        isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.08 : false)}
+        isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.09 : false)}
         voiceEnergy={voiceEnergies?.leo}
       />
       <ArticulatedCharacter
@@ -685,7 +685,7 @@ export const NoirScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="noir"
         cast="noir"
         facing={-1}
-        isSpeaking={activeSpeaker === "Sam" || (voiceEnergies ? voiceEnergies.sam >= 0.08 : false)}
+        isSpeaking={activeSpeaker === "Sam" || (voiceEnergies ? voiceEnergies.sam >= 0.09 : false)}
         voiceEnergy={voiceEnergies?.sam}
       />
 

@@ -544,7 +544,7 @@ export const SpaceScene: React.FC<ShowcaseSceneProps> = ({
                 facing={h.flow.facing}
                 isSpeaking={
                   activeSpeaker === h.name ||
-                  (voiceEnergies ? voiceEnergies[h.key] >= 0.08 : false)
+                  (voiceEnergies ? voiceEnergies[h.key] >= 0.09 : false)
                 }
                 voiceEnergy={voiceEnergies?.[h.key]}
                 smoothMotion={true}
@@ -749,7 +749,7 @@ export const SpaceHostsPixelLayer: React.FC<{
               facing={h.flow.facing}
               isSpeaking={
                 activeSpeaker === h.name ||
-                (voiceEnergies ? voiceEnergies[h.key] >= 0.08 : false)
+                (voiceEnergies ? voiceEnergies[h.key] >= 0.09 : false)
               }
               voiceEnergy={voiceEnergies?.[h.key]}
               smoothMotion={true}

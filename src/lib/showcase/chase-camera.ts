@@ -110,6 +110,10 @@ export interface ChaseCameraState {
   mayaGroundSpeed: number;
   /** Instantaneous Leo aisle-lane ground speed in px/s */
   leoGroundSpeed: number;
+  /** Monotonically non-decreasing Maya world X travel (px) for zero-spin foot-locked stride */
+  mayaWorldDistancePx: number;
+  /** Monotonically non-decreasing Leo world X travel (px) for zero-spin foot-locked stride */
+  leoWorldDistancePx: number;
   /** Legacy alias for wall-plane camSpeed */
   groundSpeed: number;
   /** Normalized sprint intensity (0..1) */
@@ -310,6 +314,11 @@ export function computeChaseCamera(t: number): ChaseCameraState {
 
   const mayaGroundSpeed = Math.max(0, camSpeed * mayaLaneScale + mayaVelX);
   const leoGroundSpeed = Math.max(0, camSpeed * leoLaneScale + leoVelX);
+  // Strictly monotonic cumulative distance (excludes tiny ±2.6px camera-relative surge wobble!)
+  const mayaEnterDist = (MAYA_HOLD_SCREEN_X - -96) * smoothstep(mayaInU);
+  const leoEnterDist = (LEO_HOLD_SCREEN_X - -116) * smoothstep(leoInU);
+  const mayaWorldDistancePx = camX * mayaLaneScale + mayaEnterDist;
+  const leoWorldDistancePx = camX * leoLaneScale + leoEnterDist;
 
   const hostsMidX =
     t < 28.8
@@ -391,6 +400,8 @@ export function computeChaseCamera(t: number): ChaseCameraState {
     camSpeed,
     mayaGroundSpeed,
     leoGroundSpeed,
+    mayaWorldDistancePx,
+    leoWorldDistancePx,
     groundSpeed: camSpeed,
     sprintIntensity,
     director,

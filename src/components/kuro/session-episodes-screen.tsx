@@ -1326,7 +1326,7 @@ export function SessionEpisodesScreen({
                 <EpisodeMiniThumbnail
                   hosts={sampleEpisode.hosts.slice(0, 2)}
                   studioStyle={DEFAULT_STUDIO_STYLE_CONFIG}
-                  durationLabel="2:08"
+                  durationLabel="2:09"
                   progressPercent={0}
                   isSample
                   showCenterKuro

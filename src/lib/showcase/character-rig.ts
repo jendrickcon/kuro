@@ -149,6 +149,8 @@ export interface SolvePoseInput {
   isSpeaking?: boolean;
   /** World ground speed in px/s for foot-locked walk/run cycles */
   groundSpeed?: number;
+  /** Monotonic traveled world distance (px) for zero-spin foot-locked stride */
+  worldDistancePx?: number;
   /** Character render scale so planted foot world velocity matches groundSpeed exactly */
   actorScale?: number;
   /** Optional explicit normalized gait cycle phase (0..1) for Richard Williams pose freeze frames */
@@ -187,7 +189,7 @@ export const STANDING_LEG_LEN = Number(
 ); // 43.9895 => exact 2.5° soft-locked straight standing knee
 export const FOOT_SOLE_HEIGHT = 3.5;
 export const STANCE_RATIO = 0.6;
-export const RUN_STANCE_RATIO = 0.25;
+export const RUN_STANCE_RATIO = 0.42;
 export const OVERLAP_LAG_SEC = 0.1; // ~3 frames at 30fps overlapping follow-through
 
 /**
@@ -266,7 +268,7 @@ export const CHARACTER_GAIT_PROFILES: Record<RigActorKey, CharacterGaitProfile> 
     walkStrideMult: 1.0,
     runStrideMult: 1.0,
     walkDipFrac: 0.036, // 3.6% pelvis dip (within 2-4%)
-    runDipFrac: 0.088, // 8.8% run dip (within 6-10%)
+    runDipFrac: 0.068, // sleek natural athletic run dip
     walkLiftMult: 1.15,
     armSwingMult: 1.12,
     torsoLeanDeg: 3.4,
@@ -282,7 +284,7 @@ export const CHARACTER_GAIT_PROFILES: Record<RigActorKey, CharacterGaitProfile> 
     walkStrideMult: 1.08,
     runStrideMult: 1.02,
     walkDipFrac: 0.038, // 3.8% dip (within 2-4%)
-    runDipFrac: 0.094, // 9.4% dip (within 6-10%)
+    runDipFrac: 0.072, // sleek natural athletic run dip
     walkLiftMult: 1.0,
     armSwingMult: 1.24, // wide loose loping arm swing
     torsoLeanDeg: 4.6,
@@ -524,14 +526,14 @@ export function getCharacterStride(
 ): number {
   const profile = CHARACTER_GAIT_PROFILES[actorKey];
   const legScale = CHARACTER_PROPORTIONS[actorKey].legScale;
-  return (mode === "run" ? 34.0 * profile.runStrideMult : 19.4 * profile.walkStrideMult) * legScale;
+  return (mode === "run" ? 30.5 * profile.runStrideMult : 19.4 * profile.walkStrideMult) * legScale;
 }
 
 /**
  * Solves a full-body foot-locked IK gait (run or walk) with:
- * - Realistic 2-4% walk pelvis dip and 6-10% run pelvis dip (zero permanent crouch!)
+ * - Realistic 2-4% walk pelvis dip and sleek athletic run bounce
+ * - Strictly monotonic stride phase when `worldDistancePx` is provided (zero acceleration spin!)
  * - Nearly straight support leg on the Passing pose (< 12° on walk)
- * - Per-character distinct stride, lean, arm swing, pelvis roll, head bob & foot roll
  * - 2-4 frame (~0.1s) secondary follow-through on hair, straps, coat, and duck badge
  */
 function solveFootLockedGait(params: {
@@ -540,6 +542,7 @@ function solveFootLockedGait(params: {
   t: number;
   phase: number;
   groundSpeed?: number;
+  worldDistancePx?: number;
   actorScale: number;
   cyclePhaseOverride?: number;
   isSpeaking: boolean;
@@ -551,19 +554,21 @@ function solveFootLockedGait(params: {
 
   const stride = getCharacterStride(params.mode, params.actorKey);
   const stanceRatio = isRun ? RUN_STANCE_RATIO : STANCE_RATIO;
-  const lift = (isRun ? 16.0 : 6.4 * profile.walkLiftMult) * legScale;
+  const lift = (isRun ? 12.8 : 6.4 * profile.walkLiftMult) * legScale;
   const legLen = metrics.standingLen;
 
-  // Use exact foot-locked speed if groundSpeed provided; otherwise natural cadence (~1.9 steps/s walk, ~2.8 steps/s run)
-  const cyclesPerSec =
-    params.groundSpeed !== undefined
-      ? computeGaitCyclesPerSec(params.groundSpeed, stride, params.actorScale, stanceRatio)
-      : (isRun ? profile.defaultRunStepsPerSec : profile.defaultWalkStepsPerSec) * 0.5;
+  // Constant natural cadence for secondary lag (never multiply absolute t by a time-varying speed!)
+  const steadyCyclesPerSec =
+    (isRun ? profile.defaultRunStepsPerSec : profile.defaultWalkStepsPerSec) * 0.5;
+  const strideWorld = Math.max(12, (stride * Math.max(0.1, params.actorScale)) / stanceRatio);
 
   const rawPhase =
     params.cyclePhaseOverride !== undefined
       ? params.cyclePhaseOverride
-      : params.t * cyclesPerSec + params.phase / (Math.PI * 2);
+      : params.worldDistancePx !== undefined
+        ? params.worldDistancePx / strideWorld + params.phase / (Math.PI * 2)
+        : params.t * steadyCyclesPerSec + params.phase / (Math.PI * 2);
+  const cyclesPerSec = steadyCyclesPerSec;
   const basePhase = ((rawPhase % 1) + 1) % 1;
   const leftPhase = basePhase;
   const rightPhase = (basePhase + 0.5) % 1;
@@ -692,8 +697,8 @@ function solveFootLockedGait(params: {
 
   // Forward torso lean + rhythmic drive + shoulder counter-twist + stabilized horizon-locked head
   const torsoDeg =
-    (isRun ? 9.8 + profile.torsoLeanDeg * 0.35 : profile.torsoLeanDeg) +
-    Math.sin(basePhase * Math.PI * 4) * (isRun ? 2.1 : 0.75);
+    (isRun ? 10.6 + profile.torsoLeanDeg * 0.25 : profile.torsoLeanDeg) +
+    Math.sin(basePhase * Math.PI * 4) * (isRun ? 1.8 : 0.75);
   const torsoTwistX = Math.cos(omega) * (isRun ? 3.1 : 1.15) * profile.armSwingMult;
   const headDeg =
     (isRun ? -7.2 : profile.headTiltOffsetDeg) +
@@ -747,6 +752,7 @@ export function solveCharacterPose({
   localP = 0,
   isSpeaking = false,
   groundSpeed,
+  worldDistancePx,
   actorScale = 1,
   cyclePhaseOverride,
   headTurnDeg,
@@ -1013,6 +1019,7 @@ export function solveCharacterPose({
         t,
         phase,
         groundSpeed: groundSpeed ?? 260,
+        worldDistancePx,
         actorScale,
         cyclePhaseOverride,
         isSpeaking,
@@ -1051,6 +1058,7 @@ export function solveCharacterPose({
         t,
         phase,
         groundSpeed,
+        worldDistancePx,
         actorScale,
         cyclePhaseOverride,
         isSpeaking,
