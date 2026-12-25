@@ -34,7 +34,8 @@
     "test:wp-013a": "node scripts/test-wp-013a.mjs",
     "test:wp-013b": "node scripts/test-wp-013b.mjs",
     "test:wp-012-9": "node scripts/test-wp-012-9.mjs",
-    "test:wp-013c": "node scripts/test-wp-013c.mjs"
+    "test:wp-013c": "node scripts/test-wp-013c.mjs",
+    "test:wp-015": "node scripts/test-wp-015.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
