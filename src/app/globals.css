@@ -215,6 +215,18 @@
   }
 }
 
+@media (max-width: 1023px) {
+  [data-kuro-player-split="true"] .kuro-portrait-frame {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    border-radius: 0;
+    border: 0;
+  }
+}
+
 @media (min-width: 1024px) {
   [data-kuro-player-split="true"] .kuro-portrait-frame {
     height: 100%;
@@ -223,6 +235,16 @@
     width: auto;
     max-width: 100%;
     aspect-ratio: 9 / 16;
+  }
+}
+
+.kuro-phone-landscape-guard {
+  display: none;
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .kuro-phone-landscape-guard {
+    display: flex;
   }
 }
 

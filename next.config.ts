@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { NextConfig } from "next";
 
 export interface SecurityHeaderEntry {
@@ -59,6 +60,18 @@ export function buildSecurityHeaders(
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Advertise only shipped showcase files. Avoid probing missing optional assets on every play.
+  env: {
+    NEXT_PUBLIC_SHOWCASE_FILES: [
+      "meet-kuro.mp4",
+      "meet-kuro-timeline.json",
+      "meet-kuro-poster.jpg",
+      "meet-kuro.wav",
+      "meet-kuro.mp3",
+      "meet-kuro-timing.json",
+    ]
+      .map(file => "/showcase/" + file).filter(url => existsSync("public" + url)).join(","),
+  },
   async headers() {
     return [
       {

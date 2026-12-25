@@ -63,7 +63,11 @@ const DEFAULT_IDLE_SPEECH: SpeechFrameSample = {
   eyebrowState: "neutral",
 };
 
+import { MEET_KURO_EPISODE_ID } from "@/lib/experience/meet-kuro-showcase";
+import { MeetKuroShowcaseStage, type ShowcaseStageProps } from "@/components/kuro/showcase/meet-kuro-stage";
+
 export interface PodcastStageProps {
+  showcase?: ShowcaseStageProps;
   episode: Episode;
   currentSegment: DialogueSegment;
   status: PlaybackStatus;
@@ -291,6 +295,7 @@ export function PodcastStage({
   stageRef,
   speechByHostId,
   quantizedElapsedSec = 0,
+  showcase,
   pixelFrameKey = "",
   turnProgress = 1,
   disableTurbulence = false,
@@ -300,6 +305,11 @@ export function PodcastStage({
   const pixelSvgRef = useRef<SVGSVGElement | null>(null);
   const pixelDefsUid = `${stageDefsUid}px`;
 
+  if (episode.id === MEET_KURO_EPISODE_ID && showcase) {
+    return <section ref={stageRef} aria-label="Meet Kuro" className="kuro-studio-stage relative min-h-0 flex-1 overflow-hidden bg-[#15152E]" style={{containerType:"size"}}>
+      <MeetKuroShowcaseStage episode={episode} {...showcase} />
+    </section>;
+  }
   const hostCount: 2 | 3 = episode.hosts.length === 3 ? 3 : 2;
   const isPixelMode = studioStyle.artStyle === "pixel-art";
   const hostById = new Map(episode.hosts.map((host) => [host.id, host]));

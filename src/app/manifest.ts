@@ -9,6 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     start_url: "/#episodes",
     display: "standalone",
+    orientation: "portrait-primary",
     background_color: "#141210",
     theme_color: "#141210",
     icons: [

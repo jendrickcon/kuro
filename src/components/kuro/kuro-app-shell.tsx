@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Smartphone } from "lucide-react";
 import {
   CreateEpisodeRequestSchema,
   CreateEpisodeResponseSchema,
@@ -32,7 +33,7 @@ import {
   recordDailyGenerationSuccess,
 } from "@/lib/experience/daily-generation-limit";
 import { useSessionEpisodes } from "@/hooks/use-session-episodes";
-import { getFixtureByHostCount, getSampleEpisode } from "@/lib/episode/fixtures";
+import { getFeaturedSampleEpisode, getFixtureByHostCount } from "@/lib/episode/fixtures";
 import {
   computeHonestWarmupProgress,
   deriveBatchUnifiedLoadingView,
@@ -616,7 +617,7 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       store.cancelActiveUnstartedEpisode(preparingEntryId);
       setPreparingEntryId(null);
     }
-    const sample = EpisodeSchema.parse(getSampleEpisode());
+    const sample = EpisodeSchema.parse(getFeaturedSampleEpisode());
     store.openSamplePreview(sample, cloneStudioStyleConfig(studioStyle));
     navigateToScreen("player");
   }
@@ -783,6 +784,55 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
 
   const showMobileNavPadding = shouldShowMobileBottomNav(screen);
   const isImmersivePlayer = screen === "player";
+
+  // Lock document scroll strictly while viewing the immersive full-screen player on < 1024px viewports.
+  useEffect(() => {
+    if (!isImmersivePlayer) return;
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+
+    const applyLock = () => {
+      if (mq.matches) {
+        html.style.overflow = "hidden";
+        html.style.overscrollBehavior = "none";
+        body.style.overflow = "hidden";
+        body.style.overscrollBehavior = "none";
+        window.scrollTo(0, 0);
+      } else {
+        html.style.overflow = prevHtmlOverflow;
+        html.style.overscrollBehavior = prevHtmlOverscroll;
+        body.style.overflow = prevBodyOverflow;
+        body.style.overscrollBehavior = prevBodyOverscroll;
+      }
+    };
+
+    applyLock();
+    mq.addEventListener("change", applyLock);
+    return () => {
+      mq.removeEventListener("change", applyLock);
+      html.style.overflow = prevHtmlOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [isImmersivePlayer]);
+
+  // Progressive orientation lock on touch phones (supported in installed PWAs / fullscreen Android browsers).
+  useEffect(() => {
+    if (!window.matchMedia("(pointer: coarse)").matches) return;
+    const orientation = window.screen?.orientation as
+      | { lock?: (mode: string) => Promise<void> }
+      | undefined;
+    orientation?.lock?.("portrait-primary")?.catch(() => {
+      // Unsupported outside fullscreen/installed PWA — CSS landscape guard stays active.
+    });
+  }, [isImmersivePlayer]);
+
   // Every screen now sits on the brown Kuro environment; `tone` controls nav contrast only.
   const isStudioScreen = screen === "home" || screen === "episodes";
   const showAmbientBackdrop = screen === "create" || screen === "episodes" || screen === "prepare";
@@ -807,22 +857,24 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
       {showSplash ? <SplashScreen onFinish={() => setShowSplash(false)} /> : null}
 
       <div className="relative z-10">
-        <AppNavigation
-          currentScreen={screen}
-          sessionCount={state.entries.length}
-          hasActivePreparation={screen === "prepare"}
-          showInstallButton={!isStandalone}
-          onOpenInstall={() => setIsInstallModalOpen(true)}
-          onNavigate={handleNavClick}
-          onLogoEasterEgg={handleStartMockLoadingPreview}
-          mobileSlotRef={setMobileSlotNode}
-          tone={navTone}
-        />
+        <div className={isImmersivePlayer ? "hidden lg:block" : undefined}>
+          <AppNavigation
+            currentScreen={screen}
+            sessionCount={state.entries.length}
+            hasActivePreparation={screen === "prepare"}
+            showInstallButton={!isStandalone}
+            onOpenInstall={() => setIsInstallModalOpen(true)}
+            onNavigate={handleNavClick}
+            onLogoEasterEgg={handleStartMockLoadingPreview}
+            mobileSlotRef={setMobileSlotNode}
+            tone={navTone}
+          />
+        </div>
 
         <main
           className={
             isImmersivePlayer
-              ? "relative z-10 mx-auto w-full p-0 md:max-w-[1160px] md:px-6 md:pt-3.5 md:pb-5"
+              ? "relative z-10 mx-auto w-full p-0 lg:max-w-[1160px] lg:px-6 lg:pt-3.5 lg:pb-5"
               : isStudioScreen
                 ? `relative z-10 w-full ${screen === "episodes" && showMobileNavPadding ? "pb-24 md:pb-0" : "pb-0"}`
                 : `relative z-10 mx-auto w-full max-w-[1160px] px-3 pt-4 sm:px-6 sm:pt-6 ${
@@ -1024,6 +1076,15 @@ export function KuroAppShell({ ttsRequestIntervalMs }: KuroAppShellProps = {}) {
         onPromptInstall={() => void handlePromptInstall()}
         onClose={() => setIsInstallModalOpen(false)}
       />
+      </div>
+
+      <div
+        data-kuro-phone-landscape-guard="true"
+        role="status"
+        className="kuro-phone-landscape-guard fixed inset-0 z-[100] flex-col items-center justify-center gap-4 bg-[#141210] px-6 text-center text-[#FAF7F2]"
+      >
+        <Smartphone aria-hidden="true" className="h-12 w-12 text-[#D94B2B]" strokeWidth={1.6} />
+        <p className="font-display text-lg font-semibold">Rotate your phone upright to use Kuro</p>
       </div>
     </div>
   );

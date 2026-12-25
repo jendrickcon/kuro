@@ -20,7 +20,7 @@ import {
   type FloatingIslandMode,
 } from "@/components/kuro/episodes/floating-kuro-island";
 import { KuroMascotSvg } from "@/components/kuro/mascot/kuro-mascot-svg";
-import { getSampleEpisode } from "@/lib/episode/fixtures";
+import { getFeaturedSampleEpisode } from "@/lib/episode/fixtures";
 import { buildCompiledEpisodeManifest } from "@/lib/experience/compiled-playback";
 import {
   canDownloadEpisodeTranscript,
@@ -36,7 +36,6 @@ import {
   deriveEpisodePlaybackMeta,
   formatEpisodeDuration,
   groupEpisodesForShelf,
-  SAMPLE_PREVIEW_DURATION_LABEL,
   selectFeaturedEpisode,
 } from "@/lib/experience/episodes-library";
 import {
@@ -351,7 +350,7 @@ export function SessionEpisodesScreen({
 
   useProximityField(episodesContainerRef, { reducedMotion });
 
-  const sampleEpisode = useMemo(() => getSampleEpisode(), []);
+  const sampleEpisode = useMemo(() => getFeaturedSampleEpisode(), []);
   const mockPreviewEntries = useMemo(
     () => (episodesMockPreview ? buildMockEpisodesPreviewEntries() : []),
     [episodesMockPreview],
@@ -1325,11 +1324,12 @@ export function SessionEpisodesScreen({
                 className="kuro-interactive group flex h-full w-full flex-col text-left transition-transform duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--kuro-studio-accent)]"
               >
                 <EpisodeMiniThumbnail
-                  hosts={sampleEpisode.hosts}
+                  hosts={sampleEpisode.hosts.slice(0, 2)}
                   studioStyle={DEFAULT_STUDIO_STYLE_CONFIG}
-                  durationLabel={SAMPLE_PREVIEW_DURATION_LABEL}
+                  durationLabel="2:09"
                   progressPercent={0}
                   isSample
+                  showCenterKuro
                   variant="grid"
                 />
 

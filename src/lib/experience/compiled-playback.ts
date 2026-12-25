@@ -462,7 +462,12 @@ export function buildCompiledEpisodeManifest(
 
   const lastCoveredTurnEnd = readyBatches[readyBatches.length - 1]?.turnEndNumber ?? 0;
   const lastRow = timeline[lastCoveredTurnEnd - 1];
-  const cacheKey = `${episode.id}:${readyBatches.length}:${totalBatches}:${lastCoveredTurnEnd}:${lastRow?.endMs ?? 0}`;
+  let boundarySig = 0;
+  for (let i = 0; i < lastCoveredTurnEnd; i++) {
+    const row = timeline[i];
+    boundarySig = (Math.imul(boundarySig, 31) + (row?.startMs ?? 0) + (row?.endMs ?? 0)) | 0;
+  }
+  const cacheKey = `${episode.id}:${readyBatches.length}:${totalBatches}:${lastCoveredTurnEnd}:${lastRow?.endMs ?? 0}:${boundarySig}`;
   const cached = compiledManifestCache.get(cacheKey);
   if (cached) {
     return cached;
