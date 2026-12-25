@@ -693,7 +693,6 @@ export const ClassroomScene: React.FC<ShowcaseSceneProps> = ({
   const bHalfW = CLASSROOM_ROOM.boardWidth * 0.5;
   const bTL = P(-bHalfW, CLASSROOM_ROOM.boardTopY, zFar);
   const bTR = P(bHalfW, CLASSROOM_ROOM.boardTopY, zFar);
-  const bBR = P(bHalfW, CLASSROOM_ROOM.boardBottomY, zFar);
   const bBL = P(-bHalfW, CLASSROOM_ROOM.boardBottomY, zFar);
   const boardCx = (bTL.x + bTR.x) * 0.5;
   const boardCy = (bTL.y + bBL.y) * 0.5;

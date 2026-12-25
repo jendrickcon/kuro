@@ -36,7 +36,6 @@ import {
   deriveEpisodePlaybackMeta,
   formatEpisodeDuration,
   groupEpisodesForShelf,
-  SAMPLE_PREVIEW_DURATION_LABEL,
   selectFeaturedEpisode,
 } from "@/lib/experience/episodes-library";
 import {
@@ -1327,9 +1326,10 @@ export function SessionEpisodesScreen({
                 <EpisodeMiniThumbnail
                   hosts={sampleEpisode.hosts}
                   studioStyle={DEFAULT_STUDIO_STYLE_CONFIG}
-                  durationLabel={formatEpisodeDuration(sampleEpisode.segments.reduce((total, line) => total + (line.durationMs ?? 0), 0))}
+                  durationLabel="1:33"
                   progressPercent={0}
                   isSample
+                  posterSrc="/showcase/meet-kuro-poster.jpg"
                   variant="grid"
                 />
 

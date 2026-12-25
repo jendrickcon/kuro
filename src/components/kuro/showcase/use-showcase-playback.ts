@@ -1,173 +1,301 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EpisodeAudioQueueHookResult } from "@/hooks/use-episode-audio-queue";
 import type { Episode } from "@contracts/episode.schema";
-import { DEFAULT_SHOWCASE_TIMING, MEET_KURO_AUDIO_CANDIDATES, MEET_KURO_EPISODE_ID, MEET_KURO_TIMING_URL,
-  parseTiming, resolveMeetKuroFrame, type MeetKuroTimingManifest } from "@/lib/experience/meet-kuro-showcase";
+import {
+  DEFAULT_SHOWCASE_TIMING,
+  MEET_KURO_DURATION_MS,
+  MEET_KURO_EPISODE_ID,
+  getShowcaseCaptionAtMs,
+  resolveMeetKuroFrame,
+} from "@/lib/experience/meet-kuro-showcase";
 import { createShowcaseSfxEngine } from "@/lib/experience/showcase-sfx";
 
-function clock(wake: () => void) {
-  const sfx = createShowcaseSfxEngine();
-  let media: HTMLAudioElement | undefined;
-  let analyser: AnalyserNode | undefined;
-  const samples = new Float32Array(256);
-  let origin = 0, pausedAt = 0, last = -1;
-  let playing = false, muted = false, disposed = false;
-  let timing: MeetKuroTimingManifest | undefined;
-  const time = () => !playing ? pausedAt : media ? media.currentTime * 1000 : performance.now() - origin;
-  const duration = () => resolveMeetKuroFrame(0,timing).totalDurationMs;
-  function pause() {
-    pausedAt = Math.min(duration(),time());
-    playing = false;
-    media?.pause();
-    sfx.setMuted(true);
-    wake();
-  }
-  function seek(t: number) {
-    last = pausedAt = Math.min(duration(),Math.max(0,t));
-    origin = performance.now()-pausedAt;
-    if (media) media.currentTime = pausedAt/1000;
-    wake();
-  }
-  function fallback() {
-    if (disposed || !media) return;
-    const pos = time();
-    media.pause();
-    media.removeAttribute("src");
-    media = undefined;
-    analyser = undefined;
-    origin = performance.now() - pos;
-  }
-  function play() {
-    if (disposed || playing) return;
-    const audio = sfx.unlock();
-    if (pausedAt >= duration()) seek(0);
-    origin = performance.now()-pausedAt;
-    playing = true;
-    wake();
-    sfx.setMuted(muted);
-    if (media) {
-      if (audio?.state === "running" && !analyser) {
-        analyser = audio.createAnalyser();
-        analyser.fftSize = samples.length;
-        audio.createMediaElementSource(media).connect(analyser).connect(audio.destination);
-      }
-      media.currentTime = pausedAt/1000;
-      void media.play().catch(() => { if (playing) fallback(); });
-    }
-  }
-  async function start(signal: AbortSignal) {
-    const assets = (process.env.NEXT_PUBLIC_SHOWCASE_FILES ?? "").split(",");
-    const url = MEET_KURO_AUDIO_CANDIDATES.find(u=>assets.includes(u));
-    if (url) {
-      if (assets.includes(MEET_KURO_TIMING_URL)) {
-        try {
-          const response = await fetch(MEET_KURO_TIMING_URL,{signal});
-          if (response.ok) timing = parseTiming(await response.json());
-        } catch { /* Default timings remain usable offline. */ }
-      }
-      if (disposed) return;
-      media = new Audio(url);
-      media.muted = muted;
-      media.onerror = fallback;
-      media.onended = () => { pausedAt = duration(); playing = false; wake(); };
-      media.onloadedmetadata = () => {
-        if (media && Math.abs(media.duration*1000-duration())>300) fallback();
-      };
-    }
-    if (!disposed) play();
-  }
-  function read(reduced: boolean) {
-    const frame = resolveMeetKuroFrame(time(),timing);
-    if (frame.time >= frame.totalDurationMs && playing) pause();
-    if (playing && frame.time > last && frame.time-last < 250) {
-      const span = frame.sceneProgress ? frame.sceneElapsed/frame.sceneProgress : 0;
-      for (const [at,sound] of frame.beat.sounds ?? []) {
-        const when = frame.time-frame.sceneElapsed + at * span;
-        if ((span || !at) && last < when && frame.time >= when) sfx.play(sound,reduced);
-      }
-    }
-    last = frame.time;
-    let energy: number | undefined;
-    if (analyser) {
-      analyser.getFloatTimeDomainData(samples);
-      energy = Math.min(1,Math.sqrt(samples.reduce((sum,n)=>sum+n*n,0)/samples.length)*7);
-    }
-    return {frame, energy, playing, muted, timing, voiced: Boolean(media)};
-  }
-  return { start, read, play, pause, seek, toggle: () => playing ? pause() : play(),
-    mute() {
-      muted = !muted;
-      wake();
-      if (media) media.muted = muted;
-      sfx.setMuted(muted || !playing);
-      if (!muted) sfx.unlock();
-    },
-    dispose() {
-      disposed = true;
-      pause();
-      if (media) {
-        media.onerror = media.onended = media.onloadedmetadata = null;
-        media.removeAttribute("src");
-        media.load();
-      }
-      sfx.dispose();
-    } };
+export type ShowcasePlaybackRate = 1 | 1.25 | 1.5;
+
+function setVideoTime(el: HTMLVideoElement | null, seconds: number) {
+  if (el) el.currentTime = seconds;
 }
 
-// Own playback only for the built-in demo. The retained sample compiler never starts a timer.
-export function useShowcasePlayback(episode: Episode, original: EpisodeAudioQueueHookResult, reduced: boolean) {
+function setVideoAudioAndRate(
+  el: HTMLVideoElement | null,
+  muted: boolean,
+  playbackRate: ShowcasePlaybackRate,
+) {
+  if (!el) return;
+  el.muted = muted;
+  el.playbackRate = playbackRate;
+}
+
+/**
+ * Owns playback strictly for the built-in "Meet Kuro" showcase (`ep_sample_meet_kuro_v1`).
+ * Uses the pre-rendered `public/showcase/meet-kuro.mp4` `<video>` as the authoritative clock,
+ * with clean fallback to a silent JS clock + procedural SFX if `<video>` ever emits an error.
+ */
+export function useShowcasePlayback(
+  episode: Episode,
+  original: EpisodeAudioQueueHookResult,
+  reduced: boolean,
+) {
   const enabled = episode.id === MEET_KURO_EPISODE_ID && original.snapshot?.source === "sample";
-  const ref = useRef<ReturnType<typeof clock> | null>(null);
-  const [view,setView] = useState<ReturnType<ReturnType<typeof clock>["read"]> | null>(null);
-  const motion = useRef(reduced);
-  useEffect(()=>{ motion.current = reduced; },[reduced]);
-  useEffect(()=>{
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const sfxRef = useRef<ReturnType<typeof createShowcaseSfxEngine> | null>(null);
+  const originRef = useRef(0);
+  const pausedAtRef = useRef(0);
+  const playingRef = useRef(false);
+  const reducedRef = useRef(reduced);
+
+  const [currentTimeMs, setCurrentTimeMs] = useState(0);
+  const [durationMs, setDurationMs] = useState(MEET_KURO_DURATION_MS);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [playbackRate, setPlaybackRateState] = useState<ShowcasePlaybackRate>(1);
+  const [videoError, setVideoError] = useState(false);
+
+  useEffect(() => {
+    reducedRef.current = reduced;
+  }, [reduced]);
+
+  useEffect(() => {
     if (!enabled) return;
-    let id = 0;
-    const wake = () => {
-      if (!id) id = requestAnimationFrame(tick);
-    };
-    const engine = clock(wake);
-    ref.current = engine;
-    const abort = new AbortController();
-    function tick() {
-      id = 0;
-      const next = engine.read(motion.current);
-      setView(prev => prev && !prev.playing && !next.playing && prev.frame.time === next.frame.time &&
-        prev.muted === next.muted && prev.voiced === next.voiced ? prev : next);
-      if (next.playing) wake();
-    }
-    void engine.start(abort.signal);
-    wake();
+    sfxRef.current = createShowcaseSfxEngine();
     return () => {
-      abort.abort();
-      engine.dispose();
-      cancelAnimationFrame(id);
-      ref.current = null;
+      sfxRef.current?.dispose();
+      sfxRef.current = null;
     };
-  },[enabled, episode.id]);
+  }, [enabled]);
+
+  // Keep fallback JS clock synchronized whenever `<video>` errors out
+  useEffect(() => {
+    if (!enabled) return;
+    let rafId = 0;
+
+    const tick = () => {
+      rafId = 0;
+      const vid = !videoError ? videoRef.current : null;
+      if (vid) {
+        const nextMs = Math.max(0, Math.min(durationMs, vid.currentTime * 1000));
+        setCurrentTimeMs(nextMs);
+        if (vid.ended && playingRef.current) {
+          playingRef.current = false;
+          setPlaying(false);
+        }
+      } else if (playingRef.current) {
+        const nextMs = Math.min(durationMs, (performance.now() - originRef.current) * playbackRate);
+        setCurrentTimeMs(nextMs);
+        pausedAtRef.current = nextMs;
+        if (nextMs >= durationMs) {
+          playingRef.current = false;
+          setPlaying(false);
+        }
+      }
+      if (playingRef.current) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    if (playing) {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [enabled, playing, videoError, durationMs, playbackRate]);
+
+  // Sync video element muted/rate when updated
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    vid.muted = muted;
+    vid.playbackRate = playbackRate;
+  }, [muted, playbackRate, videoError]);
+
+  const pause = useCallback(() => {
+    const vid = !videoError ? videoRef.current : null;
+    if (vid) {
+      vid.pause();
+      pausedAtRef.current = vid.currentTime * 1000;
+    } else {
+      pausedAtRef.current = Math.min(
+        durationMs,
+        (performance.now() - originRef.current) * playbackRate,
+      );
+    }
+    playingRef.current = false;
+    setPlaying(false);
+    setCurrentTimeMs(pausedAtRef.current);
+  }, [videoError, durationMs, playbackRate]);
+
+  const seekToMs = useCallback(
+    (targetMs: number) => {
+      const clamped = Math.max(0, Math.min(durationMs, targetMs));
+      pausedAtRef.current = clamped;
+      originRef.current = performance.now() - clamped / playbackRate;
+      const vid = !videoError ? videoRef.current : null;
+      setVideoTime(vid, clamped / 1000);
+      setCurrentTimeMs(clamped);
+    },
+    [videoError, durationMs, playbackRate],
+  );
+
+  const play = useCallback(() => {
+    const vid = !videoError ? videoRef.current : null;
+    if (pausedAtRef.current >= durationMs - 80) {
+      pausedAtRef.current = 0;
+      setVideoTime(vid, 0);
+      setCurrentTimeMs(0);
+    }
+    originRef.current = performance.now() - pausedAtRef.current / playbackRate;
+    playingRef.current = true;
+    setPlaying(true);
+
+    if (vid) {
+      setVideoAudioAndRate(vid, muted, playbackRate);
+      void vid.play().catch(() => {
+        // Fallback silently if browser autoplay blocks unmuted playback
+        setVideoAudioAndRate(vid, true, playbackRate);
+        setMuted(true);
+        void vid.play().catch(() => {
+          playingRef.current = false;
+          setPlaying(false);
+        });
+      });
+    } else if (!reducedRef.current) {
+      sfxRef.current?.unlock();
+    }
+  }, [videoError, durationMs, muted, playbackRate]);
+
+  const togglePlayPause = useCallback(() => {
+    if (playingRef.current) pause();
+    else play();
+  }, [pause, play]);
+
+  const replay = useCallback(() => {
+    seekToMs(0);
+    play();
+  }, [seekToMs, play]);
+
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      if (videoRef.current) videoRef.current.muted = next;
+      sfxRef.current?.setMuted(next);
+      return next;
+    });
+  }, []);
+
+  const cyclePlaybackRate = useCallback(() => {
+    setPlaybackRateState((prev) => (prev === 1 ? 1.25 : prev === 1.25 ? 1.5 : 1));
+  }, []);
+
+  const handleVideoError = useCallback(() => {
+    const pos = videoRef.current ? videoRef.current.currentTime * 1000 : pausedAtRef.current;
+    pausedAtRef.current = pos;
+    originRef.current = performance.now() - pos / playbackRate;
+    setVideoError(true);
+  }, [playbackRate]);
+
+  const handleVideoLoadedMetadata = useCallback((el: HTMLVideoElement) => {
+    if (Number.isFinite(el.duration) && el.duration > 10) {
+      setDurationMs(Math.round(el.duration * 1000));
+    }
+    el.muted = muted;
+    el.playbackRate = playbackRate;
+  }, [muted, playbackRate]);
+
+  const handleVideoTimeUpdate = useCallback((el: HTMLVideoElement) => {
+    if (!Number.isFinite(el.currentTime)) return;
+    const ms = Math.max(0, el.currentTime * 1000);
+    pausedAtRef.current = ms;
+    setCurrentTimeMs(ms);
+  }, []);
+
+  const handleVideoEnded = useCallback(() => {
+    pausedAtRef.current = durationMs;
+    setCurrentTimeMs(durationMs);
+    playingRef.current = false;
+    setPlaying(false);
+  }, [durationMs]);
+
   const base = original.snapshot;
-  const timing = view?.timing ?? (enabled ? DEFAULT_SHOWCASE_TIMING : undefined);
-  const timeline = useMemo(()=>!timing ? undefined : base?.timeline.map((row,i)=>{
-    const a = timing.boundariesMs[i], b = timing.boundariesMs[i+1];
-    return {...row,startMs:a,speechStartMs:a,endMs:b,speechEndMs:b,speechDurationMs:b-a,
-      startSample:a*24,speechStartSample:a*24,endSample:b*24,speechEndSample:b*24};
-  }),[base,timing]);
-  if (!enabled || !base || !timeline || !view) return null;
-  const {frame, playing} = view;
-  const {index,time,totalDurationMs} = frame;
+  const timeline = useMemo(
+    () =>
+      base?.timeline.map((row, i) => {
+        const a = DEFAULT_SHOWCASE_TIMING.boundariesMs[i];
+        const b = DEFAULT_SHOWCASE_TIMING.boundariesMs[i + 1];
+        return {
+          ...row,
+          startMs: a,
+          speechStartMs: a,
+          endMs: b,
+          speechEndMs: b,
+          speechDurationMs: b - a,
+          startSample: a * 24,
+          speechStartSample: a * 24,
+          endSample: b * 24,
+          speechEndSample: b * 24,
+        };
+      }),
+    [base],
+  );
+
+  if (!enabled || !base || !timeline) return null;
+
+  const frame = resolveMeetKuroFrame(currentTimeMs);
+  const { index } = frame;
   const turn = episode.segments[index];
+  const caption = getShowcaseCaptionAtMs(currentTimeMs);
+  const totalMs = durationMs;
+
   const queue: EpisodeAudioQueueHookResult = {
     ...original,
-    snapshot: {...base, isSamplePreview:false, canScrub:true, canDownloadAudio:false, timeline,
-      elapsedMs:time, compiledDurationMs:totalDurationMs, playableRangeMs:totalDurationMs, fullDurationMs:totalDurationMs,
-      activeSegmentIndex:index, activeSegment:turn, activeSpeakerId:turn.speakerId,
-      activeHost:episode.hosts.find(h=>h.id===turn.speakerId)!, previousSegment:episode.segments[index-1] ?? null,
-      batches:base.batches.map(b=>({...b,startMs:timeline[b.turnStartNumber-1].startMs,endMs:timeline[b.turnEndNumber-1].endMs})),
-      isSpeaking:playing, playbackStatus:playing ? "playing" : time>=totalDurationMs ? "complete" : "paused" },
-    play:()=>ref.current?.play(), pause:()=>ref.current?.pause(), togglePlayPause:()=>ref.current?.toggle(),
-    seekToMs:t=>ref.current?.seek(t), replay:()=>{ ref.current?.seek(0); ref.current?.play(); },
-    previous:()=>ref.current?.seek(time-10000), next:()=>ref.current?.seek(time+10000),
+    snapshot: {
+      ...base,
+      isSamplePreview: false,
+      canScrub: true,
+      canDownloadAudio: false,
+      timeline,
+      elapsedMs: currentTimeMs,
+      compiledDurationMs: totalMs,
+      playableRangeMs: totalMs,
+      fullDurationMs: totalMs,
+      activeSegmentIndex: index,
+      activeSegment: turn,
+      activeSpeakerId: turn.speakerId,
+      activeHost: episode.hosts.find((h) => h.id === turn.speakerId)!,
+      previousSegment: episode.segments[index - 1] ?? null,
+      batches: base.batches.map((b) => ({
+        ...b,
+        startMs: timeline[Math.min(timeline.length - 1, b.turnStartNumber - 1)].startMs,
+        endMs: timeline[Math.min(timeline.length - 1, b.turnEndNumber - 1)].endMs,
+      })),
+      isSpeaking: playing,
+      playbackStatus: playing ? "playing" : currentTimeMs >= totalMs - 80 ? "complete" : "paused",
+    },
+    play,
+    pause,
+    togglePlayPause,
+    seekToMs,
+    replay,
+    previous: () => seekToMs(currentTimeMs - 10000),
+    next: () => seekToMs(currentTimeMs + 10000),
   };
-  return {...view, queue, mute:()=>ref.current?.mute()};
+
+  return {
+    frame,
+    caption,
+    playing,
+    muted,
+    playbackRate,
+    videoError,
+    videoRef,
+    timing: DEFAULT_SHOWCASE_TIMING,
+    queue,
+    mute: toggleMute,
+    cyclePlaybackRate,
+    onVideoError: handleVideoError,
+    onVideoLoadedMetadata: handleVideoLoadedMetadata,
+    onVideoTimeUpdate: handleVideoTimeUpdate,
+    onVideoEnded: handleVideoEnded,
+  };
 }

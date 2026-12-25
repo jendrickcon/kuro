@@ -31,7 +31,7 @@ interface StudioBaseProps {
 }
 
 /**
- * Shared studio broadcast base: reuses real StudioBackdropStage (classic-studio, editorial-vector)
+ * Shared studio broadcast base: reuses production StudioPanoramicRoom (classic-studio, editorial-vector)
  * and real KuromateCharacter busts (Maya, Leo, optional Sam) with expressive gaze tracking,
  * reactive moods, studio dust motes, and glowing desk microphones.
  */

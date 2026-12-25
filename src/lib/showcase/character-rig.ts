@@ -780,7 +780,7 @@ export function solveCharacterPose({
   let hipX = 0;
   let rootRotDeg = 0;
   let torsoDeg = 0;
-  let torsoTwistX = 0;
+  const torsoTwistX = 0;
   let headDeg = 0;
   let scaleX = 1;
   let scaleY = 1;

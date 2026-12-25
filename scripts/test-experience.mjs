@@ -649,7 +649,7 @@ function makeCompilerHarness({ allowNoKeyError = false } = {}) {
     );
   });
   const allowedThreeScopeRe =
-    /\/src\/(?:components\/kuro\/mascot|lib\/experience\/mascot-3d|lib\/experience\/webgl)\//i;
+    /\/src\/(?:components\/kuro\/(?:mascot|showcase)|lib\/experience\/mascot-3d|lib\/experience\/webgl)\//i;
   const badCanvasOrThree = srcFiles.filter((f) => {
     const normalized = f.replace(/\\/g, "/");
     if (allowedThreeScopeRe.test(normalized)) return false;

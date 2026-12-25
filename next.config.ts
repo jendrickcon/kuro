@@ -62,7 +62,13 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Advertise only shipped showcase files. Avoid probing missing optional assets on every play.
   env: {
-    NEXT_PUBLIC_SHOWCASE_FILES: ["meet-kuro.wav", "meet-kuro.mp3", "meet-kuro-timing.json"]
+    NEXT_PUBLIC_SHOWCASE_FILES: [
+      "meet-kuro.mp4",
+      "meet-kuro-poster.jpg",
+      "meet-kuro.wav",
+      "meet-kuro.mp3",
+      "meet-kuro-timing.json",
+    ]
       .map(file => "/showcase/" + file).filter(url => existsSync("public" + url)).join(","),
   },
   async headers() {

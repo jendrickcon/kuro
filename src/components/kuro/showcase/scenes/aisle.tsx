@@ -1,7 +1,6 @@
 import React from "react";
 import {
   SHOWCASE_PALETTE,
-  rangeProgress,
   seededRand,
 } from "@/lib/showcase/meet-kuro-showcase";
 import {

@@ -1,4 +1,4 @@
-import { clamp, lerp, rangeProgress, smoothstep } from "./meet-kuro-showcase";
+import { lerp, rangeProgress, smoothstep } from "./meet-kuro-showcase";
 import { resolveCeilingOpenerCamera } from "./ceiling-opener";
 
 /**

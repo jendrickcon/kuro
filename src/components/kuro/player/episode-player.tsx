@@ -113,6 +113,7 @@ export function EpisodePlayer({
 
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
+  const [captionsEnabled, setCaptionsEnabled] = useState(true);
   const [isPointerInsideStage, setIsPointerInsideStage] = useState(false);
   const [isPointerIdleHidden, setIsPointerIdleHidden] = useState(false);
   const [isControlsFocusWithin, setIsControlsFocusWithin] = useState(false);
@@ -856,6 +857,28 @@ export function EpisodePlayer({
   }
 
   async function handleExportVideo() {
+    if (showcase) {
+      setIsActionsMenuOpen(false);
+      const link = document.createElement("a");
+      link.href = "/showcase/meet-kuro.mp4";
+      link.download = "meet-kuro.mp4";
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      if (videoExportSavedTimerRef.current !== null) {
+        window.clearTimeout(videoExportSavedTimerRef.current);
+      }
+      setVideoExportStatus("saved");
+      setVideoExportPercent(100);
+      setActionStatusMessage("Video saved (meet-kuro.mp4)");
+      videoExportSavedTimerRef.current = window.setTimeout(() => {
+        videoExportSavedTimerRef.current = null;
+        setVideoExportStatus((current) => (current === "saved" ? "idle" : current));
+      }, 2400);
+      return;
+    }
+
     if (
       !snapshot ||
       snapshot.isSamplePreview ||
@@ -937,6 +960,7 @@ export function EpisodePlayer({
   }
 
   const isSample = snapshot.isSamplePreview || source === "sample";
+  const canDownloadVideo = Boolean(showcase) || (!isSample && snapshot.canDownloadAudio);
   const styleSummaryLine = formatStudioStyleSummary(studioStyle);
   const canAutoHideControls =
     snapshot.playbackStatus === "playing" &&
@@ -1116,7 +1140,7 @@ export function EpisodePlayer({
                     <button
                       type="button"
                       role="menuitem"
-                      disabled={isSample || !snapshot.canDownloadAudio || videoExportStatus === "exporting"}
+                      disabled={!canDownloadVideo || videoExportStatus === "exporting"}
                       onClick={() => void handleExportVideo()}
                       className="kuro-interactive flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-extrabold text-[var(--kuro-studio-ink)] hover:bg-[var(--kuro-studio-surface-hi)] disabled:cursor-not-allowed disabled:opacity-45"
                     >
@@ -1176,15 +1200,58 @@ export function EpisodePlayer({
 
             {/* Depth Planes 1–3: Directed Broadcast Studio Stage */}
             {showcase && (
-              <button type="button" aria-label={showcase.muted ? "Unmute showcase" : "Mute showcase"}
-                onClick={showcase.mute}
-                className="absolute left-3 top-[max(3.5rem,env(safe-area-inset-top))] z-40 min-h-9 rounded-full border border-white/30 bg-black/85 px-3 text-xs font-bold text-white focus-visible:outline-2 lg:top-3">
-                {showcase.muted ? "Unmute" : "Mute"}
-              </button>
+              <div className="absolute left-3 top-[max(3.5rem,env(safe-area-inset-top))] z-40 flex items-center gap-1.5 lg:top-3">
+                <button
+                  type="button"
+                  aria-label={showcase.muted ? "Unmute showcase" : "Mute showcase"}
+                  onClick={showcase.mute}
+                  className="min-h-8 rounded-full border border-white/25 bg-black/82 px-2.5 text-[11px] font-bold text-white backdrop-blur-sm hover:bg-black/95 focus-visible:outline-2"
+                >
+                  {showcase.muted ? "Unmute" : "Mute"}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={captionsEnabled}
+                  aria-label={captionsEnabled ? "Hide captions" : "Show captions"}
+                  onClick={() => setCaptionsEnabled((v) => !v)}
+                  className={`min-h-8 rounded-full border px-2.5 text-[11px] font-bold backdrop-blur-sm focus-visible:outline-2 ${
+                    captionsEnabled
+                      ? "border-[#FAF7F2]/40 bg-[#FAF7F2]/18 text-white"
+                      : "border-white/20 bg-black/72 text-white/65"
+                  }`}
+                >
+                  CC
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Playback speed ${showcase.playbackRate}x`}
+                  onClick={showcase.cyclePlaybackRate}
+                  className="font-mono-kuro min-h-8 rounded-full border border-white/25 bg-black/82 px-2.5 text-[11px] font-bold text-white backdrop-blur-sm hover:bg-black/95 focus-visible:outline-2"
+                >
+                  {showcase.playbackRate}x
+                </button>
+              </div>
             )}
             <PodcastStage
-              showcase={showcase ? { currentTimeMs: showcase.frame.time, timing: showcase.timing,
-                isPlaying: showcase.playing, reducedMotion: prefersReducedMotion, audioEnergy: showcase.energy } : undefined}
+              showcase={
+                showcase
+                  ? {
+                      currentTimeMs: showcase.frame.time,
+                      timing: showcase.timing,
+                      isPlaying: showcase.playing,
+                      reducedMotion: prefersReducedMotion,
+                      muted: showcase.muted,
+                      playbackRate: showcase.playbackRate,
+                      videoError: showcase.videoError,
+                      videoRef: showcase.videoRef,
+                      caption: showcase.caption,
+                      onVideoError: showcase.onVideoError,
+                      onVideoLoadedMetadata: showcase.onVideoLoadedMetadata,
+                      onVideoTimeUpdate: showcase.onVideoTimeUpdate,
+                      onVideoEnded: showcase.onVideoEnded,
+                    }
+                  : undefined
+              }
               episode={episode}
               currentSegment={currentSegment}
               status={snapshot.playbackStatus}
@@ -1261,13 +1328,41 @@ export function EpisodePlayer({
                   onBackToForm={onBack}
                 />
 
-                <CaptionPanel
-                  activeHost={resolvedActiveHost}
-                  currentSegment={currentSegment}
-                  activeCue={activeCue}
-                  status={snapshot.playbackStatus}
-                  onReplay={handleReplay}
-                />
+                {showcase ? (
+                  captionsEnabled && showcase.caption ? (
+                    <div
+                      data-testid="showcase-player-caption"
+                      className="mx-auto max-w-[38ch] px-3 pb-1 text-center text-[13.5px] leading-snug font-medium text-[#FAF7F2] drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
+                    >
+                      {showcase.caption.speaker ? (
+                        <span
+                          className="mr-1.5 font-display font-bold"
+                          style={{
+                            color:
+                              showcase.caption.speaker === "Maya"
+                                ? "#6CA2FF"
+                                : showcase.caption.speaker === "Leo"
+                                  ? "#F5B942"
+                                  : showcase.caption.speaker === "Sam"
+                                    ? "#5CD98E"
+                                    : "#4FE3F0",
+                          }}
+                        >
+                          {showcase.caption.speaker}:
+                        </span>
+                      ) : null}
+                      <span>{showcase.caption.text}</span>
+                    </div>
+                  ) : null
+                ) : (
+                  <CaptionPanel
+                    activeHost={resolvedActiveHost}
+                    currentSegment={currentSegment}
+                    activeCue={activeCue}
+                    status={snapshot.playbackStatus}
+                    onReplay={handleReplay}
+                  />
+                )}
               </div>
 
               <div
@@ -1521,18 +1616,14 @@ export function EpisodePlayer({
               <button
                 type="button"
                 data-kuro-download-video="true"
-                disabled={
-                  isSample ||
-                  !snapshot.canDownloadAudio ||
-                  videoExportStatus === "exporting"
-                }
+                disabled={!canDownloadVideo || videoExportStatus === "exporting"}
                 onClick={() => void handleExportVideo()}
                 aria-label={
-                  isSample
-                    ? "Download Video disabled in Sample Preview"
-                    : !snapshot.canDownloadAudio
-                      ? "Download Video available after full episode compilation"
-                      : "Download Video"
+                  !canDownloadVideo
+                    ? isSample
+                      ? "Download Video disabled in Sample Preview"
+                      : "Download Video available after full episode compilation"
+                    : "Download Video"
                 }
                 className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#D94B2B] px-5 py-2 text-[13.5px] font-semibold text-[#FAF7F2] whitespace-nowrap transition-colors hover:bg-[#E25A3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
               >

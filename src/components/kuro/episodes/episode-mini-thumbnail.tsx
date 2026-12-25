@@ -34,6 +34,7 @@ export interface EpisodeMiniThumbnailProps {
   progressPercent?: number;
   ctaMode?: "continue" | "replay";
   isSample?: boolean;
+  posterSrc?: string;
   savedOffline?: boolean;
   offlineBlocked?: boolean;
   variant?: "featured" | "hero-split" | "grid" | "compact";
@@ -47,6 +48,7 @@ function EpisodeMiniThumbnailInner({
   progressPercent = 0,
   ctaMode = "continue",
   isSample = false,
+  posterSrc,
   savedOffline = false,
   offlineBlocked = false,
   variant = "grid",
@@ -87,14 +89,33 @@ function EpisodeMiniThumbnailInner({
               : "aspect-video w-full border-b border-[#FAF7F2]/8"
       }`}
     >
-      {/* Pure inline SVG live studio scene — zero animations, zero timers, zero HTML canvas nodes */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 640 360"
-        preserveAspectRatio="xMidYMid slice"
-        shapeRendering={isPixel ? "crispEdges" : undefined}
-        className="pointer-events-none absolute inset-0 block h-full w-full"
-      >
+      {posterSrc ? (
+        // Instant pre-rendered 9:16 showcase poster with full-bleed blurred studio backdrop
+        <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#1A130F]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={posterSrc}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 block h-full w-full scale-125 object-cover object-center opacity-55 blur-xl"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={posterSrc}
+            alt=""
+            aria-hidden="true"
+            className="relative z-10 mx-auto block h-full w-auto max-w-full object-contain [mask-image:linear-gradient(to_right,transparent,black_16%,black_84%,transparent)]"
+          />
+        </div>
+      ) : (
+        /* Pure inline SVG live studio scene — zero animations, zero timers, zero HTML canvas nodes */
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 640 360"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering={isPixel ? "crispEdges" : undefined}
+          className="pointer-events-none absolute inset-0 block h-full w-full"
+        >
         <StageArtStyleDefsRoot
           uid={defsUid}
           artStyle={normalizedStyle.artStyle}
@@ -181,7 +202,8 @@ function EpisodeMiniThumbnailInner({
           embedded
           embeddedBox={{ x: 0, y: 312, width: 640, height: 48 }}
         />
-      </svg>
+        </svg>
+      )}
 
       {/* Top contrast scrim & layered corner badges (top scrim z-10 strictly behind z-20 badges) */}
       <div

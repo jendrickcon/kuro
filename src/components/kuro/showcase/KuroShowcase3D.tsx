@@ -204,13 +204,15 @@ export const KuroShowcase3D: React.FC<KuroShowcase3DProps> = ({
   const renderImmediateRef = useRef<(() => void) | null>(null);
   const syncPixelModeRef = useRef<(() => void) | null>(null);
 
-  poseRef.current = pose;
-  finishRef.current = finishMode;
-  timeRef.current = t;
-  zoomRef.current = cameraZoom;
-  pausedRef.current = paused;
-  pixelatedRef.current = pixelated;
-  dragCallbackRef.current = onDragOrbit;
+  useLayoutEffect(() => {
+    poseRef.current = pose;
+    finishRef.current = finishMode;
+    timeRef.current = t;
+    zoomRef.current = cameraZoom;
+    pausedRef.current = paused;
+    pixelatedRef.current = pixelated;
+    dragCallbackRef.current = onDragOrbit;
+  }, [pose, finishMode, t, cameraZoom, paused, pixelated, onDragOrbit]);
 
   // Flush the very first frame synchronously when becoming visible so a stale previous-scene pose NEVER flashes!
   useLayoutEffect(() => {
@@ -240,7 +242,7 @@ export const KuroShowcase3D: React.FC<KuroShowcase3DProps> = ({
 
     const { supported, isSoftwareGl } = detectWebGLSupport();
     if (!supported) {
-      setWebglFailed(true);
+      queueMicrotask(() => setWebglFailed(true));
       return;
     }
 
@@ -252,7 +254,7 @@ export const KuroShowcase3D: React.FC<KuroShowcase3DProps> = ({
         powerPreference: "high-performance",
       });
     } catch {
-      setWebglFailed(true);
+      queueMicrotask(() => setWebglFailed(true));
       return;
     }
 
