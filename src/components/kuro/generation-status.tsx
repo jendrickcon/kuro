@@ -90,9 +90,6 @@ export interface GenerationStatusProps {
   episode: Episode | null;
   topicPreview?: string;
   studioStyle?: StudioStyleConfig;
-  isPreviewMode?: boolean;
-  onReplayPreview?: () => void;
-  onExitPreview?: () => void;
   onStartPodcast: () => void;
   onRetryFailedTurns: () => void;
   onCancelAndEdit: () => void;
@@ -132,9 +129,6 @@ export function GenerationStatus({
   episode,
   topicPreview,
   studioStyle = DEFAULT_STUDIO_STYLE_CONFIG,
-  isPreviewMode = false,
-  onReplayPreview,
-  onExitPreview,
   onStartPodcast,
   onRetryFailedTurns,
   onCancelAndEdit,
@@ -804,15 +798,6 @@ export function GenerationStatus({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center justify-start gap-2 sm:justify-end">
-          {isPreviewMode ? (
-            <span
-              data-testid="warmup-preview-mode-badge"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#F5BE58]/40 bg-[#F5BE58]/12 px-2.5 py-1 font-mono text-[10.5px] font-semibold tracking-wide whitespace-nowrap text-[#F5BE58]"
-            >
-              Preview Mode · 30s Mock
-            </span>
-          ) : null}
-
           <span
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold whitespace-nowrap ${
               isReady
@@ -1506,46 +1491,7 @@ export function GenerationStatus({
 
       {/* Bottom Action Row — All Controls `rounded-full` */}
       <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2.5 sm:mt-5">
-        {isPreviewMode ? (
-          <div
-            data-testid="warmup-preview-actions"
-            className="flex w-full max-w-[560px] flex-wrap items-center justify-center gap-2.5"
-          >
-            {isReady ? (
-              <button
-                type="button"
-                data-testid="play-the-episode-btn"
-                disabled={!display.canStartPodcast}
-                onClick={onStartPodcast}
-                className="kuro-interactive inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#D94B2B] px-5 text-sm font-semibold whitespace-nowrap text-[#FAF7F2] shadow-[0_12px_28px_rgba(217,75,43,0.34)] transition-[background-color,transform] hover:bg-[#E25A3B] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
-              >
-                <Play aria-hidden="true" className="h-4 w-4 fill-current" />
-                <span>Play sample preview</span>
-              </button>
-            ) : null}
-            {onReplayPreview ? (
-              <button
-                type="button"
-                data-testid="warmup-preview-replay-btn"
-                onClick={onReplayPreview}
-                className="kuro-interactive inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#F5BE58]/35 bg-[#1E1A17] px-5 text-xs font-semibold whitespace-nowrap text-[#F5BE58] transition-colors hover:bg-[#28221D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5BE58]"
-              >
-                <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>Replay 30s</span>
-              </button>
-            ) : null}
-            {onExitPreview ? (
-              <button
-                type="button"
-                data-testid="warmup-preview-exit-btn"
-                onClick={onExitPreview}
-                className="kuro-interactive inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#FAF7F2]/16 bg-transparent px-5 text-xs font-semibold whitespace-nowrap text-[#C8B9A8] transition-colors hover:border-[#FAF7F2]/28 hover:bg-[#1E1A17] hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D94B2B]"
-              >
-                <span>Exit preview</span>
-              </button>
-            ) : null}
-          </div>
-        ) : isReady ? (
+        {isReady ? (
           <div
             data-testid="warmup-completion-actions"
             className="flex w-full max-w-[540px] flex-wrap items-center justify-center gap-2.5 sm:flex-nowrap"

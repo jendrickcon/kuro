@@ -572,7 +572,7 @@ function createMockCanvasContext() {
   );
 
   check(
-    "10. Split 4: empty #episodes dedup + perched Kuro CTA, 3s fading topic alert, encapsulated upload capsule, header scrim, 5-click 30s mock loading & uniform 1:1 perimeter",
+    "10. Split 4 + WP-015 cleanup: empty #episodes dedup + perched Kuro CTA, 3s fading topic alert, encapsulated upload capsule, header scrim, temporary 5-click mock loading removed & uniform 1:1 perimeter",
     episodesSrc.includes('testId="episodes-empty-cta-kuro-svg"') &&
       episodesSrc.includes("pl-[88px]") &&
       episodesSrc.includes("h-[84px] w-[84px] overflow-visible sm:-top-10 sm:left-1 sm:h-[98px] sm:w-[98px]") &&
@@ -587,11 +587,11 @@ function createMockCanvasContext() {
       navSrc.includes("sticky top-0 z-40 w-full") &&
       navSrc.includes("relative z-40 w-full border-b") &&
       navSrc.includes('data-kuro-nav-bar="full-width"') &&
-      navSrc.includes("onLogoEasterEgg") &&
-      shellSrc.includes("buildMockLoadingPreviewView") &&
-      shellSrc.includes("MOCK_LOADING_TOTAL_MS = 30_000") &&
-      prepSrc.includes('data-testid="warmup-preview-mode-badge"') &&
-      prepSrc.includes("Preview Mode · 30s Mock") &&
+      !navSrc.includes("onLogoEasterEgg") &&
+      !shellSrc.includes("buildMockLoadingPreviewView") &&
+      !shellSrc.includes("MOCK_LOADING_TOTAL_MS") &&
+      !prepSrc.includes('data-testid="warmup-preview-mode-badge"') &&
+      !prepSrc.includes("Preview Mode · 30s Mock") &&
       prepSrc.includes("ResizeObserver") &&
       prepSrc.includes('data-testid="warmup-completion-overlay"') &&
       !prepSrc.includes("<span>Episode Ready</span>"),
@@ -1297,38 +1297,42 @@ function createMockCanvasContext() {
       !formSrc.includes("daily episodes remaining"),
     `splashMp4=${splashMp4Size}B`,
   );
-  // Commit 25 check: mobile bottom nav stays visible during preparing (zero dock overlap),
+  // Commit 25 + WP-015 cleanup check: mobile bottom nav stays visible during preparing (zero dock overlap),
   // Episodes heading Create CTA (desktop), mobile centered Create island, larger readable type,
-  // and 5-click "Your Kuro Episodes" mock preview Easter egg.
+  // and temporary 5-click "Your Kuro Episodes" mock preview cleanly removed.
   const libMod25 = await import("@/lib/experience/episodes-library");
-  const mockEntries25 = libMod25.buildMockEpisodesPreviewEntries();
-  const mockArtStyles25 = new Set(mockEntries25.map((e) => e.studioStyle?.artStyle));
-  const mockGroups27 = libMod25.groupEpisodesForShelf(mockEntries25);
-  const seriesGroup27 = mockGroups27.find((g) => g.kind === "series");
+  const libSrc25 = read("src/lib/experience/episodes-library.ts");
+  const testSeriesId = "11111111-1111-4111-8111-111111111111";
+  const seriesSampleEntries = [1, 2, 3].map((part) => ({
+    entryId: `series-p${part}`,
+    episode: {
+      ...getFixtureByHostCount(2),
+      id: `ep_series_${part}`,
+      title: `Neural Networks — Part ${part}`,
+      series: { id: testSeriesId, part, total: 3 },
+    },
+    compiledDurationMs: 120_000,
+    snapshot: { fullDurationMs: 120_000, compiledDurationMs: 120_000 },
+  }));
+  const seriesGroups27 = libMod25.groupEpisodesForShelf(seriesSampleEntries);
+  const seriesGroup27 = seriesGroups27.find((g) => g.kind === "series");
   check(
-    "25. Commit 25/27: mobile nav during preparing, Episodes heading Create CTA, larger readable type & 5-click mock episodes/loading preview",
+    "25. Commit 25/27 + WP-015 cleanup: mobile nav during preparing, Episodes heading Create CTA, larger readable type & temporary 5-click mock episodes preview removed",
     navMod.shouldShowMobileBottomNav("prepare") === true &&
       navMod.shouldShowMobileBottomNav("player") === false &&
       prepSrc.includes("pt-2 pb-24 sm:pt-4 md:pb-6") &&
       breakoutSrc2.includes("bottom-[max(5.25rem,calc(env(safe-area-inset-bottom)+4.75rem))]") &&
       episodesSrc.includes('data-kuro-episodes-heading-create="true"') &&
       episodesSrc.includes('testId="episodes-heading-cta-kuro-svg"') &&
-      episodesSrc.includes('data-kuro-episodes-mock-exit="true"') &&
+      !episodesSrc.includes('data-kuro-episodes-mock-exit="true"') &&
+      !episodesSrc.includes("episodesMockPreview") &&
+      !episodesSrc.includes("buildMockEpisodesPreviewEntries") &&
+      !libSrc25.includes("buildMockEpisodesPreviewEntries") &&
+      typeof libMod25.buildMockEpisodesPreviewEntries === "undefined" &&
       episodesSrc.includes("lg:text-[15.5px]") &&
       episodesSrc.includes("lg:text-[13.5px]") &&
       episodesSrc.includes("lg:text-[13px]") &&
-      episodesSrc.includes("p-5 lg:gap-4 lg:p-7") &&
-      episodesSrc.includes("buildMockEpisodesPreviewEntries") &&
-      mockEntries25.length === 5 &&
-      mockArtStyles25.has("editorial-vector") &&
-      mockArtStyles25.has("sketchbook") &&
-      mockArtStyles25.has("claymation") &&
-      mockArtStyles25.has("pixel-art") &&
-      mockArtStyles25.has("risograph") &&
-      mockEntries25.some((e) => e.snapshot.elapsedMs > 0) &&
-      mockEntries25.some((e) => !e.savedOffline) &&
-      mockEntries25.some((e) => e.episode.hosts.length === 3),
-    `mockCount=${mockEntries25.length}, styles=${[...mockArtStyles25].join(",")}`,
+      episodesSrc.includes("p-5 lg:gap-4 lg:p-7"),
   );
 
   // Commit 27 check: clean ContextualMonitor (no top-right progress pill), clean PlaybackControls (no cyan tick markers),

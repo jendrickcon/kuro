@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef } from "react";
 import { Download } from "lucide-react";
 import { KuroLogoMark } from "@/components/kuro/kuro-logo-mark";
 import {
@@ -17,8 +16,6 @@ export interface AppNavigationProps {
   showInstallButton?: boolean;
   onOpenInstall?: () => void;
   onNavigate: (target: KuroNavDestination) => void;
-  /** Optional hidden 5-click Kuro logo callback launching isolated preview mode. */
-  onLogoEasterEgg?: () => void;
   /** Mobile-only `#home` portal target anchored behind the bottom edge of the top sticky bar. */
   mobileSlotRef?: (node: HTMLDivElement | null) => void;
   /** `studio` renders the nav on the dark broadcast surface (Home/Episodes). */
@@ -38,27 +35,12 @@ export function AppNavigation({
   showInstallButton = false,
   onOpenInstall,
   onNavigate,
-  onLogoEasterEgg,
   mobileSlotRef,
   tone = "default",
 }: AppNavigationProps) {
-  const logoTapTimesRef = useRef<number[]>([]);
   const showMobileNav = shouldShowMobileBottomNav(currentScreen);
   const hideMobileHeader = shouldHideMobileAppHeader(currentScreen);
   const isStudio = tone === "studio";
-
-  function handleLogoClick() {
-    const now = Date.now();
-    const recent = logoTapTimesRef.current.filter((ts) => now - ts <= 2400);
-    recent.push(now);
-    if (recent.length >= 5 && onLogoEasterEgg) {
-      logoTapTimesRef.current = [];
-      onLogoEasterEgg();
-      return;
-    }
-    logoTapTimesRef.current = recent;
-    onNavigate("home");
-  }
 
   return (
     <>
@@ -76,7 +58,7 @@ export function AppNavigation({
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={handleLogoClick}
+              onClick={() => onNavigate("home")}
               data-kuro-nav-logo="true"
               aria-label="Kuro — go to Home"
               className={`kuro-interactive inline-flex min-h-10 items-center gap-2 rounded-full px-2 py-1 text-left ${

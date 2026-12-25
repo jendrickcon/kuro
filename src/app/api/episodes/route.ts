@@ -219,7 +219,17 @@ export async function POST(request: Request) {
       JSON.stringify({
         requestId,
         httpStatus: result.httpStatus,
-        ...result.meta,
+        provider: result.meta.provider ?? "gemini",
+        requestedModel: result.meta.requestedModel,
+        resolvedModel: result.meta.resolvedModel,
+        fallbackUsed: result.meta.fallbackUsed,
+        emergencyFallbackUsed: Boolean(result.meta.emergencyFallbackUsed),
+        providerAttempts: result.meta.providerAttempts,
+        repairAttempts: result.meta.repairAttempts,
+        latencyMs: result.meta.latencyMs,
+        ...(result.meta.qualityWarnings?.length
+          ? { qualityWarnings: result.meta.qualityWarnings }
+          : {}),
       }),
     );
 

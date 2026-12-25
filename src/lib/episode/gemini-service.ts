@@ -28,6 +28,15 @@ import {
   createStudyMaterialBoundary,
   type ValidationIssueSummary,
 } from "@/lib/episode/gemini-prompt";
+import {
+  classifyGroqError,
+  createGroqFallbackTransport,
+  GROQ_REQUEST_TIMEOUT_MS,
+  resolveValidatedGroqFallbackModel,
+  stripReasoningAndCodeFences,
+  type AllowedGroqFallbackModel,
+  type GroqTextTransport,
+} from "@/lib/episode/groq-fallback-client";
 import { validateEpisodeQuality } from "@/lib/episode/quality-validator";
 import { resolveActiveHostNames } from "@contracts/episode.schema";
 import { resolveEpisodeVoiceIdentities } from "@/lib/tts/kuromate-identity-ids";
@@ -48,6 +57,8 @@ export interface GenerateEpisodeMeta {
   providerAttempts: number;
   repairAttempts: number;
   latencyMs: number;
+  provider?: "gemini" | "groq";
+  emergencyFallbackUsed?: boolean;
   qualityWarnings?: string[];
 }
 
@@ -61,9 +72,12 @@ export interface GenerateGeminiEpisodeOptions {
   apiKey?: string;
   model?: string;
   fallbackModel?: string;
+  groqApiKey?: string;
+  groqModel?: string;
   env?: Record<string, string | undefined>;
   timeoutMs?: number;
   transport?: GeminiTextTransport;
+  groqTransport?: GroqTextTransport;
   signal?: AbortSignal;
   deadlineAtMs?: number;
   now?: () => number;
@@ -135,15 +149,9 @@ export function resolveValidatedModelPlan(
   };
 }
 
-function stripOptionalCodeFence(rawText: string): string {
-  const trimmed = rawText.trim();
-  const fenced = /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```$/i.exec(trimmed);
-  return fenced ? fenced[1].trim() : trimmed;
-}
-
 function parseJsonObjectSafe(rawText: string): { ok: true; value: unknown } | { ok: false } {
   try {
-    return { ok: true, value: JSON.parse(stripOptionalCodeFence(rawText)) };
+    return { ok: true, value: JSON.parse(stripReasoningAndCodeFences(rawText)) };
   } catch {
     return { ok: false };
   }
@@ -390,9 +398,68 @@ function mapProviderFailure(
   return failureResult(500, "INTERNAL_ERROR", error.message, error.retryable, meta);
 }
 
+function evaluateStructuredEpisodeOutput(
+  rawText: string,
+  request: CreateEpisodeRequest,
+  repairsUsedForProvider: number,
+):
+  | { ok: true; episode: Episode; qualityWarnings: string[] }
+  | { ok: false; issues: ValidationIssueSummary[] } {
+  const parsedJson = parseJsonObjectSafe(rawText);
+  if (!parsedJson.ok) {
+    return {
+      ok: false,
+      issues: [{ path: "json", message: "Response was not valid JSON." }],
+    };
+  }
+
+  const candidate = assembleEpisodeCandidate(parsedJson.value, request);
+  const checked = EpisodeSchema.safeParse(candidate);
+  const quality = checked.success ? validateEpisodeQuality(checked.data, request) : null;
+  if (
+    checked.success &&
+    checked.data.hosts.length === request.hostCount &&
+    quality &&
+    quality.hardFailures.length === 0 &&
+    (quality.issues.length === 0 || repairsUsedForProvider >= MAX_REPAIR_ATTEMPTS)
+  ) {
+    return {
+      ok: true,
+      episode: checked.data,
+      qualityWarnings: quality.warnings.map((issue) => issue.code),
+    };
+  }
+
+  if (checked.success) {
+    const issues: ValidationIssueSummary[] = [];
+    if (checked.data.hosts.length !== request.hostCount) {
+      issues.push({
+        path: "hosts",
+        message: `Expected exactly ${request.hostCount} hosts, got ${checked.data.hosts.length}.`,
+      });
+    }
+    if (quality && quality.issues.length > 0) {
+      issues.push(
+        ...quality.issues.map((issue) => ({ path: issue.code, message: issue.message })),
+      );
+    }
+    return { ok: false, issues };
+  }
+
+  return {
+    ok: false,
+    issues: checked.error.issues.map((issue) => ({
+      path: issue.path.join(".") || "episode",
+      message: issue.message,
+    })),
+  };
+}
+
 /**
  * Generates and Zod-validates one structured multi-Kuromate script via Gemini with
- * allowlisted model selection, bounded capacity fallback (max 1 switch), and max 1 schema repair.
+ * allowlisted model selection, bounded capacity fallback (max 1 switch), max 1 schema repair,
+ * and optional zero-dependency Groq emergency failover strictly when both Gemini models hit
+ * transient capacity errors (503 / 429 / timeout).
  */
 export async function generateGeminiEpisode(
   request: CreateEpisodeRequest,
@@ -404,8 +471,10 @@ export async function generateGeminiEpisode(
   const timeoutMs = options.timeoutMs ?? GEMINI_REQUEST_TIMEOUT_MS;
 
   let plan: ValidatedModelPlan;
+  let groqFallbackModel: AllowedGroqFallbackModel;
   try {
     plan = resolveValidatedModelPlan(env, options);
+    groqFallbackModel = resolveValidatedGroqFallbackModel(env, options.groqModel);
   } catch (err) {
     const providerErr =
       err instanceof GeminiProviderError
@@ -418,6 +487,8 @@ export async function generateGeminiEpisode(
       providerAttempts: 0,
       repairAttempts: 0,
       latencyMs: Date.now() - startedAt,
+      provider: "gemini",
+      emergencyFallbackUsed: false,
     });
   }
 
@@ -436,6 +507,8 @@ export async function generateGeminiEpisode(
         providerAttempts: 0,
         repairAttempts: 0,
         latencyMs: Date.now() - startedAt,
+        provider: "gemini",
+        emergencyFallbackUsed: false,
       },
     );
   }
@@ -455,6 +528,8 @@ export async function generateGeminiEpisode(
       providerAttempts: 0,
       repairAttempts: 0,
       latencyMs: Date.now() - startedAt,
+      provider: "gemini",
+      emergencyFallbackUsed: false,
     });
   }
 
@@ -471,7 +546,9 @@ export async function generateGeminiEpisode(
   const jsonSchema = buildGeminiEpisodeJsonSchema(request);
 
   let activeModel: string = plan.requestedModel;
+  let activeProvider: "gemini" | "groq" = "gemini";
   let fallbackUsed = false;
+  let emergencyFallbackUsed = false;
   let providerAttempts = 0;
   let repairAttempts = 0;
   let needsRepair = false;
@@ -486,8 +563,142 @@ export async function generateGeminiEpisode(
     providerAttempts,
     repairAttempts,
     latencyMs: Date.now() - startedAt,
+    provider: activeProvider,
+    emergencyFallbackUsed,
     ...(qualityWarnings.length ? { qualityWarnings } : {}),
   });
+
+  const groqApiKey =
+    options.groqApiKey !== undefined
+      ? options.groqApiKey.trim()
+      : (env.GROQ_API_KEY?.trim() ?? "");
+
+  const runGroqEmergencyFallback = async (): Promise<GenerateEpisodeResult | null> => {
+    if (!groqApiKey && !options.groqTransport) {
+      return null;
+    }
+    if (options.signal?.aborted) {
+      return failureResult(499, "SCRIPT_GENERATION_FAILED", "Episode generation was cancelled.", false, currentMeta());
+    }
+    const initialRemainingMs =
+      options.deadlineAtMs === undefined
+        ? Number.POSITIVE_INFINITY
+        : options.deadlineAtMs - (options.now?.() ?? Date.now());
+    if (initialRemainingMs < EPISODE_MIN_ATTEMPT_BUDGET_MS) {
+      return null;
+    }
+
+    let groqTransport: GroqTextTransport;
+    try {
+      groqTransport = options.groqTransport ?? createGroqFallbackTransport(groqApiKey);
+    } catch (err) {
+      return mapProviderFailure(classifyGroqError(err), currentMeta());
+    }
+
+    activeProvider = "groq";
+    activeModel = groqFallbackModel;
+    fallbackUsed = true;
+    emergencyFallbackUsed = true;
+
+    let groqAttempts = 0;
+    let groqRepairs = 0;
+    let groqNeedsRepair = false;
+    let groqLastRaw = "";
+    let groqLastIssues: ValidationIssueSummary[] = [];
+    const maxGroqAttempts = 1 + MAX_REPAIR_ATTEMPTS;
+
+    while (groqAttempts < maxGroqAttempts) {
+      if (options.signal?.aborted) {
+        return failureResult(499, "SCRIPT_GENERATION_FAILED", "Episode generation was cancelled.", false, currentMeta());
+      }
+      const remainingMs =
+        options.deadlineAtMs === undefined
+          ? Number.POSITIVE_INFINITY
+          : options.deadlineAtMs - (options.now?.() ?? Date.now());
+      if (remainingMs < EPISODE_MIN_ATTEMPT_BUDGET_MS) {
+        return failureResult(504, "SCRIPT_GENERATION_FAILED", "Episode generation timed out. Please try again.", true, currentMeta());
+      }
+
+      const perAttemptTimeout = Math.min(GROQ_REQUEST_TIMEOUT_MS, remainingMs, timeoutMs);
+      const userPrompt = groqNeedsRepair
+        ? buildRepairPrompt(request, groqLastRaw, groqLastIssues, boundary)
+        : buildEpisodeUserPrompt(request, boundary);
+
+      groqAttempts += 1;
+      providerAttempts += 1;
+
+      try {
+        const rawText = await groqTransport({
+          model: groqFallbackModel,
+          systemInstruction,
+          userPrompt,
+          jsonSchema,
+          timeoutMs: perAttemptTimeout,
+          signal: options.signal,
+        });
+
+        groqLastRaw = rawText;
+        const evaluation = evaluateStructuredEpisodeOutput(rawText, request, groqRepairs);
+        if (evaluation.ok) {
+          qualityWarnings = evaluation.qualityWarnings;
+          const success = CreateEpisodeResponseSchema.parse({
+            ok: true,
+            episode: evaluation.episode,
+          }) as CreateEpisodeSuccess;
+          return {
+            httpStatus: 200,
+            response: success,
+            meta: currentMeta(),
+          };
+        }
+
+        groqLastIssues = evaluation.issues;
+        if (groqRepairs < MAX_REPAIR_ATTEMPTS) {
+          const afterCallRemaining =
+            options.deadlineAtMs === undefined
+              ? Number.POSITIVE_INFINITY
+              : options.deadlineAtMs - (options.now?.() ?? Date.now());
+          if (afterCallRemaining < EPISODE_MIN_ATTEMPT_BUDGET_MS) {
+            return failureResult(504, "SCRIPT_GENERATION_FAILED", "Episode generation timed out. Please try again.", true, currentMeta());
+          }
+          groqRepairs += 1;
+          repairAttempts += 1;
+          groqNeedsRepair = true;
+          continue;
+        }
+
+        return failureResult(
+          502,
+          "INVALID_OUTPUT",
+          "Generated script could not pass Kuro episode validation after one repair attempt. Please try again or adjust your input.",
+          true,
+          currentMeta(),
+        );
+      } catch (err) {
+        const groqErr = classifyGroqError(err);
+        if (groqErr.kind === "cancelled" || options.signal?.aborted) {
+          return failureResult(499, "SCRIPT_GENERATION_FAILED", "Episode generation was cancelled.", false, currentMeta());
+        }
+        if (groqErr.kind === "empty_response" && groqRepairs < MAX_REPAIR_ATTEMPTS) {
+          groqRepairs += 1;
+          repairAttempts += 1;
+          groqNeedsRepair = true;
+          groqLastRaw = "";
+          groqLastIssues = [{ path: "response", message: "Previous response was empty." }];
+          continue;
+        }
+        return mapProviderFailure(groqErr, currentMeta());
+      }
+    }
+
+    return failureResult(
+      502,
+      "SCRIPT_GENERATION_FAILED",
+      "Generated script exceeded maximum generation attempts. Please try again.",
+      true,
+      currentMeta(),
+    );
+  };
 
   while (providerAttempts < MAX_PROVIDER_ATTEMPTS) {
     if (options.signal?.aborted) return failureResult(499, "SCRIPT_GENERATION_FAILED", "Episode generation was cancelled.", false, currentMeta());
@@ -511,42 +722,21 @@ export async function generateGeminiEpisode(
       });
 
       lastRaw = rawText;
-      const parsedJson = parseJsonObjectSafe(rawText);
-      if (!parsedJson.ok) {
-        lastIssues = [{ path: "json", message: "Response was not valid JSON." }];
-      } else {
-        const candidate = assembleEpisodeCandidate(parsedJson.value, request);
-        const checked = EpisodeSchema.safeParse(candidate);
-        const quality = checked.success ? validateEpisodeQuality(checked.data, request) : null;
-        if (checked.success && checked.data.hosts.length === request.hostCount && quality && (quality.hardFailures.length === 0 && (quality.issues.length === 0 || repairAttempts >= MAX_REPAIR_ATTEMPTS))) {
-          qualityWarnings = quality.warnings.map((issue) => issue.code);
-          const episode: Episode = checked.data;
-          const success = CreateEpisodeResponseSchema.parse({
-            ok: true,
-            episode,
-          }) as CreateEpisodeSuccess;
-          return {
-            httpStatus: 200,
-            response: success,
-            meta: currentMeta(),
-          };
-        }
-
-        if (checked.success) {
-          lastIssues = [
-            {
-              path: "hosts",
-              message: `Expected exactly ${request.hostCount} hosts, got ${checked.data.hosts.length}.`,
-            },
-          ];
-          if (quality?.issues.length) lastIssues = quality.issues.map((issue) => ({ path: issue.code, message: issue.message }));
-        } else {
-          lastIssues = checked.error.issues.map((issue) => ({
-            path: issue.path.join(".") || "episode",
-            message: issue.message,
-          }));
-        }
+      const evaluation = evaluateStructuredEpisodeOutput(rawText, request, repairAttempts);
+      if (evaluation.ok) {
+        qualityWarnings = evaluation.qualityWarnings;
+        const success = CreateEpisodeResponseSchema.parse({
+          ok: true,
+          episode: evaluation.episode,
+        }) as CreateEpisodeSuccess;
+        return {
+          httpStatus: 200,
+          response: success,
+          meta: currentMeta(),
+        };
       }
+
+      lastIssues = evaluation.issues;
 
       if (repairAttempts < MAX_REPAIR_ATTEMPTS && providerAttempts < MAX_PROVIDER_ATTEMPTS) {
         const afterCallRemaining = options.deadlineAtMs === undefined ? Number.POSITIVE_INFINITY : options.deadlineAtMs - (options.now?.() ?? Date.now());
@@ -598,6 +788,16 @@ export async function generateGeminiEpisode(
         lastRaw = "";
         lastIssues = [];
         continue;
+      }
+
+      if (
+        isCapacityFallbackEligible(providerErr.kind) &&
+        (fallbackUsed || plan.fallbackModel === null)
+      ) {
+        const groqResult = await runGroqEmergencyFallback();
+        if (groqResult) {
+          return groqResult;
+        }
       }
 
       return mapProviderFailure(providerErr, currentMeta());
