@@ -4,10 +4,14 @@
 
 Kuro (*Kuro: Adaptive Conversations for Better Understanding*) turns a topic, study notes, or an uploaded PDF/DOCX reading into an adaptive `9:16` multi-host video podcast for commuting college students, with distinct Kuromate voices, lip-synced animated hosts, contextual broadcast visuals, offline PWA replay, and downloadable audio, video, and transcripts.
 
+[![Watch the 3:00 Kuro Demo on YouTube](https://i.ytimg.com/vi/3PiPljCNHw4/maxresdefault.jpg)](https://youtu.be/3PiPljCNHw4)
+
+> **▶ [Watch the 3:00 Demo Video on YouTube](https://youtu.be/3PiPljCNHw4)** · **Live App:** [meetkuro.vercel.app](https://meetkuro.vercel.app)
+
 ## Hackathon & Live Production
 
 - **Event:** [SLAY HACKS 2026](https://slayy-hacks.devpost.com/) — **Deadline:** December 25, 2026 EST (**December 26, 2026 GMT+8**). Official Devpost rules remain authoritative.
-- **Live Production:** [kuro-two-sigma.vercel.app](https://kuro-two-sigma.vercel.app)
+- **Live Production:** [meetkuro.vercel.app](https://meetkuro.vercel.app) · **Demo Video:** [Watch 3:00 Demo (YouTube)](https://youtu.be/3PiPljCNHw4)
 
 ## Final Shipped Status (`WP-001`–`WP-016.7` + `WP-012.9` + `WP-015`)
 
