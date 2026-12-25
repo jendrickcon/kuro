@@ -859,23 +859,7 @@ export function EpisodePlayer({
   async function handleExportVideo() {
     if (showcase) {
       setIsActionsMenuOpen(false);
-      const link = document.createElement("a");
-      link.href = "/showcase/meet-kuro.mp4";
-      link.download = "meet-kuro.mp4";
-      link.rel = "noopener";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      if (videoExportSavedTimerRef.current !== null) {
-        window.clearTimeout(videoExportSavedTimerRef.current);
-      }
-      setVideoExportStatus("saved");
-      setVideoExportPercent(100);
-      setActionStatusMessage("Video saved (meet-kuro.mp4)");
-      videoExportSavedTimerRef.current = window.setTimeout(() => {
-        videoExportSavedTimerRef.current = null;
-        setVideoExportStatus((current) => (current === "saved" ? "idle" : current));
-      }, 2400);
+      setActionStatusMessage("Final MP4 render unlocks after voice and mix lock.");
       return;
     }
 
@@ -960,7 +944,7 @@ export function EpisodePlayer({
   }
 
   const isSample = snapshot.isSamplePreview || source === "sample";
-  const canDownloadVideo = Boolean(showcase) || (!isSample && snapshot.canDownloadAudio);
+  const canDownloadVideo = !showcase && !isSample && snapshot.canDownloadAudio;
   const styleSummaryLine = formatStudioStyleSummary(studioStyle);
   const canAutoHideControls =
     snapshot.playbackStatus === "playing" &&
@@ -1238,17 +1222,18 @@ export function EpisodePlayer({
                   ? {
                       currentTimeMs: showcase.frame.time,
                       timing: showcase.timing,
+                      masterTimeline: showcase.masterTimeline,
                       isPlaying: showcase.playing,
                       reducedMotion: prefersReducedMotion,
                       muted: showcase.muted,
                       playbackRate: showcase.playbackRate,
-                      videoError: showcase.videoError,
-                      videoRef: showcase.videoRef,
+                      audioError: showcase.audioError,
+                      audioRef: showcase.audioRef,
                       caption: showcase.caption,
-                      onVideoError: showcase.onVideoError,
-                      onVideoLoadedMetadata: showcase.onVideoLoadedMetadata,
-                      onVideoTimeUpdate: showcase.onVideoTimeUpdate,
-                      onVideoEnded: showcase.onVideoEnded,
+                      onAudioError: showcase.onAudioError,
+                      onAudioLoadedMetadata: showcase.onAudioLoadedMetadata,
+                      onAudioTimeUpdate: showcase.onAudioTimeUpdate,
+                      onAudioEnded: showcase.onAudioEnded,
                     }
                   : undefined
               }
@@ -1620,11 +1605,14 @@ export function EpisodePlayer({
                 onClick={() => void handleExportVideo()}
                 aria-label={
                   !canDownloadVideo
-                    ? isSample
-                      ? "Download Video disabled in Sample Preview"
-                      : "Download Video available after full episode compilation"
+                    ? showcase
+                      ? "MP4 render coming in final pass"
+                      : isSample
+                        ? "Download Video disabled in Sample Preview"
+                        : "Download Video available after full episode compilation"
                     : "Download Video"
                 }
+                title={showcase ? "MP4 render coming in final pass" : undefined}
                 className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#D94B2B] px-5 py-2 text-[13.5px] font-semibold text-[#FAF7F2] whitespace-nowrap transition-colors hover:bg-[#E25A3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
               >
                 <Download aria-hidden="true" className="h-4 w-4 shrink-0" />

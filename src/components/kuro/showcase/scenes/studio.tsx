@@ -17,12 +17,17 @@ import { StudioDeskOverlay } from "@/components/kuro/studio/studio-desk-overlay"
 import { KuromateCharacterSvg } from "@/components/kuro/player/kuromate-character-svg";
 import { ShowcaseKuroActor } from "../ShowcaseFullBodyActor";
 import { DimensionalCrack } from "../DimensionalCrack";
+import {
+  VOICE_SPEAKING_THRESHOLD,
+  type ShowcaseVoiceEnergies,
+} from "@/lib/showcase/master-timeline";
 import type { ShowcaseSceneProps } from "./types";
 
 interface StudioBaseProps {
   t: number;
   hostCount: 2 | 3;
   activeSpeaker: "" | "Maya" | "Leo" | "Sam" | "Kuro";
+  voiceEnergies?: ShowcaseVoiceEnergies;
   showWavingKuro?: boolean;
   /** Startled reaction during the glitch & Kuro pop-in (10s–15s) */
   alertLevel?: number;
@@ -39,6 +44,7 @@ export const StudioBroadcastBase: React.FC<StudioBaseProps> = ({
   t,
   hostCount,
   activeSpeaker,
+  voiceEnergies,
   showWavingKuro = false,
   alertLevel = 0,
   mini = false,
@@ -177,11 +183,17 @@ export const StudioBroadcastBase: React.FC<StudioBaseProps> = ({
 
         {/* Real Production KuromateCharacterSvg Hosts seated flush behind the mahogany desk */}
         {hosts.map((h, idx) => {
-          const isSpeaking = activeSpeaker === h.name;
+          const rmsEnergy = voiceEnergies ? voiceEnergies[h.key] : undefined;
+          const isSpeaking =
+            rmsEnergy !== undefined
+              ? rmsEnergy >= VOICE_SPEAKING_THRESHOLD
+              : activeSpeaker === h.name;
           const isShocked = alertLevel > 0.25;
-          const energy = isSpeaking
-            ? computePreviewSpeechCadence(t, isShocked ? "reacting" : "explaining")
-            : 0;
+          const energy = !isSpeaking
+            ? 0
+            : rmsEnergy !== undefined
+              ? rmsEnergy
+              : computePreviewSpeechCadence(t, isShocked ? "reacting" : "explaining");
           const speech: SpeechFrameSample = {
             viseme: !isSpeaking
               ? "rest"
@@ -305,8 +317,16 @@ export const StudioBroadcastBase: React.FC<StudioBaseProps> = ({
           artStyle="editorial-vector"
           castStyle="classic"
           mode={hostCount === 3 ? "wide-3" : "wide"}
-          isSpeakingLeft={activeSpeaker === "Maya"}
-          isSpeakingRight={activeSpeaker === "Leo"}
+          isSpeakingLeft={
+            voiceEnergies
+              ? voiceEnergies.maya >= VOICE_SPEAKING_THRESHOLD
+              : activeSpeaker === "Maya"
+          }
+          isSpeakingRight={
+            voiceEnergies
+              ? voiceEnergies.leo >= VOICE_SPEAKING_THRESHOLD
+              : activeSpeaker === "Leo"
+          }
           defsUid={studioDefsUid}
           reducedMotion={false}
           disableTurbulence
@@ -325,6 +345,7 @@ export const StudioBroadcastBase: React.FC<StudioBaseProps> = ({
 export const StudioScene: React.FC<ShowcaseSceneProps> = ({
   t,
   activeSpeaker,
+  voiceEnergies,
   uid,
   hideKuroActor = false,
 }) => {
@@ -686,6 +707,7 @@ export const StudioScene: React.FC<ShowcaseSceneProps> = ({
         t={t}
         hostCount={2}
         activeSpeaker={activeSpeaker}
+        voiceEnergies={voiceEnergies}
         alertLevel={alertLevel}
       />
 

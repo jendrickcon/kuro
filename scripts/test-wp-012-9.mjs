@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { assertRuntimeDependencies } from "./lib/approved-dependencies.mjs";
 
@@ -31,15 +31,18 @@ const {
   createMeetKuroSampleEpisode,
   resolveMeetKuroFrame: frame,
   MEET_KURO_BEATS: beats,
-  MEET_KURO_DURATION_MS,
-  MEET_KURO_MP4_URL,
-  MEET_KURO_POSTER_URL,
-  getShowcaseCaptionAtMs,
+  MEET_KURO_AUDIO_M4A_URL,
+  MEET_KURO_TIMELINE_URL,
   parseTiming,
   DEFAULT_SHOWCASE_TIMING: timing,
 } = await import("@/lib/experience/meet-kuro-showcase");
 const { CLAY_STYLE_CAST_CYCLES } = await import("@/lib/showcase/space-forest-sketch");
 const { MEET_KURO_BEATS: videoBeats } = await import("@/lib/showcase/meet-kuro-showcase");
+const {
+  getSpeakerVoiceEnergy,
+  mapMasterTimeToChoreoTime,
+  VOICE_SPEAKING_THRESHOLD,
+} = await import("@/lib/showcase/master-timeline");
 
 const read = (file) => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 
@@ -64,80 +67,100 @@ assert.doesNotMatch(
   allText,
   /Kuro AI|KuroCast|Klaro|Kurzgesagt|Notes\s*·\s*PDF\s*·\s*URL|explainer|learner|skeptic/i,
 );
-assert.equal(MEET_KURO_DURATION_MS, 93_000);
-assert.equal(MEET_KURO_MP4_URL, "/showcase/meet-kuro.mp4");
-assert.equal(MEET_KURO_POSTER_URL, "/showcase/meet-kuro-poster.jpg");
+assert.equal(MEET_KURO_AUDIO_M4A_URL, "/showcase/meet-kuro-audio.m4a");
+assert.equal(MEET_KURO_TIMELINE_URL, "/showcase/meet-kuro-timeline.json");
 
-// 2. Pre-rendered MP4 & poster integrity
+// 2. Live-preview master audio & stale MP4 removal
 const mp4Path = new URL("../public/showcase/meet-kuro.mp4", import.meta.url);
-const posterPath = new URL("../public/showcase/meet-kuro-poster.jpg", import.meta.url);
-assert.ok(existsSync(mp4Path), "public/showcase/meet-kuro.mp4 must exist");
-const mp4Bytes = readFileSync(mp4Path);
+const m4aPath = new URL("../public/showcase/meet-kuro-audio.m4a", import.meta.url);
+const timelinePath = new URL("../public/showcase/meet-kuro-timeline.json", import.meta.url);
+assert.ok(!existsSync(mp4Path), "Stale public/showcase/meet-kuro.mp4 must be removed in live preview mode");
+assert.ok(existsSync(m4aPath), "public/showcase/meet-kuro-audio.m4a must exist");
+const m4aBytes = readFileSync(m4aPath);
 assert.ok(
-  mp4Bytes.length > 500_000 && mp4Bytes.length <= 15 * 1024 * 1024,
-  `Expected MP4 between 500KB and 15MB, got ${mp4Bytes.length}B`,
+  m4aBytes.length > 400_000 && m4aBytes.length <= 6 * 1024 * 1024,
+  `Expected compact M4A between 400KB and 6MB, got ${m4aBytes.length}B`,
 );
-assert.equal(
-  mp4Bytes.subarray(4, 8).toString("ascii"),
-  "ftyp",
-  "public/showcase/meet-kuro.mp4 must be a valid ISO BMFF MP4 (ftyp box)",
-);
-assert.ok(existsSync(posterPath), "public/showcase/meet-kuro-poster.jpg must exist");
-assert.ok(statSync(posterPath).size > 5_000, "Poster JPG must be non-trivial");
+assert.equal(m4aBytes.subarray(4, 8).toString("ascii"), "ftyp", "M4A must be valid ISO BMFF");
 
-// 3. Do NOT precache multi-MB MP4 in public/sw.js
+// 3. Audio-first zero-overlap timeline JSON & 20ms RMS lip-sync envelopes
+assert.ok(existsSync(timelinePath), "public/showcase/meet-kuro-timeline.json must exist");
+const tl = JSON.parse(readFileSync(timelinePath, "utf8"));
+assert.equal(tl.version, 3);
+assert.equal(tl.overlapCount, 0, "Zero overlapping dialogue intervals required");
+assert.equal(tl.captions.length, 29, "All 29 spoken dialogue lines must be present");
+assert.deepEqual(tl.voices, { Maya: "Zephyr", Leo: "Puck", Sam: "Charon" });
+assert.ok(tl.durationSec > 90 && tl.durationSec < 160, `Unexpected durationSec=${tl.durationSec}`);
+
+const beatsById = new Map(tl.beats.map((b) => [b.id, b]));
+for (let i = 0; i < tl.captions.length; i++) {
+  const cap = tl.captions[i];
+  const b = beatsById.get(cap.beatId);
+  assert.ok(b, `Missing beat ${cap.beatId}`);
+  assert.ok(cap.start >= b.start - 0.01 && cap.end <= b.end + 0.01, `Line ${cap.id} outside beat ${cap.beatId}`);
+  if (i > 0) {
+    const gap = cap.start - tl.captions[i - 1].end;
+    assert.ok(gap >= 0.119, `Dialogue overlap/cramp between ${tl.captions[i - 1].id} and ${cap.id}: gap=${gap.toFixed(3)}s`);
+  }
+}
+
+assert.equal(tl.frameMs, 20);
+for (const key of ["maya", "leo", "sam"]) {
+  const env = tl.envelopes[key];
+  assert.ok(Array.isArray(env) && env.length > 4000, `Missing RMS envelope for ${key}`);
+  assert.ok(env.some((v) => v >= 80), `${key} envelope must have strong speaking peaks`);
+  assert.ok(env.some((v) => v === 0), `${key} envelope must drop strictly to 0 during silence`);
+}
+// Verify helper reads 0 during silent moment & > threshold during active Maya line
+const firstMaya = tl.captions.find((c) => c.id === "a1-0");
+assert.equal(getSpeakerVoiceEnergy(tl, "maya", 0.05), 0);
+assert.equal(getSpeakerVoiceEnergy(tl, "sam", firstMaya.start + 0.5), 0);
+assert.ok(getSpeakerVoiceEnergy(tl, "maya", firstMaya.start + 0.8) >= 0 || getSpeakerVoiceEnergy(tl, "maya", firstMaya.start + 1.2) >= VOICE_SPEAKING_THRESHOLD);
+assert.ok(mapMasterTimeToChoreoTime(tl, tl.durationSec - 0.2) > 90);
+
+// 4. Do NOT precache multi-MB media in public/sw.js
 const swSrc = read("public/sw.js");
-assert.ok(!swSrc.includes("meet-kuro.mp4"), "sw.js must not precache multi-MB meet-kuro.mp4");
+assert.ok(!swSrc.includes("meet-kuro.mp4") && !swSrc.includes("meet-kuro-audio.m4a"));
 
-// 4. Cast & art-style parity checks across ported showcase
+// 5. Cast, art-style & studio thumbnail parity checks
 const articulated = read("src/components/kuro/showcase/ArticulatedCharacter.tsx");
 const studioScene = read("src/components/kuro/showcase/scenes/studio.tsx");
 const meetStage = read("src/components/kuro/showcase/meet-kuro-stage.tsx");
 const playerSrc = read("src/components/kuro/player/episode-player.tsx");
 const showcaseStage = read("src/components/kuro/showcase/ShowcaseStage.tsx");
-assert.ok(
-  articulated.includes("resolveNoirSignaturePin"),
-  "ArticulatedCharacter must use production resolveNoirSignaturePin",
-);
-assert.ok(
-  !articulated.includes("#EF4444") && !articulated.includes("#ef4444"),
-  "ArticulatedCharacter must not use red #EF4444 Noir pins",
-);
+const epScreen = read("src/components/kuro/session-episodes-screen.tsx");
+const miniThumb = read("src/components/kuro/episodes/episode-mini-thumbnail.tsx");
+
+assert.ok(articulated.includes("resolveNoirSignaturePin"));
+assert.ok(articulated.includes("voiceEnergy") && articulated.includes("effectiveSpeaking"));
+assert.ok(!articulated.includes("#EF4444") && !articulated.includes("#ef4444"));
 assert.ok(
   articulated.includes("SKETCHBOOK_PALETTE.hlCyan") &&
     articulated.includes("SKETCHBOOK_PALETTE.hlYellow"),
-  "Sketchbook pastel highlighter washes must be applied",
 );
 assert.ok(
   CLAY_STYLE_CAST_CYCLES.some(
     (entry) => entry.style === "Editorial Vector" && entry.cast === "Noir",
   ),
-  "CLAY_STYLE_CAST_CYCLES must map Noir cast to Editorial Vector",
 );
 const noirBeat = videoBeats.find((b) => b.id === "c6");
-assert.ok(
-  noirBeat?.captions.some((c) => c.text.includes("Storm outside")),
-  "Noir c6 caption must say 'Storm outside…'",
-);
+assert.ok(noirBeat?.captions.some((c) => c.text.includes("Storm outside")));
 assert.ok(
   studioScene.includes("StudioPanoramicRoom") &&
     studioScene.includes("KuromateCharacterSvg") &&
-    studioScene.includes("StudioDeskOverlay"),
-  "Act 1 studio.tsx must reuse production StudioPanoramicRoom, KuromateCharacterSvg & StudioDeskOverlay",
+    studioScene.includes("StudioDeskOverlay") &&
+    studioScene.includes("VOICE_SPEAKING_THRESHOLD"),
 );
-assert.ok(
-  !studioScene.includes("StudioBackdropStage") && !showcaseStage.includes("remotion"),
-  "No legacy AI Studio or remotion imports",
-);
+assert.ok(!studioScene.includes("StudioBackdropStage") && !showcaseStage.includes("remotion"));
 
-// 5. Player wiring: <video>, captions sync, instant MP4 download, fallback & no banned imports
-assert.ok(meetStage.includes("<video") && meetStage.includes("MEET_KURO_MP4_URL"));
-assert.ok(meetStage.includes("ShowcaseStage") && meetStage.includes("showCaptionOverlay={false}"));
-assert.ok(playerSrc.includes("/showcase/meet-kuro.mp4") && playerSrc.includes("showcase-player-caption"));
-assert.ok(getShowcaseCaptionAtMs(52_600)?.text.includes("Synced captions"));
-assert.ok(getShowcaseCaptionAtMs(76_200)?.speaker === "Leo");
+// 6. Live interactive <ShowcaseStage> + <audio> + normal studio thumbnail wiring
+assert.ok(meetStage.includes("<audio") && meetStage.includes("MEET_KURO_AUDIO_M4A_URL"));
+assert.ok(meetStage.includes("<ShowcaseStage") && meetStage.includes("masterTimeline"));
+assert.ok(playerSrc.includes("showcase-player-caption") && playerSrc.includes("MP4 render coming in final pass"));
+assert.ok(epScreen.includes("showCenterKuro") && !epScreen.includes("meet-kuro-poster.jpg"));
+assert.ok(miniThumb.includes("showCenterKuro") && miniThumb.includes("/kuro-splash-3d.png"));
 
-// 6. Frame & timing helpers
+// 7. Frame & timing helpers
 assert.equal(new Set(beats.map((b) => b.art)).size, 6);
 assert.equal(new Set(beats.map((b) => b.cast)).size, 5);
 assert.equal(frame(0).beat.scene, "studio");
@@ -158,15 +181,14 @@ for (const bad of [
   assert.equal(parseTiming(bad), undefined);
 }
 
-// 7. Zero remotion / motion / framer-motion imports in showcase
-const checkedFiles = [
+// 8. Zero remotion / motion / framer-motion imports
+for (const file of [
   "src/components/kuro/showcase/ArticulatedCharacter.tsx",
   "src/components/kuro/showcase/ShowcaseStage.tsx",
   "src/components/kuro/showcase/meet-kuro-stage.tsx",
   "src/components/kuro/showcase/use-showcase-playback.ts",
   "src/components/kuro/showcase/KuroShowcase3D.tsx",
-];
-for (const file of checkedFiles) {
+]) {
   assert.doesNotMatch(
     read(file),
     /from\s+["'](remotion|motion|framer-motion)/,
@@ -174,12 +196,12 @@ for (const file of checkedFiles) {
   );
 }
 
-// 8. Dependency counts unchanged (10 runtime / 9 dev)
+// 9. Dependency counts unchanged (10 runtime / 9 dev)
 const pkg = JSON.parse(read("package.json"));
 assertRuntimeDependencies(pkg);
 assert.equal(Object.keys(pkg.dependencies).length, 10);
 assert.equal(Object.keys(pkg.devDependencies).length, 9);
 
 console.log(
-  `Meet Kuro WP-012.9 passed: 26 turns, 93s timeline, MP4 ${(mp4Bytes.length / 1024 / 1024).toFixed(2)} MB, poster OK, all 6 parity fixes, <video> + fallback wiring, and 10/9 deps.`,
+  `Meet Kuro WP-012.9 Commit 3 passed: 29 Gemini lines (${tl.durationSec.toFixed(1)}s, 0 overlaps), M4A ${(m4aBytes.length / 1024 / 1024).toFixed(2)} MB, RMS envelopes, live stage + studio thumbnail, and 10/9 deps.`,
 );

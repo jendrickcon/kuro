@@ -1,58 +1,50 @@
-# WP-012.9 | Meet Kuro (Pre-rendered 9:16 MP4 + Full Style Parity)
+# WP-012.9 | Meet Kuro (Live Preview Mode + Gemini 3.8 TTS + Zero-Overlap RMS Lip-Sync)
 
 JR · 25 December 2026 · `feat/wp-012-9-showcase-preview` · [PR #27](https://github.com/jendrickcon/kuro/pull/27)
 
 ## Owner review
 
-Open **Episodes → Meet Kuro** (`Sample Preview` card, `1:33`). Play directly through the native 9:16 Player: `<video>` streams `public/showcase/meet-kuro.mp4` (`9,473,116` B / `9.03 MiB`, `540×960`, `30 fps`, H.264 + AAC `48 kHz`, `fastStart`) with **29/29 live Deepgram-voiced lines**, train/rain ambience, chimes, and SFX. Verify toggleable `CC` captions, `Mute`/`Unmute`, `1x`/`1.25x`/`1.5x` speed, transcript line seeking, `-10s/+10s`, instant direct MP4 download, and the outage fallback entry.
+Open **Episodes → Meet Kuro** (`Sample Preview` card, `2:08` — cohesive **Maya & Leo studio desk thumbnail with centered Plush Kuro**). Playback runs in **LIVE interactive `<ShowcaseStage>` preview mode** driven by `/showcase/meet-kuro-audio.m4a` (`1.97 MiB`, `127.62s`, `48 kHz` AAC `128 kbps`) and `/showcase/meet-kuro-timeline.json` (`53,541` B, `20` beats, `29` spoken lines, **`0` overlapping voice intervals**, isolated `20ms` RMS envelopes for `maya`, `leo`, `sam`).
 
-`public/sw.js` does **not** precache the `9.03 MiB` MP4. If `<video>` emits an error, `MeetKuroStage` falls back cleanly to the ported live `<ShowcaseStage showCaptionOverlay={false} />` renderer using a silent JS clock.
+The stale `public/showcase/meet-kuro.mp4` (`9.03 MiB`) was removed so voices, emotions, pacing, and music can be tuned quickly before rendering the final MP4. `Download Video` is honestly disabled in live preview mode with tooltip `"MP4 render coming in final pass"`. Neither `meet-kuro-audio.m4a` nor `meet-kuro.mp4` is precached in `public/sw.js`.
+
+## Commit 3 audio & voice-bake report
+
+- **Expressive Gemini 3.8 voices (`29/29`, `failed: 0`):**
+  - **Maya:** `Zephyr` (young American female)
+  - **Leo:** `Puck` (upbeat young-adult male)
+  - **Sam:** `Charon` (warm, composed young-adult male)
+  - **Models used (Free Tier quota reality):** `4` lines baked via flagship `gemini-3.8-flash-tts` (`a1-0`, `a1-1`, `a2-0`, `a3-0`) before hitting Free Tier `limit: 10 requests per day`; remaining `25` lines baked cleanly via `gemini-3.8-flash-lite-tts` in 6 multi-speaker batches (weighted silence-gap splitting) using the **same `Zephyr`/`Puck`/`Charon` voices**, per-turn `speech_metadata.style` acting directions, and inline `<gasp>` / `<chuckle>` / `<laugh>` / `<short pause>` tags.
+- **Google Lyria quota finding (honest report):** `lyria-3-clip-preview`, `lyria-3.5`, and `lyria-3-pro-preview` all returned HTTP `429` **`limit: 0` on Free Tier** (`lyriaBeds: []`). `scripts/bake-meet-kuro-master.mjs` therefore generated **6 bespoke `48 kHz` multi-instrument procedural beds** (`musicSource: "procedural-48khz-score"`): lo-fi Rhodes studio intro (abruptly glitch-cut on `a4`), acoustic guitar + marimba adventure groove, retro 8-bit chiptune cosmos, stop-motion pizzicato + celesta forest/sketchbook, rainy 1950s noir jazz, and uplifting finale synth pad + golden harp. Dropping Lyria MP3s into `.cache/meet-kuro-lyria/` and running `node scripts/bake-meet-kuro-master.mjs --mix-only` swaps them straight into the mix in seconds.
+- **Master mix stats (`48 kHz`, `127.619s`, `29` lines, `0` overlaps):**
+  - Dialogue: `-17.4 dBFS` active RMS / `-1.5 dBFS` peak
+  - Music (sidechain-ducked `-8 dB` under speech over `180ms`): `-19.7 dBFS` active RMS
+  - Ambience (subway rail clacks, breeze, cosmic hum, crickets, Noir rain/vinyl, ducked `-3 dB` under speech): `-25.5 dBFS` active RMS
+  - SFX (glitches, pops, pneumatic subway doors + chime, brass school bell, chalk/graphite scratches, clay boing, 3 hollow CRT bonks, tape click, finale harp arpeggio): `-25.1 dBFS` active RMS / `-7.0 dBFS` peak
+  - Master: `-17.2 dBFS` RMS / `-0.8 dBFS` peak (`envelopePeaks: { maya: 100, leo: 100, sam: 100 }`)
+- **Zero-overlap audio-first timeline:** Every spoken line was silence-trimmed (`-45 dBFS`, `40ms` edge fade), resampled linearly (`24 kHz → 48 kHz`), and sequenced with guaranteed `>= 0.14s` gaps (`0` overlaps, every line strictly inside its own beat). `mapMasterTimeToChoreoTime()` piecewise-linearly maps master `t` onto the canonical `0..93s` choreography clock so all camera cuts, transitions, and SFX stay frame-locked.
+- **Local remix cache:** Raw cached TTS WAVs remain locally in gitignored `.cache/meet-kuro-tts/` for instant `--mix-only` iteration (never committed).
 
 ## Commits on `feat/wp-012-9-showcase-preview`
 
-- **Commit 1 (`d7ce6dc`):** Merged `origin/main` (`46135be`, including PR #26 `WP-013C` and PR #29 mobile Home hotfix), ported `zip-8` showcase sources into `src/lib/showcase/` and `src/components/kuro/showcase/` (reusing production `plush-geometry`, `studio-style`, `art-style-defs`, `kuromate-character-svg`, `studio-panoramic-room`, and `studio-desk-overlay`), and applied all 6 cast/art-style parity fixes + Act 1 Addendum:
-  - **Pets:** Unified production `resolveKuromatePalette(..., "pets", ...)` across Maya (Dog), Leo (Cat), and Sam (Bunny), removing the stiff lanyard and rounding shoulders/torsos.
-  - **Sketchbook:** Fixed `SKETCHBOOK_PALETTE` ink token and dot-grid ID, added `stroke="none"` on facial features (no bloated button eyes), and applied pastel highlighter washes.
-  - **Astro:** Pulled spacesuits, trims, and patches from `resolveKuromatePalette` and fixed pixel sky dither ID.
-  - **Noir:** Wired pins strictly to `resolveNoirSignaturePin` (`#3B82F6` Maya, `#F59E0B` Leo, `#10B981` Sam; zero `#EF4444` pins) and updated `c6` caption to `"Storm outside… and the signal's dropping."`.
-  - **Claymation cycle:** Mapped `{ style: "Editorial Vector", cast: "Noir" }`.
-  - **Act 1 Studio:** Rewrote `StudioBroadcastBase` on production `StageArtStyleDefsRoot`, `StudioPanoramicRoom`, `KuromateCharacterSvg`, and `StudioDeskOverlay`; nudged bar labels clear of the cyan spline.
-- **Commit 2 (this commit):** Baked `29/29` Deepgram TTS lines + mixed `48 kHz` master (`peak=0.627` / `-4.0 dBFS`), pre-rendered `public/showcase/meet-kuro.mp4` (`2,790` frames via headless Chromium + `mediabunny` WebCodecs) and `public/showcase/meet-kuro-poster.jpg` (`52,533` B), wired `<video>` as authoritative Player clock with graceful fallback, updated `EpisodeMiniThumbnail` to frame the `9:16` poster cleanly inside `16:9` cards with a seamless blurred studio backdrop, removed all 15 ESLint issues in showcase/episodes code, updated `scripts/test-experience.mjs` `allowedThreeScopeRe` for `src/components/kuro/showcase/` and `scripts/test-wp-012-9.mjs`, and removed the temporary `/showcase-render` route.
-
-## Key files changed (Commit 2)
-
-| File | Purpose |
-| --- | --- |
-| `public/showcase/meet-kuro.mp4` | Pre-rendered `93.0s` `540×960` `30 fps` H.264 (`680 kbps`) + AAC (`96 kbps` `48 kHz`) MP4 (`9,473,116` B, `ftyp`, `fastStart`). |
-| `public/showcase/meet-kuro-poster.jpg` | `52,533` B lockup frame (`t = 90.8s`) used by the video poster and Episodes Sample Preview card. |
-| `src/lib/experience/meet-kuro-showcase.ts` | Aligns `EpisodeSchema`-valid 26 turns (3 adjacent same-speaker merges) to the `93.0s` master, exposes `MEET_KURO_MP4_URL`, `MEET_KURO_POSTER_URL`, and `getShowcaseCaptionAtMs`, and sets `space` beat cast to `"astro"`. |
-| `src/components/kuro/showcase/use-showcase-playback.ts` | Drives playback from `<video>` with `play`/`pause`/`seekToMs`/`replay`/`±10s`/`toggleMute`/`cyclePlaybackRate` and JS-clock fallback on error. |
-| `src/components/kuro/showcase/meet-kuro-stage.tsx` | Full-bleed `<video>` element (`data-kuro-showcase-video="true"`, `playsInline`, `preload="metadata"`) with `<ShowcaseStage showCaptionOverlay={false} />` fallback. |
-| `src/components/kuro/player/episode-player.tsx` | `Mute`, `CC`, `1x/1.25x/1.5x` chips, synced `[data-testid="showcase-player-caption"]`, and direct `/showcase/meet-kuro.mp4` download enabled for Meet Kuro. |
-| `src/components/kuro/episodes/episode-mini-thumbnail.tsx` & `session-episodes-screen.tsx` | Displays `durationLabel="1:33"` and `posterSrc="/showcase/meet-kuro-poster.jpg"` with full-bleed blurred ambient fill and soft horizontal edge mask. |
-| `src/components/kuro/showcase/KuroShowcase3D.tsx`, `scenes/{aisle,classroom,studio}.tsx`, `src/lib/showcase/{character-rig,classroom-projection}.ts` | Cleared React Compiler ref/effect/immutability rules, unused imports, and stale comment. |
-| `next.config.ts` | Includes `"meet-kuro.mp4"` and `"meet-kuro-poster.jpg"` in `NEXT_PUBLIC_SHOWCASE_FILES`. |
-| `scripts/test-experience.mjs` & `scripts/test-wp-012-9.mjs` | Allows `src/components/kuro/showcase/` in `allowedThreeScopeRe`; verifies MP4 `ftyp`/bounds, `sw.js` exclusion, 6 parity fixes, `<video>` wiring, and `10/9` dependencies. |
+- **Commit 1 (`d7ce6dc`):** Synced `origin/main` (`46135be`), ported `zip-8` showcase, aligned all 6 cast/art styles + Act 1 studio.
+- **Commit 2 (`e7924db`):** Pre-rendered initial Deepgram `93s` MP4 + cleared all ESLint issues.
+- **Commit 3 (this commit):** Replaced stale MP4 with Gemini 3.8 expressive TTS + `48 kHz` cinema mix (`meet-kuro-audio.m4a`), zero-overlap audio-first timeline + `20ms` per-speaker RMS lip-sync (`meet-kuro-timeline.json`), live interactive `<ShowcaseStage>` preview mode, and cohesive **Maya + Leo + center Kuro** Episodes studio thumbnail (`2:08`).
 
 ## Verification recorded
 
-- `npm run test:schema`: 15 passed.
-- `npm run test:experience`: 24 passed (`ALL 24 EXPERIENCE ARCHITECTURE TESTS PASSED`).
-- `npm run test:wp-013a`: 9 passed.
-- `npm run test:wp-013b`: 19 passed.
-- `npm run test:wp-013c`: 29 passed.
-- `npm run test:wp-012-8:episodes`: 23 passed.
-- `npm run test:wp-012-8:create-studio`: 29 passed.
-- `npm run test:wp-012-8:mascot-parity`: 50 passed.
-- `npm run test:wp-014`: 32 passed.
-- `npm run test:wp-016-5:offline` & `npm run test:wp-016-5:video`: passed (exit 0).
-- `npm run test:wp-012-9`: passed (`26 turns, 93s timeline, MP4 9.03 MB, poster OK, all 6 parity fixes, <video> + fallback wiring, and 10/9 deps`).
-- `npm run typecheck`: 0 errors.
-- `npm run lint`: `ESLint: No issues found`.
-- `npm run build`: Next.js 16.4.6 compiled cleanly, 0 errors, 0 warnings, `/showcase-render` removed.
-- **Built-production Chromium QA (`127.0.0.1:3086`):** 14/14 assertions passed (`readyState: 4`, `duration: 93.013333s`, `540×960`), play/pause advance verified, `t = 52.7s / 60.2s / 68.5s / 76.5s` captions & visuals verified, `CC` / `Mute` / `1x→1.25x→1.5x→1x` / transcript click (`59.70s`) / enabled `Download Video` verified, desktop & mobile `390×844` `overflowX = 0`, 0 console errors, 0 page errors. (Normal HTTP byte-range `net::ERR_ABORTED` cancellations occurred on seeks.)
-- **Hygiene:** `dependencies = 10`, `devDependencies = 9`, zero `remotion`/`motion`/`framer-motion` imports, zero `public/assets/aistudio` or `src/remotion` directories, zero banned brand strings, `git diff --check` clean, `README.md` 57 lines / `SPEC.md` 132 lines / `AGENTS.md` 66 lines.
+- `npm run test:wp-012-9`: passed (`29 Gemini lines (127.6s, 0 overlaps), M4A 1.97 MB, RMS envelopes, live stage + studio thumbnail, and 10/9 deps`).
+- `npm run test:wp-013c`: passed (`29/29`).
+- `npm run test:wp-012-8:episodes`: passed (`23/23`).
+- `npm run test:experience`: passed (`24/24`).
+- `npm run typecheck`: `0` errors.
+- `npm run lint`: `0` errors, `0` warnings.
+- `npm run build`: Next.js 16.4.6 compiled in `10.6s`, TypeScript in `10.9s`, `0` errors / `0` warnings.
+- **Live built-production Chromium QA (`127.0.0.1:3086`):** `13/13` passed, `0` console errors, `0` page errors. Confirmed Episodes card shows Maya + Leo + centered Plush Kuro (`2:08`, no old poster), `<audio>` loads (`readyState: 4`, `127.637s`), live `<ShowcaseStage>` renders (`live-stage-audio`), **Maya silent at `t = 0.05s` (`env = 0`) renders mouth CLOSED** vs **Maya peak at `t = 0.64s` (`env = 100`) renders mouth OPEN while Leo stays CLOSED**, Noir caption sync (`t = 106.83s`), `CC` / `Mute` / `1x→1.25x→1.5x→1x`, Transcript click exact seek (`89.45s`), disabled `Download Video` tooltip, and desktop + mobile `390×844` `overflowX = 0`.
+- **Dependencies:** `10` runtime / `9` dev (unchanged). Zero `remotion`/`motion`/`framer-motion` imports.
 
-## Remaining owner review
+## Remaining owner actions
 
-Preview **Episodes → Meet Kuro** on a physical phone (audio balance, seeking, and direct MP4 download), then merge PR #27 when satisfied. No deploy, merge, or force-push was performed.
+1. **Retarget PR #27 base branch** on GitHub from `feat/wp-013c-plush-mascot-loading` to `main`.
+2. **Listen & tune in preview:** Play **Episodes → Meet Kuro** to audition the Gemini 3.8 acting voices, pacing, music beds, and SFX; edit levels/lines in `scripts/bake-meet-kuro-master.mjs` and re-run `--mix-only` (6s) until locked, or upgrade tier / drop Lyria MP3s into `.cache/meet-kuro-lyria/`.
+3. **Final MP4 bake** (separate pass once voice & mix are locked).

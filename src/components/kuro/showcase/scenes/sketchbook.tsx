@@ -22,6 +22,7 @@ import type { ShowcaseSceneProps } from "./types";
 export const SketchbookScene: React.FC<ShowcaseSceneProps> = ({
   t,
   activeSpeaker,
+  voiceEnergies,
   uid,
   hideKuroActor = false,
 }) => {
@@ -826,7 +827,8 @@ export const SketchbookScene: React.FC<ShowcaseSceneProps> = ({
         cast="classic"
         facing={1}
         sketchTool="pencil"
-        isSpeaking={activeSpeaker === "Maya"}
+        isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.08 : false)}
+        voiceEnergy={voiceEnergies?.maya}
         filterId={`sketch-wobble-sk-${uid}`}
       />
       <ArticulatedCharacter
@@ -841,7 +843,8 @@ export const SketchbookScene: React.FC<ShowcaseSceneProps> = ({
         cast="classic"
         facing={-1}
         sketchTool="marker"
-        isSpeaking={activeSpeaker === "Leo"}
+        isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.08 : false)}
+        voiceEnergy={voiceEnergies?.leo}
         filterId={`sketch-wobble-sk-${uid}`}
       />
 

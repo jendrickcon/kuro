@@ -8,9 +8,10 @@ import type { KuroMascotState, KuroEyeExpression, KuroFinishMode } from "./masco
 import type { StudioArtStyle, StudioBackdrop, StudioCastStyle } from "./studio-style";
 
 export const MEET_KURO_EPISODE_ID = "ep_sample_meet_kuro_v1";
-export const MEET_KURO_MP4_URL = "/showcase/meet-kuro.mp4";
+export const MEET_KURO_AUDIO_M4A_URL = "/showcase/meet-kuro-audio.m4a";
+export const MEET_KURO_TIMELINE_URL = "/showcase/meet-kuro-timeline.json";
 export const MEET_KURO_POSTER_URL = "/showcase/meet-kuro-poster.jpg";
-export const MEET_KURO_AUDIO_CANDIDATES = ["/showcase/meet-kuro.wav", "/showcase/meet-kuro.mp3"] as const;
+export const MEET_KURO_AUDIO_CANDIDATES = ["/showcase/meet-kuro-audio.m4a", "/showcase/meet-kuro.wav", "/showcase/meet-kuro.mp3"] as const;
 export const MEET_KURO_TIMING_URL = "/showcase/meet-kuro-timing.json";
 export const MEET_KURO_DURATION_MS = SHOWCASE_DURATION_SEC * 1000;
 

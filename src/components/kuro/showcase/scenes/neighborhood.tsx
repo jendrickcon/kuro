@@ -450,6 +450,7 @@ const NeighborhoodPedestrian: React.FC<UniquePedestrianProps> = ({
 export const NeighborhoodScene: React.FC<ShowcaseSceneProps> = ({
   t,
   activeSpeaker,
+  voiceEnergies,
   uid,
   hideKuroActor = false,
 }) => {
@@ -1567,8 +1568,18 @@ export const NeighborhoodScene: React.FC<ShowcaseSceneProps> = ({
               styleMode="risograph"
               headTurnDeg={glanceUp * -8}
               isSpeaking={
-                (w.kind === "maya" && activeSpeaker === "Maya") ||
-                (w.kind === "leo" && activeSpeaker === "Leo")
+                w.kind === "maya"
+                  ? activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.08 : false)
+                  : w.kind === "leo"
+                    ? activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.08 : false)
+                    : false
+              }
+              voiceEnergy={
+                w.kind === "maya"
+                  ? voiceEnergies?.maya
+                  : w.kind === "leo"
+                    ? voiceEnergies?.leo
+                    : undefined
               }
             />
           );

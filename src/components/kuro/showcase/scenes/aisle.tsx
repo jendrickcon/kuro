@@ -67,6 +67,7 @@ interface DepthSortableItem {
 export const AisleScene: React.FC<ShowcaseSceneProps> = ({
   t,
   activeSpeaker,
+  voiceEnergies,
   uid,
   hideKuroActor = false,
 }) => {
@@ -307,7 +308,8 @@ export const AisleScene: React.FC<ShowcaseSceneProps> = ({
             phase={0.9}
             groundSpeed={cam.leoGroundSpeed}
             styleMode="paper"
-            isSpeaking={activeSpeaker === "Leo"}
+            isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.08 : false)}
+            voiceEnergy={voiceEnergies?.leo}
           />
         </g>
       ),
@@ -407,7 +409,8 @@ export const AisleScene: React.FC<ShowcaseSceneProps> = ({
             phase={2.8}
             groundSpeed={cam.mayaGroundSpeed}
             styleMode="paper"
-            isSpeaking={activeSpeaker === "Maya"}
+            isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.08 : false)}
+            voiceEnergy={voiceEnergies?.maya}
           />
         </g>
       ),

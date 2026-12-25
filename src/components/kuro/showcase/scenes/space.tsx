@@ -153,6 +153,7 @@ const PixelSpaceship: React.FC<{
 export const SpaceScene: React.FC<ShowcaseSceneProps> = ({
   t,
   activeSpeaker,
+  voiceEnergies,
   uid,
   hideKuroActor = false,
   omitSpaceHosts = false,
@@ -541,7 +542,11 @@ export const SpaceScene: React.FC<ShowcaseSceneProps> = ({
                 styleMode="pixel"
                 cast="astro"
                 facing={h.flow.facing}
-                isSpeaking={activeSpeaker === h.name}
+                isSpeaking={
+                  activeSpeaker === h.name ||
+                  (voiceEnergies ? voiceEnergies[h.key] >= 0.08 : false)
+                }
+                voiceEnergy={voiceEnergies?.[h.key]}
                 smoothMotion={true}
               />
             </g>
@@ -681,8 +686,9 @@ export const SpaceScene: React.FC<ShowcaseSceneProps> = ({
 export const SpaceHostsPixelLayer: React.FC<{
   t: number;
   activeSpeaker: ShowcaseSceneProps["activeSpeaker"];
+  voiceEnergies?: ShowcaseSceneProps["voiceEnergies"];
   uid: string;
-}> = ({ t, activeSpeaker, uid }) => {
+}> = ({ t, activeSpeaker, voiceEnergies, uid }) => {
   const panY = computeSpaceCameraPanY(t);
 
   const astroHosts: Array<{
@@ -741,7 +747,11 @@ export const SpaceHostsPixelLayer: React.FC<{
               styleMode="pixel"
               cast="astro"
               facing={h.flow.facing}
-              isSpeaking={activeSpeaker === h.name}
+              isSpeaking={
+                activeSpeaker === h.name ||
+                (voiceEnergies ? voiceEnergies[h.key] >= 0.08 : false)
+              }
+              voiceEnergy={voiceEnergies?.[h.key]}
               smoothMotion={true}
             />
           </g>

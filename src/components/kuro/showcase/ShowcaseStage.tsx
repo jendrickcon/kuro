@@ -29,10 +29,19 @@ import {
   PIXEL_ART_FPS,
   quantizePixelArtFrameIndex,
 } from "@/lib/showcase/pixel-art-raster";
+import {
+  getAllSpeakerVoiceEnergies,
+  mapMasterTimeToChoreoTime,
+  resolveActiveSpeakerAtMasterTime,
+  resolveMasterCaptionAtTime,
+  type MeetKuroMasterTimeline,
+} from "@/lib/showcase/master-timeline";
 
 export interface ShowcaseStageProps {
-  /** Master timeline position in seconds (0..93) */
+  /** Master timeline position in seconds */
   t: number;
+  /** Optional audio-first master timeline driving beat mapping, captions, and 20ms RMS lip-sync */
+  timeline?: MeetKuroMasterTimeline | null;
   reducedMotion?: boolean;
   showCaptionOverlay?: boolean;
   /** Composite real Three.js 3D Kuro continuously across the entire showcase video */
@@ -185,6 +194,7 @@ function computeCinematicCamera(
  */
 export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({
   t,
+  timeline = null,
   reducedMotion = false,
   showCaptionOverlay = true,
   use3DFluffyHero = true,
@@ -193,7 +203,19 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({
   const rawUid = useId();
   const uid = rawUid.replace(/[^a-zA-Z0-9_-]/g, "");
 
-  const frame = resolveShowcaseFrame(t, reducedMotion);
+  // Real audio-first master clock drives voice energies & captions; piecewise mapper drives choreography!
+  const choreoT = timeline ? mapMasterTimeToChoreoTime(timeline, t) : t;
+  const frame = resolveShowcaseFrame(choreoT, reducedMotion);
+  const voiceEnergies = getAllSpeakerVoiceEnergies(timeline, t);
+  const liveMasterCaption = timeline ? resolveMasterCaptionAtTime(timeline, t) : null;
+  const effectiveActiveSpeaker = timeline
+    ? resolveActiveSpeakerAtMasterTime(timeline, t)
+    : frame.activeSpeaker;
+  const effectiveCaption = timeline
+    ? liveMasterCaption
+      ? { t: liveMasterCaption.start, speaker: liveMasterCaption.speaker, text: liveMasterCaption.text }
+      : null
+    : frame.activeCaption;
   const ActiveScene = SHOWCASE_SCENE_REGISTRY[frame.beat.scene];
   const activeCamera = computeCinematicCamera(frame, reducedMotion);
 
@@ -247,7 +269,8 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({
         t={frame.t}
         p={frame.localProgress}
         beat={frame.beat}
-        activeSpeaker={frame.activeSpeaker}
+        activeSpeaker={effectiveActiveSpeaker}
+        voiceEnergies={voiceEnergies}
         uid={`cur-${uid}`}
         hideKuroActor={hideAllSvgKuro}
         omitSpaceHosts={showPixelSpaceHosts && frame.beat.scene === "space"}
@@ -283,7 +306,8 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({
           t={prevT}
           p={prevP}
           beat={frame.prevBeat}
-          activeSpeaker={keepPrevAlive ? "" : prevFrame.activeSpeaker}
+          activeSpeaker={keepPrevAlive ? "" : effectiveActiveSpeaker}
+          voiceEnergies={keepPrevAlive ? undefined : voiceEnergies}
           uid={`prev-${uid}`}
           hideKuroActor={hideAllSvgKuro}
           omitSpaceHosts={isClaySquishPrevSpace && frame.prevBeat.scene === "space"}
@@ -303,13 +327,13 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({
   }
 
   const speakerColor =
-    frame.activeSpeaker === "Maya"
+    effectiveActiveSpeaker === "Maya"
       ? "#6CA2FF"
-      : frame.activeSpeaker === "Leo"
+      : effectiveActiveSpeaker === "Leo"
         ? SHOWCASE_PALETTE.gold
-        : frame.activeSpeaker === "Sam"
+        : effectiveActiveSpeaker === "Sam"
           ? "#5CD98E"
-          : frame.activeSpeaker === "Kuro"
+          : effectiveActiveSpeaker === "Kuro"
             ? SHOWCASE_PALETTE.cyan
             : SHOWCASE_PALETTE.cream;
 
@@ -401,7 +425,8 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({
         >
           <SpaceHostsPixelLayer
             t={pixelTick / PIXEL_ART_FPS}
-            activeSpeaker={isClaySquishPrevSpace ? "" : frame.activeSpeaker}
+            activeSpeaker={isClaySquishPrevSpace ? "" : effectiveActiveSpeaker}
+            voiceEnergies={isClaySquishPrevSpace ? undefined : voiceEnergies}
             uid={`pxh-${uid}`}
           />
         </PixelArtCanvas>
@@ -456,17 +481,17 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({
           data-testid="showcase-caption"
           className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-4 pt-6 pb-3.5 bg-gradient-to-t from-[#0B0A09]/92 via-[#0B0A09]/72 to-transparent text-center min-h-[64px] flex items-end justify-center"
         >
-          {frame.activeCaption ? (
+          {effectiveCaption ? (
             <p className="text-[13.5px] sm:text-[14.5px] leading-[1.35] font-medium text-[#FAF7F2] drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] max-w-[34ch]">
-              {frame.activeCaption.speaker && (
+              {effectiveCaption.speaker && (
                 <span
                   className="font-display font-bold mr-1.5"
                   style={{ color: speakerColor }}
                 >
-                  {frame.activeCaption.speaker}:
+                  {effectiveCaption.speaker}:
                 </span>
               )}
-              <span>{frame.activeCaption.text}</span>
+              <span>{effectiveCaption.text}</span>
             </p>
           ) : (
             <span className="sr-only">No active caption</span>

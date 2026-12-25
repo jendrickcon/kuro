@@ -35,6 +35,8 @@ export interface EpisodeMiniThumbnailProps {
   ctaMode?: "continue" | "replay";
   isSample?: boolean;
   posterSrc?: string;
+  /** Renders Kuro floating centered between Maya & Leo in the normal studio thumbnail */
+  showCenterKuro?: boolean;
   savedOffline?: boolean;
   offlineBlocked?: boolean;
   variant?: "featured" | "hero-split" | "grid" | "compact";
@@ -49,6 +51,7 @@ function EpisodeMiniThumbnailInner({
   ctaMode = "continue",
   isSample = false,
   posterSrc,
+  showCenterKuro = false,
   savedOffline = false,
   offlineBlocked = false,
   variant = "grid",
@@ -202,6 +205,17 @@ function EpisodeMiniThumbnailInner({
           embedded
           embeddedBox={{ x: 0, y: 312, width: 640, height: 48 }}
         />
+
+        {showCenterKuro ? (
+          <image
+            href="/kuro-splash-3d.png"
+            x="236"
+            y="142"
+            width="168"
+            height="168"
+            preserveAspectRatio="xMidYMid meet"
+          />
+        ) : null}
         </svg>
       )}
 

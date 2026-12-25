@@ -31,6 +31,7 @@ import type { ShowcaseSceneProps } from "./types";
 export const ForestScene: React.FC<ShowcaseSceneProps> = ({
   t,
   activeSpeaker,
+  voiceEnergies,
   uid,
   hideKuroActor = false,
 }) => {
@@ -578,7 +579,8 @@ export const ForestScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="clay"
         cast="dog"
         facing={1}
-        isSpeaking={activeSpeaker === "Maya"}
+        isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.08 : false)}
+        voiceEnergy={voiceEnergies?.maya}
         smoothMotion={true}
         filterId={`clay-sculpt-sm-clay-for-${uid}`}
       />
@@ -596,7 +598,8 @@ export const ForestScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="clay"
         cast="cat"
         facing={1}
-        isSpeaking={activeSpeaker === "Leo"}
+        isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.08 : false)}
+        voiceEnergy={voiceEnergies?.leo}
         smoothMotion={true}
         filterId={`clay-sculpt-sm-clay-for-${uid}`}
       />
@@ -616,7 +619,8 @@ export const ForestScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="clay"
         cast="bunny"
         facing={-1}
-        isSpeaking={activeSpeaker === "Sam"}
+        isSpeaking={activeSpeaker === "Sam" || (voiceEnergies ? voiceEnergies.sam >= 0.08 : false)}
+        voiceEnergy={voiceEnergies?.sam}
         smoothMotion={true}
         filterId={`clay-sculpt-sm-clay-for-${uid}`}
       />

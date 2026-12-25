@@ -1324,12 +1324,12 @@ export function SessionEpisodesScreen({
                 className="kuro-interactive group flex h-full w-full flex-col text-left transition-transform duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--kuro-studio-accent)]"
               >
                 <EpisodeMiniThumbnail
-                  hosts={sampleEpisode.hosts}
+                  hosts={sampleEpisode.hosts.slice(0, 2)}
                   studioStyle={DEFAULT_STUDIO_STYLE_CONFIG}
-                  durationLabel="1:33"
+                  durationLabel="2:08"
                   progressPercent={0}
                   isSample
-                  posterSrc="/showcase/meet-kuro-poster.jpg"
+                  showCenterKuro
                   variant="grid"
                 />
 

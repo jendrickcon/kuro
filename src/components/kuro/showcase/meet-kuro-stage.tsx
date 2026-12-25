@@ -3,83 +3,82 @@
 import type { RefObject } from "react";
 import type { Episode } from "@contracts/episode.schema";
 import {
-  MEET_KURO_MP4_URL,
-  MEET_KURO_POSTER_URL,
+  MEET_KURO_AUDIO_M4A_URL,
   type MeetKuroTimingManifest,
 } from "@/lib/experience/meet-kuro-showcase";
+import type { MeetKuroMasterTimeline } from "@/lib/showcase/master-timeline";
 import { ShowcaseStage } from "@/components/kuro/showcase/ShowcaseStage";
 
 export interface ShowcaseStageProps {
   currentTimeMs: number;
   timing?: MeetKuroTimingManifest;
+  masterTimeline?: MeetKuroMasterTimeline | null;
   audioEnergy?: number;
   isPlaying: boolean;
   reducedMotion: boolean;
   muted?: boolean;
   playbackRate?: number;
-  videoError?: boolean;
-  videoRef?: RefObject<HTMLVideoElement | null>;
+  audioError?: boolean;
+  audioRef?: RefObject<HTMLAudioElement | null>;
   caption?: { speaker: "" | "Maya" | "Leo" | "Sam" | "Kuro"; text: string } | null;
-  onVideoError?: () => void;
-  onVideoLoadedMetadata?: (el: HTMLVideoElement) => void;
-  onVideoTimeUpdate?: (el: HTMLVideoElement) => void;
-  onVideoEnded?: () => void;
+  onAudioError?: () => void;
+  onAudioLoadedMetadata?: (el: HTMLAudioElement) => void;
+  onAudioTimeUpdate?: (el: HTMLAudioElement) => void;
+  onAudioEnded?: () => void;
 }
 
 /**
- * Full-bleed 9:16 Meet Kuro showcase stage.
- * Renders the pre-rendered H.264 + AAC `/showcase/meet-kuro.mp4` natively with zero duplicate
- * burned-in captions so Kuro's toggleable captions & Transcript rail drive real seeking.
- * Falls back cleanly to the live ported `<ShowcaseStage />` if `<video>` ever errors out.
+ * Full-bleed 9:16 Meet Kuro LIVE interactive showcase stage.
+ * Driven by `/showcase/meet-kuro-audio.m4a` + `/showcase/meet-kuro-timeline.json`
+ * (real Gemini 3.8 TTS + music + audible SFX/ambience + 20ms per-speaker RMS lip-sync).
+ * Keeps `<ShowcaseStage />` live & interactive so voices, pacing, and music can be
+ * tuned quickly before locking the final MP4 render!
  */
 export function MeetKuroShowcaseStage({
   currentTimeMs,
+  masterTimeline = null,
   reducedMotion,
   muted = false,
-  videoError = false,
-  videoRef,
-  onVideoError,
-  onVideoLoadedMetadata,
-  onVideoTimeUpdate,
-  onVideoEnded,
+  audioRef,
+  onAudioError,
+  onAudioLoadedMetadata,
+  onAudioTimeUpdate,
+  onAudioEnded,
 }: ShowcaseStageProps & { episode: Episode }) {
-  const sec = Math.max(0, Math.min(92.99, currentTimeMs / 1000));
+  const maxSec = masterTimeline?.durationSec ?? 120;
+  const sec = Math.max(0, Math.min(maxSec, currentTimeMs / 1000));
 
   return (
     <div
       data-kuro-showcase-stage="true"
-      data-showcase-renderer={videoError ? "svg-fallback" : "video"}
+      data-showcase-renderer="live-stage-audio"
       data-time={sec.toFixed(2)}
       className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#0E0B09]"
     >
+      <audio
+        ref={audioRef}
+        src={MEET_KURO_AUDIO_M4A_URL}
+        preload="metadata"
+        muted={muted}
+        data-kuro-showcase-audio="true"
+        onError={onAudioError}
+        onLoadedMetadata={(ev) => onAudioLoadedMetadata?.(ev.currentTarget)}
+        onTimeUpdate={(ev) => onAudioTimeUpdate?.(ev.currentTarget)}
+        onEnded={onAudioEnded}
+        className="hidden"
+      />
       <div
         className="relative aspect-[9/16] max-h-full max-w-full overflow-hidden bg-[#15152E]"
         style={{ width: "min(100cqw, 56.25cqh)", height: "auto" }}
       >
-        {!videoError ? (
-          <video
-            ref={videoRef}
-            src={MEET_KURO_MP4_URL}
-            poster={MEET_KURO_POSTER_URL}
-            playsInline
-            preload="metadata"
-            muted={muted}
-            data-kuro-showcase-video="true"
-            onError={onVideoError}
-            onLoadedMetadata={(ev) => onVideoLoadedMetadata?.(ev.currentTarget)}
-            onTimeUpdate={(ev) => onVideoTimeUpdate?.(ev.currentTarget)}
-            onEnded={onVideoEnded}
-            className="block h-full w-full object-cover"
-          />
-        ) : (
-          <ShowcaseStage
-            t={sec}
-            reducedMotion={reducedMotion}
-            showCaptionOverlay={false}
-            use3DFluffyHero={!reducedMotion}
-            className="h-full w-full"
-          />
-        )}
+        <ShowcaseStage
+          t={sec}
+          timeline={masterTimeline}
+          reducedMotion={reducedMotion}
+          showCaptionOverlay={false}
+          use3DFluffyHero={!reducedMotion}
+          className="h-full w-full"
+        />
       </div>
     </div>
   );

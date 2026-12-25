@@ -59,6 +59,8 @@ export interface ArticulatedCharacterProps {
   cast?: ArticulatedCast;
   facing?: 1 | -1;
   isSpeaking?: boolean;
+  /** Isolated 0..1 audio RMS voice energy for lockstep lip-sync (when supplied, <0.08 closes mouth) */
+  voiceEnergy?: number;
   accessory?: "none" | "bag" | "tote" | "backPhone" | "bothPhone" | "poleAndPhone" | "glasses";
   variant?: number;
   happyOverride?: boolean;
@@ -414,6 +416,7 @@ export const ArticulatedCharacter: React.FC<ArticulatedCharacterProps> = ({
   cast = "classic",
   facing = 1,
   isSpeaking = false,
+  voiceEnergy,
   accessory = "none",
   variant = 0,
   happyOverride = false,
@@ -435,6 +438,8 @@ export const ArticulatedCharacter: React.FC<ArticulatedCharacterProps> = ({
   // Quantize motion time for stepped retro/handmade styles unless smoothMotion is requested (60fps Space!)
   const effectiveT = smoothMotion ? t : quantizeArtStyleTime(t, studioArt);
 
+  const effectiveSpeaking =
+    voiceEnergy !== undefined ? isSpeaking && voiceEnergy >= 0.08 : isSpeaking;
   const pose = solveBlendedCharacterPose({
     action,
     blendFromAction,
@@ -443,7 +448,7 @@ export const ArticulatedCharacter: React.FC<ArticulatedCharacterProps> = ({
     t: effectiveT,
     phase,
     localP,
-    isSpeaking,
+    isSpeaking: effectiveSpeaking,
     groundSpeed,
     actorScale: scale,
     cyclePhaseOverride,
@@ -512,7 +517,11 @@ export const ArticulatedCharacter: React.FC<ArticulatedCharacterProps> = ({
   // Natural blinking & expressive speech visemes
   const blinkCycle = (t + phase * 1.17) % 4.1;
   const isBlinking = blinkCycle > 3.96 && blinkCycle < 4.1 && pose.expression !== "surprised";
-  const talkPulse = isSpeaking ? Math.abs(Math.sin(t * 14 + phase)) : 0;
+  const talkPulse = effectiveSpeaking
+    ? voiceEnergy !== undefined
+      ? Math.min(1, Math.max(0.14, voiceEnergy))
+      : Math.abs(Math.sin(t * 14 + phase))
+    : 0;
   const isSurprised = surprisedOverride || pose.expression === "surprised";
   const isHappy = happyOverride || pose.expression === "happy";
 
@@ -1338,7 +1347,7 @@ export const ArticulatedCharacter: React.FC<ArticulatedCharacterProps> = ({
         {/* Profile Mouth on +X Edge */}
         {isSurprised ? (
           <ellipse cx="8.2" cy="5.2" rx="1.9" ry="2.7" fill="#6F232C" />
-        ) : isSpeaking ? (
+        ) : effectiveSpeaking ? (
           <path
             d={`M 5.4 4.8 Q 8.0 ${(5.2 + talkPulse * 3.0).toFixed(1)} 9.8 4.8 Q 7.8 4.4 5.4 4.8 Z`}
             fill="#7C2D36"
@@ -1603,7 +1612,7 @@ export const ArticulatedCharacter: React.FC<ArticulatedCharacterProps> = ({
         {/* Mouth */}
         {isSurprised ? (
           <ellipse cx="0" cy="5.4" rx="2.5" ry="3.3" fill="#6F232C" stroke="none" />
-        ) : isSpeaking ? (
+        ) : effectiveSpeaking ? (
           <g stroke="none">
             <path
               d={`M -3.5 4.6 Q 0 ${(5.2 + talkPulse * 3.4).toFixed(1)} 3.5 4.6 Q 0 ${(4.6 - talkPulse * 0.4).toFixed(1)} -3.5 4.6 Z`}

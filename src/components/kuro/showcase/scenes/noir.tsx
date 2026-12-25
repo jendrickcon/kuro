@@ -28,6 +28,7 @@ import type { ShowcaseSceneProps } from "./types";
 export const NoirScene: React.FC<ShowcaseSceneProps> = ({
   t,
   activeSpeaker,
+  voiceEnergies,
   uid,
   hideKuroActor = false,
 }) => {
@@ -656,7 +657,8 @@ export const NoirScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="noir"
         cast="noir"
         facing={1}
-        isSpeaking={activeSpeaker === "Maya"}
+        isSpeaking={activeSpeaker === "Maya" || (voiceEnergies ? voiceEnergies.maya >= 0.08 : false)}
+        voiceEnergy={voiceEnergies?.maya}
       />
       <ArticulatedCharacter
         actorKey="leo"
@@ -669,7 +671,8 @@ export const NoirScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="noir"
         cast="noir"
         facing={1}
-        isSpeaking={activeSpeaker === "Leo"}
+        isSpeaking={activeSpeaker === "Leo" || (voiceEnergies ? voiceEnergies.leo >= 0.08 : false)}
+        voiceEnergy={voiceEnergies?.leo}
       />
       <ArticulatedCharacter
         actorKey="sam"
@@ -682,7 +685,8 @@ export const NoirScene: React.FC<ShowcaseSceneProps> = ({
         styleMode="noir"
         cast="noir"
         facing={-1}
-        isSpeaking={activeSpeaker === "Sam"}
+        isSpeaking={activeSpeaker === "Sam" || (voiceEnergies ? voiceEnergies.sam >= 0.08 : false)}
+        voiceEnergy={voiceEnergies?.sam}
       />
 
       {/* ===================================================================== */}
