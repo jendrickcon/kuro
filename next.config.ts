@@ -63,7 +63,7 @@ const nextConfig: NextConfig = {
   // Advertise only shipped showcase files. Avoid probing missing optional assets on every play.
   env: {
     NEXT_PUBLIC_SHOWCASE_FILES: [
-      "meet-kuro-audio.m4a",
+      "meet-kuro.mp4",
       "meet-kuro-timeline.json",
       "meet-kuro-poster.jpg",
       "meet-kuro.wav",

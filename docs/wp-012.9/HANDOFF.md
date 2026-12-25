@@ -1,52 +1,56 @@
-# WP-012.9 | Meet Kuro (Live Preview Mode + Gemini 3.8 TTS + Zero-Overlap RMS Lip-Sync)
+# WP-012.9 | Meet Kuro (Locked 129s MP4 + Mobile Player Scroll Lock + Phone Portrait Lock)
 
 JR · 25 December 2026 · `feat/wp-012-9-showcase-preview` · [PR #27](https://github.com/jendrickcon/kuro/pull/27)
 
 ## Owner review
 
-Open **Episodes → Meet Kuro** (`Sample Preview` card, `2:09` — cohesive **Maya & Leo studio desk thumbnail with centered Plush Kuro**). Playback runs in **LIVE interactive `<ShowcaseStage>` preview mode** driven by `/showcase/meet-kuro-audio.m4a` (`1.99 MiB`, `129.07s`, `48 kHz` AAC `128 kbps`) and `/showcase/meet-kuro-timeline.json` (`54,194` B, `21` beats including split `c2c`, `29` spoken lines, **`0` overlapping voice intervals**, isolated `20ms` RMS envelopes for `maya`, `leo`, `sam`).
+Open **Episodes → Meet Kuro** (`Sample Preview` card, `2:09` — cohesive **Maya & Leo studio desk thumbnail with centered Plush Kuro**). Playback now runs the **locked pre-rendered H.264 + AAC `/showcase/meet-kuro.mp4`** (`11.38 MiB`, `11,929,261` B, `129.09s`, `540×960`, `30 fps`, `3,872` frames, `620 kbps` H.264 `avc` + `96 kbps` AAC `48 kHz` mono, `fastStart: "in-memory"`) inside Kuro's native `9:16` Player with live toggleable `CC` captions and clickable Transcript turn sync from `/showcase/meet-kuro-timeline.json` (`54,194` B, `21` beats, `29` spoken lines, `0` overlapping voice intervals).
 
-No MP4 bake yet; `Download Video` remains honestly disabled with tooltip `"MP4 render coming in final pass"`. Neither `meet-kuro-audio.m4a` nor `meet-kuro.mp4` is precached in `public/sw.js`.
+If `<video>` ever fails to load, `MeetKuroShowcaseStage` falls back cleanly to the live `<ShowcaseStage />` renderer synced to the timeline JSON. Redundant `public/showcase/meet-kuro-audio.m4a` and the temporary `/showcase-render` route were deleted after render verification. Neither `meet-kuro.mp4` nor `meet-kuro-audio.m4a` is precached in `public/sw.js`.
 
-## Commit 4 polish & fixes
+## Commit 5 changes
 
-1. **Zero-twitch Studio lean & smooth conversational lip-sync** ([master-timeline.ts](../../src/lib/showcase/master-timeline.ts), [studio.tsx](../../src/components/kuro/showcase/scenes/studio.tsx), [ArticulatedCharacter.tsx](../../src/components/kuro/showcase/ArticulatedCharacter.tsx), [ShowcaseStage.tsx](../../src/components/kuro/showcase/ShowcaseStage.tsx)):
-   - Added `getSmoothedSpeakerVoiceEnergy()` (`5`-frame `100ms` triangular window `[0.12, 0.22, 0.32, 0.22, 0.12]`, snapping cleanly to `0` when center peak `< 0.06`) and `getSpeakerTurnWeight()` (C1-smooth `0.32s` in / `0.42s` out from `timeline.captions`).
-   - Drove Studio body lean (`±2.2px` calm sway), rotation, head bob, gestures, and eyebrows strictly from `turnWeight`; drove mouth/visemes strictly from smoothed RMS quantized at calm `4.2 Hz` syllable ticks (`< 0.09` closed). Synced `>= 0.09` threshold across all 8 showcase scenes.
-2. **Natural monotonic athletic chase running legs** ([character-rig.ts](../../src/lib/showcase/character-rig.ts), [chase-camera.ts](../../src/lib/showcase/chase-camera.ts), [aisle.tsx](../../src/components/kuro/showcase/scenes/aisle.tsx)):
-   - Eliminated `t * f(t)` phase spin during chase acceleration/deceleration by adding strictly monotonic `worldDistancePx` (`mayaWorldDistancePx` / `leoWorldDistancePx` without sine surge wobble) and a constant steady cadence fallback.
-   - Tuned sprint proportions (`stride = 30.5`, `lift = 12.8`, `RUN_STANCE_RATIO = 0.42`, gentle `runDipFrac`, `~10.6°` forward athletic lean, bent-elbow counter-swing).
-3. **Crisp `0.90s` post-Sam Classroom pause + full `1.0x` ceiling opener** ([bake-meet-kuro-master.mjs](../../scripts/bake-meet-kuro-master.mjs), [meet-kuro-showcase.ts](../../src/lib/showcase/meet-kuro-showcase.ts)):
-   - Split `c2b` (`orig 44.0–47.0`, Maya + Sam dialogue + `tailBreath: 0.90s`) and `c2c` (`orig 47.0–48.0`, no dialogue, fixed `1.05s` real-time duration). Programmatically asserted `postSamPause = 0.90s` (`>= 0.85s`) and `c2cDur = 1.05s`.
-4. **Rich, audible Kuro chimes, sparkle trails, flying whooshes & phone-jump SFX** ([bake-meet-kuro-master.mjs](../../scripts/bake-meet-kuro-master.mjs)):
-   - Added `synthKuroChirp`, `synthKuroTrailShimmer` (clamped pentatonic index with `NaN`/`Inf` mix guard), and `synthKuroJumpOut`.
-   - Placed synced cues across all scenes: Studio jump/chirp, big Phone Jump + trail launch, Aisle chase shimmers + double-chirp, Neighborhood walker-hop chimes, Classroom curious double-chirp during post-Sam pause + ceiling-crack thump & turbo blast, Space planet-aim chime, Forest clay boing + sparkle, Sketchbook flyover twinkle, Noir zip-in + 3 CRT bonks + tape click + unlock chime, and Return/Lockup swoop + brand chime.
-   - Soft-saturated `sfxBus` (`Math.tanh(x * 1.45) / Math.tanh(1.45)`) before peak normalization to `-5.5 dBFS`, lifting active SFX RMS from `-25.1` → **`-20.1 dBFS`**.
-
-## Audio mix stats (reused cached Gemini TTS WAVs — 0 re-calls)
-
-- **Voices (`29/29`, `failed: 0`):** `Zephyr` (Maya), `Puck` (Leo), `Charon` (Sam); `4` `gemini-3.8-flash-tts` + `25` `gemini-3.8-flash-lite-tts`.
-- **Music:** `musicSource: "procedural-48khz-score"` (`lyriaBeds: []`; Lyria 3/3.5/Pro returned `limit: 0` on Free Tier during Commit 3 probe). Dropping Lyria MP3s into `.cache/meet-kuro-lyria/` and running `--mix-only` swaps them straight in.
-- **Duration / Overlaps:** `129.069s` (`2:09`), `overlapCount: 0`, `postSamPause: 0.90s`, `c2cDur: 1.05s`.
-- **Active RMS / Peaks:** Dialogue `-17.4` (`-1.5` peak), Music ducked `-19.7`, Ambience `-25.5`, SFX **`-20.1`** (`-5.5` peak), Master `-16.8` (`-0.8` peak).
-- **Outputs:** `public/showcase/meet-kuro-audio.m4a` (`2,091,375` B / `1.99 MiB`), `public/showcase/meet-kuro-timeline.json` (`54,194` B).
+1. **Locked MP4 render & native `<video>` wiring** ([meet-kuro-showcase.ts](../../src/lib/experience/meet-kuro-showcase.ts), [meet-kuro-stage.tsx](../../src/components/kuro/showcase/meet-kuro-stage.tsx), [use-showcase-playback.ts](../../src/components/kuro/showcase/use-showcase-playback.ts), [next.config.ts](../../next.config.ts)):
+   - Rendered all `3,872` frames (`0.00s → 129.07s` @ `30 fps`, `540×960`) from the live `<ShowcaseStage showCaptionOverlay={false} use3DFluffyHero={true} />` across 3 parallel headless Chromium workers (`174.2s`, `22.3 fps`), then binary-muxed JPEG frames + the exact locked Commit 4 `meet-kuro-audio.m4a` (`48 kHz` mono AAC `96 kbps`) via `mediabunny` (`totalSec=225.8s`).
+   - Restored `MEET_KURO_MP4_URL = "/showcase/meet-kuro.mp4"` and `NEXT_PUBLIC_SHOWCASE_FILES` to advertise `meet-kuro.mp4`, `meet-kuro-timeline.json`, and `meet-kuro-poster.jpg`.
+   - Switched `useShowcasePlayback` and `MeetKuroShowcaseStage` from `<audio>` to `<video data-kuro-showcase-video="true">` with graceful `<ShowcaseStage />` fallback on `onError`.
+   - Removed unused `SHOWCASE_DURATION_SEC` import in `meet-kuro-showcase.ts` (`0` ESLint warnings).
+2. **Direct MP4 download, high-contrast `CC` chip & turn-boundary cache fix** ([episode-player.tsx](../../src/components/kuro/player/episode-player.tsx), [compiled-playback.ts](../../src/lib/experience/compiled-playback.ts)):
+   - Re-enabled direct instant `Download Video` (`meet-kuro.mp4`) and removed the `"MP4 render coming in final pass"` disabled state/tooltip.
+   - Darkened the active `CC` chip (`border-[#FAF7F2]/40 bg-[#141210]/85 text-[#FAF7F2] shadow-sm`) so it reads crisply over bright Classroom ceiling frames.
+   - Fixed a stale cache collision in `compiledManifestCache` caught during visual QA: both fallback `DEFAULT_BOUNDARIES` and the loaded `129.07s` master timeline ended at `129_069`, so `cacheKey` returned stale `93s` turn numbers (`09/26`, `22/26`, `26/26`). Added a rolling signature over all segment `startMs`/`endMs` values to `cacheKey`.
+3. **Mobile full-screen Player scroll lock & phone portrait lock** ([episode-player.tsx](../../src/components/kuro/player/episode-player.tsx), [kuro-app-shell.tsx](../../src/components/kuro/kuro-app-shell.tsx), [globals.css](../../src/app/globals.css), [manifest.ts](../../src/app/manifest.ts)):
+   - Locked the `< 1024px` Player to `fixed inset-0 h-dvh max-h-dvh overflow-hidden overscroll-none`, hid the outer sticky `<AppNavigation>` on `< lg` while in Player, locked `html`/`body` inline scroll + `overscrollBehavior` (restored cleanly on exit/resize), and scoped `[data-kuro-player-split="true"] .kuro-portrait-frame` to full-bleed `100% × 100dvh` below `1024px` (desktop `lg:` split stage untouched).
+   - Added `orientation: "portrait-primary"` to `src/app/manifest.ts`, progressive `screen.orientation.lock("portrait-primary")` on touch devices, and the CSS landscape guard (`@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse)`) showing `Smartphone` + `"Rotate your phone upright to use Kuro"`.
+4. **Tests updated** ([test-wp-012-9.mjs](../../scripts/test-wp-012-9.mjs)):
+   - Updated Commit 5 assertions for `meet-kuro.mp4` (`ftyp`, `1–16 MiB`), removal of `meet-kuro-audio.m4a` and `src/app/showcase-render`, `manifest.ts` portrait lock, scroll lock + landscape guard rules, `CC` chip contrast, direct download, `135_000 -> 129_069` clamp check, and `10` runtime / `9` dev dependencies.
 
 ## Verification recorded
 
+- `npm run build`: compiled in `1.8s` (clean second build after `compiled-playback.ts` fix; initial build `14.4s`), TypeScript `5.4s`, `0` errors / `0` warnings; `/showcase-render` absent from the route table.
 - `npm run typecheck`: `0` errors.
-- `npm run lint`: `ESLint: No issues found`.
-- `npm run test:wp-012-9`: passed (`21` beats, `29` Gemini lines, `129.1s`, `0` overlaps, `postSamPause=0.90s`, `c2cDur=1.05s`, monotonic `worldDistancePx`, `1.99 MB` M4A, `10/9` deps).
-- `npm run test:wp-013c` (`29/29`), `npm run test:wp-012-8:episodes` (`23/23`), `npm run test:experience` (`24/24`): all passed.
-- `npm run build`: compiled in `8.3s`, TypeScript in `11.1s`, `0` errors / `0` warnings.
-- **Built-production Chromium QA (`127.0.0.1:3086`):** `5/5` assertions passed, `0` console errors, `0` page errors. Visually inspected **13 rapid frames**:
-  - **Studio (`0.05s`, `0.64s`, `0.79s`, `0.94s`, `1.09s`):** rock-steady hosts (zero sideways twitch), calm viseme progression (`closed → open-ah → round-oo → wide-ee → closed-m`), Leo calm/closed.
-  - **Chase (`36.34s`..`36.90s`, `+0.14s`):** smooth forward athletic running legs & bent-elbow counter-swing, zero spin/snapping.
-  - **Classroom (`samEnd`, `samEnd+0.45s`, `c2c+0.50s`):** ceiling strictly closed through Sam's line + smiling pause (`c2b`), opening briskly at `1.0x` inside `c2c`.
-- **Minor non-blocking note:** The active `CC` chip's translucent background reads slightly pale over bright white ceiling frames (easy optional contrast polish before final MP4).
+- `npm run lint`: `0` errors, `0` warnings.
+- `npm run test:wp-012-9`: passed (`11.38 MiB` MP4, `129.1s`, `0` overlaps, `21` beats, mobile scroll lock + portrait guard, `10/9` deps).
+- `npm run test:compiled-playback`: `23/23` passed.
+- `npm run test:wp-013c`: `29/29` passed.
+- `npm run test:wp-012-8:episodes`: `23/23` passed.
+- `npm run test:experience`: `24/24` passed.
+- **Built-production Chromium QA (`127.0.0.1:3086`):** `8/8` assertions passed, `0` console errors, `0` page errors:
+  - Desktop `1280×800`: `#episodes` Maya+Leo+Kuro `2:09` card, `<video src="/showcase/meet-kuro.mp4">` `readyState: 4`, `duration: 129.088s`, `540×960`, `Download Video` enabled (`"Download Meet Kuro video (MP4)"`), high-contrast `CC` chip, landscape guard `display: none`.
+  - Seeks visually inspected at `3.0s` (`01/26`), `35.0s`/`36.5s`/`39.0s` (`07/26`, Turn 07 highlighted in rail), `73.3s` (`14/26`, bright Classroom ceiling), `88.0s` (`18/26`, Forest Claymation), `107.0s` (`22/26`, Noir), and `126.0s` (`26/26`, Plush 3D Kuro finale).
+  - Mobile `390×844` (`hasTouch: true`): `innerHeight === scrollHeight === frameHeight === frameBottom === 844`, `frameWidth === innerWidth === 390`, `scrollY === 0` after `scrollTo(0, 400)`, `html`/`body` overflow `"hidden"`, Back restores inline overflow to `""`, landscape guard `display: none`.
+  - Phone landscape `800×390` (`hasTouch: true`): `[data-kuro-phone-landscape-guard="true"]` visible (`display: flex`, `coarseMatch: true`, `orientMatch: true`).
+  - MP4 error fallback (aborted route): cleanly mounts `data-showcase-renderer="svg-fallback"` with `[data-testid="showcase-stage"]`.
+- **Minor non-blocking note:** During the fastest horizontal train pan (`35.0–39.0s`, Aisle chase), `620 kbps` H.264 shows mild macroblock softness alongside the scene's intentional pan blur, while Studio, Classroom, Forest, Noir, and Finale frames look razor sharp. Can optionally bump to `~850–950 kbps` in a future re-render if desired (still under `16 MiB`).
 
 ## Commits on `feat/wp-012-9-showcase-preview`
 
 - `d7ce6dc` (Commit 1): Synced `origin/main` (`46135be`), ported `zip-8`, aligned 6 cast/art styles + Act 1 studio.
 - `e7924db` (Commit 2): Initial Deepgram `93s` MP4 + ESLint cleanup.
 - `fb044bd` (Commit 3): Expressive Gemini 3.8 TTS, zero-overlap timeline, RMS lip-sync, live `<ShowcaseStage>` preview, and Maya+Leo+Kuro studio thumbnail.
-- Commit 4 (this commit): Studio zero-twitch lip-sync, monotonic chase running legs, `0.90s` post-Sam Classroom pause + `1.05s` `1.0x` ceiling opener, and soft-limited Kuro chimes/shimmers/jump SFX.
+- `e58360f` (Commit 4): Studio zero-twitch lip-sync, monotonic chase running legs, `0.90s` post-Sam Classroom pause + `1.05s` `1.0x` ceiling opener, and soft-limited Kuro chimes/shimmers/jump SFX.
+- Commit 5 (this commit): Final locked `129.09s` `meet-kuro.mp4` (`11.38 MiB`), native `<video>` + SVG fallback, direct `Download Video`, high-contrast `CC` chip, compiled-manifest cache-key fix, mobile full-screen scroll lock, and phone portrait lock.
+
+## Owner follow-up
+
+- **Reminder:** [PR #27](https://github.com/jendrickcon/kuro/pull/27) still targets `baseRefName: feat/wp-013c-plush-mascot-loading` (already merged into `main` at `aedefb0`). Retarget PR #27's base branch to `main` on GitHub before merging.

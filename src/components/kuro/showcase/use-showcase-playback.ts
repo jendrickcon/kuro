@@ -17,12 +17,12 @@ import { createShowcaseSfxEngine } from "@/lib/experience/showcase-sfx";
 
 export type ShowcasePlaybackRate = 1 | 1.25 | 1.5;
 
-function setAudioTime(el: HTMLAudioElement | null, seconds: number) {
+function setVideoTime(el: HTMLVideoElement | null, seconds: number) {
   if (el) el.currentTime = seconds;
 }
 
-function setAudioProps(
-  el: HTMLAudioElement | null,
+function setVideoProps(
+  el: HTMLVideoElement | null,
   muted: boolean,
   playbackRate: ShowcasePlaybackRate,
 ) {
@@ -32,10 +32,10 @@ function setAudioProps(
 }
 
 /**
- * Owns live interactive playback for the built-in "Meet Kuro" showcase (`ep_sample_meet_kuro_v1`).
- * Uses `/showcase/meet-kuro-audio.m4a` as the authoritative clock + `/showcase/meet-kuro-timeline.json`
- * for zero-overlap captions & isolated 20ms per-speaker RMS lip-sync, falling back cleanly to a
- * JS clock if the audio file ever fails to load.
+ * Owns playback for the built-in "Meet Kuro" showcase (`ep_sample_meet_kuro_v1`).
+ * Uses the locked pre-rendered `/showcase/meet-kuro.mp4` `<video>` element as the authoritative clock
+ * alongside `/showcase/meet-kuro-timeline.json` for toggleable CC captions & clickable transcript sync,
+ * falling back cleanly to the live `<ShowcaseStage>` + JS clock if `<video>` ever fails to load.
  */
 export function useShowcasePlayback(
   episode: Episode,
@@ -43,7 +43,7 @@ export function useShowcasePlayback(
   reduced: boolean,
 ) {
   const enabled = episode.id === MEET_KURO_EPISODE_ID && original.snapshot?.source === "sample";
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const sfxRef = useRef<ReturnType<typeof createShowcaseSfxEngine> | null>(null);
   const originRef = useRef(0);
   const pausedAtRef = useRef(0);
@@ -56,7 +56,7 @@ export function useShowcasePlayback(
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [playbackRate, setPlaybackRateState] = useState<ShowcasePlaybackRate>(1);
-  const [audioError, setAudioError] = useState(false);
+  const [videoError, setVideoError] = useState(false);
 
   useEffect(() => {
     reducedRef.current = reduced;
@@ -91,14 +91,14 @@ export function useShowcasePlayback(
     };
   }, [enabled]);
 
-  // Smooth 60fps rAF pump synced to `<audio>.currentTime` (or fallback JS clock if audio errors)
+  // Smooth 60fps rAF pump synced to `<video>.currentTime` (or fallback JS clock if video errors)
   useEffect(() => {
     if (!enabled) return;
     let rafId = 0;
 
     const tick = () => {
       rafId = 0;
-      const el = !audioError ? audioRef.current : null;
+      const el = !videoError ? videoRef.current : null;
       if (el) {
         const nextMs = Math.max(0, Math.min(durationMs, el.currentTime * 1000));
         pausedAtRef.current = nextMs;
@@ -128,14 +128,14 @@ export function useShowcasePlayback(
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [enabled, playing, audioError, durationMs, playbackRate]);
+  }, [enabled, playing, videoError, durationMs, playbackRate]);
 
   useEffect(() => {
-    setAudioProps(audioRef.current, muted, playbackRate);
-  }, [muted, playbackRate, audioError]);
+    setVideoProps(videoRef.current, muted, playbackRate);
+  }, [muted, playbackRate, videoError]);
 
   const pause = useCallback(() => {
-    const el = !audioError ? audioRef.current : null;
+    const el = !videoError ? videoRef.current : null;
     if (el) {
       el.pause();
       pausedAtRef.current = el.currentTime * 1000;
@@ -148,25 +148,25 @@ export function useShowcasePlayback(
     playingRef.current = false;
     setPlaying(false);
     setCurrentTimeMs(pausedAtRef.current);
-  }, [audioError, durationMs, playbackRate]);
+  }, [videoError, durationMs, playbackRate]);
 
   const seekToMs = useCallback(
     (targetMs: number) => {
       const clamped = Math.max(0, Math.min(durationMs, targetMs));
       pausedAtRef.current = clamped;
       originRef.current = performance.now() - clamped / playbackRate;
-      const el = !audioError ? audioRef.current : null;
-      setAudioTime(el, clamped / 1000);
+      const el = !videoError ? videoRef.current : null;
+      setVideoTime(el, clamped / 1000);
       setCurrentTimeMs(clamped);
     },
-    [audioError, durationMs, playbackRate],
+    [videoError, durationMs, playbackRate],
   );
 
   const play = useCallback(() => {
-    const el = !audioError ? audioRef.current : null;
+    const el = !videoError ? videoRef.current : null;
     if (pausedAtRef.current >= durationMs - 80) {
       pausedAtRef.current = 0;
-      setAudioTime(el, 0);
+      setVideoTime(el, 0);
       setCurrentTimeMs(0);
     }
     originRef.current = performance.now() - pausedAtRef.current / playbackRate;
@@ -174,9 +174,9 @@ export function useShowcasePlayback(
     setPlaying(true);
 
     if (el) {
-      setAudioProps(el, muted, playbackRate);
+      setVideoProps(el, muted, playbackRate);
       void el.play().catch(() => {
-        setAudioProps(el, true, playbackRate);
+        setVideoProps(el, true, playbackRate);
         setMuted(true);
         void el.play().catch(() => {
           playingRef.current = false;
@@ -186,7 +186,7 @@ export function useShowcasePlayback(
     } else if (!reducedRef.current) {
       sfxRef.current?.unlock();
     }
-  }, [audioError, durationMs, muted, playbackRate]);
+  }, [videoError, durationMs, muted, playbackRate]);
 
   const togglePlayPause = useCallback(() => {
     if (playingRef.current) pause();
@@ -201,7 +201,7 @@ export function useShowcasePlayback(
   const toggleMute = useCallback(() => {
     setMuted((prev) => {
       const next = !prev;
-      setAudioProps(audioRef.current, next, playbackRate);
+      setVideoProps(videoRef.current, next, playbackRate);
       sfxRef.current?.setMuted(next);
       return next;
     });
@@ -211,31 +211,31 @@ export function useShowcasePlayback(
     setPlaybackRateState((prev) => (prev === 1 ? 1.25 : prev === 1.25 ? 1.5 : 1));
   }, []);
 
-  const handleAudioError = useCallback(() => {
-    const pos = audioRef.current ? audioRef.current.currentTime * 1000 : pausedAtRef.current;
+  const handleVideoError = useCallback(() => {
+    const pos = videoRef.current ? videoRef.current.currentTime * 1000 : pausedAtRef.current;
     pausedAtRef.current = pos;
     originRef.current = performance.now() - pos / playbackRate;
-    setAudioError(true);
+    setVideoError(true);
   }, [playbackRate]);
 
-  const handleAudioLoadedMetadata = useCallback(
-    (el: HTMLAudioElement) => {
+  const handleVideoLoadedMetadata = useCallback(
+    (el: HTMLVideoElement) => {
       if (Number.isFinite(el.duration) && el.duration > 10) {
         setDurationMs(Math.round(el.duration * 1000));
       }
-      setAudioProps(el, muted, playbackRate);
+      setVideoProps(el, muted, playbackRate);
     },
     [muted, playbackRate],
   );
 
-  const handleAudioTimeUpdate = useCallback((el: HTMLAudioElement) => {
+  const handleVideoTimeUpdate = useCallback((el: HTMLVideoElement) => {
     if (!Number.isFinite(el.currentTime)) return;
     const ms = Math.max(0, el.currentTime * 1000);
     pausedAtRef.current = ms;
     setCurrentTimeMs(ms);
   }, []);
 
-  const handleAudioEnded = useCallback(() => {
+  const handleVideoEnded = useCallback(() => {
     pausedAtRef.current = durationMs;
     setCurrentTimeMs(durationMs);
     playingRef.current = false;
@@ -354,15 +354,15 @@ export function useShowcasePlayback(
     playing,
     muted,
     playbackRate,
-    audioError,
-    audioRef,
+    videoError,
+    videoRef,
     timing: { boundariesMs },
     queue,
     mute: toggleMute,
     cyclePlaybackRate,
-    onAudioError: handleAudioError,
-    onAudioLoadedMetadata: handleAudioLoadedMetadata,
-    onAudioTimeUpdate: handleAudioTimeUpdate,
-    onAudioEnded: handleAudioEnded,
+    onVideoError: handleVideoError,
+    onVideoLoadedMetadata: handleVideoLoadedMetadata,
+    onVideoTimeUpdate: handleVideoTimeUpdate,
+    onVideoEnded: handleVideoEnded,
   };
 }

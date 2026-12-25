@@ -15,6 +15,7 @@ import type { EpisodeAudioQueueHookResult } from "@/hooks/use-episode-audio-queu
 import { getSegmentDurationMs } from "@/hooks/use-episode-playback";
 import { useSampleSegmentClock } from "@/hooks/use-sample-segment-clock";
 import { useShowcasePlayback } from "@/components/kuro/showcase/use-showcase-playback";
+import { MEET_KURO_MP4_URL } from "@/lib/experience/meet-kuro-showcase";
 import { AudioStatusBar } from "@/components/kuro/player/audio-status-bar";
 import { CaptionPanel } from "@/components/kuro/player/caption-panel";
 import { PlaybackControls } from "@/components/kuro/player/playback-controls";
@@ -859,7 +860,23 @@ export function EpisodePlayer({
   async function handleExportVideo() {
     if (showcase) {
       setIsActionsMenuOpen(false);
-      setActionStatusMessage("Final MP4 render unlocks after voice and mix lock.");
+      const anchor = document.createElement("a");
+      anchor.href = MEET_KURO_MP4_URL;
+      anchor.download = "meet-kuro.mp4";
+      anchor.rel = "noopener";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      if (videoExportSavedTimerRef.current !== null) {
+        window.clearTimeout(videoExportSavedTimerRef.current);
+      }
+      setVideoExportStatus("saved");
+      setVideoExportError(null);
+      setActionStatusMessage("Video download started (meet-kuro.mp4)");
+      videoExportSavedTimerRef.current = window.setTimeout(() => {
+        videoExportSavedTimerRef.current = null;
+        setVideoExportStatus((current) => (current === "saved" ? "idle" : current));
+      }, 2400);
       return;
     }
 
@@ -944,7 +961,7 @@ export function EpisodePlayer({
   }
 
   const isSample = snapshot.isSamplePreview || source === "sample";
-  const canDownloadVideo = !showcase && !isSample && snapshot.canDownloadAudio;
+  const canDownloadVideo = Boolean(showcase) || (!isSample && snapshot.canDownloadAudio);
   const styleSummaryLine = formatStudioStyleSummary(studioStyle);
   const canAutoHideControls =
     snapshot.playbackStatus === "playing" &&
@@ -959,13 +976,16 @@ export function EpisodePlayer({
       : isPointerInsideStage && !isPointerIdleHidden;
 
   return (
-    <article aria-label={episode.title} className="relative mx-auto w-full lg:max-w-[1160px]">
+    <article
+      aria-label={episode.title}
+      className="fixed inset-0 z-40 h-dvh max-h-dvh w-full overflow-hidden overscroll-none bg-[#110F0D] lg:static lg:z-auto lg:mx-auto lg:h-auto lg:max-h-none lg:max-w-[1160px] lg:overflow-visible lg:bg-transparent"
+    >
       <div
         data-kuro-player-split="true"
-        className="w-full lg:grid lg:h-[min(760px,calc(100dvh-104px))] lg:min-h-[540px] lg:grid-cols-[minmax(0,1fr)_390px] lg:items-stretch lg:overflow-hidden lg:rounded-3xl lg:border lg:border-[#FAF7F2]/10 lg:bg-[#181412] lg:shadow-[inset_0_1px_0_rgba(250,247,242,0.14),0_12px_32px_rgba(0,0,0,0.42)]"
+        className="h-full w-full lg:grid lg:h-[min(760px,calc(100dvh-104px))] lg:min-h-[540px] lg:grid-cols-[minmax(0,1fr)_390px] lg:items-stretch lg:overflow-hidden lg:rounded-3xl lg:border lg:border-[#FAF7F2]/10 lg:bg-[#181412] lg:shadow-[inset_0_1px_0_rgba(250,247,242,0.14),0_12px_32px_rgba(0,0,0,0.42)]"
       >
         {/* 9:16 Immersive Portrait Broadcast Frame inside Unified Dark Split Stage */}
-        <div className="relative w-full lg:flex lg:h-full lg:min-h-0 lg:items-center lg:justify-center lg:overflow-hidden lg:bg-[#110F0D] lg:p-4">
+        <div className="relative h-full max-h-dvh w-full overflow-hidden lg:flex lg:h-full lg:min-h-0 lg:items-center lg:justify-center lg:bg-[#110F0D] lg:p-4">
           <div
             data-kuro-player-watch-frame="true"
             data-kuro-controls-visible={showControlsOverlay ? "true" : "false"}
@@ -1035,7 +1055,7 @@ export function EpisodePlayer({
                 setIsControlsFocusWithin(false);
               }
             }}
-            className="kuro-portrait-frame relative flex flex-col lg:h-full lg:w-auto lg:aspect-[9/16] lg:max-h-full lg:max-w-full lg:rounded-2xl lg:border lg:border-[#FAF7F2]/12"
+            className="kuro-portrait-frame relative flex h-full max-h-dvh w-full flex-col overflow-hidden lg:h-full lg:w-auto lg:aspect-[9/16] lg:max-h-full lg:max-w-full lg:rounded-2xl lg:border lg:border-[#FAF7F2]/12"
           >
             {/* Depth Plane 4 Mobile Top Overlay HUD (auto-hides smoothly alongside playback controls) */}
             <div
@@ -1200,7 +1220,7 @@ export function EpisodePlayer({
                   onClick={() => setCaptionsEnabled((v) => !v)}
                   className={`min-h-8 rounded-full border px-2.5 text-[11px] font-bold backdrop-blur-sm focus-visible:outline-2 ${
                     captionsEnabled
-                      ? "border-[#FAF7F2]/40 bg-[#FAF7F2]/18 text-white"
+                      ? "border-[#FAF7F2]/40 bg-[#141210]/85 text-[#FAF7F2] shadow-sm"
                       : "border-white/20 bg-black/72 text-white/65"
                   }`}
                 >
@@ -1227,13 +1247,13 @@ export function EpisodePlayer({
                       reducedMotion: prefersReducedMotion,
                       muted: showcase.muted,
                       playbackRate: showcase.playbackRate,
-                      audioError: showcase.audioError,
-                      audioRef: showcase.audioRef,
+                      videoError: showcase.videoError,
+                      videoRef: showcase.videoRef,
                       caption: showcase.caption,
-                      onAudioError: showcase.onAudioError,
-                      onAudioLoadedMetadata: showcase.onAudioLoadedMetadata,
-                      onAudioTimeUpdate: showcase.onAudioTimeUpdate,
-                      onAudioEnded: showcase.onAudioEnded,
+                      onVideoError: showcase.onVideoError,
+                      onVideoLoadedMetadata: showcase.onVideoLoadedMetadata,
+                      onVideoTimeUpdate: showcase.onVideoTimeUpdate,
+                      onVideoEnded: showcase.onVideoEnded,
                     }
                   : undefined
               }
@@ -1605,14 +1625,13 @@ export function EpisodePlayer({
                 onClick={() => void handleExportVideo()}
                 aria-label={
                   !canDownloadVideo
-                    ? showcase
-                      ? "MP4 render coming in final pass"
-                      : isSample
-                        ? "Download Video disabled in Sample Preview"
-                        : "Download Video available after full episode compilation"
-                    : "Download Video"
+                    ? isSample
+                      ? "Download Video disabled in Sample Preview"
+                      : "Download Video available after full episode compilation"
+                    : showcase
+                      ? "Download Meet Kuro video (MP4)"
+                      : "Download Video"
                 }
-                title={showcase ? "MP4 render coming in final pass" : undefined}
                 className="kuro-interactive kuro-hw-cta kuro-hw-press inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#D94B2B] px-5 py-2 text-[13.5px] font-semibold text-[#FAF7F2] whitespace-nowrap transition-colors hover:bg-[#E25A3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF7F2] disabled:cursor-not-allowed disabled:bg-[#2A2420] disabled:text-[#8D7E70]"
               >
                 <Download aria-hidden="true" className="h-4 w-4 shrink-0" />

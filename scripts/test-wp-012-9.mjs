@@ -31,7 +31,7 @@ const {
   createMeetKuroSampleEpisode,
   resolveMeetKuroFrame: frame,
   MEET_KURO_BEATS: beats,
-  MEET_KURO_AUDIO_M4A_URL,
+  MEET_KURO_MP4_URL,
   MEET_KURO_TIMELINE_URL,
   parseTiming,
   DEFAULT_SHOWCASE_TIMING: timing,
@@ -71,21 +71,23 @@ assert.doesNotMatch(
   allText,
   /Kuro AI|KuroCast|Klaro|Kurzgesagt|Notes\s*·\s*PDF\s*·\s*URL|explainer|learner|skeptic/i,
 );
-assert.equal(MEET_KURO_AUDIO_M4A_URL, "/showcase/meet-kuro-audio.m4a");
+assert.equal(MEET_KURO_MP4_URL, "/showcase/meet-kuro.mp4");
 assert.equal(MEET_KURO_TIMELINE_URL, "/showcase/meet-kuro-timeline.json");
 
-// 2. Live-preview master audio & stale MP4 removal
+// 2. Final locked MP4 showcase asset & removal of redundant master M4A / temp render route
 const mp4Path = new URL("../public/showcase/meet-kuro.mp4", import.meta.url);
 const m4aPath = new URL("../public/showcase/meet-kuro-audio.m4a", import.meta.url);
 const timelinePath = new URL("../public/showcase/meet-kuro-timeline.json", import.meta.url);
-assert.ok(!existsSync(mp4Path), "Stale public/showcase/meet-kuro.mp4 must be removed in live preview mode");
-assert.ok(existsSync(m4aPath), "public/showcase/meet-kuro-audio.m4a must exist");
-const m4aBytes = readFileSync(m4aPath);
+const tempRenderRoute = new URL("../src/app/showcase-render", import.meta.url);
+assert.ok(existsSync(mp4Path), "public/showcase/meet-kuro.mp4 must exist");
+assert.ok(!existsSync(m4aPath), "Redundant public/showcase/meet-kuro-audio.m4a must be deleted after MP4 bake");
+assert.ok(!existsSync(tempRenderRoute), "Temporary src/app/showcase-render route must be deleted");
+const mp4Bytes = readFileSync(mp4Path);
 assert.ok(
-  m4aBytes.length > 400_000 && m4aBytes.length <= 6 * 1024 * 1024,
-  `Expected compact M4A between 400KB and 6MB, got ${m4aBytes.length}B`,
+  mp4Bytes.length > 1024 * 1024 && mp4Bytes.length <= 16 * 1024 * 1024,
+  `Expected compact MP4 between 1 MiB and 16 MiB, got ${mp4Bytes.length}B`,
 );
-assert.equal(m4aBytes.subarray(4, 8).toString("ascii"), "ftyp", "M4A must be valid ISO BMFF");
+assert.equal(mp4Bytes.subarray(4, 8).toString("ascii"), "ftyp", "MP4 must be valid ISO BMFF");
 
 // 3. Audio-first zero-overlap timeline JSON & 20ms RMS lip-sync envelopes
 assert.ok(existsSync(timelinePath), "public/showcase/meet-kuro-timeline.json must exist");
@@ -200,12 +202,31 @@ const aisleSrc = read("src/components/kuro/showcase/scenes/aisle.tsx");
 assert.ok(aisleSrc.includes("worldDistancePx={cam.leoWorldDistancePx}") && aisleSrc.includes("worldDistancePx={cam.mayaWorldDistancePx}"));
 assert.ok(!studioScene.includes("StudioBackdropStage") && !showcaseStage.includes("remotion"));
 
-// 6. Live interactive <ShowcaseStage> + <audio> + normal studio thumbnail wiring
-assert.ok(meetStage.includes("<audio") && meetStage.includes("MEET_KURO_AUDIO_M4A_URL"));
+// 6. Locked MP4 <video> playback + SVG fallback + direct download + CC contrast + studio thumbnail + mobile locks
+assert.ok(meetStage.includes("<video") && meetStage.includes("MEET_KURO_MP4_URL"));
 assert.ok(meetStage.includes("<ShowcaseStage") && meetStage.includes("masterTimeline"));
-assert.ok(playerSrc.includes("showcase-player-caption") && playerSrc.includes("MP4 render coming in final pass"));
+assert.ok(playerSrc.includes("showcase-player-caption") && playerSrc.includes("MEET_KURO_MP4_URL"));
+assert.ok(!playerSrc.includes("MP4 render coming in final pass"));
+assert.ok(playerSrc.includes("border-[#FAF7F2]/40 bg-[#141210]/85 text-[#FAF7F2] shadow-sm"));
 assert.ok(epScreen.includes("showCenterKuro") && !epScreen.includes("meet-kuro-poster.jpg"));
 assert.ok(miniThumb.includes("showCenterKuro") && miniThumb.includes("/kuro-splash-3d.png"));
+
+const manifestSrc = read("src/app/manifest.ts");
+assert.ok(manifestSrc.includes('orientation: "portrait-primary"'), "manifest.ts must lock orientation to portrait-primary");
+const shellSrc = read("src/components/kuro/kuro-app-shell.tsx");
+assert.ok(
+  shellSrc.includes('data-kuro-phone-landscape-guard="true"') &&
+    shellSrc.includes("Rotate your phone upright to use Kuro") &&
+    shellSrc.includes("portrait-primary") &&
+    shellSrc.includes('html.style.overflow = "hidden"'),
+  "kuro-app-shell.tsx must enforce mobile player scroll lock and phone portrait guard",
+);
+const cssSrc = read("src/app/globals.css");
+assert.ok(
+  cssSrc.includes(".kuro-phone-landscape-guard") &&
+    cssSrc.includes("(orientation: landscape) and (max-height: 500px) and (pointer: coarse)"),
+  "globals.css must guard landscape coarse-pointer phones",
+);
 
 // 7. Frame & timing helpers
 assert.equal(new Set(beats.map((b) => b.art)).size, 6);
@@ -214,7 +235,7 @@ assert.equal(frame(0).beat.scene, "studio");
 assert.equal(frame(52_000).beat.scene, "space");
 assert.equal(frame(60_000).beat.scene, "forest");
 assert.equal(frame(76_500).beat.scene, "noir");
-assert.equal(frame(95_000).time, 93_000);
+assert.equal(frame(135_000).time, 129_069);
 assert.equal(frame(-1).index, 0);
 const doubled = parseTiming({ boundariesMs: timing.boundariesMs.map((n) => 2 * n) });
 assert.equal(frame(104_000, doubled).beat.scene, "space");
@@ -250,5 +271,5 @@ assert.equal(Object.keys(pkg.dependencies).length, 10);
 assert.equal(Object.keys(pkg.devDependencies).length, 9);
 
 console.log(
-  `Meet Kuro WP-012.9 Commit 3 passed: 29 Gemini lines (${tl.durationSec.toFixed(1)}s, 0 overlaps), M4A ${(m4aBytes.length / 1024 / 1024).toFixed(2)} MB, RMS envelopes, live stage + studio thumbnail, and 10/9 deps.`,
+  `Meet Kuro WP-012.9 Commit 5 passed: locked MP4 ${(mp4Bytes.length / 1024 / 1024).toFixed(2)} MiB (${tl.durationSec.toFixed(1)}s, 0 overlaps, 21 beats), mobile scroll lock + portrait guard, and 10/9 deps.`,
 );
