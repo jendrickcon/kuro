@@ -7,7 +7,7 @@ Kuro (*Kuro: Adaptive Conversations for Better Understanding*) turns a topic, st
 ## Hackathon & Live Production
 
 - **Event:** [SLAY HACKS 2026](https://slayy-hacks.devpost.com/) — **Deadline:** December 25, 2026 EST (**December 26, 2026 GMT+8**). Official Devpost rules remain authoritative.
-- **Live Production:** [kuro-two-sigma.vercel.app](https://kuro-two-sigma.vercel.app)
+- **Live Production:** [meetkuro.vercel.app](https://meetkuro.vercel.app)
 
 ## Final Shipped Status (`WP-001`–`WP-016.7` + `WP-012.9` + `WP-015`)
 
