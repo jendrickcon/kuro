@@ -176,7 +176,7 @@ check(
     !/StudioMicGlyph/.test(formSrc) &&
     formSrc.includes("h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-full") &&
     !/>\s*Studio\s*<\/span>/.test(formSrc) &&
-    cssSrc.includes(".kuro-workspace-bar--create {\n  grid-template-columns: minmax(0, 1fr) 48px;"),
+    cssSrc.includes(".kuro-workspace-bar--create .kuro-workspace-slot--right {\n  flex-grow: 0;"),
 );
 
 // =========================================================================
@@ -451,10 +451,13 @@ check(
 );
 
 check(
-  "23. PlaybackControls renders circular 3-button seek transport (-10s / Play-Pause-Replay / +10s) with Play, Pause, and Replay icons (zero Restart button)",
+  "23. PlaybackControls renders circular 3-button Previous / Play-Pause-Replay / Next transport (SkipBack/SkipForward, zero 10s badge or Restart button)",
   controlsSrc.includes('data-kuro-transport-bar="true"') &&
     controlsSrc.includes('data-kuro-seek-back="true"') &&
     controlsSrc.includes('data-kuro-seek-forward="true"') &&
+    controlsSrc.includes("<SkipBack") &&
+    controlsSrc.includes("<SkipForward") &&
+    !/SEEK_STEP_MS|>10</.test(controlsSrc) &&
     !/grid-cols-4/.test(controlsSrc) &&
     !/Restart episode from turn 1|>Restart</.test(controlsSrc) &&
     controlsSrc.includes('data-transport-icon="play"') &&

@@ -10,11 +10,13 @@ import {
 import { createMockEpisode } from "@/lib/episode/mock-service";
 import {
   createSlidingWindowRateLimiter,
+  EPISODES_DAILY_LIMIT_WINDOW_MS,
   EPISODES_MAX_BODY_BYTES,
   EPISODES_RATE_LIMIT_MAX,
   EPISODES_RATE_LIMIT_WINDOW_MS,
   extractClientIp,
   readBoundedRequestBody,
+  resolveDailyEpisodeLimit,
   resolveRequestId,
 } from "@/lib/security/rate-limit";
 
@@ -24,6 +26,11 @@ export const maxDuration = 60;
 const episodesRateLimiter = createSlidingWindowRateLimiter({
   maxRequests: EPISODES_RATE_LIMIT_MAX,
   windowMs: EPISODES_RATE_LIMIT_WINDOW_MS,
+});
+
+const episodesDailyLimiter = createSlidingWindowRateLimiter({
+  maxRequests: resolveDailyEpisodeLimit(),
+  windowMs: EPISODES_DAILY_LIMIT_WINDOW_MS,
 });
 
 function buildHeaders(
@@ -172,6 +179,33 @@ export async function POST(request: Request) {
             "X-RateLimit-Limit": String(rate.limit),
             "X-RateLimit-Remaining": String(rate.remaining),
           }),
+        },
+      );
+    }
+
+    const dailyRate = episodesDailyLimiter.check(clientIp);
+    if (!dailyRate.allowed) {
+      console.warn(
+        "[kuro/episodes]",
+        JSON.stringify({
+          requestId,
+          httpStatus: 429,
+          code: "RATE_LIMITED",
+          scope: "daily",
+          retryAfterSeconds: dailyRate.retryAfterSeconds,
+        }),
+      );
+      return errorResponse(
+        429,
+        "RATE_LIMITED",
+        "Hi there! You've hit today's 3-episode limit for this early Kuro preview. Come back tomorrow to create more!",
+        false,
+        requestId,
+        {
+          "Retry-After": String(dailyRate.retryAfterSeconds),
+          "X-RateLimit-Limit": String(dailyRate.limit),
+          "X-RateLimit-Remaining": "0",
+          "X-Kuro-Limit-Scope": "daily",
         },
       );
     }

@@ -211,7 +211,7 @@ function makeCompilerHarness({ allowNoKeyError = false } = {}) {
       shouldShowMobileBottomNav("create") === true &&
       shouldShowMobileBottomNav("episodes") === true &&
       shouldShowMobileBottomNav("player") === false &&
-      shouldShowMobileBottomNav("prepare") === false &&
+      shouldShowMobileBottomNav("prepare") === true &&
       shouldHideMobileAppHeader("player") === true &&
       shouldHideMobileAppHeader("home") === false &&
       shouldHideMobileAppHeader("create") === false &&

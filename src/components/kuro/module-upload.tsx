@@ -154,93 +154,104 @@ export function ModuleUpload({
   ) : null;
 
   const toolbar = (
-    <div ref={tooltipWrapRef} className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        disabled={controlsDisabled}
-        onClick={handleToggleUploadOptions}
-        aria-expanded={isUploadOpen}
-        aria-label={isUploadOpen ? "Close PDF or DOCX upload options" : "Upload PDF or DOCX options"}
-        data-kuro-upload-toggle="true"
-        className={`kuro-interactive inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[#FAF7F2]/85 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAA78] disabled:cursor-not-allowed disabled:opacity-50 ${
+    <div ref={tooltipWrapRef} className="relative flex max-w-full items-center">
+      <div
+        data-kuro-upload-capsule="true"
+        data-expanded={isUploadOpen ? "true" : "false"}
+        className={`inline-flex max-w-full items-center rounded-full border bg-[#1B1714] p-0.5 transition-[border-color,background-color,box-shadow] duration-250 ease-out ${
           isUploadOpen
-            ? "border-[#FFAA78]/55 bg-[#261E19] text-[#FFC49F]"
-            : "border-[#FAF7F2]/16 bg-[#1C1815] hover:border-[#FFAA78]/55 hover:text-[#FFC49F]"
+            ? "border-[#FFAA78]/45 shadow-[0_6px_18px_rgba(0,0,0,0.34)]"
+            : "border-[#FAF7F2]/16 hover:border-[#FFAA78]/50"
         }`}
       >
-        <span className="relative h-4 w-4" aria-hidden="true">
+        <button
+          type="button"
+          disabled={controlsDisabled}
+          onClick={handleToggleUploadOptions}
+          aria-expanded={isUploadOpen}
+          aria-label={isUploadOpen ? "Close PDF or DOCX upload options" : "Upload PDF or DOCX options"}
+          data-kuro-upload-toggle="true"
+          className={`kuro-interactive inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAA78] disabled:cursor-not-allowed disabled:opacity-50 ${
+            isUploadOpen
+              ? "bg-[#261E19] text-[#FFC49F]"
+              : "text-[#FAF7F2]/85 hover:text-[#FFC49F]"
+          }`}
+        >
           <Plus
-            className={`absolute inset-0 h-4 w-4 transition-[opacity,transform] duration-200 ease-out ${
-              isUploadOpen ? "rotate-90 scale-75 opacity-0" : "rotate-0 scale-100 opacity-100"
+            aria-hidden="true"
+            className={`h-4 w-4 transition-transform duration-250 ease-out ${
+              isUploadOpen ? "rotate-45" : "rotate-0"
             }`}
-            strokeWidth={2.1}
+            strokeWidth={2.2}
           />
-          <X
-            className={`absolute inset-0 h-4 w-4 transition-[opacity,transform] duration-200 ease-out ${
-              isUploadOpen ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-75 opacity-0"
-            }`}
-            strokeWidth={2.1}
-          />
-        </span>
-      </button>
+        </button>
 
-      {isUploadOpen ? (
-        <>
-          <button
-            type="button"
-            disabled={controlsDisabled}
-            onClick={() => inputRef.current?.click()}
-            data-kuro-upload-trigger="true"
-            className="kuro-interactive inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-[#FFAA78]/45 bg-[#FFAA78]/10 px-3.5 text-xs font-semibold text-[#FFC49F] transition-colors hover:border-[#FFAA78]/70 hover:bg-[#FFAA78]/18 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAA78] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <FileUp aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-            <span>Upload PDF or DOCX</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={controlsDisabled}
-            onClick={handleToggleTooltip}
-            onMouseEnter={() => {
-              if (!tooltipPinned) setTooltipOpen(true);
-            }}
-            onMouseLeave={() => {
-              if (!tooltipPinned) setTooltipOpen(false);
-            }}
-            onFocus={() => setTooltipOpen(true)}
-            onBlur={(event) => {
-              const nextFocused = event.relatedTarget as Node | null;
-              if (nextFocused && tooltipWrapRef.current?.contains(nextFocused)) return;
-              setTooltipPinned(false);
-              setTooltipOpen(false);
-            }}
-            aria-label="Document upload limits and privacy"
-            aria-expanded={tooltipOpen}
-            aria-describedby={tooltipOpen ? tooltipId : undefined}
-            data-kuro-upload-info="true"
-            className={`kuro-interactive inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAA78] disabled:cursor-not-allowed disabled:opacity-50 ${
-              tooltipOpen
-                ? "border-[#FAF7F2]/35 bg-[#26201B] text-[#FAF7F2]"
-                : "border-[#FAF7F2]/16 bg-[#1C1815] text-[#B8A897] hover:border-[#FAF7F2]/35 hover:text-[#FAF7F2]"
-            }`}
-          >
-            <Info aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
-
-          {tooltipOpen ? (
-            <div
-              id={tooltipId}
-              role="tooltip"
-              data-kuro-upload-tooltip="true"
-              className="absolute bottom-full left-3 z-30 mb-1.5 w-[min(272px,calc(100%-1.5rem))] rounded-2xl border border-[#FAF7F2]/16 bg-[#1B1714]/98 px-3.5 py-2.5 text-left text-xs text-[#FAF7F2] shadow-[0_18px_40px_rgba(0,0,0,0.72)] backdrop-blur-md"
+        <div
+          aria-hidden={!isUploadOpen}
+          inert={!isUploadOpen}
+          data-kuro-upload-track="true"
+          className={`kuro-upload-capsule-track grid ${
+            isUploadOpen ? "kuro-upload-capsule-track--open" : "kuro-upload-capsule-track--closed"
+          }`}
+        >
+          <div className="flex min-w-0 items-center overflow-hidden">
+            <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-[#FAF7F2]/12" />
+            <button
+              type="button"
+              disabled={controlsDisabled || !isUploadOpen}
+              onClick={() => inputRef.current?.click()}
+              data-kuro-upload-trigger="true"
+              className="kuro-interactive inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-[#FFAA78]/45 bg-[#FFAA78]/10 px-3 text-xs font-semibold whitespace-nowrap text-[#FFC49F] transition-colors hover:border-[#FFAA78]/70 hover:bg-[#FFAA78]/18 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAA78] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <p className="font-mono-kuro font-bold text-[#FFC49F]">4 MB · 30 pages</p>
-              <p className="mt-1 leading-relaxed text-[#C7B8A8]">
-                Processed in memory. Excerpts sent only when you create.
-              </p>
-            </div>
-          ) : null}
-        </>
+              <FileUp aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              <span>Upload PDF or DOCX</span>
+            </button>
+            <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-[#FAF7F2]/12" />
+            <button
+              type="button"
+              disabled={controlsDisabled || !isUploadOpen}
+              onClick={handleToggleTooltip}
+              onMouseEnter={() => {
+                if (!tooltipPinned) setTooltipOpen(true);
+              }}
+              onMouseLeave={() => {
+                if (!tooltipPinned) setTooltipOpen(false);
+              }}
+              onFocus={() => setTooltipOpen(true)}
+              onBlur={(event) => {
+                const nextFocused = event.relatedTarget as Node | null;
+                if (nextFocused && tooltipWrapRef.current?.contains(nextFocused)) return;
+                setTooltipPinned(false);
+                setTooltipOpen(false);
+              }}
+              aria-label="Document upload limits and privacy"
+              aria-expanded={tooltipOpen}
+              aria-describedby={tooltipOpen ? tooltipId : undefined}
+              data-kuro-upload-info="true"
+              className={`kuro-interactive mr-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAA78] disabled:cursor-not-allowed disabled:opacity-50 ${
+                tooltipOpen
+                  ? "bg-[#26201B] text-[#FAF7F2]"
+                  : "text-[#B8A897] hover:bg-[#26201B] hover:text-[#FAF7F2]"
+              }`}
+            >
+              <Info aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {isUploadOpen && tooltipOpen ? (
+        <div
+          id={tooltipId}
+          role="tooltip"
+          data-kuro-upload-tooltip="true"
+          className="kuro-upload-tooltip-enter absolute bottom-full left-0 z-30 mb-2 w-[min(272px,calc(100vw-3rem))] rounded-2xl border border-[#FAF7F2]/16 bg-[#1B1714]/98 px-3.5 py-2.5 text-left text-xs text-[#FAF7F2] shadow-[0_18px_40px_rgba(0,0,0,0.72)] backdrop-blur-md"
+        >
+          <p className="font-mono-kuro font-bold text-[#FFC49F]">4 MB · 30 pages</p>
+          <p className="mt-1 leading-relaxed text-[#C7B8A8]">
+            Processed in memory. Excerpts sent only when you create.
+          </p>
+        </div>
       ) : null}
     </div>
   );
@@ -346,15 +357,19 @@ export function ModuleUpload({
                 </p>
               ) : null}
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div
+                data-kuro-doc-actions="true"
+                className="flex flex-nowrap items-center gap-2 pt-1"
+              >
                 <button
                   type="button"
                   disabled={disabled}
                   onClick={() => inputRef.current?.click()}
-                  className={`${pillAction} border-dashed border-[#FFAA78]/45 bg-[#FFAA78]/10 text-[#FFC49F] hover:border-[#FFAA78]/70 hover:bg-[#FFAA78]/18`}
+                  className={`${pillAction} flex-1 whitespace-nowrap border-dashed border-[#FFAA78]/45 bg-[#FFAA78]/10 text-[#FFC49F] hover:border-[#FFAA78]/70 hover:bg-[#FFAA78]/18 sm:flex-none`}
                 >
-                  <FileUp aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>Replace document</span>
+                  <FileUp aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">Replace</span>
+                  <span className="hidden sm:inline">Replace document</span>
                 </button>
                 <button
                   type="button"
@@ -363,10 +378,10 @@ export function ModuleUpload({
                     setError("");
                     onPlan(null);
                   }}
-                  className={`${pillAction} border-[#FAF7F2]/16 bg-[#1C1815] text-[#D8CBBF] hover:border-[#FAF7F2]/30 hover:bg-[#26201B] hover:text-[#FAF7F2]`}
+                  className={`${pillAction} flex-1 whitespace-nowrap border-[#FAF7F2]/16 bg-[#1C1815] text-[#D8CBBF] hover:border-[#FAF7F2]/30 hover:bg-[#26201B] hover:text-[#FAF7F2] sm:flex-none`}
                 >
-                  <X aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>Remove document</span>
+                  <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span>Remove</span>
                 </button>
               </div>
             </>

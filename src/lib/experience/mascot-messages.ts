@@ -21,6 +21,12 @@ export const MASCOT_MESSAGES: Readonly<Record<MascotState, readonly string[]>> =
     "Welcome to Kuro.",
     "More voices, clearer ideas.",
     "What should we explore today?",
+    "Drop a reading or topic — we'll make it click.",
+    "Maya, Leo, and Sam are warming up the mics.",
+    "Commute-ready study podcasts in seconds.",
+    "Psst… try tapping the glowing K.",
+    "My headphones are fluffier than they look.",
+    "Quick recap or deep dive? Your call.",
   ]),
   idle: Object.freeze([
     "Paste a topic or a chunk of your reading.",
@@ -44,6 +50,17 @@ export const MASCOT_MESSAGES: Readonly<Record<MascotState, readonly string[]>> =
     "Something broke on the way. Your text is still safe.",
   ]),
 });
+
+/** Playful reactions triggered when the user clicks Kuro rapidly (4+ taps in 4.5s). */
+export const MASCOT_SPAM_CLICK_MESSAGES: readonly string[] = Object.freeze([
+  "Hey! That tickles!",
+  "Easy there — my plush fur is getting frizzy!",
+  "Okay, okay, I'm awake!",
+  "Stop clicking me now!",
+  "You're gonna poke a hole in my headphones!",
+  "I'm a microphone, not a stress ball!",
+  "Alright, truce — let's make a podcast?",
+]);
 
 /** Fallback order used when a state has no messages (defensive, never expected). */
 const FALLBACK_ORDER: readonly MascotState[] = ["idle", "greeting"];

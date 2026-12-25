@@ -18,7 +18,7 @@ export type StudioBackdrop =
   | "classroom"
   | "forest"
   | "observatory";
-export type StudioCastStyle = "classic" | "scholar" | "noir" | "cat" | "dog";
+export type StudioCastStyle = "classic" | "scholar" | "noir" | "pets" | "robot" | "astro";
 export type StudioCameraPreview = "wide" | "focus" | "visual";
 export type CanonicalKuromateKey = "maya" | "leo" | "sam";
 export type KuromateVisualIdentityKey = CanonicalKuromateKey | "guest";
@@ -44,8 +44,9 @@ export const STUDIO_CAST_STYLE_IDS: readonly StudioCastStyle[] = Object.freeze([
   "classic",
   "scholar",
   "noir",
-  "cat",
-  "dog",
+  "pets",
+  "robot",
+  "astro",
 ]);
 
 const VALID_ART_STYLES = new Set<string>(STUDIO_ART_STYLE_IDS);
@@ -147,14 +148,19 @@ export const STUDIO_CAST_STYLE_OPTIONS: readonly StudioOptionMeta<StudioCastStyl
     hint: "Monochrome cinema & fedoras",
   },
   {
-    value: "cat",
-    label: "Cat",
-    hint: "Pointed ears & whiskered studio silhouette",
+    value: "pets",
+    label: "Pets",
+    hint: "Dog, cat & bunny studio companions",
   },
   {
-    value: "dog",
-    label: "Dog",
-    hint: "Floppy ear tabs & warm collar cuff",
+    value: "robot",
+    label: "Robot",
+    hint: "Retro mini-bots with glowing visors",
+  },
+  {
+    value: "astro",
+    label: "Astro",
+    hint: "Space helmets & zero-gravity float",
   },
 ]);
 
@@ -198,12 +204,18 @@ export function formatStudioStyleSummary(
   return `${castLabel} · ${artLabel} · ${backdropLabel}`;
 }
 
+export function normalizeStudioCastStyle(raw: unknown): StudioCastStyle {
+  const value = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (value === "cat" || value === "dog") return "pets";
+  if (VALID_CAST_STYLES.has(value)) return value as StudioCastStyle;
+  return DEFAULT_STUDIO_STYLE_CONFIG.castStyle;
+}
+
 export function cloneStudioStyleConfig(
   config: Partial<StudioStyleConfig> | { artStyle?: string; backdrop?: string; castStyle?: string; displayNames?: KuromateDisplayNames } = DEFAULT_STUDIO_STYLE_CONFIG,
 ): StudioStyleConfig {
   const rawArt = typeof config?.artStyle === "string" ? config.artStyle.trim() : "";
   const rawBackdrop = typeof config?.backdrop === "string" ? config.backdrop.trim() : "";
-  const rawCast = typeof config?.castStyle === "string" ? config.castStyle.trim() : "";
   const names = config?.displayNames && typeof config.displayNames === "object"
     ? { ...config.displayNames }
     : {};
@@ -215,9 +227,7 @@ export function cloneStudioStyleConfig(
     backdrop: VALID_BACKDROPS.has(rawBackdrop)
       ? (rawBackdrop as StudioBackdrop)
       : DEFAULT_STUDIO_STYLE_CONFIG.backdrop,
-    castStyle: VALID_CAST_STYLES.has(rawCast)
-      ? (rawCast as StudioCastStyle)
-      : DEFAULT_STUDIO_STYLE_CONFIG.castStyle,
+    castStyle: normalizeStudioCastStyle(config?.castStyle),
     displayNames: names,
   };
 }

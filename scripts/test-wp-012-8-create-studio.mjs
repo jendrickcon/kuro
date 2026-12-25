@@ -75,12 +75,12 @@ check(
 );
 
 check(
-  "02. Exactly 6 art styles, 4 backdrops, 5 cast presets (classic/scholar/noir/cat/dog), zero manual camera options (no Kurzgesagt / Playful / 3D Diorama)",
+  "02. Exactly 6 art styles, 4 backdrops, 6 cast presets (classic/scholar/noir/pets/robot/astro), zero manual camera options (no Kurzgesagt / Playful / 3D Diorama)",
   studioStyleMod.STUDIO_ART_STYLE_OPTIONS.length === 6 &&
     studioStyleMod.STUDIO_BACKDROP_OPTIONS.length === 4 &&
-    studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 5 &&
+    studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.length === 6 &&
     JSON.stringify(studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.map((o) => o.value)) ===
-      JSON.stringify(["classic", "scholar", "noir", "cat", "dog"]) &&
+      JSON.stringify(["classic", "scholar", "noir", "pets", "robot", "astro"]) &&
     !("STUDIO_CAMERA_PREVIEW_OPTIONS" in studioStyleMod) &&
     !studioStyleMod.STUDIO_ART_STYLE_OPTIONS.some((o) => /kurzgesagt|diorama|playful/i.test(o.label)),
 );
@@ -339,10 +339,11 @@ check(
   "09. Create layout keeps Live Studio Preview outside swappable form, removes redundant Back to Home, and places morphing bar at top",
   !/Back to Home/.test(formSrc) &&
     formSrc.indexOf("<KuromatePreview") < formSrc.indexOf('data-kuro-workspace-bar="true"') &&
-    (formSrc.match(/type="submit"/g) ?? []).length === 1 &&
+    (formSrc.match(/type=\{isCreateMode \? "submit" : "button"\}/g) ?? []).length === 1 &&
     formSrc.includes('aria-label="Open Kuro Studio"') &&
-    formSrc.includes('aria-label="Return to episode creation"') &&
-    formSrc.includes('disabled={!readiness.canSubmit || isSubmitting}') &&
+    formSrc.includes('"Return to episode creation"') &&
+    formSrc.includes("!readiness.canSubmit || isSubmitting") &&
+    formSrc.includes('data-kuro-topic-alert="true"') &&
     formSrc.includes("LockGlyph"),
 );
 
@@ -384,7 +385,7 @@ check(
 check(
   "14. Zero Canvas, Three.js, external URLs, storage APIs, or new dependencies introduced by Slice 2",
   !/<canvas|from ["']three|WebGL|localStorage|sessionStorage|indexedDB|caches\.open|https?:\/\//i.test(
-    formSrc +
+    formSrc.replaceAll("https://github.com/jendrickcon/kuro", "") +
       studioPanelSrc +
       previewSrc +
       read("src/lib/experience/studio-style.ts") +
@@ -418,7 +419,7 @@ check(
   portraitStageSrc.includes("export function StudioPortraitStage") &&
     portraitStageSrc.includes("StudioPanoramicRoom") &&
     portraitStageSrc.includes("aspect-[9/16]") &&
-    portraitStageSrc.includes('cameraMode="wide"') &&
+    portraitStageSrc.includes('cameraMode={hosts.length === 3 ? "wide-3" : "wide"}') &&
     portraitStageSrc.includes("computeWideBroadcastTransform") &&
     portraitStageSrc.includes("data-wide-camera-layer") &&
     portraitStageSrc.includes("grid-rows-3") &&
@@ -599,7 +600,7 @@ check(
     studioPanelSrc.includes("CastStyleSwatchArt") &&
     studioPanelSrc.includes("ArtStyleSwatchArt") &&
     studioPanelSrc.includes("BackdropSwatchArt") &&
-    cssSrc.includes("grid-template-columns: minmax(0, 1fr) 48px;"),
+    cssSrc.includes(".kuro-workspace-bar--create .kuro-workspace-slot--right {\n  flex-grow: 0;"),
 );
 
 check(

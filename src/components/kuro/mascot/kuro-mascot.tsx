@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { KuroMascotSvg } from "@/components/kuro/mascot/kuro-mascot-svg";
 import { KuroMascot3DLoader } from "@/components/kuro/mascot/kuro-mascot-3d-loader";
+import { KuroPoofBurstSvg } from "@/components/kuro/mascot/kuro-poof-burst";
 import {
   KURO_MASCOT_COPY,
   KURO_MASCOT_PERF_THRESHOLDS,
@@ -28,20 +29,6 @@ import {
   readBrowserSaveData,
 } from "@/lib/experience/webgl/capabilities";
 
-const SVG_POOF_CLOUDS = Array.from({ length: 10 }, (_, idx) => {
-  const angle = (idx / 10) * Math.PI * 2 - Math.PI / 6;
-  const dist = idx % 2 === 0 ? 104 : 84;
-  const palette = ["#F9F1E2", "#47DDFC", "#F5C667", "#FFF9EC"];
-  return {
-    id: idx,
-    dx: Math.round(Math.cos(angle) * dist),
-    dy: Math.round(Math.sin(angle) * dist * 0.88),
-    size: idx % 2 === 0 ? 28 : 22,
-    color: palette[idx % palette.length],
-    delayMs: (idx % 3) * 24,
-  };
-});
-
 export interface KuroMascotProps {
   state: MascotState | KuroMascotState;
   finishMode?: KuroFinishMode;
@@ -59,10 +46,18 @@ export interface KuroMascotProps {
   activationLabel?: string;
   /** Enable procedural Three.js renderer when capability & performance gates pass. */
   enable3D?: boolean;
+  /** Pauses 3D rAF while hidden without disposing the WebGL context (zero-blink return). */
+  isActive?: boolean;
   /** Route guard ensuring 3D loads only on approved mascot surfaces. */
   isHomeRoute?: boolean;
   /** Allows 3D mascot on approved WP-013C Loading Studio & Breakout surfaces. */
   allowMascot3DSurface?: boolean;
+  /** Enables bounded elastic rubber-band dragging + snap-back on Home. */
+  homeElasticDrag?: boolean;
+  /** Fired when rapid circular rubbing or hover sweeps trigger dizzy eyes. */
+  onDizzyTrigger?: () => void;
+  /** Increment to manually reset transient fallback state and force-rebuild 3D Kuro. */
+  retrySignal?: number;
   /** Low-power hint passed to the 3D renderer (caps DPR & reduces load). */
   lowPower?: boolean;
   /** Shared mutable full-hero pointer ref (zero React commits per frame). */
@@ -123,8 +118,12 @@ export function KuroMascot({
   onPoofTransform,
   activationLabel,
   enable3D = false,
+  isActive = true,
   isHomeRoute = true,
   allowMascot3DSurface = false,
+  homeElasticDrag = false,
+  onDizzyTrigger,
+  retrySignal = 0,
   lowPower = false,
   pointerFieldRef,
   tapSignalRef,
@@ -143,7 +142,13 @@ export function KuroMascot({
   const onRendererStatusRef = useRef(onRendererStatus);
   const svgPoofComboRef = useRef(createInitialPoofComboState());
   const svgPoofTimerRef = useRef<number | null>(null);
+  const recoveryTimerRef = useRef<number | null>(null);
+  const recoverAnimTimerRef = useRef<number | null>(null);
+  const wasTransientFallbackRef = useRef(false);
   const [svgPoofBurstId, setSvgPoofBurstId] = useState(0);
+  const [transientFallback, setTransientFallback] = useState(false);
+  const [threeRecoveryKey, setThreeRecoveryKey] = useState(0);
+  const [showRecoverEnter, setShowRecoverEnter] = useState(false);
 
   const surfacePermitted = isHomeRoute || allowMascot3DSurface;
   const canResumeVerified3D =
@@ -170,7 +175,6 @@ export function KuroMascot({
         ? "loading"
         : "ssr",
   );
-  const [resumedVerified3D] = useState(canResumeVerified3D);
 
   useEffect(() => {
     onRendererStatusRef.current = onRendererStatus;
@@ -181,8 +185,94 @@ export function KuroMascot({
       if (svgPoofTimerRef.current !== null) {
         window.clearTimeout(svgPoofTimerRef.current);
       }
+      if (recoveryTimerRef.current !== null) {
+        window.clearTimeout(recoveryTimerRef.current);
+      }
+      if (recoverAnimTimerRef.current !== null) {
+        window.clearTimeout(recoverAnimTimerRef.current);
+      }
     };
   }, []);
+
+  // Manual retry trigger (from silhouette Refresh button) immediately clears transient fallback and rebuilds WebGL.
+  const prevRetrySignalRef = useRef(retrySignal);
+  useEffect(() => {
+    if (retrySignal <= prevRetrySignalRef.current) return;
+    prevRetrySignalRef.current = retrySignal;
+    if (recoveryTimerRef.current !== null) {
+      window.clearTimeout(recoveryTimerRef.current);
+      recoveryTimerRef.current = null;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      const probe = probeBrowserWebGLSupport();
+      const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const decision = evaluateWebGLCapability({
+        isHomeRoute,
+        allowMascot3DSurface,
+        reducedMotion: motionQuery.matches,
+        saveData: readBrowserSaveData(),
+        hardwareConcurrency: readBrowserHardwareConcurrency(),
+        webglSupported: probe.supported,
+        isSoftwareRenderer: probe.isSoftwareRenderer,
+        performanceDowngraded: false,
+      });
+      if (!decision.allowWebGL) {
+        onRendererStatusRef.current?.("svg", decision.fallbackReason);
+        return;
+      }
+      session3DCache.permanentlyDowngraded = false;
+      session3DCache.downgradeReason = null;
+      setPermanentlyDowngraded(false);
+      setTransientFallback(false);
+      setThreeReady(false);
+      setMaxDpr(decision.maxDpr);
+      setShouldEnable3D(true);
+      setFallbackReason("loading");
+      setThreeRecoveryKey((k) => k + 1);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [retrySignal, isHomeRoute, allowMascot3DSurface]);
+
+  // Auto-recover 3D Kuro smoothly when window regains focus or 500ms after context eviction.
+  useEffect(() => {
+    if (!transientFallback || permanentlyDowngraded || !enable3D) return;
+    if (typeof window === "undefined") return;
+
+    const triggerRecoveryAttempt = (delayMs = 500) => {
+      if (permanentlyDowngraded || document.hidden || !document.hasFocus()) return;
+      if (recoveryTimerRef.current !== null) {
+        window.clearTimeout(recoveryTimerRef.current);
+        recoveryTimerRef.current = null;
+      }
+      recoveryTimerRef.current = window.setTimeout(() => {
+        recoveryTimerRef.current = null;
+        if (permanentlyDowngraded || document.hidden || !document.hasFocus()) return;
+        setShouldEnable3D(true);
+        setThreeRecoveryKey((k) => k + 1);
+      }, delayMs);
+    };
+
+    const onFocusOrVisible = () => {
+      if (!document.hidden && document.hasFocus()) {
+        triggerRecoveryAttempt(500);
+      }
+    };
+
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+    if (!document.hidden && document.hasFocus()) {
+      triggerRecoveryAttempt(500);
+    }
+
+    return () => {
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      if (recoveryTimerRef.current !== null) {
+        window.clearTimeout(recoveryTimerRef.current);
+        recoveryTimerRef.current = null;
+      }
+    };
+  }, [transientFallback, permanentlyDowngraded, enable3D]);
 
   const prevExternalPoofRef = useRef(poofSignal);
   useEffect(() => {
@@ -260,10 +350,38 @@ export function KuroMascot({
   }, [enable3D, isHomeRoute, allowMascot3DSurface, permanentlyDowngraded]);
 
   const handle3DFallback = (reason: MascotFallbackReason) => {
-    session3DCache.verified = false;
-    session3DCache.permanentlyDowngraded = true;
-    session3DCache.downgradeReason = reason;
-    setPermanentlyDowngraded(true);
+    // Only true hardware impossibility locks out 3D permanently; context loss & transient low-fps ALWAYS recover.
+    const isHardwareImpossible =
+      reason === "webgl-unavailable" ||
+      reason === "software-renderer" ||
+      reason === "reduced-motion" ||
+      reason === "save-data";
+
+    if (reason === "webgl-context-lost" || reason === "low-fps") {
+      wasTransientFallbackRef.current = true;
+      setTransientFallback(true);
+      setShouldEnable3D(false);
+      setThreeReady(false);
+      setFallbackReason(reason);
+      onRendererStatusRef.current?.("svg", reason);
+      return;
+    }
+
+    if (isHardwareImpossible) {
+      session3DCache.verified = false;
+      session3DCache.permanentlyDowngraded = true;
+      session3DCache.downgradeReason = reason;
+      setTransientFallback(false);
+      setPermanentlyDowngraded(true);
+      setShouldEnable3D(false);
+      setThreeReady(false);
+      setFallbackReason(reason);
+      onRendererStatusRef.current?.("svg", reason);
+      return;
+    }
+
+    wasTransientFallbackRef.current = true;
+    setTransientFallback(true);
     setShouldEnable3D(false);
     setThreeReady(false);
     setFallbackReason(reason);
@@ -274,12 +392,29 @@ export function KuroMascot({
     if (permanentlyDowngraded) return;
     session3DCache.verified = true;
     session3DCache.maxDpr = maxDpr;
+    if (wasTransientFallbackRef.current) {
+      wasTransientFallbackRef.current = false;
+      setShowRecoverEnter(true);
+      if (recoverAnimTimerRef.current !== null) {
+        window.clearTimeout(recoverAnimTimerRef.current);
+      }
+      recoverAnimTimerRef.current = window.setTimeout(() => {
+        setShowRecoverEnter(false);
+        recoverAnimTimerRef.current = null;
+      }, 540);
+    }
+    setTransientFallback(false);
     setThreeReady(true);
     setFallbackReason(null);
     onRendererStatusRef.current?.("three", null);
   };
 
   const handleSvgActivate = () => {
+    // Disable 5-click *POOF!* on the Home missing-Kuro silhouette — clicking only cycles messages.
+    if (isHomeRoute && enable3D) {
+      onActivate?.();
+      return;
+    }
     const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
     const combo = registerKuroPokeCombo(svgPoofComboRef.current, nowMs);
     svgPoofComboRef.current = combo.next;
@@ -314,8 +449,6 @@ export function KuroMascot({
 
   const mountThreeLoader = enable3D && shouldEnable3D && !permanentlyDowngraded;
   const showThree = mountThreeLoader && threeReady;
-  const suppressSvgDuringVerifiedReload = mountThreeLoader && !threeReady && resumedVerified3D;
-  const showSvgFallback = !showThree && !suppressSvgDuringVerifiedReload;
   const svgReducedMotion = !motionEnabled;
   const effectiveSvgEye: KuroEyeExpression =
     wallSquish?.edge && wallSquish.amount > 0.06
@@ -334,60 +467,47 @@ export function KuroMascot({
       data-mascot-motion={motionEnabled ? "on" : "off"}
       data-mascot-renderer={showThree ? "three" : "svg"}
       data-mascot-fallback={fallbackReason ?? "none"}
+      data-transient-fallback={transientFallback ? "true" : "false"}
+      data-permanently-downgraded={permanentlyDowngraded ? "true" : "false"}
       style={style}
       className={`kuro-mascot-gaze-stage relative ${aspectClass} ${touchClass} ${className}`}
     >
-      {showSvgFallback ? (
+      {/* Always render Living 2.5D Kuro underneath until 3D finishes cross-fading in (zero blank frames on Home return!) */}
+      <div
+        aria-hidden={showThree ? "true" : undefined}
+        className={`h-full w-full transition-opacity duration-200 ${
+          showThree ? "pointer-events-none opacity-0" : "opacity-100"
+        }`}
+      >
         <KuroMascotSvg
           state={state}
           finishMode={finishMode}
+          variant={isHomeRoute && enable3D ? "missing-silhouette" : "full"}
           eyeExpressionOverride={effectiveSvgEye}
           reducedMotion={svgReducedMotion}
           enableParallax={motionEnabled && !roomRoamMode}
-          interactive={!roomRoamMode && Boolean(onActivate)}
+          interactive={!roomRoamMode && Boolean(onActivate) && !showThree}
           ariaLabel={activationLabel ?? KURO_MASCOT_COPY.activationLabel}
           className="h-full w-full"
         />
-      ) : null}
+      </div>
 
-      {svgPoofBurstId > 0 && showSvgFallback ? (
-        <div
-          key={svgPoofBurstId}
-          aria-hidden="true"
-          data-testid="kuro-poof-burst"
-          className="pointer-events-none absolute inset-0 z-30 overflow-visible"
-        >
-          <span
-            className="kuro-poof-ring absolute top-1/2 left-1/2 h-[156px] w-[156px] rounded-full border-2 border-[#FFF3DC]/75"
-            style={{ boxShadow: "0 0 24px rgba(71, 221, 252, 0.35)" }}
-          />
-          {SVG_POOF_CLOUDS.map((cloud) => (
-            <span
-              key={cloud.id}
-              className="kuro-poof-cloud absolute top-1/2 left-1/2 rounded-full"
-              style={
-                {
-                  width: `${cloud.size}px`,
-                  height: `${cloud.size}px`,
-                  backgroundColor: cloud.color,
-                  boxShadow: `0 4px 14px ${cloud.color}66`,
-                  animationDelay: `${cloud.delayMs}ms`,
-                  "--poof-x": `${cloud.dx}px`,
-                  "--poof-y": `${cloud.dy}px`,
-                } as CSSProperties
-              }
-            />
-          ))}
-        </div>
+      {svgPoofBurstId > 0 && !showThree ? (
+        <KuroPoofBurstSvg
+          burstKey={svgPoofBurstId}
+          variant="compact"
+          reducedMotion={svgReducedMotion}
+        />
       ) : null}
 
       {mountThreeLoader ? (
         <div
           className={`absolute inset-0 transition-opacity duration-200 ${
             showThree ? "opacity-100" : "pointer-events-none opacity-0"
-          }`}
+          } ${showRecoverEnter && motionEnabled ? "kuro-3d-recover-enter" : ""}`}
         >
           <KuroMascot3DLoader
+            key={`kuro-3d-${threeRecoveryKey}`}
             state={state}
             finishMode={finishMode}
             eyeExpressionOverride={eyeExpressionOverride}
@@ -396,11 +516,14 @@ export function KuroMascot({
             maxDpr={maxDpr}
             lowPower={lowPower}
             reducedMotion={!motionEnabled}
+            isActive={isActive}
             activationLabel={activationLabel ?? KURO_MASCOT_COPY.activationLabel}
             onMascotTap={onActivate}
             onPoofTransform={onPoofTransform}
+            onDizzyTrigger={onDizzyTrigger}
             stageMood={stageMood}
             roomRoamMode={roomRoamMode}
+            homeElasticDrag={homeElasticDrag}
             wallSquish={wallSquish}
             pokeSignal={pokeSignal}
             pokeComboStep={pokeComboStep}

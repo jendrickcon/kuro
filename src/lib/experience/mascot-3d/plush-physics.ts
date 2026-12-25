@@ -50,7 +50,38 @@ export interface RoomRoamState {
   pressedEdge: WallEdge;
   /** 0..1.35 wall press intensity; >= 1.0 triggers breakout pop! */
   wallPress: number;
+  /** Ragdoll flight tumble angle (degrees) */
+  angleDeg?: number;
+  /** Ragdoll angular velocity (deg/sec) */
+  angularVel?: number;
+  /** Elastic bounce impact squash scale X (rest = 1) */
+  impactScaleX?: number;
+  /** Elastic bounce impact squash scale Y (rest = 1) */
+  impactScaleY?: number;
+  /** Elastic squash spring velocity X */
+  impactVelX?: number;
+  /** Elastic squash spring velocity Y */
+  impactVelY?: number;
+  /** Edge struck on the most recent step */
+  hitEdge?: WallEdge;
+  /** Normalized impact intensity (0..1) on the most recent bounce */
+  impactStrength?: number;
 }
+
+export type PlushPokeReaction =
+  | "squish-pop"
+  | "hop-twirl"
+  | "shy-lean"
+  | "giggle-wiggle"
+  | "camera-boop";
+
+export const PLUSH_POKE_REACTIONS: readonly PlushPokeReaction[] = Object.freeze([
+  "squish-pop",
+  "hop-twirl",
+  "shy-lean",
+  "giggle-wiggle",
+  "camera-boop",
+] as const);
 
 export interface PlushPhysicsState {
   squash: SpringScalar;
@@ -74,9 +105,17 @@ export interface PlushPhysicsState {
   shakeOffTimerSec: number;
   /** Remaining duration (sec) for celebratory starry jump */
   celebrateTimerSec: number;
-  /** Remaining duration (sec) for 5-click *POOF!* 360Â° celebratory spin & pop */
+  /** Remaining duration (sec) for brief starry flash on camera-boop poke */
+  pokeStarryTimerSec: number;
+  /** Remaining duration (sec) for 5-click *POOF!* 360° celebratory spin & pop */
   poofSpinTimerSec: number;
-  /** Accumulated angular sweep (rad) from recent circular drags */
+  /** Non-repeating click reaction pool state (combo steps 1..4) */
+  lastPokeReaction: PlushPokeReaction | null;
+  activePokeReaction: PlushPokeReaction | null;
+  pokeReactionTimerSec: number;
+  pokeReactionDurationSec: number;
+  pokeReactionSign: number;
+  /** Accumulated angular sweep (rad) from recent circular drags or fast hover orbits */
   rubAngleAccum: number;
   lastDragAngle: number | null;
 }
@@ -95,6 +134,22 @@ export interface FreeRoamBodyState {
   dragging: boolean;
   /** Subtle spin velocity when tossed */
   spinVel: number;
+  /** Ragdoll flight tumble angle (degrees) */
+  angleDeg?: number;
+  /** Ragdoll angular velocity (deg/sec) */
+  angularVel?: number;
+  /** Elastic bounce impact squash scale X (rest = 1) */
+  impactScaleX?: number;
+  /** Elastic bounce impact squash scale Y (rest = 1) */
+  impactScaleY?: number;
+  /** Elastic squash spring velocity X */
+  impactVelX?: number;
+  /** Elastic squash spring velocity Y */
+  impactVelY?: number;
+  /** Viewport edge struck on the most recent step */
+  hitEdge?: WallEdge;
+  /** Normalized impact intensity (0..1) on the most recent bounce */
+  impactStrength?: number;
 }
 
 export interface KuroVisualExtents {
@@ -204,7 +259,13 @@ export function createInitialPlushPhysics(): PlushPhysicsState {
     dizzyTimerSec: 0,
     shakeOffTimerSec: 0,
     celebrateTimerSec: 0,
+    pokeStarryTimerSec: 0,
     poofSpinTimerSec: 0,
+    lastPokeReaction: null,
+    activePokeReaction: null,
+    pokeReactionTimerSec: 0,
+    pokeReactionDurationSec: 0.65,
+    pokeReactionSign: 1,
     rubAngleAccum: 0,
     lastDragAngle: null,
   };
@@ -219,6 +280,106 @@ export function createInitialRoomRoamState(): RoomRoamState {
     dragging: false,
     pressedEdge: null,
     wallPress: 0,
+    angleDeg: 0,
+    angularVel: 0,
+    impactScaleX: 1,
+    impactScaleY: 1,
+    impactVelX: 0,
+    impactVelY: 0,
+    hitEdge: null,
+    impactStrength: 0,
+  };
+}
+
+function normalizeAngleDeg(deg: number): number {
+  let a = ((deg + 180) % 360 + 360) % 360 - 180;
+  if (Object.is(a, -0)) a = 0;
+  return a;
+}
+
+function stepImpactAndRagdoll(params: {
+  dt: number;
+  vx: number;
+  vy: number;
+  angleDeg: number;
+  angularVel: number;
+  impactScaleX: number;
+  impactScaleY: number;
+  impactVelX: number;
+  impactVelY: number;
+  hitEdge: WallEdge;
+  impactStrength: number;
+}): {
+  angleDeg: number;
+  angularVel: number;
+  impactScaleX: number;
+  impactScaleY: number;
+  impactVelX: number;
+  impactVelY: number;
+} {
+  const { dt, vx, vy, hitEdge, impactStrength } = params;
+  let { angleDeg, angularVel, impactScaleX, impactScaleY, impactVelX, impactVelY } = params;
+
+  // Apply crisp perpendicular elastic squash-and-stretch on wall/viewport bounce (~0.78 / 1.22)
+  if (hitEdge && impactStrength > 0) {
+    const s = Math.max(0.28, Math.min(1, impactStrength));
+    if (hitEdge === "left" || hitEdge === "right") {
+      impactScaleX = Math.max(0.76, 1 - 0.22 * s);
+      impactScaleY = Math.min(1.24, 1 + 0.22 * s);
+      impactVelX += 1.55 * s;
+      impactVelY -= 1.55 * s;
+      angularVel = -angularVel * 0.65 + (hitEdge === "left" ? 1 : -1) * vy * 240;
+    } else {
+      impactScaleY = Math.max(0.76, 1 - 0.22 * s);
+      impactScaleX = Math.min(1.24, 1 + 0.22 * s);
+      impactVelY += 1.55 * s;
+      impactVelX -= 1.55 * s;
+      angularVel = -angularVel * 0.65 + (hitEdge === "bottom" ? 1 : -1) * vx * 240;
+    }
+    angularVel = Math.max(-520, Math.min(520, angularVel));
+  }
+
+  // Elastic damped harmonic spring returning impactScale back to (1, 1) over ~260ms
+  const sx: SpringScalar = { value: impactScaleX, velocity: impactVelX };
+  const sy: SpringScalar = { value: impactScaleY, velocity: impactVelY };
+  stepSpringInPlace(sx, 1, 290, 15.5, dt);
+  stepSpringInPlace(sy, 1, 290, 15.5, dt);
+  impactScaleX = Math.max(0.72, Math.min(1.28, sx.value));
+  impactScaleY = Math.max(0.72, Math.min(1.28, sy.value));
+  impactVelX = sx.velocity;
+  impactVelY = sy.velocity;
+  if (Math.abs(impactScaleX - 1) < 0.002 && Math.abs(impactVelX) < 0.02) {
+    impactScaleX = 1;
+    impactVelX = 0;
+  }
+  if (Math.abs(impactScaleY - 1) < 0.002 && Math.abs(impactVelY) < 0.02) {
+    impactScaleY = 1;
+    impactVelY = 0;
+  }
+
+  // Ragdoll flight tumble when moving fast; gentle shortest-path self-righting back to 0deg when slow
+  const speed = Math.hypot(vx, vy);
+  if (speed >= 0.14) {
+    angularVel *= Math.exp(-1.65 * dt);
+    angleDeg += angularVel * dt;
+  } else {
+    const shortest = normalizeAngleDeg(angleDeg);
+    const restoreAccel = -shortest * 26 - angularVel * 6.0;
+    angularVel += restoreAccel * dt;
+    angleDeg = shortest + angularVel * dt;
+    if (Math.abs(angleDeg) < 0.18 && Math.abs(angularVel) < 0.6) {
+      angleDeg = 0;
+      angularVel = 0;
+    }
+  }
+
+  return {
+    angleDeg,
+    angularVel,
+    impactScaleX,
+    impactScaleY,
+    impactVelX,
+    impactVelY,
   };
 }
 
@@ -240,24 +401,89 @@ export function stepSpringInPlace(
 }
 
 /**
- * Triggers a plush poke squish-and-rebound impulse with > < happy squint.
- * Consecutive clicks 1..4 softly escalate bounce & playful wobble leading up to click 5 *POOF!*.
+ * Picks a randomized non-repeating click reaction from the 5-reaction pool.
+ */
+export function pickNextPlushPokeReaction(
+  lastReaction: PlushPokeReaction | null,
+): PlushPokeReaction {
+  const candidates = PLUSH_POKE_REACTIONS.filter((r) => r !== lastReaction);
+  return candidates[Math.floor(Math.random() * candidates.length)] ?? "squish-pop";
+}
+
+/**
+ * Triggers a varied non-repeating plush click reaction (combo steps 1..4) across
+ * squish-pop, hop-twirl, shy-lean, giggle-wiggle, and camera-boop.
  */
 export function triggerPlushPoke(
   physics: PlushPhysicsState,
   hitOffsetX = 0,
   comboStep = 1
-): void {
+): PlushPokeReaction {
   const safeStep = Math.max(1, Math.min(POOF_COMBO_TARGET, comboStep));
-  const boost = 1 + (safeStep - 1) * 0.14;
-  physics.squash.velocity -= 6.8 * boost;
-  physics.squash.value = Math.max(-0.28, physics.squash.value - 0.14 * Math.min(1.25, boost));
-  physics.leanX.velocity += -hitOffsetX * 3.2 * boost;
-  physics.twistZ.velocity += (safeStep % 2 === 0 ? 1 : -1) * (safeStep - 1) * 1.4;
-  physics.earFlop.velocity += 5.4 * boost;
-  physics.ringWobbleX.velocity += 4.2 * boost;
-  physics.ringWobbleZ.velocity += (hitOffsetX >= 0 ? 1 : -1) * 3.8 * boost;
-  physics.squintTimerSec = 0.72;
+  const boost = 1 + (safeStep - 1) * 0.1;
+  const reaction = pickNextPlushPokeReaction(physics.lastPokeReaction);
+  const sign = hitOffsetX >= 0 ? 1 : -1;
+
+  physics.lastPokeReaction = reaction;
+  physics.activePokeReaction = reaction;
+  physics.pokeReactionSign = sign;
+  physics.squintTimerSec = 0;
+  physics.happyTimerSec = 0;
+  physics.pokeStarryTimerSec = 0;
+
+  switch (reaction) {
+    case "squish-pop":
+      physics.pokeReactionDurationSec = 0.62;
+      physics.pokeReactionTimerSec = 0.62;
+      physics.squash.velocity -= 7.2 * boost;
+      physics.squash.value = Math.max(-0.28, physics.squash.value - 0.16 * Math.min(1.25, boost));
+      physics.leanX.velocity += -hitOffsetX * 2.8 * boost;
+      physics.earFlop.velocity += 5.8 * boost;
+      physics.ringWobbleX.velocity += 4.2 * boost;
+      physics.squintTimerSec = 0.66;
+      break;
+    case "hop-twirl":
+      physics.pokeReactionDurationSec = 0.72;
+      physics.pokeReactionTimerSec = 0.72;
+      physics.squash.velocity += 6.2 * boost;
+      physics.earFlop.velocity += 7.2 * boost;
+      physics.twistZ.velocity += sign * 3.8;
+      physics.ringWobbleZ.velocity += sign * 4.8;
+      physics.happyTimerSec = 0.82;
+      break;
+    case "shy-lean":
+      physics.pokeReactionDurationSec = 0.68;
+      physics.pokeReactionTimerSec = 0.68;
+      physics.squash.velocity -= 3.6 * boost;
+      physics.leanX.velocity += -sign * 4.4 * boost;
+      physics.leanY.velocity -= 3.4 * boost;
+      physics.twistZ.velocity += -sign * 3.2;
+      physics.earFlop.velocity += 8.6 * boost;
+      physics.ringWobbleX.velocity -= 4.2;
+      physics.squintTimerSec = 0.72;
+      break;
+    case "giggle-wiggle":
+      physics.pokeReactionDurationSec = 0.7;
+      physics.pokeReactionTimerSec = 0.7;
+      physics.squash.velocity -= 4.4 * boost;
+      physics.twistZ.velocity += sign * 5.6 * boost;
+      physics.earFlop.velocity += 6.8 * boost;
+      physics.ringWobbleZ.velocity += sign * 5.8;
+      physics.happyTimerSec = 0.82;
+      break;
+    case "camera-boop":
+      physics.pokeReactionDurationSec = 0.64;
+      physics.pokeReactionTimerSec = 0.64;
+      physics.squash.velocity += 4.8 * boost;
+      physics.leanY.velocity += 3.8 * boost;
+      physics.earFlop.velocity += 5.2 * boost;
+      physics.ringWobbleX.velocity += 6.6 * boost;
+      physics.ringWobbleZ.velocity += sign * 3.8;
+      physics.pokeStarryTimerSec = 0.74;
+      break;
+  }
+
+  return reaction;
 }
 
 /**
@@ -295,13 +521,18 @@ export function triggerPlushHappy(physics: PlushPhysicsState): void {
 }
 
 /**
- * Feeds pointer drag deltas (relative to mascot center) to detect rapid
- * circular rubbing -> dizzy spiral eyes + twist. Returns true when dizzy triggers.
+ * Feeds pointer drag or rapid circular hover deltas (relative to mascot center) to detect
+ * rapid circular rubbing -> dizzy spiral eyes + twist. Returns true when dizzy triggers.
  */
 export function feedCircularRubSample(
   physics: PlushPhysicsState,
   relX: number,
-  relY: number
+  relY: number,
+  opts?: {
+    dtSec?: number;
+    minAngularSpeedRadPerSec?: number;
+    thresholdRad?: number;
+  }
 ): boolean {
   const radius = Math.hypot(relX, relY);
   if (radius < 14) return false;
@@ -317,17 +548,29 @@ export function feedCircularRubSample(
   while (delta < -Math.PI) delta += Math.PI * 2;
   physics.lastDragAngle = angle;
 
-  if (Math.abs(delta) > 0.03 && Math.abs(delta) < 1.35) {
-    physics.rubAngleAccum += Math.abs(delta);
-    physics.twistZ.velocity += delta * 2.8;
-    physics.earFlop.velocity += delta * 2.2;
+  const minSpeed = opts?.minAngularSpeedRadPerSec ?? 0;
+  const dt = opts?.dtSec ?? 0;
+  if (minSpeed > 0 && dt > 0) {
+    const angularSpeed = Math.abs(delta) / Math.max(0.004, dt);
+    if (angularSpeed < minSpeed) {
+      physics.rubAngleAccum = Math.max(0, physics.rubAngleAccum - dt * 4.2);
+      return false;
+    }
   }
 
-  if (physics.rubAngleAccum >= DIZZY_RUB_THRESHOLD_RAD) {
+  if (Math.abs(delta) > 0.03 && Math.abs(delta) < 1.35) {
+    physics.rubAngleAccum += Math.abs(delta);
+    physics.twistZ.velocity += delta * (minSpeed > 0 ? 1.4 : 2.8);
+    physics.earFlop.velocity += delta * (minSpeed > 0 ? 1.1 : 2.2);
+  }
+
+  const threshold = opts?.thresholdRad ?? DIZZY_RUB_THRESHOLD_RAD;
+  if (physics.rubAngleAccum >= threshold) {
     physics.rubAngleAccum = 0;
     physics.dizzyTimerSec = 2.4;
     physics.shakeOffTimerSec = 0;
     physics.squintTimerSec = 0;
+    physics.pokeStarryTimerSec = 0;
     physics.twistZ.velocity += 4.5;
     physics.ringWobbleZ.velocity += 5.5;
     return true;
@@ -526,16 +769,17 @@ export function evaluateRoomWallPress(
 
 /**
  * Steps free edge-to-edge room roaming inside the panoramic studio room
- * with soft wall & studio-desk bounces.
+ * with soft wall & studio-desk bounces, elastic impact squash-and-stretch,
+ * and ragdoll flight spin with gentle self-righting.
  */
 export function stepRoomRoam(
   room: RoomRoamState,
   dtSec: number,
   elapsedSec: number,
   bounds?: RoomNormalizedBounds
-): { next: RoomRoamState; bouncedEdge: WallEdge } {
+): { next: RoomRoamState; bouncedEdge: WallEdge; impactStrength: number } {
   if (room.dragging) {
-    return { next: room, bouncedEdge: null };
+    return { next: room, bouncedEdge: null, impactStrength: 0 };
   }
 
   const dt = Math.min(Math.max(dtSec, 0.001), 0.05);
@@ -562,25 +806,44 @@ export function stepRoomRoam(
   const maxY = bounds?.maxY ?? 0.74;
 
   let bouncedEdge: WallEdge = null;
+  let impactStrength = 0;
   if (x < minX) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vx) / 0.85));
     x = minX;
-    vx = Math.abs(vx) * 0.58;
+    vx = Math.abs(vx) * 0.62;
     bouncedEdge = "left";
   } else if (x > maxX) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vx) / 0.85));
     x = maxX;
-    vx = -Math.abs(vx) * 0.58;
+    vx = -Math.abs(vx) * 0.62;
     bouncedEdge = "right";
   }
 
   if (y < minY) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vy) / 0.85));
     y = minY;
-    vy = Math.abs(vy) * 0.52;
+    vy = Math.abs(vy) * 0.56;
     bouncedEdge = "top";
   } else if (y > maxY) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vy) / 0.85));
     y = maxY;
-    vy = -Math.abs(vy) * 0.52;
+    vy = -Math.abs(vy) * 0.56;
     bouncedEdge = "bottom";
   }
+
+  const dyn = stepImpactAndRagdoll({
+    dt,
+    vx,
+    vy,
+    angleDeg: room.angleDeg ?? 0,
+    angularVel: room.angularVel ?? 0,
+    impactScaleX: room.impactScaleX ?? 1,
+    impactScaleY: room.impactScaleY ?? 1,
+    impactVelX: room.impactVelX ?? 0,
+    impactVelY: room.impactVelY ?? 0,
+    hitEdge: bouncedEdge,
+    impactStrength: bouncedEdge ? Math.max(0.32, impactStrength) : 0,
+  });
 
   return {
     next: {
@@ -591,8 +854,17 @@ export function stepRoomRoam(
       dragging: false,
       pressedEdge: null,
       wallPress: 0,
+      angleDeg: dyn.angleDeg,
+      angularVel: dyn.angularVel,
+      impactScaleX: dyn.impactScaleX,
+      impactScaleY: dyn.impactScaleY,
+      impactVelX: dyn.impactVelX,
+      impactVelY: dyn.impactVelY,
+      hitEdge: bouncedEdge,
+      impactStrength: bouncedEdge ? Math.max(0.32, impactStrength) : 0,
     },
     bouncedEdge,
+    impactStrength: bouncedEdge ? Math.max(0.32, impactStrength) : 0,
   };
 }
 
@@ -615,6 +887,15 @@ export function stepPlushPhysics(
   if (physics.celebrateTimerSec > 0) {
     physics.celebrateTimerSec = Math.max(0, physics.celebrateTimerSec - dt);
   }
+  if (physics.pokeStarryTimerSec > 0) {
+    physics.pokeStarryTimerSec = Math.max(0, physics.pokeStarryTimerSec - dt);
+  }
+  if (physics.pokeReactionTimerSec > 0) {
+    physics.pokeReactionTimerSec = Math.max(0, physics.pokeReactionTimerSec - dt);
+    if (physics.pokeReactionTimerSec === 0) {
+      physics.activePokeReaction = null;
+    }
+  }
   if (physics.poofSpinTimerSec > 0) {
     physics.poofSpinTimerSec = Math.max(0, physics.poofSpinTimerSec - dt);
   }
@@ -629,7 +910,7 @@ export function stepPlushPhysics(
     physics.shakeOffTimerSec = Math.max(0, physics.shakeOffTimerSec - dt);
   }
 
-  physics.rubAngleAccum = Math.max(0, physics.rubAngleAccum - dt * 1.4);
+  physics.rubAngleAccum = Math.max(0, physics.rubAngleAccum - dt * 2.4);
 
   if (reducedMotion) {
     physics.squash.value = 0;
@@ -669,6 +950,7 @@ export function resolveActiveEyeExpression(
   override?: KuroEyeExpression
 ): KuroEyeExpression {
   if (physics.dizzyTimerSec > 0) return "dizzy";
+  if (physics.pokeStarryTimerSec > 0) return "starry";
   if (physics.squintTimerSec > 0) return "squint";
   if (physics.celebrateTimerSec > 0) return "starry";
   if (physics.happyTimerSec > 0) return "happy";
@@ -677,7 +959,7 @@ export function resolveActiveEyeExpression(
 
 /**
  * Steps free-roaming escaped plush Kuro floating/toss physics with soft
- * viewport edge bouncing.
+ * viewport edge bouncing, elastic impact squash-and-stretch, and ragdoll spin.
  */
 export function stepFreeRoamBody(
   body: FreeRoamBodyState,
@@ -704,21 +986,46 @@ export function stepFreeRoamBody(
   const minY = 0.13;
   const maxY = 0.84;
 
+  let hitEdge: WallEdge = null;
+  let impactStrength = 0;
+
   if (x < minX) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vx) / 0.85));
     x = minX;
     vx = Math.abs(vx) * 0.72 + 0.04;
+    hitEdge = "left";
   } else if (x > maxX) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vx) / 0.85));
     x = maxX;
     vx = -Math.abs(vx) * 0.72 - 0.04;
+    hitEdge = "right";
   }
 
   if (y < minY) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vy) / 0.85));
     y = minY;
     vy = Math.abs(vy) * 0.72 + 0.04;
+    hitEdge = "top";
   } else if (y > maxY) {
+    impactStrength = Math.max(impactStrength, Math.min(1, Math.abs(vy) / 0.85));
     y = maxY;
     vy = -Math.abs(vy) * 0.72 - 0.04;
+    hitEdge = "bottom";
   }
+
+  const dyn = stepImpactAndRagdoll({
+    dt,
+    vx,
+    vy,
+    angleDeg: body.angleDeg ?? 0,
+    angularVel: body.angularVel ?? spinVel * 95,
+    impactScaleX: body.impactScaleX ?? 1,
+    impactScaleY: body.impactScaleY ?? 1,
+    impactVelX: body.impactVelX ?? 0,
+    impactVelY: body.impactVelY ?? 0,
+    hitEdge,
+    impactStrength: hitEdge ? Math.max(0.32, impactStrength) : 0,
+  });
 
   return {
     x,
@@ -727,5 +1034,13 @@ export function stepFreeRoamBody(
     vy,
     dragging: false,
     spinVel,
+    angleDeg: dyn.angleDeg,
+    angularVel: dyn.angularVel,
+    impactScaleX: dyn.impactScaleX,
+    impactScaleY: dyn.impactScaleY,
+    impactVelX: dyn.impactVelX,
+    impactVelY: dyn.impactVelY,
+    hitEdge,
+    impactStrength: hitEdge ? Math.max(0.32, impactStrength) : 0,
   };
 }

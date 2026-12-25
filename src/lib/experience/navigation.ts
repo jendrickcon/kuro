@@ -20,9 +20,9 @@ export function hashToScreen(hash: string): KuroScreen | null {
   return null;
 }
 
-/** Hide mobile bottom navigation during active preparation or portrait player thumb-zone mode. */
+/** Hide mobile bottom navigation only during portrait player thumb-zone mode. */
 export function shouldShowMobileBottomNav(screen: KuroScreen): boolean {
-  return screen === "home" || screen === "create" || screen === "episodes";
+  return screen === "home" || screen === "create" || screen === "prepare" || screen === "episodes";
 }
 
 /** Hide browse header on mobile viewports (< 768px) during immersive portrait playback. */

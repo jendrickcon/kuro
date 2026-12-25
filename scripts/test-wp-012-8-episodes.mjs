@@ -301,12 +301,19 @@ check(
 // =========================================================================
 const uniqueTopicIds = new Set(library.EPISODE_STARTER_TOPICS.map((t) => t.id));
 check(
-  "10a. Curated starter pool has 12-15 unique college-study items with valid prompts",
-  library.EPISODE_STARTER_TOPICS.length >= 12 &&
-    library.EPISODE_STARTER_TOPICS.length <= 15 &&
+  "10a. Curated starter pool has 24+ unique broad topics with 3+ distinct specific prompts each",
+  library.EPISODE_STARTER_TOPICS.length >= 24 &&
     uniqueTopicIds.size === library.EPISODE_STARTER_TOPICS.length &&
     library.STARTER_TOPIC_BATCH_SIZE === 3 &&
-    library.EPISODE_STARTER_TOPICS.every((t) => t.label.trim().length > 0 && t.prompt.trim().length >= 20),
+    library.EPISODE_STARTER_TOPICS.every(
+      (t) =>
+        t.label.trim().length > 0 &&
+        Array.isArray(t.prompts) &&
+        t.prompts.length >= 3 &&
+        new Set(t.prompts.map((p) => p.trim())).size === t.prompts.length &&
+        t.prompts.every((p) => p.trim().length >= 20) &&
+        t.prompt === t.prompts[0],
+    ),
 );
 
 const initA = library.getInitialStarterTopicBatch();
@@ -403,12 +410,14 @@ const featuredSection = episodesSrc.slice(
   episodesSrc.indexOf('data-kuro-episodes-featured="true"'),
   episodesSrc.indexOf('data-kuro-episodes-recent="true"'),
 );
-const previewButtonMatch = featuredSection.match(/<button[\s\S]*?<EpisodeMiniThumbnail[\s\S]*?<\/button>/);
+const heroArticleMatch = featuredSection.match(/<article[\s\S]*?data-kuro-episodes-hero-split="true"[\s\S]*?<\/article>/);
+const heroCardButtonCount = heroArticleMatch ? (heroArticleMatch[0].match(/<button\b/g) ?? []).length : 0;
 check(
   "13. Featured preview renders horizontal split Continue Watching / Recently Created hero with EpisodeMiniThumbnail and zero external Play buttons inside thumbnail",
   thumbSrc.includes("EpisodeMiniThumbnail") &&
-    Boolean(previewButtonMatch) &&
-    (previewButtonMatch[0].match(/<button\b/g) ?? []).length === 1 &&
+    Boolean(heroArticleMatch) &&
+    heroCardButtonCount === 1 &&
+    heroArticleMatch[0].includes("<EpisodeMiniThumbnail") &&
     episodesSrc.includes('data-kuro-episodes-hero-split="true"') &&
     episodesSrc.includes("sm:grid-cols-[300px_minmax(0,1fr)]") &&
     episodesSrc.includes('"Continue Watching"') &&

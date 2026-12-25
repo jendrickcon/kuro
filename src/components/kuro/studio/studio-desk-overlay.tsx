@@ -7,7 +7,7 @@ import type { StudioArtStyle, StudioCastStyle } from "@/lib/experience/studio-st
 const PIXEL_INK = "#111014";
 const SKETCH_INK = "#231F2B";
 
-export type StudioDeskMode = "wide" | "solo" | "split-left" | "split-right" | "strip";
+export type StudioDeskMode = "wide" | "wide-3" | "solo" | "split-left" | "split-right" | "strip";
 
 export interface StudioDeskOverlayProps {
   artStyle: StudioArtStyle;
@@ -107,10 +107,11 @@ export function StudioDeskOverlay({
   const micLedOn = isSketch ? SKETCH_INK : isRiso ? RISO_PALETTE.coral : isNoir ? "#EF4444" : "#FF7849";
 
   const isSplit = mode === "split-left" || mode === "split-right";
+  const isWide3 = mode === "wide-3";
   const isStrip = mode === "strip";
-  const showLaptop = mode === "wide";
+  const showLaptop = mode === "wide" || isWide3;
   const showLeftProps = mode !== "split-right" && !isStrip;
-  const showRightProps = mode === "wide" || mode === "split-right";
+  const showRightProps = mode === "wide" || isWide3 || mode === "split-right";
 
   const propFilter =
     reducedMotion
@@ -123,7 +124,7 @@ export function StudioDeskOverlay({
             ? `url(#sketch-wobble-${uid})`
             : undefined;
 
-  // Map viewBox to full-width 540x160 or split-left / split-right independent clipped half 270x160
+  // Map viewBox to full-width 540x160, zoomed-out wide-3 680x176, or split-left / split-right 270x145
   const vb =
     mode === "split-left"
       ? "0 55 270 145"
@@ -131,7 +132,12 @@ export function StudioDeskOverlay({
         ? "270 55 270 145"
         : isStrip
           ? "0 132 540 52"
-          : "0 48 540 162";
+          : isWide3
+            ? "-70 46 680 176"
+            : "0 48 540 162";
+
+  const deskX = isWide3 ? -90 : 0;
+  const deskW = isWide3 ? 720 : 540;
 
   const content = (
     <g
@@ -151,7 +157,7 @@ export function StudioDeskOverlay({
 
       {/* Left Boom Mic + Left Coffee Mug */}
       {showLeftProps && (
-        <g filter={propFilter}>
+        <g transform={isWide3 ? "translate(-52, 0)" : undefined} filter={propFilter}>
           {isRiso && (
             <path
               d="M-12 48 L46 98 L82 74"
@@ -239,7 +245,7 @@ export function StudioDeskOverlay({
 
       {/* Right Boom Mic + Right Coffee Mug */}
       {showRightProps && (
-        <g filter={propFilter}>
+        <g transform={isWide3 ? "translate(52, 0)" : undefined} filter={propFilter}>
           {isRiso && (
             <path
               d="M552 48 L494 98 L458 74"
@@ -372,23 +378,23 @@ export function StudioDeskOverlay({
                   : undefined
         }
       >
-        {isRiso && <rect x="0" y="141.5" width="540" height="17" fill={RISO_PALETTE.marigold} opacity="0.52" />}
+        {isRiso && <rect x={deskX} y="141.5" width={deskW} height="17" fill={RISO_PALETTE.marigold} opacity="0.52" />}
         <rect
-          x="0"
+          x={deskX}
           y="144"
-          width="540"
+          width={deskW}
           height="16"
           rx={isClay && !isSplit ? 6 : 0}
           fill={deskTop}
           stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : "none"}
           strokeWidth={isPixel ? 4.2 : isSketch ? 2.8 : 0}
         />
-        <rect x="0" y="144" width="540" height="4.5" fill={deskHighlight} opacity={isPixel ? 1 : 0.88} />
+        <rect x={deskX} y="144" width={deskW} height="4.5" fill={deskHighlight} opacity={isPixel ? 1 : 0.88} />
         {/* Art-Style Broadcast Desk Fascia & Apron Texture */}
         <rect
-          x="0"
+          x={deskX}
           y="160"
-          width="540"
+          width={deskW}
           height="64"
           fill={deskBody}
           stroke={isPixel ? PIXEL_INK : isSketch ? SKETCH_INK : "none"}
@@ -397,9 +403,9 @@ export function StudioDeskOverlay({
 
         {/* Subtle under-lip cast shadow anchoring desktop overhang */}
         <rect
-          x="0"
+          x={deskX}
           y="160"
-          width="540"
+          width={deskW}
           height={isPixel ? 6 : 8}
           fill={deskBodyDark}
           opacity={isSketch ? 0.24 : isPixel ? 0.55 : 0.48}
@@ -409,14 +415,14 @@ export function StudioDeskOverlay({
         {!isRiso && !isPaper && !isPixel && !isClay && !isSketch && (
           <g pointerEvents="none">
             <rect
-              x="0"
+              x={deskX}
               y="172"
-              width="540"
+              width={deskW}
               height="3.5"
               fill={isNoir ? "#09090D" : "#341520"}
               opacity="0.72"
             />
-            {[54, 108, 162, 216, 270, 324, 378, 432, 486].map((slatX) => (
+            {[-54, 0, 54, 108, 162, 216, 270, 324, 378, 432, 486, 540, 594].map((slatX) => (
               <g key={slatX} opacity="0.46">
                 <line
                   x1={slatX}
@@ -438,9 +444,9 @@ export function StudioDeskOverlay({
               </g>
             ))}
             <rect
-              x="0"
+              x={deskX}
               y="204"
-              width="540"
+              width={deskW}
               height="2"
               fill={deskHighlight}
               opacity="0.16"
@@ -451,8 +457,8 @@ export function StudioDeskOverlay({
         {/* Pixel Art: crisp stepped bevel trim, 4px mortar seams & console vent bars */}
         {isPixel && (
           <g shapeRendering="crispEdges" pointerEvents="none">
-            <rect x="0" y="166" width="540" height="4" fill={deskHighlight} opacity="0.28" />
-            {[90, 180, 270, 360, 450].map((seamX) => (
+            <rect x={deskX} y="166" width={deskW} height="4" fill={deskHighlight} opacity="0.28" />
+            {[0, 90, 180, 270, 360, 450, 540].map((seamX) => (
               <rect
                 key={seamX}
                 x={seamX - 2}
@@ -463,7 +469,7 @@ export function StudioDeskOverlay({
                 opacity="0.78"
               />
             ))}
-            {[36, 132, 232, 312, 408, 496].map((ventX) => (
+            {[-48, 36, 132, 232, 312, 408, 496, 572].map((ventX) => (
               <g key={ventX} opacity="0.45">
                 <rect x={ventX} y="182" width="16" height="4" fill={PIXEL_INK} />
                 <rect x={ventX} y="190" width="16" height="4" fill={PIXEL_INK} />
@@ -476,45 +482,45 @@ export function StudioDeskOverlay({
           <g pointerEvents="none">
             {!isSplit && (
               <>
-                <rect x="270" y="144" width="270" height="80" fill={deskBodyDark} opacity="0.34" />
+                <rect x="270" y="144" width={deskW / 2} height="80" fill={deskBodyDark} opacity="0.34" />
                 <line x1="270" y1="144" x2="270" y2="224" stroke="#FFFFFF" strokeWidth="1.2" opacity="0.28" />
               </>
             )}
-            <line x1="0" y1="186" x2="540" y2="186" stroke="#FFFFFF" strokeWidth="1.1" opacity="0.22" />
-            <line x1="0" y1="187.5" x2="540" y2="187.5" stroke="#140D07" strokeWidth="1.4" opacity="0.32" />
-            <rect x="0" y="144" width="540" height="80" fill={`url(#paper-grain-${uid})`} opacity="0.65" />
+            <line x1={deskX} y1="186" x2={deskX + deskW} y2="186" stroke="#FFFFFF" strokeWidth="1.1" opacity="0.22" />
+            <line x1={deskX} y1="187.5" x2={deskX + deskW} y2="187.5" stroke="#140D07" strokeWidth="1.4" opacity="0.32" />
+            <rect x={deskX} y="144" width={deskW} height="80" fill={`url(#paper-grain-${uid})`} opacity="0.65" />
           </g>
         )}
 
         {isRiso && (
           <g pointerEvents="none">
-            <rect x="0" y="160" width="540" height="18" fill={`url(#riso-dots-heavy-${uid})`} opacity="0.42" />
+            <rect x={deskX} y="160" width={deskW} height="18" fill={`url(#riso-dots-heavy-${uid})`} opacity="0.42" />
             <rect
-              x="0"
+              x={deskX}
               y="182"
-              width="540"
+              width={deskW}
               height="3"
               fill={isNoir ? "#A1A1AA" : RISO_PALETTE.coral}
               opacity="0.45"
             />
-            <rect x="0" y="144" width="540" height="80" fill={`url(#riso-screen-papertooth-${uid})`} opacity="0.72" />
+            <rect x={deskX} y="144" width={deskW} height="80" fill={`url(#riso-screen-papertooth-${uid})`} opacity="0.72" />
           </g>
         )}
 
         {isSketch && (
           <g pointerEvents="none">
-            <line x1="0" y1="176" x2="540" y2="176" stroke={SKETCH_INK} strokeWidth="2" opacity="0.65" />
-            <line x1="0" y1="202" x2="540" y2="202" stroke={SKETCH_INK} strokeWidth="1.5" opacity="0.45" />
-            <rect x="0" y="160" width="540" height="64" fill={`url(#sketch-hatch-${uid})`} opacity="0.56" />
-            <rect x="0" y="144" width="540" height="16" fill={isNoir ? "#CBD5E1" : "#F9E28B"} opacity="0.24" />
+            <line x1={deskX} y1="176" x2={deskX + deskW} y2="176" stroke={SKETCH_INK} strokeWidth="2" opacity="0.65" />
+            <line x1={deskX} y1="202" x2={deskX + deskW} y2="202" stroke={SKETCH_INK} strokeWidth="1.5" opacity="0.45" />
+            <rect x={deskX} y="160" width={deskW} height="64" fill={`url(#sketch-hatch-${uid})`} opacity="0.56" />
+            <rect x={deskX} y="144" width={deskW} height="16" fill={isNoir ? "#CBD5E1" : "#F9E28B"} opacity="0.24" />
           </g>
         )}
 
         {isClay && (
           <g pointerEvents="none">
-            <rect x="0" y="144" width="540" height="80" fill={`url(#clay-grain-${uid})`} opacity="0.4" />
-            <rect x="14" y="174" width="512" height="10" rx="5" fill={deskBodyDark} opacity="0.42" />
-            <rect x="16" y="184" width="508" height="2" rx="1" fill="#FFFFFF" opacity="0.16" />
+            <rect x={deskX} y="144" width={deskW} height="80" fill={`url(#clay-grain-${uid})`} opacity="0.4" />
+            <rect x={deskX + 14} y="174" width={deskW - 28} height="10" rx="5" fill={deskBodyDark} opacity="0.42" />
+            <rect x={deskX + 16} y="184" width={deskW - 32} height="2" rx="1" fill="#FFFFFF" opacity="0.16" />
             <ellipse cx={mode === "split-right" ? 405 : 140} cy="148" rx="95" ry="3" fill="#FFFFFF" opacity="0.26" />
           </g>
         )}

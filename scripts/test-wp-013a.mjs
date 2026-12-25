@@ -137,7 +137,7 @@ function createMockCanvasContext() {
 // 1. Six Art Styles, Four Backdrops, Cast Order & Legacy Normalization
 // =========================================================================
 check(
-  "01. Six active Art Styles, 4 Backdrops (no noir-lounge), & Classic-Scholar-Noir-Cat-Dog Cast order",
+  "01. Six active Art Styles, 4 Backdrops (no noir-lounge), & Classic-Scholar-Noir-Pets-Robot-Astro Cast order",
   JSON.stringify(studioStyleMod.STUDIO_ART_STYLE_OPTIONS.map((o) => o.value)) ===
     JSON.stringify([
       "editorial-vector",
@@ -150,7 +150,7 @@ check(
     JSON.stringify(studioStyleMod.STUDIO_BACKDROP_OPTIONS.map((o) => o.value)) ===
       JSON.stringify(["classic-studio", "classroom", "forest", "observatory"]) &&
     JSON.stringify(studioStyleMod.STUDIO_CAST_STYLE_OPTIONS.map((o) => o.value)) ===
-      JSON.stringify(["classic", "scholar", "noir", "cat", "dog"]) &&
+      JSON.stringify(["classic", "scholar", "noir", "pets", "robot", "astro"]) &&
     studioStyleMod.DEFAULT_STUDIO_STYLE_CONFIG.artStyle === "editorial-vector" &&
     !studioStyleMod.STUDIO_ART_STYLE_OPTIONS.some((o) => /kurzgesagt|playful|diorama/i.test(`${o.value} ${o.label} ${o.hint}`)),
 );
@@ -167,8 +167,14 @@ const normalizedLegacyNoir = studioStyleMod.cloneStudioStyleConfig({
   castStyle: "noir",
   displayNames: { leo: "Kai" },
 });
+const normalizedLegacyCat = studioStyleMod.cloneStudioStyleConfig({
+  castStyle: "cat",
+});
+const normalizedLegacyDog = studioStyleMod.cloneStudioStyleConfig({
+  castStyle: "dog",
+});
 check(
-  "02. cloneStudioStyleConfig falls back legacy noir-lounge -> classic-studio & preserves sketchbook / noir",
+  "02. cloneStudioStyleConfig falls back legacy noir-lounge -> classic-studio, cat/dog -> pets & preserves sketchbook / noir",
   normalizedFallback.artStyle === "editorial-vector" &&
     normalizedFallback.backdrop === "classic-studio" &&
     normalizedFallback.castStyle === "classic" &&
@@ -176,7 +182,9 @@ check(
     normalizedLegacyNoir.artStyle === "sketchbook" &&
     normalizedLegacyNoir.backdrop === "classic-studio" &&
     normalizedLegacyNoir.castStyle === "noir" &&
-    normalizedLegacyNoir.displayNames.leo === "Kai",
+    normalizedLegacyNoir.displayNames.leo === "Kai" &&
+    normalizedLegacyCat.castStyle === "pets" &&
+    normalizedLegacyDog.castStyle === "pets",
 );
 
 check(
@@ -462,8 +470,8 @@ for (const artStyle of studioStyleMod.STUDIO_ART_STYLE_IDS) {
 }
 
 check(
-  "09. Full 240-combination matrix (6 ArtStyles × 4 Backdrops × 5 CastStyles × 2/3 hosts) passes MP4 parity without error or leaks",
-  matrixPassed === 240 && matrixPixelBuffered === 40,
+  "09. Full 288-combination matrix (6 ArtStyles × 4 Backdrops × 6 CastStyles × 2/3 hosts) passes MP4 parity without error or leaks",
+  matrixPassed === 288 && matrixPixelBuffered === 48,
   `matrixPassed=${matrixPassed}, matrixPixelBuffered=${matrixPixelBuffered}`,
 );
 

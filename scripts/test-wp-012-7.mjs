@@ -409,9 +409,9 @@ check(
 );
 
 check(
-  "16. Episodes from this session CTA remains visible on Home even when sessionCount === 0 with no Sample CTA",
+  "16. Your Kuro Episodes CTA remains visible on Home (sm+) even when sessionCount === 0 with no Sample CTA",
   !/sessionCount\s*>\s*0\s*\?/.test(homeSrc) &&
-    homeSrc.includes("Episodes from this session") &&
+    homeSrc.includes("Your Kuro Episodes") &&
     !/Try a sample episode/i.test(homeSrc),
 );
 

@@ -11,6 +11,7 @@ import type {
 export interface KuroMascotSvgProps {
   state?: KuroMascotState | SharedMascotState;
   finishMode?: KuroFinishMode;
+  variant?: "full" | "missing-silhouette";
   eyeExpressionOverride?: KuroEyeExpression;
   reducedMotion?: boolean;
   /** Enable subtle 2.5D cursor/hover depth parallax across Kuro's layers */
@@ -29,17 +30,21 @@ function normalizeSvgState(state: KuroMascotState | SharedMascotState): KuroMasc
   return state;
 }
 
+const EYE_Y = 131.5;
+
 /**
  * Reusable sculpted 2.5D animated inline SVG Kuro mascot scaling sharply from 56px to 340px+.
  * Features:
- * - Warm key-light + cool underside-wrap lighting, AO contact shadows, glossy earcup rims, brushed U-yoke, luminous 3D golden base ring
- * - Exact geometry: 4 left, 4 right, 3 top curved dark-navy grille vents, outward-angled cat ears, coral lower buttons, cyan EQ bar strip
- * - Zero-React-re-render 2.5D cursor parallax driven directly via CSS custom properties (`--kuro-px`, `--kuro-py`)
- * - Out-of-phase golden ring levitation, periodic blinks, breathing soundwave smile, pulsing EQ bars, elastic squish/bounce, overflow="visible" zero clipping
+ * - Chibi rounded plush proportions, cozy oatmeal-cream shading, warm rosy cheek blushes inside recessed visor
+ * - Separate SVG positioning `<g transform="translate(...)">` from inner CSS blink `<g className="kuro-25d-blink">`
+ *   so CSS transform animations NEVER override SVG eye translation
+ * - Exact geometry: 4 left, 4 right, 3 top curved dark-navy grille vents, soft cat ears, coral lower buttons, cyan EQ strip
+ * - Zero-React-re-render 2.5D cursor parallax via CSS custom properties (`--kuro-px`, `--kuro-py`)
  */
 export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
   state = "idle",
   finishMode = "plush",
+  variant = "full",
   eyeExpressionOverride = "normal",
   reducedMotion = false,
   enableParallax = true,
@@ -194,28 +199,28 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
 
   const smilePath =
     normalizedState === "recovery"
-      ? "M 122 153 Q 140 155 158 153 Q 176 151 194 153"
+      ? "M 122 157 Q 140 159 158 157 Q 176 155 194 157"
       : normalizedState === "ready"
-        ? "M 116 147 Q 129 164 142 154 Q 158 168 174 154 Q 187 164 200 147"
+        ? "M 116 151 Q 129 167 142 158 Q 158 171 174 158 Q 187 167 200 151"
         : normalizedState === "preparing"
-          ? "M 119 152 Q 132 145 145 156 Q 158 163 171 156 Q 184 145 197 152"
-          : "M 118 149 Q 131 161 144 153 Q 158 164 172 153 Q 185 161 198 149";
+          ? "M 120 156 Q 133 149 146 160 Q 158 166 170 160 Q 183 149 196 156"
+          : "M 119 153 Q 132 164 145 157 Q 158 167 171 157 Q 184 164 197 153";
 
   const haloOpacity =
-    normalizedState === "ready" ? 1 : normalizedState === "recovery" ? 0.68 : 0.92;
+    normalizedState === "ready" ? 1 : normalizedState === "recovery" ? 0.68 : 0.94;
 
   const renderEye = (cx: number, side: -1 | 1) => {
     if (effectiveEyes === "squint") {
       const d =
         side === -1
-          ? `M ${cx - 8.5} 119 L ${cx + 7.5} 127.5 L ${cx - 8.5} 136`
-          : `M ${cx + 8.5} 119 L ${cx - 7.5} 127.5 L ${cx + 8.5} 136`;
+          ? `M ${cx - 9} ${EYE_Y - 8.5} L ${cx + 8} ${EYE_Y} L ${cx - 9} ${EYE_Y + 8.5}`
+          : `M ${cx + 9} ${EYE_Y - 8.5} L ${cx - 8} ${EYE_Y} L ${cx + 9} ${EYE_Y + 8.5}`;
       return (
         <path
           d={d}
           fill="none"
-          stroke="#46F0FF"
-          strokeWidth="4.4"
+          stroke="#4BF2FF"
+          strokeWidth="4.6"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -224,23 +229,23 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
 
     if (effectiveEyes === "dizzy") {
       return (
-        <g transform={`translate(${cx} 127.5)`}>
+        <g transform={`translate(${cx} ${EYE_Y})`}>
           <circle
             cx="0"
             cy="0"
-            r="10.2"
+            r="10.8"
             fill="none"
-            stroke="#46F0FF"
-            strokeWidth="2.5"
-            strokeDasharray="16 5"
+            stroke="#4BF2FF"
+            strokeWidth="2.6"
+            strokeDasharray="17 5"
           />
           <circle
             cx="0"
             cy="0"
-            r="4.8"
+            r="5"
             fill="none"
-            stroke="#46F0FF"
-            strokeWidth="2.4"
+            stroke="#4BF2FF"
+            strokeWidth="2.5"
           />
         </g>
       );
@@ -248,12 +253,12 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
 
     if (effectiveEyes === "starry") {
       return (
-        <g transform={`translate(${cx} 127.5)`}>
+        <g transform={`translate(${cx} ${EYE_Y})`}>
           <path
-            d="M 0 -13.5 C 1.5 -4.2 4.2 -1.5 13.5 0 C 4.2 1.5 1.5 4.2 0 13.5 C -1.5 4.2 -4.2 1.5 -13.5 0 C -4.2 -1.5 -1.5 -4.2 0 -13.5 Z"
-            fill="#46F0FF"
+            d="M 0 -14 C 1.8 -4.4 4.4 -1.8 14 0 C 4.4 1.8 1.8 4.4 0 14 C -1.8 4.4 -4.4 1.8 -14 0 C -4.4 -1.8 -1.8 -4.4 0 -14 Z"
+            fill="#56F3FF"
           />
-          <circle cx="0" cy="0" r="3.4" fill="#F0FDFF" />
+          <circle cx="0" cy="0" r="3.6" fill="#F4FEFF" />
         </g>
       );
     }
@@ -261,10 +266,10 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
     if (effectiveEyes === "happy") {
       return (
         <path
-          d={`M ${cx - 10.5} 131 Q ${cx} 114.5 ${cx + 10.5} 131`}
+          d={`M ${cx - 11} ${EYE_Y + 3.5} Q ${cx} ${EYE_Y - 13} ${cx + 11} ${EYE_Y + 3.5}`}
           fill="none"
-          stroke="#46F0FF"
-          strokeWidth="4.6"
+          stroke="#56F3FF"
+          strokeWidth="4.8"
           strokeLinecap="round"
         />
       );
@@ -273,31 +278,32 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
     if (effectiveEyes === "sleepy") {
       return (
         <path
-          d={`M ${cx - 10} 129 Q ${cx} 133 ${cx + 10} 129`}
+          d={`M ${cx - 10.5} ${EYE_Y + 1.5} Q ${cx} ${EYE_Y + 6} ${cx + 10.5} ${EYE_Y + 1.5}`}
           fill="none"
-          stroke="#46F0FF"
-          strokeWidth="4.2"
+          stroke="#4BF2FF"
+          strokeWidth="4.4"
           strokeLinecap="round"
         />
       );
     }
 
-    // Standard luminous cyan eyes with crisp catchlight + periodic natural blink
+    // Separate SVG position <g> from inner animated blink <g> so CSS transform NEVER overrides translate!
     return (
-      <g
-        transform={`translate(${cx} 127.5)`}
-        className={reducedMotion ? undefined : "kuro-25d-blink"}
-      >
-        <circle
-          cx="0"
-          cy="0"
-          r="10.8"
-          fill={`url(#${uid}-eyeFill)`}
-          stroke="#1998BE"
-          strokeWidth="1.6"
-        />
-        <circle cx="3.6" cy="-3.8" r="3.1" fill="#F2FDFF" />
-        <circle cx="-3.8" cy="3.6" r="1.45" fill="#9AF6FF" opacity="0.82" />
+      <g transform={`translate(${cx} ${EYE_Y})`} data-kuro-svg-eye={side === -1 ? "left" : "right"}>
+        <g className={reducedMotion ? undefined : "kuro-25d-blink"}>
+          <ellipse
+            cx="0"
+            cy="0"
+            rx="10.5"
+            ry="13"
+            fill={`url(#${uid}-eyeFill)`}
+            stroke="#24B7DF"
+            strokeWidth="1.5"
+          />
+          <ellipse cx="0" cy="-2" rx="7.6" ry="8.5" fill="#7BF6FF" opacity="0.28" />
+          <circle cx="3.8" cy="-4.8" r="3.4" fill="#FFFFFF" />
+          <circle cx="-3.6" cy="4.4" r="1.55" fill="#C6FBFF" opacity="0.9" />
+        </g>
       </g>
     );
   };
@@ -317,6 +323,7 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
       data-testid={testId}
       data-mascot-state={normalizedState}
       data-finish-mode={finishMode}
+      data-mascot-variant={variant}
       onMouseEnter={() => interactive && setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={interactive || onClick ? handleClick : undefined}
@@ -325,6 +332,140 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
       } ${className}`}
       style={squishStyle}
     >
+      {variant === "missing-silhouette" ? (
+        <svg
+          viewBox="-16 -18 348 352"
+          overflow="visible"
+          role="img"
+          aria-label={ariaLabel}
+          data-kuro-missing-silhouette="true"
+          className="w-full h-full block overflow-visible"
+        >
+          {/* Floating base ring silhouette */}
+          <g style={ringLayerStyle}>
+            <g className={reducedMotion ? undefined : "kuro-25d-ring-float"}>
+              <ellipse
+                cx="158"
+                cy="279"
+                rx="63"
+                ry="15.5"
+                fill="rgba(168, 162, 158, 0.14)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+              />
+            </g>
+          </g>
+
+          {/* Dashed translucent grey Kuro silhouette + bold friendly "?" */}
+          <g className={reducedMotion ? undefined : "kuro-25d-float"}>
+            <g style={rearLayerStyle}>
+              {/* Cat ears */}
+              <path
+                d="M 86 59 Q 72 20 100 15 Q 119 24 128 49 Z"
+                fill="rgba(168, 162, 158, 0.22)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M 230 59 Q 244 20 216 15 Q 197 24 188 49 Z"
+                fill="rgba(168, 162, 158, 0.22)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+                strokeLinejoin="round"
+              />
+              {/* Headband arch */}
+              <path
+                d="M 55 154 C 52 60, 100 34, 158 34 C 216 34, 264 60, 261 154"
+                fill="none"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+                strokeLinecap="round"
+              />
+              {/* U-yoke */}
+              <path
+                d="M 69 166 L 69 206 C 69 245, 110 258, 158 258 C 206 258, 247 245, 247 206 L 247 166"
+                fill="none"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+                strokeLinecap="round"
+              />
+            </g>
+
+            {/* Body silhouette */}
+            <g style={bodyLayerStyle}>
+              <rect
+                x="78"
+                y="64"
+                width="160"
+                height="174"
+                rx="70"
+                fill="rgba(168, 162, 158, 0.22)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+              />
+            </g>
+
+            {/* Side earcups silhouette */}
+            <g style={cupLayerStyle}>
+              <rect
+                x="38"
+                y="107"
+                width="30"
+                height="66"
+                rx="15"
+                fill="rgba(168, 162, 158, 0.22)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+              />
+              <rect
+                x="248"
+                y="107"
+                width="30"
+                height="66"
+                rx="15"
+                fill="rgba(168, 162, 158, 0.22)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+              />
+            </g>
+
+            {/* Face visor + bold "?" */}
+            <g style={faceLayerStyle}>
+              <rect
+                x="100"
+                y="100"
+                width="116"
+                height="76"
+                rx="27"
+                fill="rgba(120, 113, 108, 0.16)"
+                stroke="rgba(214, 211, 209, 0.58)"
+                strokeWidth="2.5"
+                strokeDasharray="7 6"
+              />
+              <text
+                x="158"
+                y="153"
+                textAnchor="middle"
+                fill="rgba(231, 229, 228, 0.86)"
+                fontSize="58"
+                fontWeight="800"
+                fontFamily="system-ui, -apple-system, sans-serif"
+              >
+                ?
+              </text>
+            </g>
+          </g>
+        </svg>
+      ) : (
       <svg
         viewBox="-16 -18 348 352"
         overflow="visible"
@@ -335,115 +476,115 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
         <defs>
           {/* Warm Studio Back Keylight Aura */}
           <radialGradient id={`${uid}-backGlow`} cx="50%" cy="46%" r="52%">
-            <stop offset="0%" stopColor="#F5BE58" stopOpacity="0.22" />
+            <stop offset="0%" stopColor="#F8C868" stopOpacity="0.24" />
             <stop offset="52%" stopColor="#D94B2B" stopOpacity="0.08" />
             <stop offset="100%" stopColor="#141210" stopOpacity="0" />
           </radialGradient>
 
-          {/* 2.5D Sculpted Capsule Shell: Warm Top-Left Key Light + Rich Shadow Core */}
+          {/* 2.5D Sculpted Chibi Capsule Shell: Cozy Oatmeal-Cream Plush vs Satin Studio */}
           <linearGradient id={`${uid}-shellMain`} x1="16%" y1="6%" x2="86%" y2="94%">
-            <stop offset="0%" stopColor={isPlush ? "#FFF9EE" : "#F3F8FD"} />
-            <stop offset="32%" stopColor={isPlush ? "#F2E6D1" : "#D4E2F1"} />
-            <stop offset="72%" stopColor={isPlush ? "#D2BEA0" : "#98B0CA"} />
-            <stop offset="100%" stopColor={isPlush ? "#9B866B" : "#5F758E"} />
+            <stop offset="0%" stopColor={isPlush ? "#FFFBF2" : "#F5FAFE"} />
+            <stop offset="34%" stopColor={isPlush ? "#F7EBDA" : "#DAE6F4"} />
+            <stop offset="72%" stopColor={isPlush ? "#DFCCB0" : "#A4BAD2"} />
+            <stop offset="100%" stopColor={isPlush ? "#B49C7E" : "#6D849E"} />
           </linearGradient>
 
           {/* Cool Underside-Wrap Bounce Light across Bottom Rim */}
           <radialGradient id={`${uid}-coolWrap`} cx="50%" cy="94%" r="56%">
-            <stop offset="0%" stopColor="#56D8F5" stopOpacity="0.24" />
-            <stop offset="55%" stopColor="#3B6BE8" stopOpacity="0.1" />
+            <stop offset="0%" stopColor="#6CE2FA" stopOpacity="0.22" />
+            <stop offset="55%" stopColor="#3B6BE8" stopOpacity="0.09" />
             <stop offset="100%" stopColor="#1E293B" stopOpacity="0" />
           </radialGradient>
 
-          {/* Warm Top-Left Specular Sheen on Capsule */}
+          {/* Soft Warm Top-Left Specular Sheen on Capsule */}
           <radialGradient id={`${uid}-keySheen`} cx="30%" cy="18%" r="48%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.52" />
-            <stop offset="60%" stopColor="#FFF6E5" stopOpacity="0.12" />
-            <stop offset="100%" stopColor="#FFF6E5" stopOpacity="0" />
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity={isPlush ? "0.46" : "0.58"} />
+            <stop offset="60%" stopColor="#FFF7E8" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#FFF7E8" stopOpacity="0" />
           </radialGradient>
 
-          {/* Ambient Occlusion Shadow Beneath Navy Headband */}
+          {/* Soft Ambient Occlusion Shadow Beneath Navy Headband */}
           <linearGradient id={`${uid}-topAo`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#0D1426" stopOpacity="0.42" />
-            <stop offset="100%" stopColor="#0D1426" stopOpacity="0" />
+            <stop offset="0%" stopColor="#101A30" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#101A30" stopOpacity="0" />
           </linearGradient>
 
           {/* Sculpted Navy Cat-Ear Headband */}
           <linearGradient id={`${uid}-navyBand`} x1="12%" y1="4%" x2="88%" y2="96%">
-            <stop offset="0%" stopColor="#2B4785" />
-            <stop offset="42%" stopColor="#192C58" />
-            <stop offset="100%" stopColor="#0C1630" />
+            <stop offset="0%" stopColor="#315296" />
+            <stop offset="44%" stopColor="#1D3366" />
+            <stop offset="100%" stopColor="#0F1B3A" />
           </linearGradient>
 
-          {/* Glossy Cobalt Earcups with Bright Studio Rim Highlight */}
+          {/* Pillowy Cobalt Earcups with Bright Studio Rim Highlight */}
           <linearGradient id={`${uid}-cobaltCup`} x1="14%" y1="8%" x2="88%" y2="92%">
-            <stop offset="0%" stopColor="#568DFF" />
-            <stop offset="38%" stopColor="#2458E6" />
-            <stop offset="82%" stopColor="#1738A6" />
-            <stop offset="100%" stopColor="#0D2166" />
+            <stop offset="0%" stopColor="#6398FF" />
+            <stop offset="38%" stopColor="#2B62EE" />
+            <stop offset="82%" stopColor="#1B3FB4" />
+            <stop offset="100%" stopColor="#102775" />
           </linearGradient>
 
-          {/* Cream Inner Earcup Cushion */}
+          {/* Soft Cream Inner Earcup Cushion */}
           <linearGradient id={`${uid}-creamPad`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FFF8EA" />
-            <stop offset="58%" stopColor="#E6D5B8" />
-            <stop offset="100%" stopColor="#B8A282" />
+            <stop offset="0%" stopColor="#FFFBF0" />
+            <stop offset="58%" stopColor="#ECE0CA" />
+            <stop offset="100%" stopColor="#C8B496" />
           </linearGradient>
 
           {/* Brushed Metallic U-Yoke */}
           <linearGradient id={`${uid}-yokeMetal`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#E3ECF5" />
-            <stop offset="34%" stopColor="#A6BACF" />
-            <stop offset="68%" stopColor="#6F849C" />
-            <stop offset="100%" stopColor="#425266" />
+            <stop offset="0%" stopColor="#E7EFF8" />
+            <stop offset="36%" stopColor="#B1C4D9" />
+            <stop offset="70%" stopColor="#7A90A8" />
+            <stop offset="100%" stopColor="#4B5D73" />
           </linearGradient>
 
-          {/* Luminous 3D-Shaded Golden Base Ring */}
+          {/* Luminous 3D Golden Base Halo Ring (Warm Gold Without Murky Brown Rim) */}
           <linearGradient id={`${uid}-goldRing`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#D68B22" />
-            <stop offset="30%" stopColor="#FFE69A" />
-            <stop offset="58%" stopColor="#F5B841" />
-            <stop offset="84%" stopColor="#C4781A" />
-            <stop offset="100%" stopColor="#FFE294" />
+            <stop offset="0%" stopColor="#F5B43D" />
+            <stop offset="28%" stopColor="#FFF0B3" />
+            <stop offset="58%" stopColor="#F8C657" />
+            <stop offset="84%" stopColor="#E49A28" />
+            <stop offset="100%" stopColor="#FFEA9E" />
           </linearGradient>
 
           <linearGradient id={`${uid}-goldHighlight`} x1="10%" y1="0%" x2="90%" y2="0%">
-            <stop offset="0%" stopColor="#FFF7D1" stopOpacity="0.1" />
-            <stop offset="50%" stopColor="#FFFBEB" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#FFF7D1" stopOpacity="0.1" />
+            <stop offset="0%" stopColor="#FFF9DB" stopOpacity="0.16" />
+            <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.96" />
+            <stop offset="100%" stopColor="#FFF9DB" stopOpacity="0.16" />
           </linearGradient>
 
           {/* Recessed Dark Face Visor with Subtle Glass Sheen */}
           <linearGradient id={`${uid}-visorBg`} x1="18%" y1="6%" x2="82%" y2="96%">
-            <stop offset="0%" stopColor="#16233C" />
-            <stop offset="55%" stopColor="#0E1728" />
-            <stop offset="100%" stopColor="#080E1A" />
+            <stop offset="0%" stopColor="#182744" />
+            <stop offset="55%" stopColor="#101B30" />
+            <stop offset="100%" stopColor="#09101E" />
           </linearGradient>
 
           {/* Luminous Cyan Eye Core & Radial Halo */}
-          <radialGradient id={`${uid}-eyeFill`} cx="38%" cy="34%" r="68%">
-            <stop offset="0%" stopColor="#A6F8FF" />
-            <stop offset="48%" stopColor="#38E8FF" />
-            <stop offset="100%" stopColor="#15A9D4" />
+          <radialGradient id={`${uid}-eyeFill`} cx="36%" cy="30%" r="72%">
+            <stop offset="0%" stopColor="#D2FDFF" />
+            <stop offset="44%" stopColor="#49EEFF" />
+            <stop offset="100%" stopColor="#1AB6E0" />
           </radialGradient>
 
           <radialGradient id={`${uid}-eyeGlow`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#38E8FF" stopOpacity="0.56" />
+            <stop offset="0%" stopColor="#46EEFF" stopOpacity="0.52" />
             <stop offset="58%" stopColor="#38E8FF" stopOpacity="0.16" />
             <stop offset="100%" stopColor="#38E8FF" stopOpacity="0" />
           </radialGradient>
 
           {/* Coral Accent Buttons */}
           <radialGradient id={`${uid}-coralBtn`} cx="35%" cy="30%" r="68%">
-            <stop offset="0%" stopColor="#FF977D" />
-            <stop offset="55%" stopColor="#EB5B3D" />
-            <stop offset="100%" stopColor="#AD331C" />
+            <stop offset="0%" stopColor="#FFA28A" />
+            <stop offset="55%" stopColor="#EF6244" />
+            <stop offset="100%" stopColor="#B83920" />
           </radialGradient>
 
           {/* Soft Drop Shadow Under Floating Golden Ring */}
           <radialGradient id={`${uid}-floorShadow`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#060504" stopOpacity="0.62" />
-            <stop offset="64%" stopColor="#060504" stopOpacity="0.22" />
+            <stop offset="0%" stopColor="#060504" stopOpacity="0.56" />
+            <stop offset="64%" stopColor="#060504" stopOpacity="0.2" />
             <stop offset="100%" stopColor="#060504" stopOpacity="0" />
           </radialGradient>
         </defs>
@@ -451,11 +592,11 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
         {/* Ambient Warm Keylight Halo Behind Mascot */}
         <circle cx="158" cy="154" r="144" fill={`url(#${uid}-backGlow)`} />
 
-        {/* LAYER 1: Floating 3D-Shaded Golden Base Ring (Out-of-Phase Levitation) */}
+        {/* LAYER 1: Floating Luminous Golden Base Ring (Out-of-Phase Levitation) */}
         <g style={ringLayerStyle}>
           <ellipse
             cx="158"
-            cy="306"
+            cy="305"
             rx="68"
             ry="13"
             fill={`url(#${uid}-floorShadow)`}
@@ -463,37 +604,37 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
           <g className={reducedMotion ? undefined : "kuro-25d-ring-float"}>
             <ellipse
               cx="158"
-              cy="283"
-              rx="74"
-              ry="14"
-              fill="#F5BE58"
-              opacity={haloOpacity * 0.16}
+              cy="282"
+              rx="75"
+              ry="15"
+              fill="#F8C868"
+              opacity={haloOpacity * 0.2}
             />
             <ellipse
               cx="158"
-              cy="282.5"
+              cy="281.5"
               rx="63"
               ry="15.5"
               fill="none"
-              stroke="#8F5312"
-              strokeWidth="7.5"
-              opacity={haloOpacity * 0.9}
+              stroke="#E69A28"
+              strokeWidth="6.8"
+              opacity={haloOpacity * 0.45}
             />
             <ellipse
               cx="158"
-              cy="279.5"
+              cy="279"
               rx="63"
               ry="15.5"
               fill="none"
               stroke={`url(#${uid}-goldRing)`}
-              strokeWidth="7.2"
+              strokeWidth="6.6"
               opacity={haloOpacity}
             />
             <path
-              d="M 105 273 C 128 265.5, 188 265.5, 211 273"
+              d="M 105 272.5 C 128 265, 188 265, 211 272.5"
               fill="none"
               stroke={`url(#${uid}-goldHighlight)`}
-              strokeWidth="2.4"
+              strokeWidth="2.5"
               strokeLinecap="round"
               opacity={haloOpacity}
             />
@@ -502,64 +643,64 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
 
         {/* Main Floating Kuro Body Assembly (Gentle Levitation Bob) */}
         <g className={reducedMotion ? undefined : "kuro-25d-float"}>
-          {/* LAYER 2: Rear Headband, Outward-Angled Cat Ears & Brushed Metallic U-Yoke */}
+          {/* LAYER 2: Rear Headband, Softly Rounded Cat Ears & Brushed Metallic U-Yoke */}
           <g style={rearLayerStyle}>
             <g>
-              {/* Left cat ear */}
+              {/* Left cat ear (softer, rounder chibi tips) */}
               <path
-                d="M 88 57 Q 76 18 102 15 Q 119 28 128 48 Z"
+                d="M 86 59 Q 72 20 100 15 Q 119 24 128 49 Z"
                 fill={`url(#${uid}-navyBand)`}
-                stroke="#3C63B8"
-                strokeWidth="2.2"
+                stroke="#4A74CE"
+                strokeWidth="2.1"
                 strokeLinejoin="round"
               />
               <path
-                d="M 96 51 Q 90 29 103 27 Q 113 35 119 47 Z"
-                fill="#0A1326"
+                d="M 95 52 Q 88 30 102 27 Q 113 33 119 48 Z"
+                fill="#111F3D"
               />
               <path
-                d="M 86 44 Q 84 26 98 20"
+                d="M 85 45 Q 82 28 97 21"
                 fill="none"
-                stroke="#5F8CE8"
+                stroke="#76A4FF"
                 strokeWidth="2.1"
                 strokeLinecap="round"
-                opacity="0.6"
+                opacity="0.62"
               />
 
               {/* Right cat ear */}
               <path
-                d="M 228 57 Q 240 18 214 15 Q 197 28 188 48 Z"
+                d="M 230 59 Q 244 20 216 15 Q 197 24 188 49 Z"
                 fill={`url(#${uid}-navyBand)`}
-                stroke="#3C63B8"
-                strokeWidth="2.2"
+                stroke="#4A74CE"
+                strokeWidth="2.1"
                 strokeLinejoin="round"
               />
               <path
-                d="M 220 51 Q 226 29 213 27 Q 203 35 197 47 Z"
-                fill="#0A1326"
+                d="M 221 52 Q 228 30 214 27 Q 203 33 197 48 Z"
+                fill="#111F3D"
               />
               <path
-                d="M 230 44 Q 232 26 218 20"
+                d="M 231 45 Q 234 28 219 21"
                 fill="none"
-                stroke="#5F8CE8"
+                stroke="#76A4FF"
                 strokeWidth="2.1"
                 strokeLinecap="round"
-                opacity="0.48"
+                opacity="0.52"
               />
             </g>
 
             {/* Navy Headband Arch */}
             <path
-              d="M 59 152 C 56 60, 102 33, 158 33 C 214 33, 260 60, 257 152"
+              d="M 55 154 C 52 60, 100 34, 158 34 C 216 34, 264 60, 261 154"
               fill="none"
               stroke={`url(#${uid}-navyBand)`}
-              strokeWidth="19"
+              strokeWidth="19.5"
               strokeLinecap="round"
             />
             <path
-              d="M 86 52 C 118 35, 198 35, 230 52"
+              d="M 86 53 C 118 36, 198 36, 230 53"
               fill="none"
-              stroke="#4D7BE0"
+              stroke="#5A89EC"
               strokeWidth="3.6"
               strokeLinecap="round"
               opacity="0.65"
@@ -567,26 +708,26 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
 
             {/* Brushed Metallic U-Yoke + Pedestal Stem */}
             <path
-              d="M 73 166 L 73 206 C 73 245, 112 258, 158 258 C 204 258, 243 245, 243 206 L 243 166"
+              d="M 69 166 L 69 206 C 69 245, 110 258, 158 258 C 206 258, 247 245, 247 206 L 247 166"
               fill="none"
-              stroke="#2C3847"
-              strokeWidth="13.5"
+              stroke="#324052"
+              strokeWidth="13"
               strokeLinecap="round"
             />
             <path
-              d="M 73 166 L 73 206 C 73 245, 112 258, 158 258 C 204 258, 243 245, 243 206 L 243 166"
+              d="M 69 166 L 69 206 C 69 245, 110 258, 158 258 C 206 258, 247 245, 247 206 L 247 166"
               fill="none"
               stroke={`url(#${uid}-yokeMetal)`}
-              strokeWidth="10.2"
+              strokeWidth="9.8"
               strokeLinecap="round"
             />
             <path
-              d="M 84 214 C 95 242, 126 252, 158 252 C 190 252, 221 242, 232 214"
+              d="M 80 214 C 92 242, 124 252, 158 252 C 192 252, 224 242, 236 214"
               fill="none"
-              stroke="#F2F7FC"
-              strokeWidth="2.1"
+              stroke="#F4F8FD"
+              strokeWidth="2"
               strokeLinecap="round"
-              opacity="0.6"
+              opacity="0.62"
             />
             <rect
               x="146"
@@ -595,8 +736,8 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
               height="16"
               rx="6.5"
               fill={`url(#${uid}-yokeMetal)`}
-              stroke="#3B495C"
-              strokeWidth="1.5"
+              stroke="#46566B"
+              strokeWidth="1.4"
             />
             <rect
               x="151"
@@ -605,50 +746,66 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
               height="3.2"
               rx="1.6"
               fill="#F1F7FC"
-              opacity="0.65"
+              opacity="0.68"
             />
           </g>
 
-          {/* LAYER 3: Sculpted Cream-White Microphone Capsule Body, Exact 3T/4L/4R Grille Vents & Lower Console */}
+          {/* LAYER 3: Plump Chibi Capsule Body, Exact 3T/4L/4R Grille Vents & Lower Console */}
           <g style={bodyLayerStyle}>
             <rect
-              x="84"
-              y="62"
-              width="148"
-              height="178"
-              rx="63"
+              x="78"
+              y="64"
+              width="160"
+              height="174"
+              rx="70"
               fill={`url(#${uid}-shellMain)`}
               stroke={isPlush ? "#FFF9EE" : "#EAF3FC"}
               strokeWidth="2.4"
-              strokeOpacity="0.72"
+              strokeOpacity="0.78"
             />
             <rect
-              x="84"
-              y="62"
-              width="148"
-              height="178"
-              rx="63"
+              x="78"
+              y="64"
+              width="160"
+              height="174"
+              rx="70"
               fill={`url(#${uid}-keySheen)`}
             />
             <rect
-              x="84"
-              y="62"
-              width="148"
-              height="178"
-              rx="63"
+              x="78"
+              y="64"
+              width="160"
+              height="174"
+              rx="70"
               fill={`url(#${uid}-coolWrap)`}
             />
             <path
-              d="M 102 74 C 122 61, 194 61, 214 74 C 194 86, 122 86, 102 74 Z"
+              d="M 100 76 C 122 63, 194 63, 216 76 C 194 87, 122 87, 100 76 Z"
               fill={`url(#${uid}-topAo)`}
             />
+
+            {/* Cozy subtle plush stitch accent in plush finish */}
+            {isPlush ? (
+              <rect
+                x="84"
+                y="70"
+                width="148"
+                height="162"
+                rx="64"
+                fill="none"
+                stroke="#CBB697"
+                strokeWidth="1.3"
+                strokeDasharray="4 6"
+                opacity="0.45"
+              />
+            ) : null}
 
             {/* EXACT 3 TOP CURVED DARK-NAVY GRILLE VENTS */}
             <g>
               {[
-                { x: 138, y: 71, h: 17, rot: -10 },
-                { x: 155, y: 69, h: 19, rot: 0 },
-                { x: 172, y: 71, h: 17, rot: 10 },
+                { x: 138, y: 72, h: 16, rot: -10 },
+                { x: 155, y: 70, h: 18, rot: 0 },
+                { x: 172, y: 72, h: 16, rot: 10 },
               ].map((v, i) => (
                 <g
                   key={`top-vent-${i}`}
@@ -660,7 +817,7 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
                     width="6.4"
                     height={v.h}
                     rx="3.2"
-                    fill="#142138"
+                    fill="#16243D"
                   />
                   <rect
                     x={v.x + 1.2}
@@ -668,7 +825,7 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
                     width="2"
                     height={v.h - 4}
                     rx="1"
-                    fill="#2E456B"
+                    fill="#344E78"
                     opacity="0.55"
                   />
                 </g>
@@ -678,94 +835,95 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
             {/* EXACT 4 LEFT + 4 RIGHT CURVED DARK-NAVY GRILLE VENTS */}
             <g>
               {[
-                { y: 108, w: 16, xL: 90, xR: 210, rot: -7 },
-                { y: 121, w: 17.5, xL: 88.5, xR: 210, rot: -2 },
-                { y: 134, w: 17.5, xL: 88.5, xR: 210, rot: 2 },
-                { y: 147, w: 15.5, xL: 90.5, xR: 210, rot: 7 },
+                { y: 112, w: 14.5, xL: 84, xR: 217.5, rot: -7 },
+                { y: 125, w: 15.5, xL: 82.5, xR: 218, rot: -2 },
+                { y: 138, w: 15.5, xL: 82.5, xR: 218, rot: 2 },
+                { y: 151, w: 14, xL: 84.5, xR: 217.5, rot: 7 },
               ].map((row, idx) => (
                 <React.Fragment key={`side-vent-${idx}`}>
-                  <g transform={`rotate(${row.rot} ${row.xL + row.w * 0.5} ${row.y + 2.6})`}>
+                  <g transform={`rotate(${row.rot} ${row.xL + row.w * 0.5} ${row.y + 2.5})`}>
                     <rect
                       x={row.xL}
                       y={row.y}
                       width={row.w}
-                      height="5.2"
-                      rx="2.6"
-                      fill="#17243A"
+                      height="5"
+                      rx="2.5"
+                      fill="#18263E"
                     />
                     <rect
                       x={row.xL + 2}
-                      y={row.y + 3.6}
+                      y={row.y + 3.4}
                       width={row.w - 4}
-                      height="1.2"
-                      rx="0.6"
+                      height="1.1"
+                      rx="0.55"
                       fill="#FFF8EB"
-                      opacity="0.32"
+                      opacity="0.34"
                     />
                   </g>
-                  <g transform={`rotate(${-row.rot} ${row.xR + row.w * 0.5} ${row.y + 2.6})`}>
+                  <g transform={`rotate(${-row.rot} ${row.xR + row.w * 0.5} ${row.y + 2.5})`}>
                     <rect
                       x={row.xR}
                       y={row.y}
                       width={row.w}
-                      height="5.2"
-                      rx="2.6"
-                      fill="#17243A"
+                      height="5"
+                      rx="2.5"
+                      fill="#18263E"
                     />
                     <rect
                       x={row.xR + 2}
-                      y={row.y + 3.6}
+                      y={row.y + 3.4}
                       width={row.w - 4}
-                      height="1.2"
-                      rx="0.6"
+                      height="1.1"
+                      rx="0.55"
                       fill="#FFF8EB"
-                      opacity="0.28"
+                      opacity="0.3"
                     />
                   </g>
                 </React.Fragment>
               ))}
             </g>
 
-            {/* Subtle Seam Divider Between Upper Mic Capsule & Lower Console */}
+            {/* Gentle Recessed Plush Seam Divider */}
             <line
-              x1="89"
-              y1="184"
-              x2="227"
-              y2="184"
-              stroke="#1B2840"
-              strokeWidth="3.8"
+              x1="90"
+              y1="187"
+              x2="226"
+              y2="187"
+              stroke={isPlush ? "#8C785F" : "#354966"}
+              strokeWidth="2.1"
               strokeLinecap="round"
+              opacity={isPlush ? "0.45" : "0.52"}
             />
             <line
-              x1="93"
-              y1="186.8"
-              x2="223"
-              y2="186.8"
-              stroke="#FFF8EA"
+              x1="94"
+              y1="189.2"
+              x2="222"
+              y2="189.2"
+              stroke="#FFF9EE"
               strokeWidth="1.2"
               strokeLinecap="round"
-              opacity="0.45"
+              opacity="0.55"
             />
 
             {/* Recessed Cyan EQ Bar Strip */}
             <rect
               x="130"
-              y="197"
+              y="198.5"
               width="56"
-              height="19"
-              rx="9.5"
-              fill="#0C1424"
-              stroke="#465872"
-              strokeWidth="1.4"
+              height="18.5"
+              rx="9.25"
+              fill="#0D1628"
+              stroke="#4C607C"
+              strokeWidth="1.3"
             />
-            <g fill="#38E8FF">
+            <g fill="#42EEFF">
               {[
-                { x: 140, y: 204, h: 5.5, delay: "0s" },
-                { x: 146.5, y: 201.5, h: 10.5, delay: "0.18s" },
-                { x: 153, y: 200, h: 13, delay: "0.34s" },
-                { x: 159.5, y: 201.5, h: 10.5, delay: "0.52s" },
-                { x: 166, y: 203, h: 7.5, delay: "0.24s" },
-                { x: 172.5, y: 204.5, h: 4.5, delay: "0.42s" },
+                { x: 140, y: 205, h: 5.5, delay: "0s" },
+                { x: 146.5, y: 202.5, h: 10.5, delay: "0.18s" },
+                { x: 153, y: 201, h: 13, delay: "0.34s" },
+                { x: 159.5, y: 202.5, h: 10.5, delay: "0.52s" },
+                { x: 166, y: 204, h: 7.5, delay: "0.24s" },
+                { x: 172.5, y: 205.5, h: 4.5, delay: "0.42s" },
               ].map((bar, idx) => (
                 <rect
                   key={`eq-${idx}`}
@@ -784,167 +942,172 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
               ))}
             </g>
 
-            {/* Twin Coral Lower Accent Buttons with Metallic Bezels */}
-            {[113, 203].map((bx) => (
+            {/* Twin Coral Lower Accent Buttons with Soft Bezels */}
+            {[112, 204].map((bx) => (
               <g key={`coral-btn-${bx}`}>
-                <circle cx={bx} cy="206.5" r="7.2" fill="#465973" />
-                <circle cx={bx} cy="206.5" r="5.3" fill={`url(#${uid}-coralBtn)`} />
-                <circle cx={bx - 1.6} cy="204.8" r="1.4" fill="#FFD3C6" opacity="0.88" />
+                <circle cx={bx} cy="207.5" r="7.2" fill="#4D617D" />
+                <circle cx={bx} cy="207.5" r="5.3" fill={`url(#${uid}-coralBtn)`} />
+                <circle cx={bx - 1.6} cy="205.8" r="1.4" fill="#FFD8CC" opacity="0.9" />
               </g>
             ))}
           </g>
 
-          {/* LAYER 4: Recessed Dark Face Visor + Luminous Cyan Eyes & Breathing Soundwave Smile */}
+          {/* LAYER 4: Recessed Dark Face Visor + Glossy Luminous Cyan Eyes, Rosy Cheeks & Soundwave Smile */}
           <g style={faceLayerStyle}>
             <rect
-              x="104"
-              y="96"
-              width="108"
+              x="98"
+              y="99"
+              width="120"
               height="80"
-              rx="26"
+              rx="29"
               fill="#090F1D"
-              opacity="0.34"
+              opacity="0.3"
             />
             <rect
-              x="106"
-              y="97"
-              width="104"
+              x="100"
+              y="100"
+              width="116"
               height="76"
-              rx="24"
+              rx="27"
               fill={`url(#${uid}-visorBg)`}
-              stroke={isPlush ? "#F5E9D6" : "#D6E3F0"}
+              stroke={isPlush ? "#FAF0E0" : "#DCE8F4"}
               strokeWidth="3.2"
             />
             <path
-              d="M 116 112 C 122 103, 146 101, 178 103"
+              d="M 114 114 C 122 105, 146 103, 182 105"
               fill="none"
-              stroke="#7AD9F5"
+              stroke="#8AE2FA"
               strokeWidth="2.2"
               strokeLinecap="round"
               opacity="0.22"
             />
 
-            <circle cx="136" cy="127.5" r="22" fill={`url(#${uid}-eyeGlow)`} />
-            <circle cx="180" cy="127.5" r="22" fill={`url(#${uid}-eyeGlow)`} />
-            {renderEye(136, -1)}
-            {renderEye(180, 1)}
+            {/* Soft Rosy Cheek Blush Ovals Inside Visor Corners */}
+            <ellipse cx="117" cy="149.5" rx="8.5" ry="4.4" fill="#FF8DA8" opacity="0.28" />
+            <ellipse cx="199" cy="149.5" rx="8.5" ry="4.4" fill="#FF8DA8" opacity="0.28" />
+
+            {/* Eye Glow Halos Centered Exactly Behind Both Eyes */}
+            <circle cx="134" cy={EYE_Y} r="23" fill={`url(#${uid}-eyeGlow)`} />
+            <circle cx="182" cy={EYE_Y} r="23" fill={`url(#${uid}-eyeGlow)`} />
+            {renderEye(134, -1)}
+            {renderEye(182, 1)}
 
             <g className={reducedMotion ? undefined : "kuro-25d-smile-pulse"}>
               <path
                 d={smilePath}
                 fill="none"
                 stroke="#38E8FF"
-                strokeWidth="7.8"
+                strokeWidth="7.4"
                 strokeLinecap="round"
                 opacity="0.24"
               />
               <path
                 d={smilePath}
                 fill="none"
-                stroke="#4AF0FF"
+                stroke="#58F3FF"
                 strokeWidth="3.5"
                 strokeLinecap="round"
               />
             </g>
           </g>
 
-          {/* LAYER 5: Front Sculpted Cobalt & Cream Studio Earcups (Foremost Parallax Layer) */}
+          {/* LAYER 5: Pillowy Cobalt & Cream Studio Earcups (Foremost Parallax Layer) */}
           <g style={cupLayerStyle}>
             <rect
-              x="71"
+              x="66"
               y="112"
               width="18"
               height="58"
               rx="9"
               fill="#11192A"
-              opacity="0.28"
+              opacity="0.26"
             />
             <rect
-              x="68"
+              x="63"
               y="111"
-              width="19"
+              width="19.5"
               height="58"
-              rx="9.5"
+              rx="9.75"
               fill={`url(#${uid}-creamPad)`}
-              stroke="#FFF8EB"
+              stroke="#FFFBF0"
               strokeWidth="1.2"
-              strokeOpacity="0.65"
+              strokeOpacity="0.72"
             />
             <rect
-              x="43"
+              x="38"
               y="107"
               width="30"
               height="66"
               rx="15"
               fill={`url(#${uid}-cobaltCup)`}
-              stroke="#5D92FF"
+              stroke="#689BFF"
               strokeWidth="1.5"
-              strokeOpacity="0.55"
+              strokeOpacity="0.6"
             />
             <path
-              d="M 49 120 C 48 112, 55 110, 61 112"
+              d="M 44 120 C 43 112, 50 110, 56 112"
               fill="none"
-              stroke="#C5DCFF"
+              stroke="#CEE2FF"
               strokeWidth="2.4"
               strokeLinecap="round"
-              opacity="0.72"
+              opacity="0.74"
             />
             <line
-              x1="57.5"
+              x1="52.5"
               y1="120"
-              x2="57.5"
+              x2="52.5"
               y2="160"
-              stroke="#46F0FF"
+              stroke="#4CF2FF"
               strokeWidth="2.6"
               strokeLinecap="round"
               opacity="0.92"
             />
 
             <rect
-              x="227"
+              x="232"
               y="112"
               width="18"
               height="58"
               rx="9"
               fill="#11192A"
-              opacity="0.28"
+              opacity="0.26"
             />
             <rect
-              x="229"
+              x="233.5"
               y="111"
-              width="19"
+              width="19.5"
               height="58"
-              rx="9.5"
+              rx="9.75"
               fill={`url(#${uid}-creamPad)`}
-              stroke="#FFF8EB"
+              stroke="#FFFBF0"
               strokeWidth="1.2"
-              strokeOpacity="0.65"
+              strokeOpacity="0.72"
             />
             <rect
-              x="243"
+              x="248"
               y="107"
               width="30"
               height="66"
               rx="15"
               fill={`url(#${uid}-cobaltCup)`}
-              stroke="#5D92FF"
+              stroke="#689BFF"
               strokeWidth="1.5"
-              strokeOpacity="0.55"
+              strokeOpacity="0.6"
             />
             <path
-              d="M 267 120 C 268 112, 261 110, 255 112"
+              d="M 272 120 C 273 112, 266 110, 260 112"
               fill="none"
-              stroke="#C5DCFF"
+              stroke="#CEE2FF"
               strokeWidth="2.4"
               strokeLinecap="round"
-              opacity="0.64"
+              opacity="0.66"
             />
             <line
-              x1="258.5"
+              x1="263.5"
               y1="120"
-              x2="258.5"
+              x2="263.5"
               y2="160"
-              stroke="#46F0FF"
+              stroke="#4CF2FF"
               strokeWidth="2.6"
               strokeLinecap="round"
               opacity="0.92"
@@ -952,6 +1115,7 @@ export const KuroMascotSvg: React.FC<KuroMascotSvgProps> = ({
           </g>
         </g>
       </svg>
+      )}
     </div>
   );
 };

@@ -3,6 +3,20 @@ import { randomUUID } from "node:crypto";
 export const EPISODES_MAX_BODY_BYTES = 24 * 1024;
 export const EPISODES_RATE_LIMIT_MAX = 15;
 export const EPISODES_RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
+export const EPISODES_DAILY_LIMIT_MAX_DEFAULT = 3;
+export const EPISODES_DAILY_LIMIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function resolveDailyEpisodeLimit(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): number {
+  const raw = env.KURO_DAILY_EPISODE_LIMIT?.trim();
+  if (!raw) return EPISODES_DAILY_LIMIT_MAX_DEFAULT;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return EPISODES_DAILY_LIMIT_MAX_DEFAULT;
+  }
+  return parsed;
+}
 
 export const TTS_MAX_BODY_BYTES_CAP = 8 * 1024;
 export const TTS_RATE_LIMIT_MAX = 90;
